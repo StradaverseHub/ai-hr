@@ -42,24 +42,45 @@ export const STORIES: { name: string; values: TypeValues; then: Method; by?: 'so
   { name: 'on each joining anniversary, no longer offered', values: { accrualMethod: 'earned_yearly', yearCycleOverride: 'a2a' }, then: 'earned_yearly_end' },
 ];
 
-export type Step = { step: string; statements: number; answer: string; since?: Since };
+/** Everybody in the story: the name, the joining date and the last day. */
+export const PEOPLE: readonly [name: string, hiredOn: string, lastDay: string | null][] = [
+  ['Long Service', '2019-06-01', null], ['Joiner', '2026-05-20', null], ['Leap Day', '2024-02-29', null],
+  ['Left In September', '2022-03-01', '2026-09-15'], ['Leaves Next Year', '2023-11-10', '2027-01-31'],
+];
+
+export type Step = { step: string; statements: number; answer: string; since?: Since; received?: Received };
 
 /** What a preview and a run answer since board fed8129b, beside all they answered then: one status for each employee (`person`), and
- *  the employees counted by it (`people`). Taken off by name and kept apart for the test to look at, so the recording still speaks for
- *  everything else a run answers: any other field that came, went or changed is a difference. */
-export type Since = { people: unknown; statuses: unknown[] };
-function apart(answer: unknown): { then: unknown; since?: Since } {
+ *  the employees counted by it (`people`). A run also counts them by what came of it since 470dbc9d (`results`). Taken off by name and
+ *  kept apart for the test to look at, so the recording still speaks for everything else a run answers: any other field that came,
+ *  went or changed is a difference. */
+export type Since = { people: unknown; statuses: unknown[]; results?: unknown };
+/** What the balances say since board 80f9d462, beside all they said then: for each employee, when the days are received
+ *  (`derivation.earned.received`), for the sentence in Leave Details. Taken off by name and kept apart as well. */
+export type Received = Record<string, unknown>;
+type Balance = { derivation?: { earned?: { received?: unknown } } };
+function apart(answer: unknown): { then: unknown; since?: Since; received?: Received } {
   if (typeof answer !== 'object' || answer === null) return { then: answer };
-  const run = answer as { people?: unknown; employees?: unknown };
-  if (!('people' in run) || !Array.isArray(run.employees)) return { then: answer };
-  const { people, ...then } = run;
+  const run = answer as { people?: unknown; employees?: unknown; results?: unknown };
+  if (!('people' in run) || !Array.isArray(run.employees)) {
+    const balances = Object.entries(answer as Record<string, Balance | null>);
+    if (balances.length === 0 || !balances.every(([, one]) => one?.derivation?.earned && 'received' in one.derivation.earned)) return { then: answer };
+    const said: Received = {};
+    const then = Object.fromEntries(balances.map(([name, one]) => {
+      const { received, ...earned } = one!.derivation!.earned!;
+      said[name] = received;
+      return [name, { ...one, derivation: { ...one!.derivation, earned } }];
+    }));
+    return { then, received: said };
+  }
+  const { people, results, ...then } = run;
   const statuses: unknown[] = [];
   const employees = (run.employees as Record<string, unknown>[]).map(({ person, ...e }) => { statuses.push(person); return e; });
-  return { then: { ...then, employees }, since: { people, statuses } };
+  return { then: { ...then, employees }, since: { people, statuses, ...('results' in run ? { results } : {}) } };
 }
 
-/** Tells one story on an empty database. The caller restores the clock. */
-export async function tellStory(b: Base, story: (typeof STORIES)[number]): Promise<Step[]> {
+/** Tells one story on an empty database. The caller restores the clock. `hired` runs once everybody is there, before the first step. */
+export async function tellStory(b: Base, story: (typeof STORIES)[number], hired: () => Promise<unknown> = async () => {}): Promise<Step[]> {
   const at = (day: string) => vi.setSystemTime(new Date(`${day}T12:00:00+08:00`));
   const w = untilMonthWorld(b), names = new Map<string, string>([[b.tenantId, 'account'], [b.companyId, 'company'], [b.deptA, 'department'], [w.annual, 'annual']]);
   const steps: Step[] = [];
@@ -85,25 +106,22 @@ export async function tellStory(b: Base, story: (typeof STORIES)[number]): Promi
   const step = async (name: string, day: string, work: () => Promise<unknown>) => {
     at(day);
     const seen = await observeStatements(() => work().catch((e: unknown) => ({ refused: e instanceof Error ? `${e.name}: ${e.message}` : String(e) })));
-    const { then, since } = apart(seen.result);
-    steps.push({ step: `${day} ${name}`, statements: seen.statements.length, answer: JSON.stringify(plain(then)) ?? 'undefined', since });
+    const { then, since, received } = apart(seen.result);
+    steps.push({ step: `${day} ${name}`, statements: seen.statements.length, answer: JSON.stringify(plain(then)) ?? 'undefined', since, received });
   };
 
   at('2026-01-05');
   const table = await w.monthlyAnnual(12, { role: 'annual', ...story.values }, story.by ?? 'rule');
   names.set(table.lineageId, 'table');
-  const people: [string, string, string | null][] = [
-    ['Long Service', '2019-06-01', null], ['Joiner', '2026-05-20', null], ['Leap Day', '2024-02-29', null],
-    ['Left In September', '2022-03-01', '2026-09-15'], ['Leaves Next Year', '2023-11-10', '2027-01-31'],
-  ];
   const ids: string[] = [];
-  for (const [name, hiredOn, terminatedOn] of people) {
+  for (const [name, hiredOn, terminatedOn] of PEOPLE) {
     const id = await w.hire(`Fictional ${name}`, hiredOn, terminatedOn);
     names.set(id, name);
     const [row] = await owner.db.select({ personId: schema.employment.personId }).from(schema.employment).where(eq(schema.employment.id, id));
     names.set(row!.personId, `${name}, the person`);
     ids.push(id);
   }
+  await hired();
   const preview = (year: number, over = {}) => () => previewLeaveGeneration(w.ctx, everyone(undefined, { year, ...over }));
   const generate = (year: number, over = {}) => () => runLeaveGeneration(w.ctx, everyone(undefined, { year, ...over }));
   const credit = (asOf: string, dryRun = false) => () => accrueEarnedLeave(w.ctx, { asOf, dryRun });
@@ -145,12 +163,13 @@ export async function tellStory(b: Base, story: (typeof STORIES)[number]): Promi
     .from(schema.leaveLedger).orderBy(asc(schema.leaveLedger.effectiveOn));
   steps.push({ step: LEDGER, statements: 0, answer: JSON.stringify(plain(ledger.map((r) => `${names.get(r.who)}: ${r.days} on ${r.on} ${r.type} ${r.reason ?? ''}`))) });
   const events = await owner.db.select({ type: schema.domainEvent.eventType, payload: schema.domainEvent.payload }).from(schema.domainEvent);
-  steps.push({ step: 'every event of a run or a recalculation', statements: 0, answer: JSON.stringify(plain(events.filter((e) => /^leave/.test(e.type)))) });
+  steps.push({ step: EVENTS, statements: 0, answer: JSON.stringify(plain(events.filter((e) => /^leave/.test(e.type)))) });
   return steps;
 }
 
 /** What the file keeps of one step. */
 export type Kept = [story: string, step: string, statements: number, answer: string];
 export const LEDGER = 'every ledger row';
+export const EVENTS = 'every event of a run or a recalculation';
 export const kept = (story: string, s: Step): Kept =>
   [story, s.step, s.statements, s.step === LEDGER ? s.answer : createHash('sha256').update(s.answer).digest('hex').slice(0, 20)];

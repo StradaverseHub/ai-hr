@@ -74,7 +74,10 @@ const APPROVAL = path.join(ROOT, 'app/admin/leave-config/approval-chains/page.ts
 const SYSTEM_LABELS = path.join(ROOT, 'app/admin/settings/system-labels/page.tsx');
 const LOCALES = ['en', 'ms', 'ta', 'th', 'vi', 'zh'] as const;
 
-const entitlementsSrc = fs.readFileSync(ENTITLEMENTS, 'utf8');
+/** 10581fd1 — what its steps are drawn from is a file of its own beside the page, and what that reads is one read. */
+const SETTINGS = path.join(ROOT, 'app/admin/leave-config/types/leave-type-settings.tsx');
+const SETTINGS_READ = path.join(ROOT, 'core/leave-type-screen.ts');
+const entitlementsSrc = [ENTITLEMENTS, SETTINGS].map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 const approvalSrc = fs.readFileSync(APPROVAL, 'utf8');
 const systemLabelsSrc = fs.readFileSync(SYSTEM_LABELS, 'utf8');
 
@@ -150,7 +153,7 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
   it('KEEPS the entitlement surfaces the item does not touch', () => {
     // Stated positively so an over-eager follow-up cleanup fails here rather than in production. The item
     // removed one card; entitlement configuration itself is untouched by design.
-    expect(entitlementsCode).toContain('<LeaveTypeTabs');
+    expect(entitlementsCode).toContain('<LeaveTypeScreen');
     // a6fe37fc ROUND 5 — `<LeaveSharedGroupConfig` moved to Company rules, and the assertion follows it
     // rather than being dropped. A shared leave group is a TENANT catalogue, not a property of a leave
     // type; it sat at the foot of this screen for the same reason the half-day card did — that is where
@@ -178,7 +181,7 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // 4a310717 — that surface is the Entitlement Table step itself now; the leave type's page draws no table.
     expect(entitlementsCode).not.toContain('entitlementTablesSection');
     expect(
-      stripComments(fs.readFileSync(path.join(ROOT, 'app/admin/leave-config/entitlement-tables/page.tsx'), 'utf8')),
+      stripComments(fs.readFileSync(path.join(ROOT, 'app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx'), 'utf8')),
     ).toContain('<EntitlementTablesBlock');
     // 10b59703 (r266) — Run earned accrual moved to Generate Entitlement; what this screen keeps is the
     // pointer to it. The assertion follows the mount rather than being dropped, for the reason above.
@@ -191,7 +194,7 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     expect(stripComments(fs.readFileSync(path.join(ROOT, 'app/admin/leave-config/earned-accrual/page.tsx'), 'utf8'))).toContain('<EarnedAccrualDialog');
   });
 
-  it('the destructure and the Promise.all still have the SAME arity, in the same order', () => {
+  it('its reads are named, not matched by their order, and none is one the editors that left had', () => {
     // THE TRAP THIS EDIT WALKED INTO: this page's own comment warns that dropping a name from the
     // destructure without its element shifts every later variable by one slot — `sharedGroups` would
     // silently become the profile options, with no type error, because both sides are arrays.
@@ -220,14 +223,15 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     // ea12f4c1 — `profileOptionsAll` LEFT, with Who is eligible, which it fed. The page reads those options outside this list now,
     // and only for a No Balance type that still has saved conditions. Same guard.
     // 54667f1a — `companies` LEFT, with the choice of companies for half-day shifts, which it fed. Same guard.
-    const { names, calls } = destructuredAwaitAll(entitlementsCode, 'const [types,');
-    expect(names).toEqual(['types', 'applicationRules']);
-    expect(calls).toHaveLength(names.length);
-    expect(calls[0]).toMatch(/^listLeaveTypes\(/);
-    expect(calls.join('\n')).not.toContain('listAllProfileOptions(');
-    expect(entitlementsCode).not.toContain('listLeaveTypeCategories(');
-    expect(calls[names.indexOf('applicationRules')]).toMatch(/^listLeaveTypeApplicationRules\(/);
-    expect(entitlementsCode).not.toContain('listLeaveSharedGroups(');
+    // 10581fd1 — the trap itself is gone: the steps are drawn from one read that names each thing it returns, one after the other in
+    // one transaction, so nothing is matched by its place in a list any more.
+    const read = stripComments(fs.readFileSync(SETTINGS_READ, 'utf8'));
+    expect(entitlementsCode.match(/leaveTypeScreenSettings\(/g)).toHaveLength(1);
+    expect(read).not.toContain('Promise.all');
+    for (const needle of ['const types = await listLeaveTypes(', 'const rules = await listLeaveTypeApplicationRules(', 'const payItems = await leaveTypePayItems(', 'const workflows = await listApprovalTemplatesTx('])
+      expect(read).toContain(needle);
+    expect(read).toContain('profileOptions: conditions ? await listAllProfileOptions(');
+    for (const code of [entitlementsCode, read]) for (const gone of ['listLeaveTypeCategories(', 'listLeaveSharedGroups(']) expect(code).not.toContain(gone);
   });
 });
 

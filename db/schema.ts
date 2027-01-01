@@ -1254,6 +1254,9 @@ export const employment = pgTable(
     // (resignationDate above) vs their final physical working day. Capture-only in v1.
     tenderResignationDate: date('tender_resignation_date'),
     lastWorkingDate: date('last_working_date'),
+    /** 80f9d462 (11170) — when the last day of the employment (payroll's: the two dates above and `terminatedOn`) was last
+     *  recorded, changed or taken back. Null: before that release, or never. Two triggers keep it; nothing else writes it. */
+    endRecordedAt: timestamp('end_recorded_at', { withTimezone: true }),
     // Organisation dimensions beyond the effective-dated department/position (which live on `assignment`).
     // Free-text in v1 — a follow-up CR introduces master tables + validated dropdowns. Nullable text.
     orgBranch: text('org_branch'),
@@ -2851,6 +2854,37 @@ export const leaveTypeSchedule = pgTable(
     check('leave_type_schedule_groups_ck', sql`NOT enabled OR include_existing OR include_new_joiners`),
     check('leave_type_schedule_since_ck', sql`(existing_since IS NOT NULL) = (enabled AND include_existing) AND (new_joiners_since IS NOT NULL) = (enabled AND include_new_joiners)`),
     check('leave_type_schedule_stopped_ck', sql`stopped_reason IS NULL OR (NOT enabled AND stopped_reason IN ('inactive', 'no_method', 'event', 'no_balance', 'replacement_credit'))`),
+  ],
+);
+
+/**
+ * 80f9d462 (migration 11170) — who gets only a part of the year's leave: the ticks New Joiners and Resignees of a leave type, and
+ * the Leave Cycle they were set under. It only grows; which row counts for whom is lib/leave-proration.ts. A database trigger writes
+ * the first row of a leave type and one for each change of its Leave Cycle; core/leave-type-proration.ts writes a change of a tick.
+ */
+export const leaveTypeProrationRule = pgTable(
+  'leave_type_proration_rule',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    leaveTypeId: uuid('leave_type_id').notNull(),
+    /** `leave_type.year_cycle_override` then; null: the company's own. */
+    cycle: text('cycle'),
+    prorateJoiners: boolean('prorate_joiners').notNull(),
+    prorateLeavers: boolean('prorate_leavers').notNull(),
+    /** The days are treated as a legal minimum that everybody gets in full (owner decision D1): the ticks do nothing. */
+    keepsFullDays: boolean('keeps_full_days').notNull(),
+    /** A new joiner follows the row in force on the hire date. */
+    effectiveFrom: date('effective_from').notNull(),
+    savedBy: uuid('saved_by'),
+    /** A leaver follows the row in force when the last day was recorded. */
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [
+    foreignKey({ name: 'leave_type_proration_rule_leave_type_fk', columns: [t.leaveTypeId, t.tenantId], foreignColumns: [leaveType.id, leaveType.tenantId] }).onDelete('cascade'),
+    foreignKey({ name: 'leave_type_proration_rule_saved_by_fk', columns: [t.savedBy, t.tenantId], foreignColumns: [appUser.id, appUser.tenantId] }),
+    index('leave_type_proration_rule_type_idx').on(t.leaveTypeId, t.effectiveFrom, t.savedAt),
+    check('leave_type_proration_rule_cycle_ck', sql`cycle IS NULL OR cycle IN ('a2a', 'a2c', 'c2c', 'event')`),
   ],
 );
 
@@ -5531,6 +5565,9 @@ export type FormulaOperand =
   //                                      isFixedAllowanceComponent: kind 'allowance', non-statutory, paid as
   //                                      a stored amount). Ranks strictly below the item reading it, so it
   //                                      can never include a rule-driven item and cannot reintroduce a cycle.
+  | { ref: 'unpaid_leave_orp' } //        db45b286 — Basic Salary + the amounts entered in this payroll for the items
+  //                                      ticked "Add to Unpaid Leave ORP Calculation" (core/pay-rule.ts planOrpTotals).
+  | { ref: 'overtime_orp' } //            db45b286 — the same, for "Add to Overtime ORP Calculation".
   | { ref: 'calendar_days' } //           e318eaec — days in the payroll month (31 in August, 30 in September).
   //                                      NOT `days`, which is the TENURE-PRORATED count. See PayRuleScope.
   | { ref: 'prorated_basic' } //          e318eaec — basic AFTER the EA-1955 joiner/leaver factor the kernel
@@ -10216,11 +10253,12 @@ export const leaveGenerationRun = pgTable(
     /** The selected leave types, as posted. EMPTY = "every type this sweep grants" — a real, different
      *  value, and what the unscoped run has always done. */
     leaveTypeIds: jsonb('leave_type_ids').notNull().default(sql`'[]'::jsonb`),
-    /** 'criteria' | 'individual'. The same resolved set means different things. */
+    /** 'criteria' | 'individual' | 'tables' (470dbc9d, 11160). The same resolved set means different things. 'tables' keeps no
+     *  filter and no list: it is everybody the entitlement tables of the leave types hold, worked out when the run starts. */
     targetMode: text('target_mode').notNull(),
     /** core/org-criteria.ts `OrgCriteria`. `{}` means EVERYONE and is a legitimate, deliberate value. */
     criteria: jsonb('criteria').notNull().default(sql`'{}'::jsonb`),
-    /** The ids given directly in 'individual' mode; empty in criteria mode. */
+    /** The ids given directly in 'individual' mode; empty in the other two. */
     employmentIds: jsonb('employment_ids').notNull().default(sql`'[]'::jsonb`),
     /** How many employments the SELECTION resolved to, before the sweep's own year-boundary eligibility. */
     employeesSelected: integer('employees_selected').notNull().default(0),
@@ -10299,6 +10337,9 @@ export const leaveGenerationRunItem = pgTable(
     /** a90db304 (11070): why this employee and leave type failed, as a code. NULL = nothing went wrong. An automatic run writes a
      *  line for a failure only, with the outcome 'failed'. */
     failureReason: text('failure_reason'),
+    /** 470dbc9d (11160): `GenerationReasonDetail`, what stands behind the outcome 'no_entitlement'. NULL for every other outcome and
+     *  for every line written before it. */
+    reasonDetail: jsonb('reason_detail'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -13046,12 +13087,16 @@ export const attendancePolicyFinalReceipt=pgTable('attendance_policy_final_recei
 
 // ADR-0120: original holidays and employee-specific replacement allocations remain separate.
 export const replacementHolidayPolicy=pgTable('replacement_holiday_policy',{
- id:id(),tenantId:tenantId(),companyId:uuid('company_id').notNull().references(()=>company.id),
+ // 274894d1 (11180): no company = the organisation's own rule, for every company without a rule of its own on the date.
+ id:id(),tenantId:tenantId(),companyId:uuid('company_id').references(()=>company.id),
  effectiveFrom:date('effective_from').notNull(),regime:text('regime').$type<'MY_EA_60D'|'MY_SABAH_103'|'company_confirmed'>().notNull(),
  confirmed:boolean('confirmed').notNull().default(false),restMode:text('rest_mode').$type<'scheduled_rest'|'last_weekly_rest'>().notNull(),
  halfEligible:boolean('half_eligible').notNull().default(false),searchDays:integer('search_days').notNull(),
  reason:text('reason').notNull(),createdBy:text('created_by').notNull(),createdAt:createdAt(),
-},t=>[uniqueIndex('replacement_holiday_policy_date_uq').on(t.tenantId,t.companyId,t.effectiveFrom)]);
+ // 11180: with this version the company gives its own rule up and follows the organisation's again. Never confirmed.
+ followsOrganisation:boolean('follows_organisation').notNull().default(false),
+},t=>[uniqueIndex('replacement_holiday_policy_date_uq').on(t.tenantId,t.companyId,t.effectiveFrom),
+ uniqueIndex('replacement_holiday_policy_organisation_uq').on(t.tenantId,t.effectiveFrom).where(sql`${t.companyId} IS NULL`)]);
 export const replacementHoliday=pgTable('replacement_holiday',{
  id:id(),tenantId:tenantId(),employmentId:uuid('employment_id').notNull().references(()=>employment.id),companyId:uuid('company_id').notNull().references(()=>company.id),
  sourceHolidayId:uuid('source_holiday_id').notNull().references(()=>holiday.id),sourceDate:date('source_date').notNull(),sourceName:text('source_name').notNull(),
@@ -13063,10 +13108,12 @@ export const replacementHoliday=pgTable('replacement_holiday',{
 export const replacementHolidayRevision=pgTable('replacement_holiday_revision',{
  id:id(),tenantId:tenantId(),allocationId:uuid('allocation_id').notNull().references(()=>replacementHoliday.id),employmentId:uuid('employment_id').notNull().references(()=>employment.id),companyId:uuid('company_id').notNull().references(()=>company.id),
  snapshot:jsonb('snapshot').$type<Record<string,unknown>>().notNull(),createdBy:text('created_by').notNull(),createdAt:createdAt(),
-});
+},t=>[index('replacement_holiday_revision_allocation_idx').on(t.allocationId,t.createdAt)]);
 export const replacementHolidayQueue=pgTable('replacement_holiday_queue',{
  tenantId:tenantId(),employmentId:uuid('employment_id').notNull().references(()=>employment.id,{onDelete:'cascade'}),generation:bigint('generation',{mode:'number'}).notNull().default(1),
  requestedAt:timestamp('requested_at',{withTimezone:true}).notNull().defaultNow(),claimedAt:timestamp('claimed_at',{withTimezone:true}),claimedGeneration:bigint('claimed_generation',{mode:'number'}),lastError:text('last_error'),calendarConflicts:jsonb('calendar_conflicts').$type<{date:string;recorded:string|null;holiday:boolean}[]>().notNull().default([]),
+ // 11180: when the employee was last checked (cleared when a rule is saved), and whether a change of this employee alone waits.
+ reconciledAt:timestamp('reconciled_at',{withTimezone:true}),individual:boolean('individual').notNull().default(false),
 },t=>[primaryKey({columns:[t.tenantId,t.employmentId]})]);
 // Immutable, reasoned overrides keep the original submitted chain and decisions intact.
 export const attendanceWorkflowReassignment = pgTable('attendance_workflow_reassignment', {

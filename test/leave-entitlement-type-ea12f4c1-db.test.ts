@@ -2,7 +2,8 @@
  * Board ea12f4c1 — ENTITLEMENT TYPE, against a real database and through the action Basic Information posts to.
  *
  *  §1 which leave types refuse No Balance (owner decision D5): by the recorded role, by the seeded code only without one;
- *  §2 what saving No Balance writes, and that nothing is written when any part of it is refused (a closed payroll included);
+ *  §2 what saving No Balance writes (d5444f97 revision 5: "Allow Unpaid Leave" stays as it was, so the leave is paid or unpaid as
+ *     HR set it), and that nothing is written when any part of it is refused (a closed payroll included);
  *  §3 what a No Balance type ignores (days held, a floor, a rule, a quota, a source, a table) and that all of it answers
  *     again once the type is Balance-Based;
  *  §4 the conditions saved under the removed "Who is eligible": byte for byte the same, and the same people refused;
@@ -149,14 +150,14 @@ describe('§1 · the leave types that must stay Balance-Based (D5)', () => {
 
     await refused(await addType({ role: 'replacement', code: 'RL_FIC', followReplacementCredit: true }), 'follows_credit');
   });
-  it('the other way round: a No Balance type cannot become one of them, lend its days, or be marked as paid', async () => {
+  it('the other way round: a No Balance type cannot become one of them or lend its days, and an old page cannot mark it as paid', async () => {
     const id = await addType({ entitlementType: 'none', name: 'Fictional Unpaid Leave' }), before = await columns(id);
     // The code of one of the seven is never given to another type, and the Annual Leave switch is refused by both of its writers.
     expect(await save(id, await identityCard(id, undefined, undefined, { code: 'MATERNITY' }))).toMatchObject({ ok: false, errors: [{ index: 0 }] });
     await owner.db.update(schema.leaveType).set({ archivedAt: new Date('2026-01-01T00:00:00Z') }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
     for (const write of [() => updateLeaveType(hr, { id, name: 'Fictional Unpaid Leave', isAnnualLeave: true }), () => setLeaveTypeRules(hr, { id, isAnnualLeave: true })])
       await expect(write()).rejects.toMatchObject({ name: 'LeaveTypeNoBalanceError', reason: 'statutory' });
-    expect(await save(id, { kind: 'type', entries: [['id', id], ['name', 'Fictional Unpaid Leave'], ['paidSetting', '1']] })).toMatchObject({ ok: false, errors: [{ code: 'always_unpaid' }] });
+    expect(await save(id, { kind: 'type', entries: [['id', id], ['name', 'Fictional Unpaid Leave'], ['paidSetting', '1']] })).toMatchObject({ ok: false, errors: [{ code: 'page_changed' }] });
     const borrower = await addType({ name: 'Fictional Borrower' });
     // 54667f1a: no screen sets it any more; the service still refuses it.
     await expect(updateLeaveType(hr, { id: borrower, name: 'Fictional Borrower', balanceSourceTypeId: id })).rejects.toMatchObject({ name: 'LeaveTypeNoBalanceError', reason: 'source_has_no_balance' });
@@ -166,12 +167,12 @@ describe('§1 · the leave types that must stay Balance-Based (D5)', () => {
 });
 
 describe('§2 · what the save writes', () => {
-  it('the type and Paid together, recorded once; going back leaves it unpaid', async () => {
-    const id = await addType({ paid: true });
+  it('Allow Unpaid Leave stays as it was: the type and Paid together, recorded once; going back keeps it', async () => {
+    const id = await addType({ paid: true, allowUnpaidLeave: true });
     const { entitlementType: _e, paid: _p, ruleVersion: _v, ...rest } = await row(id) as Record<string, unknown>;
     expect(await choose(id, 'none')).toEqual({ ok: true, saved: 1 });
     const { entitlementType, paid, ruleVersion: _w, ...after } = await row(id) as Record<string, unknown>;
-    expect([entitlementType, paid]).toEqual(['none', false]);
+    expect([entitlementType, paid], 'ticked: every day is unpaid').toEqual(['none', false]);
     expect(after, 'nothing else moves').toEqual(rest);
     const [saved, ...more] = await events(id);
     expect(more).toEqual([]);
@@ -182,13 +183,23 @@ describe('§2 · what the save writes', () => {
     expect(await save(id, await identityCard(id))).toEqual({ ok: true, saved: 1 });
     expect((await row(id)).entitlementType).toBe('none');
     expect(JSON.stringify((await events(id))[0]!.payload)).not.toContain('entitlementType');
-    // What the ticked, locked box on Leave Policy saves: still unpaid, no refusal. (Its pay item question is board d5444f97's.)
-    await updateLeaveType(hr, { id, name: String(rest.name), paid: false });
-    expect(await row(id)).toMatchObject({ entitlementType: 'none', paid: false });
 
     expect(await choose(id, 'balance')).toEqual({ ok: true, saved: 1 });
-    expect(await row(id)).toMatchObject({ entitlementType: 'balance', paid: false });
-    expect((await events(id))[0]!.payload).toMatchObject({ before: { entitlementType: 'none' }, after: { entitlementType: 'balance' } });
+    expect(await row(id), 'still ticked: only the days above the balance').toMatchObject({ entitlementType: 'balance', paid: true, allowUnpaidLeave: true });
+    expect((await events(id))[0]!.payload).toMatchObject({ before: { entitlementType: 'none', paid: false }, after: { entitlementType: 'balance', paid: true } });
+  });
+
+  it('not ticked, it is paid leave in both types; the older unpaid kind that keeps a balance stays unpaid', async () => {
+    const columnsOf = async (id: string) => { const r = await row(id); return [r.entitlementType, r.paid, r.allowUnpaidLeave]; };
+    const paid = await addType({ paid: true });
+    expect(await choose(paid, 'none')).toEqual({ ok: true, saved: 1 });
+    expect(await columnsOf(paid)).toEqual(['none', true, false]);
+    expect(await choose(paid, 'balance')).toEqual({ ok: true, saved: 1 });
+    expect(await columnsOf(paid)).toEqual(['balance', true, false]);
+
+    const older = await addType({ paid: false });
+    expect(await choose(older, 'none')).toEqual({ ok: true, saved: 1 });
+    expect(await columnsOf(older), 'the box is ticked for it').toEqual(['none', false, true]);
   });
 
   it('a value that is not one of the two is not an answer, and the service refuses it', async () => {
@@ -204,7 +215,7 @@ describe('§2 · what the save writes', () => {
     const who = await hire('Aina Closed');
     await setCompensation(hr, { employmentId: who.employmentId, basicSalary: 3100, monthlyAllowance: 0, effectiveFrom: '2024-01-01' });
     await setStatutoryProfileMY(hr, { personId: who.personId, icNumber: '900101015201' });
-    const id = await addType({ paid: true });
+    const id = await addType({ paid: true, allowUnpaidLeave: true });
     await give(who.employmentId, id, 5);
     const { leaveRequestId } = await apply(who, id);
     await decideLeave(hr, { leaveRequestId, decision: 'approved' });
@@ -221,6 +232,10 @@ describe('§2 · what the save writes', () => {
     // The other card alone still saves: it was the closed payroll that refused.
     expect(await save(id, perDate)).toEqual({ ok: true, saved: 1 });
     expect(await row(id)).toMatchObject({ perDateApproval: true, paid: true, entitlementType: 'balance' });
+    // d5444f97 revision 5 — with Allow Unpaid Leave cleared the leave stays paid, so the closed payroll has nothing to say.
+    await updateLeaveType(hr, { id, name, allowUnpaidLeave: false });
+    expect(await choose(id, 'none', 1)).toEqual({ ok: true, saved: 1 });
+    expect(await row(id)).toMatchObject({ paid: true, entitlementType: 'none' });
   });
 
   it('employees who hold days: HR is told how many, confirms that number, and the ledger is not touched', async () => {
@@ -297,7 +312,7 @@ describe('§3 · what No Balance ignores, and what comes back with Balance-Based
     ['a table that gives days', 'table', 0, 'InsufficientLeaveBalanceOnSubmitError'],
   ])('%s', async (_name, setting, days, balanceBased) => {
     const who = await hire('Aina Before');
-    const id = await addType(typeof setting === 'object' ? setting : setting === 'source' ? { balanceSourceTypeId: b.annualLeaveTypeId } : {});
+    const id = await addType({ paid: true, ...(typeof setting === 'object' ? setting : setting === 'source' ? { balanceSourceTypeId: b.annualLeaveTypeId } : {}) });
     if (setting === 'table') await createEntitlementTemplate(hr, { leaveTypeId: id, name: 'Fictional Table', serviceBands: [{ fromYears: 0, toYears: null, days: 9 }], validFrom: '2026-01-01' });
     if (days) await give(who.employmentId, setting === 'source' ? b.annualLeaveTypeId : id, days);
     const over = typeof setting === 'object' && 'eventDaysPerEvent' in setting ? { eventDate: MON } : {};
@@ -305,22 +320,24 @@ describe('§3 · what No Balance ignores, and what comes back with Balance-Based
     expect(first).toEqual(balanceBased);
 
     expect(await choose(id, 'none', 1)).toEqual({ ok: true, saved: 1 });
-    // No event date is asked for either: nothing is measured.
+    // d5444f97 revision 5 — unpaid where Allow Unpaid Leave is ticked, paid (a recorded 0) where it is not. No event date is asked for
+    // either: nothing is measured.
+    const unpaidDays = typeof setting === 'object' && setting.allowUnpaidLeave ? '3.00' : '0.00';
     const { leaveRequestId } = await apply(who, id);
-    expect(await request(leaveRequestId)).toMatchObject({ days: '3.00', unpaidDays: '3.00', eventDate: null });
+    expect(await request(leaveRequestId)).toMatchObject({ days: '3.00', unpaidDays, eventDate: null });
     await decideLeave(hr, { leaveRequestId, decision: 'approved' });
-    expect(await request(leaveRequestId)).toMatchObject({ status: 'approved', days: '3.00', unpaidDays: '3.00' });
+    expect(await request(leaveRequestId)).toMatchObject({ status: 'approved', days: '3.00', unpaidDays });
     const added = (await ledger()).filter((l) => !kept.some((k) => k.id === l.id));
-    expect(added.map((l) => [l.leaveTypeId, l.entryType, Number(l.days)]), 'the usual line of an unpaid leave, on its own ledger, of no days').toEqual([[id, 'debit', 0]]);
+    expect(added.map((l) => [l.leaveTypeId, l.entryType, Number(l.days)]), 'the usual line of a leave without a balance, on its own ledger, of no days').toEqual([[id, 'debit', 0]]);
     expect((await adminCancelLeave(hr, { leaveRequestId, reason: 'Fictional' })).restoredDays).toBe(0);
 
     expect(await choose(id, 'balance')).toEqual({ ok: true, saved: 1 });
     expect(await outcome(who, id, over), 'every setting answers as it did').toEqual(first);
   });
 
-  it('an application filed on days before the change is unpaid once approved after it; one approved before gives its days back', async () => {
+  it.each([[true, '3.00'], [false, '0.00']] as const)('Allow Unpaid Leave %s: an application filed on days before the change follows it once approved after it; one approved before gives its days back', async (allowUnpaidLeave, unpaidDays) => {
     const who = await hire('Aina Pending');
-    const id = await addType({ paid: true });
+    const id = await addType({ paid: true, allowUnpaidLeave });
     await give(who.employmentId, id, 10);
     const taken = await apply(who, id, { startDate: '2026-07-13', endDate: '2026-07-14' });
     await decideLeave(hr, { leaveRequestId: taken.leaveRequestId, decision: 'approved' });
@@ -328,7 +345,7 @@ describe('§3 · what No Balance ignores, and what comes back with Balance-Based
     expect((await request(waiting.leaveRequestId)).unpaidDays).toBeNull();
     expect(await choose(id, 'none', 1)).toEqual({ ok: true, saved: 1 });
     await decideLeave(hr, { leaveRequestId: waiting.leaveRequestId, decision: 'approved' });
-    expect(await request(waiting.leaveRequestId)).toMatchObject({ status: 'approved', unpaidDays: '3.00' });
+    expect(await request(waiting.leaveRequestId)).toMatchObject({ status: 'approved', unpaidDays });
     const sum = async () => (await ledger()).filter((l) => l.leaveTypeId === id).reduce((n, l) => n + Number(l.days), 0);
     expect(await sum(), '10 given, 2 taken before').toBe(8);
     expect((await adminCancelLeave(hr, { leaveRequestId: taken.leaveRequestId, reason: 'Fictional' })).restoredDays).toBe(2);
@@ -460,12 +477,15 @@ describe('§6 · what gives days leaves it out', () => {
     await expect(apply(who, id, { startDate: '2026-12-07', endDate: '2026-12-08' })).rejects.toThrow();
     await apply(who, id, { startDate: '2026-12-07', endDate: '2026-12-07' });
 
+    // Made unpaid for the copy (d5444f97): Allow Unpaid Leave is copied with it.
+    expect(await row(id)).toMatchObject({ paid: true, allowUnpaidLeave: false });
+    await updateLeaveType(hr, { id, name: 'Fictional New Leave', allowUnpaid: { ticked: true, under: 'none' } });
     await owner.db.update(schema.leaveType).set({ eligibility: { gender: ['female'] } as never, probationEligibility: 'confirmed_only' }).where(eq(schema.leaveType.id, id));
     const copy = await duplicateLeaveType(hr, { sourceId: id, code: 'FIC_COPY', name: 'Fictional Copy' });
-    expect(await row(copy.id)).toMatchObject({ entitlementType: 'none', paid: false, eligibility: { gender: ['female'] }, probationEligibility: 'confirmed_only', maxDaysPerLeaveYear: '4.00' });
-    // Under the code of a leave type that must give days (D5), the copy starts Balance-Based.
+    expect(await row(copy.id)).toMatchObject({ entitlementType: 'none', paid: false, allowUnpaidLeave: true, eligibility: { gender: ['female'] }, probationEligibility: 'confirmed_only', maxDaysPerLeaveYear: '4.00' });
+    // Under the code of a leave type that must give days (D5), the copy starts Balance-Based, its box still ticked.
     const maternity = await duplicateLeaveType(hr, { sourceId: id, code: 'MATERNITY', name: 'Fictional Second Copy' });
-    expect(await row(maternity.id)).toMatchObject({ entitlementType: 'balance', paid: false });
+    expect(await row(maternity.id)).toMatchObject({ entitlementType: 'balance', paid: true, allowUnpaidLeave: true });
   });
 
   it('the service names its refusals with a closed reason', async () => {

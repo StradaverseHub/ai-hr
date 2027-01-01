@@ -384,7 +384,7 @@ describe('3ac01b97 · read budget (ADR 0181)', () => {
     const [earning, deduction] = [await payItem('FENC', 'allowance'), await payItem('FDED', 'deduction')];
     const annual = b.annualLeaveTypeId;
     await measure('pay items', [
-      { kind: 'unpaidLeave', entries: [['id', annual], ['name', 'Annual Leave'], ['paidSetting', '1'], ['unpaid', 'on'], ['allowUpl', '1'], ['allowUnpaidLeaveValue', 'yes'], ['unpaidPayItemId', deduction]] },
+      { kind: 'unpaidLeave', entries: [['id', annual], ['name', 'Annual Leave'], ['allowUnpaidUnder', 'balance'], ['allowUnpaid', 'yes'], ['unpaidPayItemId', deduction]] },
       { kind: 'resignationPayItems', entries: [['encashmentPayItemId', earning], ['overtakenPayItemId', deduction]] },
     ], annual, 'policy');
     await measure('negative balance', [{

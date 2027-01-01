@@ -48,7 +48,7 @@ export function LeavePolicyTab({ annual, paid = true, allowUnpaid = false, negat
         allowNegativeBalance: negative, maxNegativeBalance: negative ? maximum : null, entitlementType: noBalance ? 'none' : 'balance',
       })}
       replacement={replacement}
-      sweep={{ leaveTypeName: name, annualSwitch: annual ? 'on' : 'off', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+      sweep={{ leaveTypeName: name, annualLeave: annual, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
       checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
       checkFollowAction={async () => { throw new Error('Not asked in these tests'); }}
       view="policy"

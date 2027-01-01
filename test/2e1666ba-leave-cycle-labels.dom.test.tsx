@@ -89,7 +89,7 @@ function mountTabs(loc: Locale, data: LeaveTypeTabsData) {
     <NextIntlClientProvider locale={loc} messages={CATALOGUES[loc]} onError={(e) => errors.push(String(e.message ?? e))}>
       <LeaveTypeTabs
         type={data}
-        sweep={{ leaveTypeName: data.name, annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: data.name, annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         // 69d66f90 — the Leave Cycle is edited on the Leave Policy page.
         openTab="entitlement"
@@ -112,8 +112,7 @@ function EarningMount({ rules }: { rules: LeaveTypeRules }) {
       leaveTypeId="lt-annual"
       sweep={{
         leaveTypeName: 'Annual Leave',
-        annualSwitch: 'on',
-        otherAnnualLeaveTypeNames: [],
+        annualLeave: true,
         earnedMethods: ['earned_monthly', 'earned_quarterly', 'earned_daily', 'earned_yearly', 'earned_yearly_end'],
         refusal: null,
         needsConfirming: false,
@@ -243,7 +242,8 @@ describe('Earning Method — Monthly, Daily and Yearly Accrual, each described i
     const field = fieldNamed(sub('en').earningMethodLabel);
     expect(field).toHaveTextContent('Yearly Accrual');
     expect(chosenHelp('earning-method-field')).toBeNull();
-    expect(methodSentence()).toBe(sub('en').earningYearlyHelp);
+    // 80f9d462: the line under the heading says when the days are given with the method chosen, and what a new joiner receives.
+    expect(methodSentence()).toBe('Employees receive the year’s days on 1 January. New joiners receive the full year’s days when they join.');
     expect(fieldNamed(sub('en').creditOn)).toHaveTextContent('1st day of the year');
     expect(await listOf(user, field)).toEqual([
       // 54667f1a — the sentences of the approved picture; the worked figure (16 days, 180 days, 7.89) is behind the "i".
@@ -258,7 +258,7 @@ describe('Earning Method — Monthly, Daily and Yearly Accrual, each described i
     expect(posted(form)).toContain('method=grant_on_hire_prorated');
     await choose(user, field, 'daily');
     expect(posted(form)).toContain('method=earned_daily');
-    expect(methodSentence()).toBe(sub('en').earningDailyHelp);
+    expect(methodSentence()).toBe('Employees earn the leave every day. The days are added together once a month. New joiners earn from the day they join.');
     expect(sub('en').earningMappingHelp).toContain('7.89 days after 180 days');
     expect(screen.queryByRole('combobox', { name: sub('en').creditOn })).toBeNull();
     // Yearly on the 1st day of the year stores what this type stored, exactly.

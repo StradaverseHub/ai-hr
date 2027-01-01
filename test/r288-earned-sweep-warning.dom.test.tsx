@@ -1,11 +1,11 @@
 /**
  * feedback 686dc512 (r288) — THE LEAVE TYPE EDITOR'S EARNED-ACCRUAL FACTS, RENDERED.
  * r299 (3de1453a) limited earning over the year to Annual Leave; 54667f1a (owner decision D1) opened it to every leave type
- * whose days are earned over a year. UPDATED, NOT DELETED: this file keeps the Annual Leave switch and the methods that are
- * STORED, and pins what now stands in the place of the old limit on the Earning Method form:
+ * whose days are earned over a year. UPDATED, NOT DELETED: this file keeps the methods that are STORED, and pins what now stands
+ * in the place of the old limit on the Earning Method form:
  *
- *   §A  "Annual Leave" — the switch's five states, what each says, and what it posts;
- *   §B  the switch and the method are independent: neither holds the other, and one save carries both;
+ *   §A  the Annual Leave switch of r299 is gone (80f9d462), and nothing is posted for it;
+ *   §B  Annual Leave may use the three methods;
  *   §C  another leave type, given up front, opens on Yearly Accrual and may choose any method;
  *   §D  a stored earned method that is NOT IN USE is shown with its note and re-posted VERBATIM, without the mark that would
  *       start it, until HR chooses; a LEGACY one can be replaced, while Annual Leave on a legacy method stays read-only;
@@ -57,14 +57,12 @@ const LOCALES = [
   ['zh', zh],
 ] as const;
 
-/** The tenant's own names — no English default, as r288 insisted. */
+/** The tenant's own name — no English default, as r288 insisted. */
 const THIS_TYPE = 'MC';
-const THEIR_ANNUAL = '*Cuti Tahunan';
 
 const facts = (over: Partial<EarnedSweepFacts> = {}): EarnedSweepFacts => ({
   leaveTypeName: THIS_TYPE,
-  annualSwitch: 'off',
-  otherAnnualLeaveTypeNames: [],
+  annualLeave: false,
   earnedMethods: [...ENGINE_EARNED_METHODS_COPY],
   refusal: null,
   needsConfirming: false,
@@ -92,7 +90,6 @@ const mount = (rules: LeaveTypeRules, sweep: EarnedSweepFacts = facts(), locale 
   wrap(locale, messages, <Mount rules={rules} sweep={sweep} />);
 
 const S = en.admin.leave.subStep;
-const theSwitch = () => screen.getByRole('switch', { name: S.annualLeaveSwitchLabel });
 /** The Earning Method field: the DescribedSelect's combobox, named by its caption. */
 const methodField = () => screen.getByRole('combobox', { name: S.earningMethodLabel });
 type User = ReturnType<typeof userEvent.setup>;
@@ -117,49 +114,11 @@ const choose = async (user: User, field: HTMLElement, value: string) => {
 const posted = (container: HTMLElement) =>
   [...new FormData(container.querySelector('form') as HTMLFormElement).entries()].map(([k, v]) => `${k}=${String(v)}`).sort();
 
-// 4a310717 — the switch is called "Annual Leave" now, and what it means stands behind its "i"; it is still read out with the
-// switch, so it is asserted as the switch's own description. Behaviour and posted fields are unchanged.
-describe('§A the "Annual Leave" switch — five states, each says what is true', () => {
-  it('ON (recorded as Annual Leave): checked, editable, posts its marker and 1', () => {
-    const view = mount(NOT_EARNED, facts({ annualSwitch: 'on' }));
-    expect(theSwitch()).toHaveAttribute('aria-checked', 'true');
-    expect(theSwitch()).toBeEnabled();
-    expect(screen.getByTestId('annual-leave-switch')).toHaveTextContent(S.annualLeaveSwitchOnHelp);
-    expect(posted(view.container)).toEqual(expect.arrayContaining(['annualLeaveRendered=1', 'isAnnualLeave=1']));
-  });
-
-  it('OFF with no Annual Leave anywhere: unchecked, editable, posts 0', () => {
-    const view = mount(NOT_EARNED, facts());
-    expect(theSwitch()).toHaveAttribute('aria-checked', 'false');
-    expect(theSwitch()).toBeEnabled();
-    expect(screen.getByTestId('annual-leave-switch')).toHaveTextContent(S.annualLeaveSwitchOffHelp);
-    expect(posted(view.container)).toEqual(expect.arrayContaining(['annualLeaveRendered=1', 'isAnnualLeave=0']));
-  });
-
-  it('OFF while another type IS Annual Leave: locked, names it (the mockup’s sentence), posts NO marker', () => {
-    const view = mount(NOT_EARNED, facts({ otherAnnualLeaveTypeNames: [THEIR_ANNUAL] }));
-    expect(theSwitch()).toBeDisabled();
-    expect(screen.getByTestId('annual-leave-switch')).toHaveTextContent(`Annual Leave is already set on ${THEIR_ANNUAL}.`);
-    expect(posted(view.container).some((p) => p.startsWith('annualLeaveRendered') || p.startsWith('isAnnualLeave'))).toBe(false);
-  });
-
-  it('BY CODE (unclassified, the seeded code): shown on, locked, no marker', async () => {
-    const user = userEvent.setup();
-    const view = mount(EARNED_MONTHLY, facts({ annualSwitch: 'by_code' }));
-    expect(theSwitch()).toHaveAttribute('aria-checked', 'true');
-    expect(theSwitch()).toBeDisabled();
-    expect(screen.getByTestId('annual-leave-switch')).toHaveTextContent(S.annualLeaveSwitchByCodeHelp);
-    expect(posted(view.container).some((p) => p.startsWith('annualLeaveRendered'))).toBe(false);
-    // Annual Leave by code may earn: nothing about the method is locked.
-    expect(await disabledIn(user, methodField(), 'monthly')).toBe(false);
-  });
-
-  it('OTHER ROLE (Sick, Maternity…): shown off, locked, no marker', () => {
-    const view = mount(NOT_EARNED, facts({ annualSwitch: 'other_role' }));
-    expect(theSwitch()).toHaveAttribute('aria-checked', 'false');
-    expect(theSwitch()).toBeDisabled();
-    expect(screen.getByTestId('annual-leave-switch')).toHaveTextContent(S.annualLeaveSwitchOtherRoleHelp);
-    expect(posted(view.container).some((p) => p.startsWith('annualLeaveRendered'))).toBe(false);
+describe('§A the "Annual Leave" switch is gone (80f9d462, owner decision D7)', () => {
+  it.each([true, false])('Annual Leave: %s — no switch, no sentence about it, and nothing posted for it', (annualLeave) => {
+    const view = mount(NOT_EARNED, facts({ annualLeave }));
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(posted(view.container).filter((p) => /annualLeave/i.test(p))).toEqual([]);
   });
 });
 
@@ -169,47 +128,33 @@ const METHODS = [
   ['yearly', false],
 ];
 
-describe('§B the switch and the method are independent, and one save carries both', () => {
+describe('§B the methods of Annual Leave', () => {
   it('on Annual Leave the three methods are enabled, and no note is drawn', async () => {
     const user = userEvent.setup();
-    mount(EARNED_MONTHLY, facts({ annualSwitch: 'on' }));
+    mount(EARNED_MONTHLY, facts({ annualLeave: true }));
     expect(await offeredBy(user, methodField())).toEqual(METHODS);
     expect(screen.queryByTestId('earning-stranded')).toBeNull();
     expect(screen.queryByTestId('earning-warning')).toBeNull();
   });
 
-  it('switching ON and choosing Monthly Accrual are posted together', async () => {
+  it('choosing Monthly Accrual posts the method and the 1st as its day', async () => {
     const user = userEvent.setup();
-    const view = mount(NOT_EARNED);
-    await user.click(theSwitch());
-    expect(theSwitch()).toHaveAttribute('aria-checked', 'true');
+    const view = mount(NOT_EARNED, facts({ annualLeave: true }));
     await choose(user, methodField(), 'monthly');
     // 2e1666ba rev 4 — the credit day is a choice now, the 1st by default (no day was stored: NULL, which is day 1).
     expect(screen.getByRole('combobox', { name: S.creditOn })).toHaveTextContent(S.monthStart);
     // 3ac01b97 — the card has no Save of its own: the tab's one Save sends exactly what this form posts, in one save.
     expect(screen.queryByRole('button', { name: en.admin.leave.save })).toBeNull();
     const fd = new FormData(view.container.querySelector('form') as HTMLFormElement);
-    expect(fd.get('annualLeaveRendered')).toBe('1');
-    expect(fd.get('isAnnualLeave')).toBe('1');
     expect(fd.get('method')).toBe('earned_monthly');
     expect(fd.get('accrualDay')).toBe('');
-  });
-
-  it('54667f1a — Annual Leave that earns can be switched off, and goes on earning: r299 held the switch here', async () => {
-    const user = userEvent.setup();
-    const view = mount(EARNED_MONTHLY, facts({ annualSwitch: 'on' }));
-    expect(theSwitch()).toBeEnabled();
-    expect(theSwitch()).toHaveAccessibleDescription(S.annualLeaveSwitchOnHelp);
-    await user.click(theSwitch());
-    expect(posted(view.container)).toEqual(expect.arrayContaining(['isAnnualLeave=0', 'method=earned_monthly']));
-    expect(methodField()).toHaveTextContent(S.earningByMonth);
   });
 });
 
 describe('§C another leave type, given up front, opens on Yearly Accrual and may choose any method', () => {
   it('Yearly Accrual is chosen, the three are offered, and the stored value is re-posted VERBATIM', async () => {
     const user = userEvent.setup();
-    const view = mount(NOT_EARNED, facts({ otherAnnualLeaveTypeNames: [THEIR_ANNUAL] }));
+    const view = mount(NOT_EARNED);
     expect(methodField()).toHaveTextContent(S.earningYearly);
     expect(screen.getByRole('combobox', { name: S.creditOn })).toHaveTextContent(S.yearStart);
     expect(await offeredBy(user, methodField())).toEqual(METHODS);
@@ -219,7 +164,7 @@ describe('§C another leave type, given up front, opens on Yearly Accrual and ma
 
   it('a type never configured keeps its Not configured placeholder', async () => {
     const user = userEvent.setup();
-    const view = mount({ accrualMethod: null, accrualUnconfigured: '2026-01-01T00:00:00.000Z' }, facts({ annualSwitch: 'other_role' }));
+    const view = mount({ accrualMethod: null, accrualUnconfigured: '2026-01-01T00:00:00.000Z' }, facts());
     expect(methodField()).toHaveTextContent(S.earningNotConfigured);
     expect(await offeredBy(user, methodField())).toEqual([['', false], ...METHODS]);
     expect(posted(view.container)).toContain('method=');
@@ -228,7 +173,7 @@ describe('§C another leave type, given up front, opens on Yearly Accrual and ma
 
 describe('§D a stored method that is NOT IN USE is shown, noted, and re-posted VERBATIM — never started by itself', () => {
   it('Monthly Accrual stored before other leave types could earn', () => {
-    const view = mount(EARNED_MONTHLY, facts({ annualSwitch: 'other_role', notInUse: true }));
+    const view = mount(EARNED_MONTHLY, facts({ notInUse: true }));
     expect(methodField()).toHaveTextContent('Monthly Accrual (not in use)');
     expect(screen.getByTestId('earning-stranded').textContent).toBe(
       'MC is set to Monthly Accrual, but this is not in use: no run adds days for it. It stays exactly like this when you ' +
@@ -251,11 +196,11 @@ describe('§D a stored method that is NOT IN USE is shown, noted, and re-posted 
     expect(posted(view.container)).not.toContain('earningChosen=1');
   });
 
-  it.each(['other_role', 'off'] as const)(
-    'a LEGACY stored earned method (%s) is noted, named, re-posted verbatim — and replaceable',
-    async (annualSwitch) => {
+  it(
+    'a LEGACY stored earned method is noted, named, re-posted verbatim — and replaceable',
+    async () => {
       const user = userEvent.setup();
-      const view = mount({ accrualMethod: 'earned_quarterly' }, facts({ annualSwitch, notInUse: true }));
+      const view = mount({ accrualMethod: 'earned_quarterly' }, facts({ notInUse: true }));
       expect(screen.getByTestId('earning-stranded')).toBeInTheDocument();
       expect(posted(view.container)).toContain('method=earned_quarterly');
       // The select, not the read-only span, and not the legacy note that says "shown here read-only".
@@ -274,7 +219,7 @@ describe('§D a stored method that is NOT IN USE is shown, noted, and re-posted 
     const user = userEvent.setup();
     const view = mount(
       { accrualMethod: 'earned_quarterly', accrualUnconfigured: '2026-01-01T00:00:00.000Z' },
-      facts({ annualSwitch: 'other_role', notInUse: true }),
+      facts({ notInUse: true }),
     );
     expect(methodField()).toHaveTextContent(S.earningNotConfigured);
     expect(await offeredBy(user, methodField())).toEqual([['', false], ['legacy', false], ...METHODS]);
@@ -282,10 +227,10 @@ describe('§D a stored method that is NOT IN USE is shown, noted, and re-posted 
     expect(posted(view.container)).toContain('method=');
   });
 
-  it.each(['on', 'by_code'] as const)(
-    'ANNUAL LEAVE (%s) on a legacy method keeps the read-only branch exactly as before',
-    (annualSwitch) => {
-      const view = mount({ accrualMethod: 'earned_quarterly' }, facts({ annualSwitch }));
+  it(
+    'ANNUAL LEAVE on a legacy method keeps the read-only branch exactly as before',
+    () => {
+      const view = mount({ accrualMethod: 'earned_quarterly' }, facts({ annualLeave: true }));
       expect(screen.queryByRole('combobox', { name: S.earningMethodLabel })).toBeNull();
       expect(view.container.textContent).toContain('earned_quarterly');
       expect(view.container.textContent).toContain(S.earningLegacyMethodNote);
@@ -295,42 +240,26 @@ describe('§D a stored method that is NOT IN USE is shown, noted, and re-posted 
   );
 
   it('an unknown stored value that is NOT an earned method stays read-only on any type', () => {
-    const view = mount({ accrualMethod: 'hand_crafted_value' }, facts({ annualSwitch: 'other_role' }));
+    const view = mount({ accrualMethod: 'hand_crafted_value' }, facts());
     expect(screen.queryByRole('combobox', { name: S.earningMethodLabel })).toBeNull();
     expect(view.container.textContent).toContain(S.earningLegacyMethodNote);
     expect(posted(view.container)).toContain('method=hand_crafted_value');
   });
-
-  it('switching Annual Leave on is the other way to use a stored method: the note goes', async () => {
-    const user = userEvent.setup();
-    mount(EARNED_MONTHLY, facts({ notInUse: true }));
-    await user.click(theSwitch());
-    expect(theSwitch()).toHaveAttribute('aria-checked', 'true');
-    expect(screen.queryByTestId('earning-stranded')).toBeNull();
-  });
 });
 
 describe('§E all six catalogues render real sentences', () => {
-  it.each(LOCALES.map(([loc, m]) => [loc, m] as const))('%s — switch, note and legacy method', (loc, messages) => {
-    const views = [
-      mount(NOT_EARNED, facts({ otherAnnualLeaveTypeNames: [THEIR_ANNUAL] }), loc, messages as Record<string, unknown>),
-      mount(EARNED_MONTHLY, facts({ annualSwitch: 'other_role', notInUse: true }), loc, messages as Record<string, unknown>),
-    ];
-    const [other, stranded] = views.map((v) => v.container);
-    for (const [where, text] of [
-      ['switch', within(other).getByTestId('annual-leave-switch').textContent],
-      ['stranded note', within(stranded).getByTestId('earning-stranded').textContent],
-    ] as const) {
-      expect(text, `${loc}: ${where}`).not.toMatch(/MISSING_MESSAGE|FORMATTING_ERROR|\{(names|type|method)\}/);
-      expect((text ?? '').trim().length, `${loc}: ${where} empty`).toBeGreaterThan(10);
-    }
-    expect(within(other).getByTestId('annual-leave-switch').textContent, `${loc}: lost the tenant's name`).toContain(THEIR_ANNUAL);
+  it.each(LOCALES.map(([loc, m]) => [loc, m] as const))('%s — note and legacy method', (loc, messages) => {
+    const view = mount(EARNED_MONTHLY, facts({ notInUse: true }), loc, messages as Record<string, unknown>);
+    const stranded = view.container;
+    const note = within(stranded).getByTestId('earning-stranded').textContent;
+    expect(note, `${loc}: stranded note`).not.toMatch(/MISSING_MESSAGE|FORMATTING_ERROR|\{(type|method)\}/);
+    expect((note ?? '').trim().length, `${loc}: stranded note empty`).toBeGreaterThan(10);
     const words = (messages as unknown as typeof en).admin.leave.subStep;
     expect(within(stranded).getByTestId('earning-stranded').textContent, `${loc}: lost this type's name`).toContain(THIS_TYPE);
     expect(within(stranded).getByTestId('earning-stranded').textContent, `${loc}: lost the method`).toContain(words.earningByMonth);
-    for (const v of views) v.unmount();
+    view.unmount();
     // r299 fix pass — the replaceable LEGACY method names itself from the catalogue, never as a raw key path.
-    const legacy = mount({ accrualMethod: 'earned_quarterly' }, facts({ annualSwitch: 'other_role', notInUse: true }), loc, messages as Record<string, unknown>);
+    const legacy = mount({ accrualMethod: 'earned_quarterly' }, facts({ notInUse: true }), loc, messages as Record<string, unknown>);
     const legacyLabel = (messages as unknown as { admin: { leave: { earnedMethodQuarterly: string } } }).admin.leave.earnedMethodQuarterly;
     // The chosen legacy option is what the closed field shows.
     expect(within(legacy.container).getAllByRole('combobox')[0]!.textContent, `${loc}: legacy option`).toContain(legacyLabel);

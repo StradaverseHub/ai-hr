@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/authz';
+import { tableCarryCardHref } from '@/lib/leave-configuration-tabs';
 import { publicErrorMessage } from '@/lib/public-error';
 import { ENTITLEMENT_TEMPLATES } from '@/app/admin/_redirects';
 import { cancelTableCarry, confirmTableCarry } from '@/core/table-carry';
@@ -23,8 +24,8 @@ const idOf = (fd: FormData) => {
   const id = String(fd.get('leaveTypeId') ?? '').trim();
   return UUID.test(id) ? id : '';
 };
-const tablesBack = (id: string, q: string): never =>
-  redirect(`${ENTITLEMENT_TEMPLATES}?leaveType=${id}&carryCompare=1&${q}#table-carry-compare`);
+const tablesBack = (id: string, message: { toast: string } | { error: string }): never =>
+  redirect(tableCarryCardHref(id, { carryCompare: '1', ...message }));
 
 export async function confirmTableCarryAction(formData: FormData) {
   const s = await requireAdmin();
@@ -35,9 +36,9 @@ export async function confirmTableCarryAction(formData: FormData) {
   try {
     year = (await confirmTableCarry(s, { leaveTypeId: id, fromYear })).fromYear;
   } catch (e) {
-    tablesBack(id, `error=${encodeURIComponent(publicErrorMessage(await leaveLockRefusal(e)))}`);
+    tablesBack(id, { error: publicErrorMessage(await leaveLockRefusal(e)) });
   }
-  tablesBack(id, `toast=${encodeURIComponent(`Carry forward will come from the entitlement tables from leave year ${year}`)}`);
+  tablesBack(id, { toast: `Carry forward will come from the entitlement tables from leave year ${year}` });
 }
 
 export async function cancelTableCarryAction(formData: FormData) {
@@ -47,7 +48,7 @@ export async function cancelTableCarryAction(formData: FormData) {
   try {
     await cancelTableCarry(s, { leaveTypeId: id });
   } catch (e) {
-    tablesBack(id, `error=${encodeURIComponent(publicErrorMessage(await leaveLockRefusal(e)))}`);
+    tablesBack(id, { error: publicErrorMessage(await leaveLockRefusal(e)) });
   }
-  tablesBack(id, `toast=${encodeURIComponent("Carry forward stays on the leave type's own setting")}`);
+  tablesBack(id, { toast: "Carry forward stays on the leave type's own setting" });
 }

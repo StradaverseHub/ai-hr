@@ -1,18 +1,18 @@
 /**
- * 3ac01b97 · One Save per tab of a leave type — RENDERED (app/admin/leave-config/types/tab-save.tsx).
+ * 3ac01b97 · The one Save of a leave type, on ONE of its steps — RENDERED (app/admin/leave-config/types/tab-save.tsx). 10581fd1: the
+ * Save is of all the steps together; what goes across steps is in test/leave-one-save-10581fd1.dom.test.tsx.
  *
- * The owner-approved plan, as the administrator sees each of the five tabs:
- *   · the tab's only Save is in a bar above the tab's cards (10581fd1), with "Discard Changes" beside it; no card has a Save
- *     of its own; Save is greyed out until something changes, and the bar says how many cards changed;
- *   · Save sends every changed card on the tab in ONE call, in the order they appear, each exactly as its form posts
+ * The owner-approved plan, as the administrator sees each step:
+ *   · its only Save is in a bar above the cards (10581fd1), with "Discard Changes" beside it; no card has a Save
+ *     of its own; Save is greyed out until something changes, and the bar names the step that is not saved;
+ *   · Save sends every changed card in ONE call, in the order they appear, each exactly as its form posts
  *     it — a card nobody changed is not sent;
  *   · a card that fails its own check stops the save before anything is sent, and says so on the card; a card the
  *     server refuses shows the server's message on that card, and nothing is saved;
  *   · only a Name, Code or Paid change asks "Save changes?" (pinned in test/73cbffa1-leave-type-identity-pickers);
  *     no other card asks;
- *   · after saving the administrator stays on the same tab and sees "Saved";
- *   · changes survive a switch to another tab, and the bar there names the tab that still holds them;
- *   · Discard Changes draws the tab again from what is stored.
+ *   · after saving the administrator stays on the same step and sees "Saved";
+ *   · Discard Changes draws the cards again from what is stored.
  * What the server then writes is pinned in test/3ac01b97-leave-type-tab-save.test.ts.
  *
  * Mounted under the SHIPPING catalogues with next-intl's onError collected, so a missing message fails here.
@@ -52,6 +52,7 @@ type Messages = {
 };
 const M = (loc: Locale) => CATALOGUES[loc] as unknown as Messages;
 const BAR = en.admin.leaveConfigTypes.saveBar;
+const notSaved = (steps: string) => `Not saved yet: ${steps}`;
 
 afterEach(() => {
   cleanup();
@@ -119,7 +120,7 @@ function mount(loc: Locale, openTab: TabKey, saveTab: SaveLeaveTypeTab = saveSpy
     >
       <LeaveTypeTabs
         type={extra.data ?? typeData()}
-        sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+        sweep={{ leaveTypeName: 'Compassionate Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
         checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
         approvalWorkflow={workflowField()}
         checkWorkflowAction={nothingChanges}
@@ -182,7 +183,8 @@ describe('3ac01b97 · each tab has one Save, in the bar, greyed out until someth
     // 4a310717 — the reporter's own sentence, once, under the page's name.
     expect(screen.getByText(m.policyTabHint.entitlement)).toBeTruthy();
     if (loc === 'en') expect(m.policyTabHint.entitlement).toBe('Define how this leave type works.');
-    for (const key of Object.keys(BAR)) expect(m.saveBar[key]?.trim(), `${loc} saveBar.${key}`).toBeTruthy();
+    const words = (value: unknown): string[] => (typeof value === 'object' && value ? Object.values(value).flatMap(words) : [String(value ?? '')]);
+    for (const key of Object.keys(BAR)) for (const word of words(m.saveBar[key])) expect(word.trim(), `${loc} saveBar.${key}`).toBeTruthy();
     expect(errors, errors.join('\n')).toEqual([]);
   });
 });
@@ -199,7 +201,7 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     // change does not ask "Save changes?", only Name and Code do).
     await user.click(cardWith(view.container, 'identity').querySelector('button[data-picker="icon"]') as HTMLButtonElement);
     await user.click(screen.getByRole('button', { name: 'plane' }));
-    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
+    await waitFor(() => expect(visibleBar().textContent).toContain(notSaved('Basic Information')));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -230,7 +232,7 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     await user.click(negative.querySelector('input[type="checkbox"]') as HTMLInputElement);
     // Allowed needs its floor (required) — the card's own check, as before.
     await user.type(negative.querySelector('input[type="number"][name="maxNegativeBalance"]') as HTMLInputElement, '2');
-    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
+    await waitFor(() => expect(visibleBar().textContent).toContain(notSaved('Leave Policy')));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards } = saveTab.mock.calls[0][0];
@@ -250,11 +252,12 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     fireEvent.change(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, {
       target: { value: '5' },
     });
-    await waitFor(() => expect(visibleBar().textContent).toContain('1 card changed'));
+    await waitFor(() => expect(visibleBar().textContent).toContain(notSaved('Application Rules')));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards, tab } = saveTab.mock.calls[0][0];
-    expect(tab).toBe('application');
+    // 10581fd1 — it is the Save of every step, so it names none. Only a page that was open before it still does.
+    expect(tab).toBeUndefined();
     expect(cards.map((c) => c.kind)).toEqual(['type']);
     expect(fieldsOf(cards[0])).toMatchObject({ backdating: '1', backdatingLimitDays: '5' });
     // a32e894e — the backdating custom message input is gone, so the card posts none (the stored text is kept).
@@ -267,7 +270,7 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     const { view } = mount('en', 'application', saveTab);
     await user.type(cardWith(view.container, 'minAdvance').querySelector('input[name="minAdvanceDays"]') as HTMLInputElement, '3');
     await user.click(cardWith(view.container, 'dayTypeInclusion').querySelector('input[name="dayType_restDay"]') as HTMLInputElement);
-    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
+    await waitFor(() => expect(visibleBar().textContent).toContain(notSaved('Application Rules')));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -286,7 +289,7 @@ describe('3ac01b97 · Save sends every changed card on the tab together', () => 
     await user.click(screen.getByRole('button', { name: en.admin.leaveTypeWorkflow.label }));
     await user.click(await screen.findByRole('option', { name: THREE_STEP.name }));
     await user.click(within(cardWith(view.container, 'partialApproval')).getByRole('checkbox', { name: en.admin.leave.perDateApprovalLabel }));
-    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
+    await waitFor(() => expect(visibleBar().textContent).toContain(notSaved('Basic Information')));
     await pressSave(user);
     await waitFor(() => expect(saveTab).toHaveBeenCalledTimes(1));
     const { cards } = saveTab.mock.calls[0][0];
@@ -312,7 +315,7 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     await pressSave(user);
     await waitFor(() => expect(within(backdating).getByRole('alert').textContent).toBe(BAR.cardInvalid));
     expect(saveTab).not.toHaveBeenCalled();
-    expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
+    expect(within(visibleBar()).getByRole('alert').textContent).toBe('Nothing was saved. Correct 1 field on Application Rules.');
     expect(backdating.getAttribute('data-card-problem')).toBe('true');
     // The valid card carries no problem.
     expect(cardWith(view.container, 'minAdvance').getAttribute('data-card-problem')).toBeNull();
@@ -329,7 +332,7 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     const refused = cardWith(view.container, 'dayTypeInclusion');
     await waitFor(() => expect(within(refused).getByRole('alert').textContent).toBe('Refused for the test (fictional).'));
     expect(within(cardWith(view.container, 'minAdvance')).queryByRole('alert')).toBeNull();
-    expect(within(visibleBar()).getByRole('alert').textContent).toBe(BAR.failed);
+    expect(within(visibleBar()).getByRole('alert').textContent).toBe('Nothing was saved. See Application Rules.');
     expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
     expect(replace).not.toHaveBeenCalled();
   });
@@ -345,26 +348,25 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     const alert = await waitFor(() => within(visibleBar()).getByRole('alert'));
     expect(alert.textContent).toContain('Two tables (fictional).');
     expect(within(alert).getByRole('link').getAttribute('href')).toBe(
-      `/admin/leave-config/entitlement-tables?leaveType=${LEAVE_TYPE}&coverage=1&status=review#employee-coverage`,
+      `/admin/leave-config/types?view=tables&leaveType=${LEAVE_TYPE}&coverage=1&status=review#employee-coverage`,
     );
     expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
   });
 });
 
 describe('3ac01b97 · changes are kept until the administrator leaves the leave type', () => {
-  // 69d66f90 Stage 1 — there are no steps to switch between: every section of the tab is on the page, so a change in
-  // one section and a change in another are both on screen, in one bar, and the "other tabs" reminder never shows.
+  // 69d66f90 Stage 1 — every section of a step is on the page, so a change in one section and a change in another are both on
+  // screen, in one bar, which names the step once.
   it('changes in two sections of the page are kept together in the one bar', async () => {
     const user = userEvent.setup();
     const { view } = mount('en', 'application');
     await user.type(cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement, '5');
     await user.click(cardWith(view.container, 'dayTypeInclusion').querySelector('input[name="dayType_restDay"]') as HTMLInputElement);
-    await waitFor(() => expect(visibleBar().textContent).toContain('2 cards changed'));
-    expect(within(visibleBar()).queryByTestId('tab-save-reminder')).toBeNull();
+    await waitFor(() => expect(visibleBar().textContent).toContain(notSaved('Application Rules')));
     expect(screen.queryByRole('list', { name: en.admin.leaveConfigTypes.tabsLabel })).toBeNull();
   });
 
-  it('Discard Changes draws the tab again from what is stored (69d66f90: after "Discard your changes on this tab?")', async () => {
+  it('Discard Changes draws the cards again from what is stored, after "Discard your changes?"', async () => {
     const user = userEvent.setup();
     const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
     const input = () => cardWith(view.container, 'backdating').querySelector('input[name="backdatingLimitDays"]') as HTMLInputElement;
@@ -377,7 +379,7 @@ describe('3ac01b97 · changes are kept until the administrator leaves the leave 
     await user.click(within(dialog).getByRole('button', { name: en.admin.leave.discardChanges }));
     expect(input().value).toBe('3');
     expect(barSave().disabled).toBe(true);
-    expect(visibleBar().textContent).not.toContain('changed');
+    expect(visibleBar().textContent).not.toContain('Not saved yet');
   });
 });
 
@@ -390,7 +392,7 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
     return input;
   };
 
-  it('no identity line and no step buttons here (a32e894e: the screen\'s header names the type); 10581fd1: only the sections scroll, under their bar', () => {
+  it('no identity line and no steps here (a32e894e: the screen\'s header names the type); 10581fd1: only the sections scroll, under their bar', () => {
     const { view } = mount('en', 'identity');
     const body = within(view.container).getByTestId('leave-type-scroll-body');
     expect(within(view.container).queryByTestId('leave-type-fixed-header')).toBeNull();
@@ -407,12 +409,12 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
     expect(within(visibleBar()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Discard Changes', 'Save']);
   });
 
-  it('10581fd1 · the page\'s own parts stand in their places around the cards: buttons in the bar, the steps below it, a message under them', () => {
+  it('10581fd1 · the page\'s own parts stand in their places around the cards: the way back in the bar, the steps below it, a message under them', () => {
     const { container } = render(
       <NextIntlClientProvider locale="en" timeZone="Asia/Kuala_Lumpur" messages={en}>
         <LeaveTypeTabs
           type={typeData()}
-          sweep={{ leaveTypeName: 'Compassionate Leave', annualSwitch: 'on', otherAnnualLeaveTypeNames: [], earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
+          sweep={{ leaveTypeName: 'Compassionate Leave', annualLeave: true, earnedMethods: [], refusal: null, needsConfirming: false, notInUse: false }}
           checkNoBalanceAction={async () => ({ ok: true, employees: 0 })}
           approvalWorkflow={workflowField()}
           checkWorkflowAction={nothingChanges}
@@ -420,33 +422,32 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
           updateTypeAction={noop}
           setTypeRulesAction={noop}
           saveTabAction={saveSpy()}
-          stepButtons={<nav aria-label="buttons" />}
           stepBar={<nav aria-label="steps" />}
           notice={<p>A message of the page</p>}
         />
       </NextIntlClientProvider>,
     );
-    const [buttons, steps, message, body] = [
-      screen.getByRole('navigation', { name: 'buttons' }), screen.getByRole('navigation', { name: 'steps' }),
+    const [back, steps, message, body] = [
+      within(visibleBar()).getByRole('link', { name: 'Back to Leave Settings' }), screen.getByRole('navigation', { name: 'steps' }),
       screen.getByText('A message of the page'), within(container).getByTestId('leave-type-scroll-body'),
     ];
-    expect(visibleBar().contains(buttons)).toBe(true);
-    for (const [before, after] of [[buttons, barDiscard()], [barSave(), steps], [steps, message], [message, body]] as const) {
+    for (const [before, after] of [[back, barDiscard()], [barSave(), steps], [steps, message], [message, body]] as const) {
       expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(body.contains(before)).toBe(false);
     }
   });
 
-  it('10581fd1 · Discard Changes draws the cards again where the tab was scrolled to', async () => {
+  it('10581fd1 · Discard Changes draws the cards again where the step was scrolled to', async () => {
     const user = userEvent.setup();
     const { view } = mount('en', 'application', saveSpy(), { data: typeData({ backdatingLimitDays: 3 }) });
     const body = () => within(view.container).getByTestId('leave-type-scroll-body');
-    const before = body();
+    const [before, card] = [body(), cardWith(view.container, 'backdating')];
     await editBackdating(user, view.container, '9');
     before.scrollTop = 420;
     await user.click(barDiscard());
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: en.admin.leave.discardChanges }));
-    expect(body(), 'drawn again').not.toBe(before);
+    expect(cardWith(view.container, 'backdating'), 'drawn again').not.toBe(card);
+    expect(body(), 'the part that scrolls stays').toBe(before);
     expect(body().scrollTop).toBe(420);
   });
 
@@ -468,7 +469,7 @@ describe('5bd47b9c stage 1 · the frame around the tabs', () => {
     await waitFor(() => expect(barDiscard().disabled).toBe(false));
     await user.click(barDiscard());
     const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText(BAR.discardConfirmDescription)).toBeTruthy();
+    expect(within(dialog).getByText('Your changes on Application Rules will be lost and the saved settings shown again.')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: BAR.discardConfirmKeep }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(input.value).toBe('9');

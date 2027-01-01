@@ -30,6 +30,7 @@ import {setWorkforceEmployeeCode} from './workforce-code';
 import {personnelField} from '../lib/personnel-field-registry';
 import {personnelScalarIssue} from '../lib/personnel-import-contract';
 import { isCalendarDate } from '../lib/calendar-date';
+import { payrollLeavingDate } from '../lib/payroll-leaving-date';
 /**
  * Organizational lifecycle services (ADR-0003). Each mutation runs inside `withTenant`
  * (one transaction, RLS scoped to the session) and appends a domain event before returning.
@@ -38,7 +39,7 @@ import { isCalendarDate } from '../lib/calendar-date';
 import { randomUUID,createHash } from 'node:crypto';
 import { and, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
-import { queueRowUpdate } from '../db/row-write-batch';
+import { afterRowSaved, queueRowUpdate } from '../db/row-write-batch';
 import { lockLeaveDependenciesTx, lockLeaveDependencyConfigurationTx } from './leave-dependency-lock';
 import { appendEvent, actorOf, subjectEmploymentForPerson, type MovementTag } from '../db/events';
 // r285 (a3a3acd6) — `closedPeriodsTx` + `overlapsClosedPeriod` are the repo's SINGLE definition of payroll
@@ -51,7 +52,7 @@ import { generateEmployeeCode } from './employee-id-config';
 // so the rule cannot live there without a cycle — and two copies of it would let an ID be issued twice.
 import { findEmployeeCodeClaim } from './employee-code-claims';
 import { requireEmployeeCode } from '../lib/employee-code';
-import { applyMaxBalance, applyRounding, composeEntitlement, creditRoundingFor, EVENT_CYCLE_OVERRIDE, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns } from './leave';
+import { applyMaxBalance, applyRounding, composeEntitlement, creditRoundingFor, EVENT_CYCLE_OVERRIDE, hireYearGrantDays, isAccrualUnconfigured, isEarnedMethod, leaveTypeRuleColumns, leaveYearShare, leaveYearShareDays } from './leave';
 // 6e9a126e RELEASE TWO — the entitlement TEMPLATE resolver. Imported from its own module rather than
 // re-exported through core/leave, which core/org.ts already imports: one hop, no cycle either way.
 import { buildTemplateEntitlementResolver } from './entitlement-template';
@@ -366,12 +367,14 @@ export function hiredEventPayload(p: Pick<HireParams, 'companyId' | 'departmentI
 
 /** The opening ledger grant of one standing leave type for a new hire, in days, or null when nothing is credited.
  * Shared by hireEmployee and the employee import's set path, so both credit the same figure. */
-export function hireOpeningGrantDays({ pack, leaveType: lt, templateBand, rules, hiredOn }: {
+export function hireOpeningGrantDays({ pack, leaveType: lt, templateBand, rules, hiredOn, companyCycle }: {
   pack: NonNullable<ReturnType<typeof packFor>>;
   leaveType: { id: string; code: string; yearCycleOverride?: string | null };
   templateBand: Parameters<typeof composeEntitlement>[0]['templateBand'];
   rules: Parameters<typeof composeEntitlement>[0]['rules'];
   hiredOn: string;
+  /** The leave cycle of the company the employee joins. */
+  companyCycle: string | null;
 }): number | null {
   // bc36c768 — THE NOT-CONFIGURED GATE, FIRST, before any method resolution. This is the gate that
   // makes the reset safe for NEW JOINERS: a cleared type has no accrual_method, an absent method
@@ -409,12 +412,23 @@ export function hireOpeningGrantDays({ pack, leaveType: lt, templateBand, rules,
   // branch — because `openLeaveYear` now reaches employments hired during the leave year and must
   // shape their first year IDENTICALLY or the recalc kernel claws the difference back. One
   // definition, two callers; see that function's header for the argument.
-  const grantRaw = hireYearGrantDays({
-    days,
-    typeCode: lt.code,
-    yearCycleOverride: lt.yearCycleOverride,
-    hiredOn,
+  // 80f9d462 — the tick New Joiners of the leave type comes first (`leaveYearShare`); it answers null for a hire date before the
+  // leave type's first rule, and the shape above stands.
+  const share = leaveYearShare({
+    type: lt,
+    rules,
+    method: polFor?.method,
+    employee: { hiredOn, companyCycle, employmentEnd: null, endRecordedAt: null },
+    yearStart: `${hiredOn.slice(0, 4)}-01-01`,
   });
+  const grantRaw = share
+    ? leaveYearShareDays(share, days)
+    : hireYearGrantDays({
+        days,
+        typeCode: lt.code,
+        yearCycleOverride: lt.yearCycleOverride,
+        hiredOn,
+      });
   // Feedback b81d3c52 — Rounding Method: the reporter's own worked example (a 6-Jan joiner whose
   // pro-rated entitlement lands on a fraction). Tidy the CALCULATED figure to a whole day as the
   // FINAL step of the earning calculation and BEFORE the max-balance clamp — the identical point
@@ -601,7 +615,7 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
       // statutory floor is still resolved, but fa3f4ccb made it ADVISORY — it flags a below-minimum
       // figure and never clamps one.
       const [co] = await tx
-        .select({ country: company.country })
+        .select({ country: company.country, leaveCycle: company.leaveCycle })
         .from(company)
         .where(eq(company.id, p.companyId))
         .limit(1);
@@ -641,7 +655,7 @@ export async function hireEmployee(ctx: SessionContext, p: HireParams,
           if (followingCredit.has(lt.id)) continue;
           // ea12f4c1 — a No Balance type gives no days, whatever table it kept from before.
           if (leaveTypeHasNoBalance(typeRulesById.get(lt.id))) continue;
-          const grant = hireOpeningGrantDays({ pack, leaveType: lt, templateBand: templates.bandFor(emp.id, lt.id, 0), rules: typeRulesById.get(lt.id), hiredOn: p.hiredOn });
+          const grant = hireOpeningGrantDays({ pack, leaveType: lt, templateBand: templates.bandFor(emp.id, lt.id, 0), rules: typeRulesById.get(lt.id), hiredOn: p.hiredOn, companyCycle: co?.leaveCycle ?? null });
           if (grant === null) continue;
           await tx.insert(leaveLedger).values({
             tenantId: ctx.tenantId,
@@ -906,7 +920,7 @@ export async function terminateEmploymentTx(
   // its actual fixed request consequence, completed by status and immutable events before commit.
   await tx.execute(sql`select app.access_assert_termination(${p.employmentId}::uuid,${JSON.stringify(terminationPatch)}::jsonb)`);
   const [priorExit] = await tx
-    .select({ terminatedOn: employment.terminatedOn })
+    .select({ terminatedOn: employment.terminatedOn, resignationDate: employment.resignationDate, lastWorkingDate: employment.lastWorkingDate })
     .from(employment)
     .where(eq(employment.id, p.employmentId))
     .limit(1);
@@ -1007,6 +1021,7 @@ export async function terminateEmploymentTx(
       from: earlierDate(priorExit?.terminatedOn ?? null, p.terminationDate),
     });
   }
+  if (priorExit) await correctLeaveForLastDayTx(tx, ctx, p.employmentId, priorExit, { ...priorExit, terminatedOn: p.terminationDate });
 
   // OneHR: open work stops and the admin role is retired, in this same transaction.
   await followEmploymentLeavingTx(tx, p.employmentId);
@@ -1036,7 +1051,7 @@ export async function reverseTerminationTx(
   await lockEmploymentLeaveDependenciesTx(tx, ctx.tenantId, [p.employmentId], { configuration: true });
   await lockOrgReportingTx(tx, ctx.tenantId);
   const [emp] = await tx
-    .select({ terminatedOn: employment.terminatedOn,companyId:employment.companyId })
+    .select({ terminatedOn: employment.terminatedOn,companyId:employment.companyId, resignationDate: employment.resignationDate, lastWorkingDate: employment.lastWorkingDate })
     .from(employment)
     .where(eq(employment.id, p.employmentId))
     .for('update');
@@ -1118,6 +1133,7 @@ export async function reverseTerminationTx(
     from: p.terminationDate,
   });
   await recordEmploymentOrganisationTagsTx(tx,ctx,{employmentId:p.employmentId,companyId:emp.companyId,asOf:p.terminationDate,trigger:'movement'});
+  await correctLeaveForLastDayTx(tx, ctx, p.employmentId, emp, { ...emp, terminatedOn: null });
   await followEmploymentLeavingTx(tx, p.employmentId);
   return { reopenedAssignmentId: closed?.id ?? null, reopenedReportingLineIds: reopened };
 }
@@ -1140,6 +1156,18 @@ async function markPayrollRunsForEmploymentChangeTx(
 ) {
   const { markRunsAffectedByEmploymentChangeTx } = await import('../packs/payroll/service');
   return markRunsAffectedByEmploymentChangeTx(tx, ctx, p);
+}
+
+type ExitDates = Parameters<typeof payrollLeavingDate>[0];
+/**
+ * 80f9d462 — leave follows the last day: payroll's rule over the three dates, before and after this write. Loaded at call time,
+ * for the reason above.
+ */
+async function correctLeaveForLastDayTx(tx: Tx, ctx: SessionContext, employmentId: string, was: ExitDates, is: ExitDates): Promise<void> {
+  const before = payrollLeavingDate(was), after = payrollLeavingDate(is);
+  if (before === after) return;
+  const leave = await import('./leave-last-day');
+  await leave.correctLeaveForLastDayTx(tx, ctx, { employmentId, before, after });
 }
 
 export async function terminateEmployment(ctx: SessionContext, p: TerminateEmploymentInput) {
@@ -3944,6 +3972,13 @@ async function setEmploymentInfoBody(
       subjectEmploymentId: p.employmentId,
       payload: { fields: Object.keys(set), before, after, ...(movement ? { movement: movement } : {}) },
     });
+    if ('resignationDate' in set || 'lastWorkingDate' in set) {
+      // Inside a group of rows the employment is saved after its owners have run, and the leave is worked out from it.
+      await afterRowSaved(tx, async () => {
+        const [row] = await tx.select({ terminatedOn: employment.terminatedOn }).from(employment).where(eq(employment.id, p.employmentId)).limit(1);
+        await correctLeaveForLastDayTx(tx, ctx, p.employmentId, { ...before, terminatedOn: row?.terminatedOn }, { ...after, terminatedOn: row?.terminatedOn });
+      });
+    }
     return { id: p.employmentId };
   };
   return outerTx ? run(outerTx) : withTenant(ctx, run);

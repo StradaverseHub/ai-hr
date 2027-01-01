@@ -63,7 +63,7 @@ export function openLevelProgress(steps: readonly LeaveStepState[]): LeaveLevelP
 export type OpenStepApprover = { stepIndex: number; kind: string; who: string | null };
 
 /** The steps that ask a role rather than a person: HR's, and Payroll's. */
-const HR_KINDS: readonly string[] = ['hr_admin', 'hr_manager', 'custom_role'];
+export const HR_KINDS: readonly string[] = ['hr_admin', 'hr_manager', 'custom_role'];
 const ROLE_KINDS: readonly string[] = [...HR_KINDS, 'payroll'];
 
 /**

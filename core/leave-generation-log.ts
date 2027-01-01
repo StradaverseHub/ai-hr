@@ -22,7 +22,7 @@ import {
   type GenerationWhyFacts,
   type GenerationWhySentence,
 } from '../lib/leave-generation-people';
-import { statusOfLetter, type GenerationPersonStatus } from '../lib/leave-generation-status';
+import { readReasonDetail, statusOfLetter, type GenerationPersonStatus } from '../lib/leave-generation-status';
 import { entitlementGrantedRowCond, informationLeaveCorrectionsTx } from './leave';
 
 /** Who has a line in a run, each with the letter the run stored for them; nobody, when the two are no longer as many. Read as bytes:
@@ -95,6 +95,8 @@ export type StoredRunLine = {
   days: string;
   earnedDays: string | null;
   failureReason: string | null;
+  /** 470dbc9d — which cause a 'no_entitlement' had. A run made before it has none, and keeps its general sentence. */
+  reasonDetail?: unknown;
   /** The leave type's earning method when the run was made. */
   earningMethod: string | null;
   hiredOn: string;
@@ -125,6 +127,8 @@ export async function explainStoredLines(
       return { ...about, code: 'joined_after_month', on: i.hiredOn };
     }
     if (code === 'added') return { ...about, code, days: Math.round(storedDays(i) * 100) / 100 };
+    const detail = code === 'no_entitlement' ? readReasonDetail(i.reasonDetail) : null;
+    if (detail) return { ...about, code: detail.kind, on: detail.on, detail };
     return { ...about, code, ...(code === 'up_to_date' ? facts.held?.get(`${i.employmentId}|${i.leaveTypeId}`) : {}) };
   });
   return { why, statusOf: (id) => statusOfLetter(letters.get(id) ?? '') };
@@ -133,8 +137,11 @@ export async function explainStoredLines(
 // ── The log's words ──────────────────────────────────────────────────────────────────────────────────
 
 const SENTENCES: Readonly<Record<GenerationWhySentence, string>> = {
-  ready: 'No {type} entitlement yet for {year}',
-  readyMore: 'More {type} was earned since the last run',
+  no_tables: '{type} has no entitlement table',
+  no_table: 'Not in any {type} table',
+  table_later: 'In the table {table} now, but not on {date}, the day this entitlement is worked out for',
+  no_tier: 'Completed years of service: {years}. The table {table} starts at year {start}.',
+  zero_days: 'The table {table} gives 0 days of {type}',
   added: '{days} days of {type} added by this run',
   grantedOn: '{days} days granted on {date}',
   grantedLast: '{days} days granted, the last on {date}',
@@ -173,5 +180,5 @@ const fieldInLog = (field: string): string =>
 
 export function whyInLog(why: GenerationWhy, year: number): string {
   const values = whyValues(why, { year, fields: (why.fields ?? []).map(fieldInLog) });
-  return SENTENCES[whySentence(why, true).key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
+  return SENTENCES[whySentence(why).key].replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''));
 }

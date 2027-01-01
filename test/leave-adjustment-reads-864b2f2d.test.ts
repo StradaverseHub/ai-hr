@@ -336,7 +336,7 @@ describe('who sees an adjustment', () => {
       const calls: Record<string, () => Promise<unknown>> = {
         list: () => AdjustmentsPage({ searchParams }),
         history: () => AdjustmentHistoryPage({ searchParams }),
-        new: () => NewAdjustmentPage(),
+        new: () => NewAdjustmentPage({ searchParams: Promise.resolve({}) }),
         apply: () => applyLeaveAdjustmentAction(form),
         reverse: () => reverseLeaveAdjustmentAction(form),
         preview: () => previewLeaveAdjustmentAction(asked),

@@ -109,7 +109,9 @@ export class OwnedVisualPreview{
    catch(error){if(error instanceof Error&&error.message.startsWith('Visual preview stopped before readiness'))throw error;}
    await delay(500);
   }
-  throw Error('Visual preview readiness deadline exceeded');
+  // Gate 53108976017 kept no other copy of the log, so why that server gave no answer is not known.
+  let tail='';try{tail=readFileSync(this.logPath,'utf8').slice(-4000);}catch{}
+  throw Error(`Visual preview readiness deadline exceeded. Its log ends:\n${tail}`);
  }
  /** Opens a page of this preview. `next dev` replaces its own server when its heap fills (the process start() spawned stays),
   * and refuses connections for a moment. A page asked for just as it goes can be cut off instead (ERR_CONNECTION_RESET).

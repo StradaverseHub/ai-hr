@@ -41,6 +41,7 @@ const PAGE = src('app/roster/page.tsx');
 const GRID = src('components/roster-grid.tsx');
 const EDIT = src('app/roster/edit/[employmentId]/page.tsx');
 const PICKER = src('app/roster/edit/[employmentId]/date-picker.tsx');
+const DIALOG = src('components/roster-replacement-dialog.tsx');
 const EXCEPTIONS = src('app/roster/exceptions/page.tsx');
 const ACTIONS = src('app/roster/actions.ts');
 
@@ -127,9 +128,11 @@ describe('a57f0584 · Edit opens a screen, and comes back', () => {
     expect(GRID, 'no row-editor component').not.toContain('function RowEditor');
     // THE CONFIRM THE PLAN NAMED. The row edit's window.confirm goes with the panel.
     expect(GRID, "the row-edit confirm is gone").not.toContain("t('rowConfirm'");
-    // The PAST-DATE confirm deliberately stays — see the note on confirmPast. Asserted so that a later
-    // tidy-up removing it has to argue with this line rather than with a silent behaviour change.
-    expect(GRID, 'the past-date confirm is a different requirement and stays').toContain("t('pastConfirm'");
+    // The PAST-DATE confirm deliberately stays. Asserted so that a later tidy-up removing it has to argue with
+    // this line rather than with a silent behaviour change. 274894d1 moved it from window.confirm into the one
+    // dialog that also names a public holiday the change moves; what it does is in roster-replacement-dialog.dom.test.
+    expect(GRID, 'the past-date confirm is a different requirement and stays').toContain('ask: past > 0');
+    expect(DIALOG, 'and it still says the date may have been attended').toContain("tr('pastConfirm'");
   });
 
   it('the screen is a guarded page with a column in the access matrix', () => {
