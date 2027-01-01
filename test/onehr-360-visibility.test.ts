@@ -10,6 +10,7 @@ import * as perf from '../packs/performance/service';
 import { defaultPolicy, minimumRaters } from '../packs/performance/onehr/model';
 import framework from '../packs/performance/onehr/framework.json';
 import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { startOnehrCycle } from './onehr-admin-role-fixture';
 
 vi.mock('../lib/ai',async importActual=>({...await importActual<typeof import('../lib/ai')>(),generateDraft:vi.fn(),readImage:vi.fn()}));
 vi.mock('../core/ai-config',async importActual=>({...await importActual<typeof import('../core/ai-config')>(),resolveActiveAiConfig:vi.fn()}));
@@ -38,7 +39,7 @@ describe('the 360 answers stay with who may read them',()=>{
     ({cycleId}=await perf.createCycle(a,{name:'Native annual assessment',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
     const policy=defaultPolicy(framework);
     expect(policy.minValid).toBe(4);
-    await perf.configureOnehrCycle(a,cycleId,null,policy);await perf.openCycle(a,{cycleId});
+    await perf.configureOnehrCycle(a,cycleId,null,policy);await startOnehrCycle(b,cycleId);
     const [r]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,cycleId),eq(schema.performanceReview.employmentId,subject.employmentId)));reviewId=r.id;
   });
   afterAll(closeAll);
@@ -46,6 +47,8 @@ describe('the 360 answers stay with who may read them',()=>{
   type Grants=NonNullable<SessionContext['grants']>;
   const granted=(ctx:SessionContext,grants:Grants):SessionContext=>({...ctx,roles:[...new Set(grants.map(g=>g.role))],grants});
   const as=async(personId:string,grants:Grants)=>granted({...a,userId:await createAppUser(b.tenantId,personId,'hr_admin'),personId},grants);
+  /** Only a super administrator gives out a 360 report. */
+  const boss=async()=>granted({...a,userId:await createAppUser(b.tenantId,null,'super_admin'),personId:null},[{role:'super_admin',companyId:null}]);
 
   type Card={frozen:boolean;feedbackReleasedAt:string|null;result:{performance:string|null;potential:string|null;talent:string|null;potentialSource:string|null;anonymousFeedback:unknown;feedback:unknown[]}};
   type Tx=Parameters<Parameters<typeof withTenant>[1]>[0];
@@ -129,7 +132,7 @@ describe('the 360 answers stay with who may read them',()=>{
   it('never gives the person the raters\' overall remarks, only the comments and the scores',async()=>{
     await assignAll();for(let i=0;i<4;i++)await submitWorth(i);await rate('ME');
     const v0=await view(a);await perf.freezeOnehrReview(a,reviewId,v0.revision);
-    await perf.releaseOnehrResult(a,reviewId,'feedback',true);
+    await perf.releaseOnehrResult(await boss(),reviewId,'feedback',true);
     const own=(await card(self))!,report=own.result.anonymousFeedback as {remarks:string[];principles:unknown[];statements:unknown[]};
     expect(report.principles.length).toBeGreaterThan(0);expect(report.statements.length).toBeGreaterThan(0);
     expect(report.remarks).toEqual([]);
@@ -143,7 +146,7 @@ describe('the 360 answers stay with who may read them',()=>{
 
   it('keeps the remarks from a person who also administers the cycle',async()=>{
     await assignAll();for(let i=0;i<4;i++)await submitWorth(i);await rate('ME');
-    const v0=await view(a);await perf.freezeOnehrReview(a,reviewId,v0.revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);
+    const v0=await view(a);await perf.freezeOnehrReview(a,reviewId,v0.revision);await perf.releaseOnehrResult(await boss(),reviewId,'feedback',true);
     const both=granted(self,SUPER);
     expect(JSON.stringify(await card(both))).not.toMatch(/Rater remark marker/);
   });
@@ -198,7 +201,7 @@ describe('the 360 answers stay with who may read them',()=>{
   it('gives the closed record\'s checksum to an administrator only',async()=>{
     await assignAll();for(let i=0;i<4;i++)await submitWorth(i);await rate('ME');
     await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);
-    for(const kind of ['performance','feedback'] as const)await perf.releaseOnehrResult(a,reviewId,kind,true);
+    for(const kind of ['performance','feedback'] as const)await perf.releaseOnehrResult(await boss(),reviewId,kind,true);
     const digest=(await frozenRow()).digest;
     const read=async(ctx:SessionContext)=>withTenant(ctx,async tx=>[(await cardIn(tx) as (Card&{digest:string|null})|null)?.digest,(await tx.execute<{digest:string|null}>(sql`select digest from app.onehr_frozen_results(array[${reviewId}]::uuid[])`))[0]?.digest??null]);
     expect(await read(a)).toEqual([digest,digest]);
@@ -297,7 +300,7 @@ describe('the 360 answers stay with who may read them',()=>{
     expect(step(held,'lm')).toBe('High');expect(pot(held).final).toBe('High');expect(held.talent).toBe('Star');
     const scored=(await inputs(mgr))!;expect(scored.leadership).toMatchObject([{count:4,max:400}]);expect(scored.leadershipHeld).toBe(false);expect(scored.principles).toEqual([]);
     expect(held.axes.find(x=>x.axis==='performance')).toMatchObject({final:'ME',full:true});
-    await perf.releaseOnehrResult(a,reviewId,'feedback',true);
+    await perf.releaseOnehrResult(await boss(),reviewId,'feedback',true);
     const read=await chain(mgr);
     expect(step(read,'lm')).toBe('High');expect(pot(read).final).toBe('High');expect(read.talent).toBe('Star');
   });
@@ -375,9 +378,70 @@ describe('the 360 answers stay with who may read them',()=>{
     expect((await inputs(peers[1].ctx))?.leadership??[]).toEqual([]);
   });
 
+  it('closes the line manager\'s reading on no part, the leader switch or an open reopen',async()=>{
+    await assignAll();for(let i=0;i<4;i++)await submitWorth(i);await rate('ME');
+    await seed(tx=>tx.execute(sql`insert into performance_assessment_release(tenant_id,review_id,potential_leader_released_at,updated_by) values (${b.tenantId},${reviewId},now(),${a.userId})`));
+    const both=async()=>[await ready(mgr),(await inputs(mgr))?.leadership?.length??0];
+    expect(await both()).toEqual([true,1]);
+    const part=(v:string|null)=>seed(tx=>tx.execute(sql`update performance_assessment_participation set override=${v} where cycle_id=${cycleId} and employment_id=${subject.employmentId}`));
+    await part('remove');expect(await ready(mgr)).toBe(false);await part(null);expect(await ready(mgr)).toBe(true);
+    const ability=(allowed:boolean)=>seed(tx=>tx.execute(sql`insert into onehr_leader_ability(tenant_id,ability,allowed) values (${b.tenantId},'lm.see_360',${allowed}) on conflict (tenant_id,ability) do update set allowed=excluded.allowed`));
+    await ability(false);expect(await both()).toEqual([false,0]);await ability(true);expect(await both()).toEqual([true,1]);
+    const reopen=(part:string,holder:string,until:Date|null,o:{follows?:boolean;days?:number}={})=>seed(tx=>tx.execute(sql`insert into performance_onehr_reopen(tenant_id,cycle_id,part,subject_employment_id,holder_employment_id,reason,follows,days,until_at,reopened_by) values (${b.tenantId},${cycleId},${part},${subject.employmentId},${holder},'Invented reason',${o.follows??false},${o.days??null},${until?.toISOString()??null}::timestamptz,${a.userId})`));
+    const rater=peers[0].employmentId;
+    // Another part, one that ran out, one still waiting for the step before it: the 360 stays closed.
+    await reopen('pm_results',subject.employmentId,null);await reopen('f360',rater,earlier());await reopen('f360',rater,null,{follows:true,days:3});expect(await both()).toEqual([true,1]);
+    await reopen('f360',rater,later());expect(await both()).toEqual([false,0]);
+    await seed(tx=>tx.execute(sql`update performance_onehr_reopen set closed_at=now() where until_at>now()`));expect(await both()).toEqual([true,1]);
+  });
+
+  type Led={axes:{axis:string;steps:{tier:string;band:string|null}[];final:string|null}[];talent:string|null};
+  /** What the line manager reads: the potential axis's own step and final band, the talent status, and the 360 score. */
+  const ledAndScore=async()=>{
+    const led=(await inside<{v:Led}>(mgr,sql`select app.onehr_leader_result(${reviewId}::uuid) as v`))[0].v,pot=led.axes.find(x=>x.axis==='potential')!;
+    return {lm:pot.steps.find(s=>s.tier==='lm')?.band??null,final:pot.final,talent:led.talent,scores:(await inputs(mgr))?.leadership?.length??0};
+  };
+  const BAND={lm:'High',final:'High',talent:'Star'},HIDDEN={lm:null,final:null,talent:null,scores:0};
+  const toLeaders=()=>seed(tx=>tx.execute(sql`insert into performance_assessment_release(tenant_id,review_id,potential_leader_released_at,talent_leader_released_at,updated_by) values (${b.tenantId},${reviewId},now(),now(),${a.userId})`));
+  const answered=async()=>{await assignAll();for(let i=0;i<4;i++)await submitWorth(i);await rate('ME');};
+
+  it('keeps the released band and talent status with the leader switch for the 360 off',async()=>{
+    await answered();
+    const see360=(allowed:boolean)=>seed(tx=>tx.execute(sql`insert into onehr_leader_ability(tenant_id,ability,allowed) values (${b.tenantId},'lm.see_360',${allowed}) on conflict (tenant_id,ability) do update set allowed=excluded.allowed`));
+    await see360(false);expect(await ledAndScore()).toEqual(HIDDEN);await see360(true);expect(await ledAndScore()).toEqual(HIDDEN);
+    await toLeaders();expect(await ledAndScore()).toEqual({...BAND,scores:1});
+    await see360(false);expect(await ledAndScore()).toEqual({...BAND,scores:0});
+  });
+
+  it('keeps the released band and talent status while a 360 reopen is open',async()=>{
+    await answered();
+    await seed(tx=>tx.execute(sql`insert into performance_onehr_reopen(tenant_id,cycle_id,part,subject_employment_id,holder_employment_id,reason,until_at,reopened_by) values (${b.tenantId},${cycleId},'f360',${subject.employmentId},${peers[0].employmentId},'Invented reason',${later().toISOString()}::timestamptz,${a.userId})`));
+    expect(await ledAndScore()).toEqual(HIDDEN);
+    await toLeaders();expect(await ledAndScore()).toEqual({...BAND,scores:0});
+  });
+
+  it('follows the chair\'s competency tick for the 360 score only',async()=>{
+    await answered();
+    await seed(tx=>tx.execute(sql`insert into performance_chair_seat(tenant_id,holder_employment_id,valid_from,created_by) values (${b.tenantId},${manager.employmentId},(now() at time zone 'Asia/Kuala_Lumpur')::date,${a.userId})`));
+    const tick=(on:boolean)=>seed(tx=>tx.execute(sql`insert into performance_chair_team(tenant_id,competency) values (${b.tenantId},${on}) on conflict (tenant_id) do update set competency=excluded.competency`));
+    await tick(false);expect(await ledAndScore()).toEqual(HIDDEN);
+    await toLeaders();expect(await ledAndScore()).toEqual({...BAND,scores:0});expect(await ready(mgr)).toBe(false);
+    await tick(true);expect(await ledAndScore()).toEqual({...BAND,scores:1});expect(await ready(mgr)).toBe(true);
+  });
+
+  it('counts results as out once they went to the leaders',async()=>{
+    const out=async()=>(await inside<{v:boolean}>(a,sql`select app.onehr_subject_released(${cycleId}::uuid,${subject.employmentId}::uuid) as v`))[0].v;
+    expect(await out()).toBe(false);
+    await seed(tx=>tx.execute(sql`insert into performance_assessment_release(tenant_id,review_id,updated_by) values (${b.tenantId},${reviewId},${a.userId})`));expect(await out()).toBe(false);
+    for(const c of ['performance_leader_released_at','potential_leader_released_at','talent_leader_released_at','feedback_released_at']){
+      await seed(tx=>tx.execute(sql`update performance_assessment_release set ${sql.raw(c)}=now() where review_id=${reviewId}`));expect(await out(),c).toBe(true);
+      await seed(tx=>tx.execute(sql`update performance_assessment_release set ${sql.raw(c)}=null where review_id=${reviewId}`));expect(await out(),c).toBe(false);
+    }
+  });
+
   it('counts one person with two employments once',async()=>{
     await assignAll();for(let i=0;i<4;i++)await submitWorth(i);await rate('ME');
-    await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'feedback',true);
+    await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(await boss(),reviewId,'feedback',true);
     expect((await inputs(mgr))!.leadership).toMatchObject([{count:4}]);
     const visible=(ctx:SessionContext)=>(async()=>(await inside<{v:boolean|null}>(ctx,sql`select app.onehr_result_360_visible(${reviewId}::uuid) as v`))[0].v)();
     const hr=await as((await hire('Assessment officer')).personId,[{role:'hr_admin',companyId:b.companyId}]);

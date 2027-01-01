@@ -2897,7 +2897,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // Who calibrates a review, whether its 360 is over and the bands it gives meanwhile are read by those
    // readers alone; the two triggers keep a 360 answer to its own form and its own window.
    {fn:'app.onehr_follow_line_manager(uuid,uuid,uuid)',app:false},{fn:'app.onehr_reporting_line_followed()',app:false},{fn:'app.onehr_360_calibrator(uuid,uuid)',app:false},{fn:'app.onehr_360_closed(uuid)',app:false},
-   {fn:'app.onehr_360_bands(uuid)',app:false},{fn:'app.onehr_360_manager_ready(uuid)',app:false},
+   {fn:'app.onehr_360_bands(uuid)',app:false},{fn:'app.onehr_360_manager_ready(uuid)',app:false},{fn:'app.onehr_360_result_ready(uuid)',app:false},
    {fn:'app.peer_feedback_not_360()',app:false},{fn:'app.onehr_panel_answer_window()',app:false},
    {fn:'app.onehr_panel_admin_reviews(uuid[],uuid)',app:false},
    {fn:'app.onehr_panel_members(uuid[],uuid)',app:true},

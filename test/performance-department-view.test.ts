@@ -25,6 +25,7 @@ import { departmentSpread } from '../packs/performance/onehr/department-view-mod
 import { addDaysIso } from '../packs/performance/onehr/leader-seat-model';
 import framework from '../packs/performance/onehr/framework.json';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { startOnehrCycle } from './onehr-admin-role-fixture';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 // Only the year is read at load (a run across New Year is out of scope); every HR day is read where it is used.
@@ -111,7 +112,7 @@ beforeEach(async () => {
   for (const [sub, mgr] of [[mia, head], [ian, mia], [sam, head], [xin, head], [oz, head], [rae, hoda]] as const) await line(sub, mgr);
   ({ cycleId: cycle } = await perf.createCycle(a, { name: 'Group annual', companyId: null, periodStart: `${year}-01-01`, periodEnd: `${year}-12-31` }));
   await perf.configureOnehrCycle(a, cycle, null, defaultPolicy(framework));
-  await perf.openCycle(a, { cycleId: cycle });
+  await startOnehrCycle(b, cycle);
   for (const e of [head, headSecond, hoda, mia, ian, xin, plain, sam, oz, rae]) await setResult(e, [kpi('Delivery', 3, false), kpi('Quality', 4, false)], null);
   H = await login(head); HODA = await login(hoda); PLAIN = await login(plain);
 });

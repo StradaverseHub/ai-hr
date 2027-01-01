@@ -29,6 +29,7 @@ import framework from '../packs/performance/onehr/framework.json';
 import { createRewardUnit } from '../packs/rewards/service';
 import { canAdminOnehr, canManagePayroll, canManagePerfComp, isAdmin, isOnehrOnlyPerformanceAdmin } from '../lib/authz-model';
 import { closeAll, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { giveOnehrRole, startOnehrCycle } from './onehr-admin-role-fixture';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 const year = Number(todayInKualaLumpur().slice(0, 4));
@@ -73,7 +74,7 @@ describe('OneHR performance partner (ADR-0142)', () => {
   async function onehrCycle(name: string, companyId: string) {
     const { cycleId } = await perf.createCycle(a, { name, companyId, periodStart: `${year}-01-01`, periodEnd: `${year}-12-31` });
     await perf.configureOnehrCycle(a, cycleId, null, defaultPolicy(framework));
-    await perf.openCycle(a, { cycleId });
+    await startOnehrCycle(b, cycleId);
     return cycleId;
   }
   const revisionOf = async (id: string) => (await perf.getOnehrReview(a, id))!.revision;
@@ -151,6 +152,9 @@ describe('OneHR performance partner (ADR-0142)', () => {
     expect(progress.rows.length).toBeGreaterThan(0);
     expect(progress.rows.map((r) => r.name)).toContain('Partner subject');
 
+    // The report asks for a OneHR role with the reports tick, over the companies it covers.
+    await expect(perf.getAssessmentAdminReport(partner, onehrCycleId, { kind: 'participants', groupBy: 'person' })).rejects.toThrow(/administrator access/);
+    await giveOnehrRole(b.tenantId, partner.userId!, ['reports.read'], [b.companyId]);
     const report = await perf.getAssessmentAdminReport(partner, onehrCycleId, { kind: 'participants', groupBy: 'person' });
     expect(report.rows.length).toBeGreaterThan(0);
     expect(report.rows.some((r) => r.includes('Partner subject'))).toBe(true);
@@ -388,7 +392,7 @@ describe('OneHR performance partner (ADR-0142)', () => {
   it('reads no kernel review of a cycle it does not administer, even when the subject works in its company (VF-04)', async () => {
     const { cycleId: groupCycle } = await perf.createCycle(a, { name: 'Group OneHR cycle', companyId: null, periodStart: `${year}-01-01`, periodEnd: `${year}-12-31` });
     await perf.configureOnehrCycle(a, groupCycle, null, defaultPolicy(framework));
-    await perf.openCycle(a, { cycleId: groupCycle });
+    await startOnehrCycle(b, groupCycle);
     const rows = (ctx: SessionContext) =>
       withTenant(ctx, (tx) => tx.select({ employmentId: schema.performanceReview.employmentId }).from(schema.performanceReview).where(eq(schema.performanceReview.cycleId, groupCycle)));
     // Non-vacuous: HR and a group-wide partner read the subject's row in the group-wide cycle.

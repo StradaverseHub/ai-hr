@@ -23,6 +23,7 @@ import * as perf from '../packs/performance/service';
 import { defaultPolicy, kpiSchema, type KPI } from '../packs/performance/onehr/model';
 import framework from '../packs/performance/onehr/framework.json';
 import { createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { startOnehrCycle } from './onehr-admin-role-fixture';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 export const year = Number(todayInKualaLumpur().slice(0, 4));
@@ -87,7 +88,7 @@ export async function buildFixture(beforeOpen?: (f: Omit<Fixture, 'cycleId'>) =>
   const policy = defaultPolicy(framework);
   policy.profiles = [{ id: randomUUID(), companyId: b.companyId, grade: '12', name: 'Engineering', competencies: [{ id: 'skill-1', principle: 'Technical', text: 'Current skill', future: false }, { id: 'skill-2', principle: 'Technical', text: 'Future skill', future: true }] }];
   await perf.configureOnehrCycle(a, cycleId, null, policy);
-  await perf.openCycle(a, { cycleId });
+  await startOnehrCycle(b, cycleId);
   for (const name of Object.keys(P)) if (name !== 'E2' && !U[name]) U[name] = await login(P[name]);
   U.E2 = U.E1; // one person, one login
   return { ...partial, cycleId };

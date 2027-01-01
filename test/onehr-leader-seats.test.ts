@@ -21,6 +21,7 @@ import { defaultPolicy } from '../packs/performance/onehr/model';
 import framework from '../packs/performance/onehr/framework.json';
 import { addDaysIso } from '../packs/performance/onehr/leader-seat-model';
 import { closeAll, createAppUser, entitledCtx, eventTypesFor, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { startOnehrCycle } from './onehr-admin-role-fixture';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 // Only the year is read at load (a run across New Year is out of scope); every HR day is read where it is used.
@@ -51,7 +52,7 @@ async function scoped(person: Hired, role: 'hr_admin' | 'performance_partner', c
 async function onehrCycle(name: string, companyId: string) {
   const { cycleId } = await perf.createCycle(a, { name, companyId, periodStart: `${year}-01-01`, periodEnd: `${year}-12-31` });
   await perf.configureOnehrCycle(a, cycleId, null, defaultPolicy(framework));
-  await perf.openCycle(a, { cycleId });
+  await startOnehrCycle(b, cycleId);
   return cycleId;
 }
 async function reviewOf(cycleId: string, e: Hired) {

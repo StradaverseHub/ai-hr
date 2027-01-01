@@ -11208,6 +11208,48 @@
       "when": 1795495020017,
       "tag": "20017_onehr_talent_pool_no_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 23418,
+      "version": "7",
+      "when": 1795495020018,
+      "tag": "20018_onehr_admin_role_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 23419,
+      "version": "7",
+      "when": 1795495020019,
+      "tag": "20019_onehr_kpi_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 23420,
+      "version": "7",
+      "when": 1795495020020,
+      "tag": "20020_onehr_kpi_targets_own_row",
+      "breakpoints": true
+    },
+    {
+      "idx": 23421,
+      "version": "7",
+      "when": 1795495020021,
+      "tag": "20021_onehr_admin_report_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 23422,
+      "version": "7",
+      "when": 1795495020022,
+      "tag": "20022_onehr_leader_360_reading",
+      "breakpoints": true
+    },
+    {
+      "idx": 23423,
+      "version": "7",
+      "when": 1795495020023,
+      "tag": "20023_onehr_leader_released_band",
+      "breakpoints": true
     }
   ]
 }

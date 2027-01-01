@@ -19,6 +19,7 @@ import framework from '../packs/performance/onehr/framework.json';
 import sourceGolden from './fixtures/onehr/source-golden.json';
 import { createRewardUnit, getRewardUnit, importOnehrRewardResults } from '../packs/rewards/service';
 import { adminCtx, closeAll, createAppUser, entitledCtx, harnessSnapshot, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { giveOnehrRole, startOnehrCycle } from './onehr-admin-role-fixture';
 import { switchOnPerformanceAi } from './performance-ai-switches-fixture';
 import { saveNotificationEmailPolicy,saveNotificationEmailPreferences,retryNotificationEmail } from '../core/notification-email';
 import { deliverNotificationEmails,type NotificationEmailTransport } from '../core/notification-email-delivery';
@@ -52,6 +53,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     vi.stubEnv('OPENAI_API_KEY','fictional-unit-transport-never-sent');for(const key of ['ANTHROPIC_API_KEY','GOOGLE_API_KEY','GEMINI_API_KEY'])vi.stubEnv(key,'');
     vi.mocked(readImage).mockReset().mockResolvedValue('Verified 15.9 units.');vi.mocked(generateDraft).mockReset().mockResolvedValue('{"items":[0]}');vi.mocked(resolveActiveAiConfig).mockReset().mockResolvedValue(null);
     await resetDb();b=await seedBase();a=adminCtx(b);await setModule(b.tenantId,'performance','active');await switchOnPerformanceAi(b.tenantId);await setModule(b.tenantId,'rewards','active');a=await entitledCtx(b);
+    await giveOnehrRole(b.tenantId,a.userId!,['reports.read','pm.read'],[b.companyId]);
     subject=await hire('Assessment subject');manager=await hire('Assessment manager');
     const ctx=async(personId:string,role:'employee'|'manager'):Promise<SessionContext>=>({...a,userId:await createAppUser(b.tenantId,personId,role),personId,roles:[role],grants:undefined});
     self=await ctx(subject.personId,'employee');mgr=await ctx(manager.personId,'manager');
@@ -61,7 +63,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     for(const e of [subject,...peers])await setReportingLine(a,{subordinateEmploymentId:e.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:`${year-2}-01-01`});
     ({cycleId}=await perf.createCycle(a,{name:'Native annual assessment',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
     const policy=defaultPolicy(framework);policy.modules.evidence=true;policy.profiles=[{id:randomUUID(),companyId:b.companyId,grade:'12',name:'Engineering',competencies:[{id:'skill-1',principle:'Technical',text:'Current skill',future:false},{id:'skill-2',principle:'Technical',text:'Future skill',future:true}]}];
-    await perf.configureOnehrCycle(a,cycleId,null,policy);await perf.openCycle(a,{cycleId});
+    await perf.configureOnehrCycle(a,cycleId,null,policy);await startOnehrCycle(b,cycleId);
     const [r]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,cycleId),eq(schema.performanceReview.employmentId,subject.employmentId)));reviewId=r.id;
   });
   afterAll(closeAll);
@@ -92,6 +94,14 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const history=await perf.getAssessmentAdminReportHistory(a,cycleId);expect(history).toHaveLength(1);expect(history[0].params).toMatchObject({kind:'participants',groupBy:'person'});
     const [event]=await owner.db.select().from(schema.domainEvent).where(eq(schema.domainEvent.eventType,'onehr.admin-report-built'));expect(Object.keys(event.payload as object)).toEqual(['params']);expect(JSON.stringify(event.payload)).not.toContain('Assessment subject');
     expect((await owner.db.select().from(schema.onehrCycle))[0]).toEqual(before);
+  });
+  it('Performance admin reports need the reports tick, while the assistant opens without it',async()=>{
+    const userId=await createAppUser(b.tenantId,null,'hr_admin'),officer:SessionContext={...a,userId,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]};
+    await expect(perf.getAssessmentAdminReport(officer,cycleId,{kind:'participants'})).rejects.toThrow(/administrator access/);
+    expect(await perf.getAssessmentAdminAssistant(officer,cycleId)).toMatchObject({cycle:{id:cycleId},canBuildReports:false,history:[]});
+    await giveOnehrRole(b.tenantId,userId,['reports.read'],[b.companyId]);
+    expect((await perf.getAssessmentAdminReport(officer,cycleId,{kind:'participants',groupBy:'person'})).rows.length).toBeGreaterThan(0);
+    expect((await perf.getAssessmentAdminAssistant(officer,cycleId)).canBuildReports).toBe(true);
   });
   it('Performance admin report resolves the actual parent group and department without cross-company rows',async()=>{
     const [group]=await owner.db.insert(schema.company).values({tenantId:b.tenantId,legalName:'Parent business group'}).returning();await owner.db.update(schema.company).set({parentCompanyId:group.id}).where(eq(schema.company.id,b.companyId));

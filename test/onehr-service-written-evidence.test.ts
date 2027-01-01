@@ -20,6 +20,7 @@ import framework from '../packs/performance/onehr/framework.json';
 import sourceGolden from './fixtures/onehr/source-golden.json';
 import { createRewardUnit, getRewardUnit, importOnehrRewardResults } from '../packs/rewards/service';
 import { adminCtx, closeAll, createAppUser, entitledCtx, harnessSnapshot, owner, resetDb, seedBase, setModule, type Base } from './harness';
+import { startOnehrCycle } from './onehr-admin-role-fixture';
 import { switchOnPerformanceAi } from './performance-ai-switches-fixture';
 import { saveNotificationEmailPolicy,saveNotificationEmailPreferences,retryNotificationEmail } from '../core/notification-email';
 import { deliverNotificationEmails,type NotificationEmailTransport } from '../core/notification-email-delivery';
@@ -60,7 +61,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     for(const e of [subject,...peers])await setReportingLine(a,{subordinateEmploymentId:e.employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:`${year-2}-01-01`});
     ({cycleId}=await perf.createCycle(a,{name:'Native annual assessment',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
     const policy=defaultPolicy(framework);policy.modules.evidence=true;policy.profiles=[{id:randomUUID(),companyId:b.companyId,grade:'12',name:'Engineering',competencies:[{id:'skill-1',principle:'Technical',text:'Current skill',future:false},{id:'skill-2',principle:'Technical',text:'Future skill',future:true}]}];
-    await perf.configureOnehrCycle(a,cycleId,null,policy);await perf.openCycle(a,{cycleId});
+    await perf.configureOnehrCycle(a,cycleId,null,policy);await startOnehrCycle(b,cycleId);
     const [r]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,cycleId),eq(schema.performanceReview.employmentId,subject.employmentId)));reviewId=r.id;
   });
   afterAll(closeAll);
@@ -300,7 +301,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const newcomerCtx={...a,userId:await createAppUser(b.tenantId,newcomer.personId,'employee'),personId:newcomer.personId,roles:['employee'] as SessionContext['roles'],grants:undefined};
     const next=await perf.createCycle(a,{name:'Participation boundary',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`,assessmentWorkflow:true});
     const preview=await perf.previewEligibleCount(a,{companyId:b.companyId,assessmentWorkflow:true});
-    const opened=await perf.openCycle(a,{cycleId:next.cycleId});expect(opened.reviewsSpawned).toBe(preview.count);
+    const opened=await startOnehrCycle(b,next.cycleId);expect(opened.reviewsSpawned).toBe(preview.count);
     expect(await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,next.cycleId),eq(schema.performanceReview.employmentId,newcomer.employmentId)))).toHaveLength(0);
     const [target]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,next.cycleId),eq(schema.performanceReview.employmentId,subject.employmentId)));
     await perf.assignOnehrPanel(a,target.id,1,[{employmentId:newcomer.employmentId,relationship:'peer'}]);
@@ -580,7 +581,7 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
   it('summarizes the released personal trend and invalidates it when an earlier release is withdrawn',async()=>{
     await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'performance',true);const prior=reviewId,priorCycle=cycleId,policy=(await perf.getOnehrCycle(a,cycleId))!.policy;
     await owner.db.update(schema.reviewCycle).set({status:'closed'}).where(eq(schema.reviewCycle.id,priorCycle));
-    ({cycleId}=await perf.createCycle(a,{name:'Next annual assessment',companyId:b.companyId,periodStart:`${year+1}-01-01`,periodEnd:`${year+1}-12-31`}));await perf.configureOnehrCycle(a,cycleId,null,policy);await perf.openCycle(a,{cycleId});
+    ({cycleId}=await perf.createCycle(a,{name:'Next annual assessment',companyId:b.companyId,periodStart:`${year+1}-01-01`,periodEnd:`${year+1}-12-31`}));await perf.configureOnehrCycle(a,cycleId,null,policy);await startOnehrCycle(b,cycleId);
     const [r]=await owner.db.select().from(schema.onehrReview).where(and(eq(schema.onehrReview.cycleId,cycleId),eq(schema.onehrReview.employmentId,subject.employmentId)));reviewId=r.reviewId;await complete();await perf.releaseOnehrResult(a,reviewId,'performance',true);
     vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);vi.mocked(generateDraft).mockImplementation(referenceReply);
     const trend=await perf.getAssessmentRecordInsight(self,reviewId,'trend',{generate:true});expect(trend).toMatchObject({source:'ai'});const prompt=vi.mocked(generateDraft).mock.calls[0][1].prompt;
