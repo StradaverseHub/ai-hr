@@ -65,8 +65,12 @@ describe('db45b286 — the figures of the approved plan', () => {
 
   it('counts each row as it is paid, rounded with its own item’s rounding', () => {
     const members = new Set(['A', 'B']);
-    // 33.335 pays 33.34; two of them are 66.68, not round(66.67). 10.04 on a whole-ringgit item pays 10.
-    expect(sumOrpTotal(1000, [{ code: 'a', amount: 33.335, rounding: 'none' }, { code: 'A', amount: 33.335, rounding: 'none' }], members).total).toBe(1066.68);
+    // 80728604 — on Exact 33.335 pays 33.33, so two of them are 66.66, not 66.67; on Nearest cent each pays 33.34.
+    expect(sumOrpTotal(1000, [{ code: 'a', amount: 33.335, rounding: 'none' }, { code: 'A', amount: 33.335, rounding: 'none' }], members).total).toBe(1066.66);
+    expect(sumOrpTotal(1000, [{ code: 'a', amount: 33.335, rounding: 'nearest_cent' }, { code: 'A', amount: 33.335, rounding: 'nearest_cent' }], members).total).toBe(1066.68);
+    // A whole-ringgit item: 10.40 worked out pays 10, and 10.40 saved on a one-off transaction pays 10.40.
+    expect(sumOrpTotal(1000, [{ code: 'A', amount: 10.4, rounding: 'nearest' }], members).total).toBe(1010);
+    expect(sumOrpTotal(1000, [{ code: 'A', amount: 10.4, rounding: 'nearest', settled: true }], members).total).toBe(1010.4);
     expect(sumOrpTotal(1000, [{ code: 'C', amount: 5 }, { code: 'B', amount: 7 }], members)).toEqual({ basic: 1000, parts: [{ code: 'B', amount: 7 }], total: 1007 });
     expect(() => sumOrpTotal(1000, [{ code: 'A', amount: Number.NaN }], members)).toThrow();
   });

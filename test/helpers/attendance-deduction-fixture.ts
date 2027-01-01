@@ -21,6 +21,7 @@ import {setStatutoryProfileMY} from '../../localization/my/statutory';
 import {checkIn,checkOut} from '../../core/attendance';
 import {createBatch,createPayComponent,generatePayslips} from '../../packs/payroll/service';
 import type {AttendanceDeductionMethod} from '../../lib/attendance-deduction';
+import type {RoundingMethod} from '../../lib/pay-item-rounding';
 import {entitledCtx,owner,resetDb,seedBase,setModule,setSetting,type Base} from '../harness';
 
 export const PERIOD='2026-05';
@@ -38,11 +39,11 @@ export async function deductionBase():Promise<Deductions>{
 export const regularCycle=(tenantId:string,companyId:string)=>owner.db.insert(s.payrollCycle).values({tenantId,companyId,name:'Fictional monthly',code:'MONTHLY',runType:'regular'});
 
 /** A deduction Pay Item priced by a Formula ID on the quantity it is given, unless another rule is asked for. */
-export async function deductionItem(f:Deductions,p:{code:string;name?:string;source?:string;rule?:s.PayRule|null;kind?:'deduction'|'allowance';appliedCompanyIds?:string[]}):Promise<string>{
+export async function deductionItem(f:Deductions,p:{code:string;name?:string;source?:string;rule?:s.PayRule|null;kind?:'deduction'|'allowance';roundingMethod?:RoundingMethod;appliedCompanyIds?:string[]}):Promise<string>{
  const name=p.name??`Fictional ${p.code}`;let rule=p.rule;
  if(rule===undefined){const formulaId=`${p.code}_F`;await savePayFormula(f.ctx,{formulaId,description:'Fictional deduction formula',method:'write',source:p.source??'Return {#Input} * 0.5'});rule={kind:'formula_builder',formulaId,dependencies:[]};}
  return (await createPayComponent(f.ctx,{code:p.code,name,label:name,kind:p.kind??'deduction',includedInEpf:false,includedInSocsoEis:false,includedInPcb:false,includedInHrdfBase:false,isNonPayable:false,prorates:false,
-  roundingMethod:'none',rule,...(p.appliedCompanyIds?{appliedCompanyIds:p.appliedCompanyIds}:{})})).id;
+  roundingMethod:p.roundingMethod??'none',rule,...(p.appliedCompanyIds?{appliedCompanyIds:p.appliedCompanyIds}:{})})).id;
 }
 /** RM 0.50 for each minute. */
 export const minutesItem=(f:Deductions,code='LATE')=>deductionItem(f,{code,name:'Fictional Late and Early Out'});

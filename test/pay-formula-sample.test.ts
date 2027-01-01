@@ -38,7 +38,7 @@ describe('sample-value test',()=>{
   await savePayFormula(ctx,{formulaId:'EXISTING',description:'Existing fictional formula',method:'write',source:'Return 1'});
   const before=await counts();
   const result=await samplePayFormula(ctx,{source:payFormulaTemplateSource('OT_1_5','Hourly rate: '),values:{Basic:'3500',FixedAllowances:'300',CalendarDays:'31',Input:'10'}});
-  expect(result).toMatchObject({passed:true,payable:'274.04',error:null});
+  expect(result).toMatchObject({passed:true,payable:'274.03',error:null});
   const unsupported=await samplePayFormula(ctx,{source:'Return {#PayItem}("FX_HOUSING")',values:{}});
   expect(unsupported.error).toMatchObject({code:'needs_employee_test',variable:'PayItem'});
   expect(await counts()).toEqual(before);expect(before.pay_formula).toBe(1);

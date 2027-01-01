@@ -31,6 +31,7 @@ import {checkIn,checkOut,setAttendancePolicy,overtimePatternSetup,saveOvertimePa
 import {blankOvertimePattern} from '../lib/overtime-pattern-editor-scope';
 import {withOvertimeDayTypes} from '../lib/overtime-pattern-guided';
 import {overtimeSettingsToDefinition,type OvertimeSettings} from '../lib/overtime-pattern-settings';
+import type {RoundingMethod} from '../lib/pay-item-rounding';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 
 let b:Base;
@@ -42,16 +43,16 @@ const at=(date:string)=>vi.setSystemTime(new Date(`${date}T12:00:00+08:00`));
 
 type Ctx=Awaited<ReturnType<typeof entitledCtx>>;
 /** A payable Overtime earning item with the pack's own statutory treatment (the transfer refuses any other). */
-async function payItem(ctx:Ctx,rule:PayRule|null,displayCategory='overtime',name='Fictional overtime by formula'){
+async function payItem(ctx:Ctx,rule:PayRule|null,displayCategory='overtime',name='Fictional overtime by formula',roundingMethod:RoundingMethod='none'){
  const pack=requirePackFor('MY'),seed=pack.payComponents.defaults.find(x=>x.code===pack.payComponents.backfillCodes.overtime)!;
  const code='OTF_'+randomUUID().slice(0,8).toUpperCase();
- const {id}=await createPayComponent(ctx,{...seed,code,name,label:name,prorates:false,roundingMethod:'none',rule,displayCategory});
+ const {id}=await createPayComponent(ctx,{...seed,code,name,label:name,prorates:false,roundingMethod,rule,displayCategory});
  return {id,code};
 }
-async function formulaItem(ctx:Ctx,source:string,displayCategory='overtime'){
+async function formulaItem(ctx:Ctx,source:string,displayCategory='overtime',roundingMethod:RoundingMethod='none'){
  const formulaId='FICTIONAL_OT_'+randomUUID().slice(0,8).toUpperCase();
  await savePayFormula(ctx,{formulaId,description:'Fictional overtime formula',method:'write',source});
- return {formulaId,item:await payItem(ctx,{kind:'formula_builder',formulaId,dependencies:[]},displayCategory)};
+ return {formulaId,item:await payItem(ctx,{kind:'formula_builder',formulaId,dependencies:[]},displayCategory,undefined,roundingMethod)};
 }
 /** The saved formula stops being available to Payroll (a deleted formula), as the formula owner records it. Fixture only:
  * the owner writes the lifecycle event directly, because the product refuses to delete a formula a Pay Item uses. */
@@ -220,4 +221,43 @@ describe('Overtime Settings ranges posted to a Formula ID Pay Item in the Conver
   const stamped=storedComponentLines(paid.statutory).filter(row=>row.code===f.item.code);
   expect(stamped).toHaveLength(1);expect(stamped[0]).not.toHaveProperty('inputQuantity');
  });
+});
+
+/** Board 80728604 — overtime posted by a pattern follows the Rounding of its Pay Item, once. Worked out by hand: 1.5 hours x 8.225 is
+ * 12.3375, the amount of the other payroll paths in test/pay-item-rounding-one-result-80728604-db.test.ts. */
+describe('80728604 · the Rounding of the Pay Item on overtime from attendance',()=>{
+ it.each([['none','12.33'],['nearest_cent','12.34'],['nearest_5_cents','12.35'],['nearest','12.00'],['up','13.00'],['down','12.00']] as const)('%s pays %s for a Formula ID item',async(roundingMethod,expected)=>{
+  const f=await fixture({date:hrDay.today(),out:'10:30',basicSalary:5000,item:ctx=>formulaItem(ctx,'Return {#Input} * 8.225','overtime',roundingMethod),settings:oneRange('hours')});
+  await activate(f);
+  const {transfer}=await calculate(f,f.date);
+  await transferOvertimePatternToPayroll(f.ctx,transfer);await generatePayslips(f.ctx,{batchId:f.batch.batchId});
+  const paid=await slip(f.batch.batchId);
+  expect(paid.overtimePay).toBe(expected);
+  expect(cashLines(paid.statutory).map(line=>line.amountMinorUnits)).toEqual([String(Math.round(Number(expected)*100))]);
+  expect(storedComponentLines(paid.statutory).filter(row=>row.code===f.item.code).map(row=>Number(row.amount).toFixed(2))).toEqual([expected]);
+ },120_000);
+ it.each([['none','12.33'],['nearest_5_cents','12.35'],['up','13.00']] as const)('%s pays %s for an item with an hourly rate',async(roundingMethod,expected)=>{
+  const f=await fixture({date:hrDay.today(),out:'10:30',basicSalary:5000,item:async ctx=>({item:await payItem(ctx,{kind:'per_hour',rate:8.225},'overtime','Fictional OT hourly',roundingMethod)}),settings:oneRange('hours')});
+  await activate(f);
+  const {transfer}=await calculate(f,f.date);
+  await transferOvertimePatternToPayroll(f.ctx,transfer);await generatePayslips(f.ctx,{batchId:f.batch.batchId});
+  expect((await slip(f.batch.batchId)).overtimePay).toBe(expected);
+ },120_000);
+ it('pays a formula at exactly the legal rate under Exact (32.445 is 32.44, the minimum is 32.45), and still refuses a lower one',async()=>{
+  // Basic 3,000: the hourly rate is 3,000 / 26 / 8 = 14.42, and the legal minimum for 1.5 hours is 1.5 x 1.5 x 14.42 = 32.445, kept as 32.45.
+  const f=await fixture({date:hrDay.today(),out:'10:30',basicSalary:3000,item:ctx=>formulaItem(ctx,'Return {#Input} * 14.42 * 1.5'),settings:oneRange('hours')});
+  await activate(f);
+  const {transfer}=await calculate(f,f.date);
+  await transferOvertimePatternToPayroll(f.ctx,transfer);await generatePayslips(f.ctx,{batchId:f.batch.batchId});
+  const paid=await slip(f.batch.batchId);
+  expect(paid.overtimePay).toBe('32.44');
+  expect(cashLines(paid.statutory)[0].floorEvidence).toMatchObject({countryMinimumApplicable:true,minimumMinorUnits:'3245'});
+ },120_000);
+ it.each([['none','Return {#Input} * 14.41 * 1.5'],['down','Return {#Input} * 14.42 * 1.5']] as const)('a %s item whose pay is below the legal minimum is still refused',async(roundingMethod,source)=>{
+  // 1.5 x 1.5 x 14.41 = 32.4225; and 32.445 on Round down pays 32.00.
+  const f=await fixture({date:hrDay.today(),out:'10:30',basicSalary:3000,item:ctx=>formulaItem(ctx,source,'overtime',roundingMethod),settings:oneRange('hours')});
+  await activate(f);
+  const {transfer}=await calculate(f,f.date);
+  await expect(transferOvertimePatternToPayroll(f.ctx,transfer)).rejects.toMatchObject({code:'statutoryFloor'});
+ },120_000);
 });

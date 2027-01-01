@@ -12,14 +12,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { payrollProrationRatio, payrollRowProrationRatio } from '../lib/payroll-proration';
-import { payrollRoundAmount } from '../lib/payroll-basic';
+import { roundPayItemAmount } from '../lib/pay-item-rounding';
 
 const NOV = '2026-11';
 const JOINED = '2025-01-01';
-/** The kernel's own arithmetic for a prorating row: amount × factor, rounded by the item's method (none ⇒ cents). */
+/** The kernel's own arithmetic for a prorating row: amount × paid days / days, by the item's method (none ⇒ cut to the sen). */
 const paid = (amount: number, hiredOn: string, endsOn: string | null, row: { validFrom: string; validTo: string | null }, opts?: Parameters<typeof payrollProrationRatio>[3], period = NOV) => {
   const ratio = payrollRowProrationRatio(period, hiredOn, endsOn, row, opts) ?? payrollProrationRatio(period, hiredOn, endsOn, opts);
-  return payrollRoundAmount(amount * (ratio.numerator / ratio.denominator), 'none');
+  return Number(roundPayItemAmount(amount, 'none', ratio));
 };
 
 describe('5bca6164 · the worked example (RM 300, November 2026, calendar basis, Prorates on)', () => {
