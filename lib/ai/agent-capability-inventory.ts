@@ -551,6 +551,7 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/me/performance/gradeh/actions.ts":{"ackGradehSelfAction":"backlog:confirm","askGradehSelfAction":"backlog:confirm","previewGradehSelfAction":"backlog:automatic","saveGradehSelfAction":"backlog:confirm"},
  "app/performance/[cycleId]/grade-h/actions.ts":{"checkGradehSettingAction":"backlog:automatic","saveGradehSettingAction":"backlog:approve"},
  "app/performance/bu-kpi-actions.ts":{"saveBuKpiAction":"backlog:approve","takeOffBuKpiAction":"backlog:approve"},
+ "app/performance/csf/setup/actions.ts":{"askCsfSetup":"backlog:confirm","saveCsfSetup":"backlog:approve"},
  "app/performance/csf/signing/actions.ts":{"agreeCsf":"backlog:approve","signCsf":"backlog:approve"},
  "app/performance/csf/signing/budget/actions.ts":{"editCsfBudgetLines":"backlog:approve","uploadCsfBudget":"backlog:approve","uploadCsfBudgetLines":"backlog:approve"},
  "app/performance/csf/signing/reset/actions.ts":{"askResetCsf":"backlog:confirm","resetCsf":"backlog:approve"},
