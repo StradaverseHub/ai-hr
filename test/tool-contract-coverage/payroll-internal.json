@@ -162,6 +162,7 @@
  "payItemEntry",
  "payItemFeedsOvertimeOrp",
  "payItemMayCountInOrpTotal",
+ "payItemRowsReadBy",
  "payRuleAcceptsMinutes",
  "payRuleAllowsDayByDay",
  "payRuleDependencies",

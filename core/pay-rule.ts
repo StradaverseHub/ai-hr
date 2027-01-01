@@ -1066,6 +1066,35 @@ export function countsTowardFixedAllowances(
   return !pinned.has(code) && !c.nonPayable && !c.oneOff && payItemFeedsOvertimeOrp(code, c.kind, c.rule, c.orpOvertime);
 }
 
+/**
+ * The rows of ONE employee that an amount is worked out from: every row of a pay item the rule names, of the items those
+ * name in turn, and of the `fixed_allowances` figure when a rule on the way reads it. No other row can change the amount,
+ * and one may need figures the caller does not hold (a saved formula, an ORP total).
+ *
+ * It follows the rows and not the catalogue: a pay item the employee does not have adds 0, so what it would read is not
+ * read either. It does not go into an ORP total, which the caller supplies finished (orpTotalClosure `withoutMembers`).
+ * A `pinned` code (BASIC) keeps the caller's own figure, so what its row would read is not read.
+ */
+export function payItemRowsReadBy<T extends Pick<ResolvablePayComponent, 'code' | 'kind' | 'rule' | 'orpOvertime' | 'nonPayable' | 'oneOff'>>(
+  rule: PayRule | null,
+  rows: readonly T[],
+  pinned: ReadonlySet<string>,
+): T[] {
+  const read = new Set<T>();
+  const queue: (PayRule | null)[] = [rule];
+  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+    const named = new Set(payRuleDependencies(next));
+    const readsFixedAllowances = payRuleReadsFixedAllowanceTotal(next);
+    for (const row of rows) {
+      const code = normCode(row.code);
+      if (read.has(row) || !(named.has(code) || (readsFixedAllowances && countsTowardFixedAllowances(row, pinned)))) continue;
+      read.add(row);
+      if (!pinned.has(code)) queue.push(row.rule);
+    }
+  }
+  return rows.filter((row) => read.has(row));
+}
+
 /** The pure resolver consumes an authorized snapshot; it never loads private employee data. */
 export type PayRuleFormulaRuntime = {
   /** db45b286 — `orpTotal` answers an ORP total this formula reads. The resolver works it out from the rows it has already

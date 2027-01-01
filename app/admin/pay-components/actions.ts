@@ -328,7 +328,12 @@ export async function previewPayRuleAction(p: {
       prorates: p.prorates,
       employmentId: p.employmentId,
     });
-    if (!res.ok) return { ok: false, message: res.code === 'ORP_TOTAL_UNAVAILABLE' ? tr('orpTotalUnavailable') : payRuleErrorText(res.code, res.path, tr) };
+    if (!res.ok) {
+      const message = res.code === 'ORP_TOTAL_UNAVAILABLE' ? tr('orpTotalUnavailable')
+        : res.code === 'READS_SAVED_FORMULA' ? tr('readsSavedFormula', { items: res.path?.join(', ') ?? '' })
+          : payRuleErrorText(res.code, res.path, tr);
+      return { ok: false, message };
+    }
     return {
       ok: true,
       amount: res.amount,

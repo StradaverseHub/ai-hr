@@ -73,6 +73,7 @@ import {
   isStatutoryComponent,
   ORP_TOTAL_REFS,
   orpTotalClosure,
+  payItemRowsReadBy,
   payRuleDependencies as payRuleDependenciesOf,
   payRuleDerivesAmount,
   PayRuleEvalError,
@@ -1091,8 +1092,9 @@ export type PayRulePreviewResult =
       orpTotals: OrpTotals;
     }
   /** `path` — for a CYCLE, the pay codes of the circle. ORP_TOTAL_UNAVAILABLE (db45b286) — the reader may not see this
-   *  employee's pay, or a figure the total needs is missing: said so, never shown as a smaller total. */
-  | { ok: false; code: PayRuleErrorCode | 'ORP_TOTAL_UNAVAILABLE'; path?: readonly string[] };
+   *  employee's pay, or a figure the total needs is missing: said so, never shown as a smaller total.
+   *  READS_SAVED_FORMULA — the rule reads items of this employee that a saved formula works out; `path` names them. */
+  | { ok: false; code: PayRuleErrorCode | 'ORP_TOTAL_UNAVAILABLE' | 'READS_SAVED_FORMULA'; path?: readonly string[] };
 
 /**
  * Employees who can be previewed against: active employments, searchable by name or employee ID.
@@ -1252,7 +1254,8 @@ export function previewPayRule(
         catalog,
         orpTotals,
       });
-    } catch {
+    } catch (e) {
+      if (e instanceof PayItemReadsSavedFormulaError) return { ok: false, code: 'READS_SAVED_FORMULA', path: e.items };
       // PayRuleEvalError — a non-finite result from a corrupted value. Fail closed with the structural code
       // rather than showing a number that the run would refuse to write.
       return { ok: false, code: 'OUT_OF_RANGE' };
@@ -1492,18 +1495,24 @@ async function resolveRuleForEmploymentTx(
   // Rank the graph WITH the target rule substituted — an unsaved rule can re-rank the catalog, and the
   // answer must resolve in the order the save would have recorded, not the order on disk.
   const pending = withPendingRule(catalog, { code, rule: p.rule, kind: p.kind });
-  // db45b286 — an amount that needs an ORP total is worked out from the finished total and the items it reads. The
-  // employee's other items are left out: one of them may read a total, or a saved formula, that this amount does not.
   const needsTotals = orpTotalsNeededFor(pending, code);
-  const reads = needsTotals.length ? orpTotalClosure(pending, { codes: [code], withoutMembers: true }).codes : null;
   const plan = planResolutionOrder(pending);
   const rankOf = (c: string) => (plan.ok ? (plan.order.get(c.trim().toUpperCase()) ?? 0) : 0);
 
-  // The set to resolve: the employee's real items, with the target substituted (or added at 0 if the
-  // employee does not have it yet — a brand-new pay code still resolves).
-  const set = recurring
-    .filter((r) => r.code.trim().toUpperCase() !== code && (!reads || reads.has(r.code.trim().toUpperCase())))
-    .map((r) => ({ code: r.code, rule: r.rule, amount: Number(r.amount), resolutionOrder: rankOf(r.code), kind: r.kind as string | null, orpOvertime: r.orpOvertime as boolean | null, nonPayable: r.nonPayable === true }));
+  // BASIC is PINNED to the authoritative Personnel figure, exactly as the kernel pins it — the answer
+  // must agree with the run on what `component:'BASIC'` means, not just on the arithmetic.
+  const components = { BASIC: basic };
+  const pinned = new Set(Object.keys(components));
+  // The set to resolve: the employee's real items THIS AMOUNT READS (db45b286, now for every amount), with the target
+  // substituted (or added at 0 if the employee does not have it yet — a brand-new pay code still resolves). The other
+  // items cannot change the amount, and one of them may need what this function does not have: a saved formula its
+  // runtime, an ORP total its own figure. An item that IS read and is worked out by a saved formula is refused by name,
+  // never taken as 0. A pinned code's own row never gives its figure, so the rule of that row is not worked out.
+  const read = payItemRowsReadBy(p.rule, recurring.filter((r) => r.code.trim().toUpperCase() !== code), pinned)
+    .map((r) => (pinned.has(r.code.trim().toUpperCase()) ? { ...r, rule: null } : r));
+  const savedFormulas = read.filter((r) => r.rule?.kind === 'formula_builder');
+  if (savedFormulas.length) throw new PayItemReadsSavedFormulaError(code, savedFormulas.map((r) => r.code));
+  const set = read.map((r) => ({ code: r.code, rule: r.rule, amount: Number(r.amount), resolutionOrder: rankOf(r.code), kind: r.kind as string | null, orpOvertime: r.orpOvertime as boolean | null, nonPayable: r.nonPayable === true }));
   const targetAmount = Number(recurring.find((r) => r.code.trim().toUpperCase() === code)?.amount ?? 0);
   // The item UNDER EDIT takes its flag from the row on disk (the form does not send it to the preview),
   // and `undefined` there falls back to the kind test — the same answer the pre-0456 preview gave. Its own
@@ -1517,10 +1526,8 @@ async function resolveRuleForEmploymentTx(
   set.push({ code, rule: p.rule, amount: targetAmount, resolutionOrder: rankOf(code), kind: p.kind as string | null, orpOvertime: targetOrp, nonPayable: targetNonPayable });
   const targetIdx = set.length - 1;
 
-  // BASIC is PINNED to the authoritative Personnel figure, exactly as the kernel pins it — the answer
-  // must agree with the run on what `component:'BASIC'` means, not just on the arithmetic.
   const scope: PayRuleScope = {
-    basic, daysWorked: days, hours, calendarDays, proratedBasic, components: { BASIC: basic },
+    basic, daysWorked: days, hours, calendarDays, proratedBasic, components,
     ...(needsTotals.length ? { orpTotals: { basic, members: planOrpTotals(pending).members, known: p.orpTotals } } : {}),
   };
   for (const ref of needsTotals) if (!p.orpTotals?.[ref]) throw new OrpTotalUnavailableError();
@@ -1574,6 +1581,24 @@ export class TxnEffectiveDateInvalidError extends Error {
   constructor(public readonly txnDate: string) {
     super(`Effective date "${txnDate}" is not a valid calendar date.`);
     this.name = 'TxnEffectiveDateInvalidError';
+  }
+}
+
+/**
+ * The amount being worked out reads an ongoing item of this employee that a SAVED FORMULA works out. One transaction is
+ * priced without that formula's source, so the amount is refused before anything is saved, and the refusal names the item.
+ * Taking the item as 0 would pay too little without a word. A PayFormulaError, so a route that has no words of its own for
+ * it refuses as it refuses every formula it cannot work out. HR enters the amount instead (the pay items that can read
+ * another item all take a typed Amount), and the payroll run itself works an ongoing item out from its full source.
+ */
+export class PayItemReadsSavedFormulaError extends PayFormulaError {
+  /** The saved-formula items that are read, once each, in code order. */
+  public readonly items: readonly string[];
+  constructor(public readonly payItemCode: string, items: readonly string[]) {
+    const named = [...new Set(items.map((item) => item.trim().toUpperCase()))].sort();
+    super(`Pay item ${payItemCode} reads ${named.join(', ')}, which a saved formula works out. Its amount cannot be worked out for a single transaction; enter the amount instead.`, 'READS_SAVED_FORMULA');
+    this.name = 'PayItemReadsSavedFormulaError';
+    this.items = named;
   }
 }
 
