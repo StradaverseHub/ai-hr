@@ -58,7 +58,7 @@ beforeAll(async()=>{
  add('payroll partner of the second company',await personWith(f,'payroll_partner',[second.companyId]),[...theirs,'moved']);
  add('payroll partner of every company',await personWith(f,'payroll_partner'),all);
  add('HR Admin of every company',f.ctx,all);add('Super Admin',await personWith(f,'super_admin'),all);
- add('Super Admin of both companies, one by one',await personWith(f,'super_admin',[f.b.companyId,second.companyId]),all);
+ add('HR Admin of both companies, one by one',await personWith(f,'hr_admin',[f.b.companyId,second.companyId]),all);
  add('HR Admin here who also manages there',await personWith(f,'hr_admin',[second.companyId],manager.personId),[...theirs,'moved','manager','employee','colleague']);
  add('a login with no employee and no role of payroll',await personWith(f,'employee'),[]);
  add('HR Admin of another customer',stranger,['other customer']);

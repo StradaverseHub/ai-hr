@@ -44,7 +44,7 @@ it('11230 applies as the restricted owner over existing rows, changes none of th
    await tx.insert(s.person).values({id:person,tenantId:tenant,fullName:'Fictional Worker',primaryEmail:`${randomUUID()}@fixture.invalid`});await tx.insert(s.appUser).values({id:user,tenantId:tenant,workosUserId:`user_${randomUUID()}`});
    await tx.insert(s.roleAssignment).values({tenantId:tenant,appUserId:user,role:'hr_admin'});await tx.insert(s.employment).values({id:worker,tenantId:tenant,companyId:company,personId:person,hiredOn:'2026-01-01'});
    await tx.insert(s.department).values({id:department,tenantId:tenant,companyId:company,name:'Fictional department'});await tx.insert(s.assignment).values({tenantId:tenant,employmentId:worker,companyId:company,departmentId:department,employmentType:'full_time',validFrom:'2026-01-01'});
-   await tx.insert(s.shift).values({id:shift,tenantId:tenant,name:'Fictional day',code:'DAY',startTime:'09:00',endTime:'18:00'} as never);await tx.insert(s.leaveType).values({id:leaveType,tenantId:tenant,code:'FICT',name:'Fictional leave'});
+   await tx.insert(s.shift).values({id:shift,tenantId:tenant,name:'Fictional day',code:'DAY',startTime:'09:00',endTime:'18:00'} as never);await tx.insert(s.leaveType).values({id:leaveType,tenantId:tenant,code:'FICT',name:'Fictional leave',category:'operational'});
    const [{id:attendance}]=await tx.insert(s.attendance).values({...on,status:'present',dayType:'workday',workedMinutes:540}).returning({id:s.attendance.id});
    await tx.insert(s.attendancePunch).values({...on,attendanceId:attendance,punchAt:'09:00',direction:'in'});await tx.insert(s.attendanceCorrection).values({...on,requestedOtMinutes:30,reason:'Fictional reason',status:'pending'});
    await tx.insert(s.attendanceDayAdjustment).values({...on,shiftId:shift,dayKind:'workday',reason:'Fictional reason',updatedBy:'fixture'});await tx.insert(s.attendanceOvertimeSource).values({...on,companyId:company,attendanceId:attendance});
@@ -97,7 +97,7 @@ it('11230 applies as the restricted owner over existing rows, changes none of th
   // In the application role, under the restricted owner.
   const asApp=<T,>(who:Customer,work:(tx:Tx)=>Promise<T>)=>db.withTenant(who.session,async tx=>{await tx.execute(sql`set local role ai_hr_app`);return work(tx);});
   const outcome=(work:Promise<unknown>)=>work.then(()=>'accepted',(error:unknown)=>`${pgSqlState(error)} ${pgErrorDetail(error).constraint??''}`.trim()),LOCKED='23514 attendance_closed';
-  const late=(who:Customer,date=DATE)=>outcome(asApp(who,tx=>tx.execute(sql`update attendance set late_minutes=late_minutes+1 where employment_id=${who.worker}::uuid and attendance_date=${date}::date`)));
+  const late=(who:Customer,date=DATE)=>outcome(asApp(who,tx=>tx.execute(sql`update attendance set late_minutes=coalesce(late_minutes,0)+1 where employment_id=${who.worker}::uuid and attendance_date=${date}::date`)));
   const clock=(who:Customer,date:string)=>outcome(asApp(who,tx=>tx.execute(sql`insert into attendance(tenant_id,employment_id,attendance_date,status,day_type) values(${who.tenant}::uuid,${who.worker}::uuid,${date}::date,'present','workday')`)));
   expect(await late(closes)).toBe('accepted');const job=randomUUID();
   const mark=(date:string)=>asApp(closes,tx=>tx.execute(sql`insert into attendance_close(tenant_id,employment_id,attendance_date,company_id,state,job_id) values(${closes.tenant}::uuid,${closes.worker}::uuid,${date}::date,${closes.company}::uuid,'closing',${job}::uuid)`));
@@ -107,7 +107,7 @@ it('11230 applies as the restricted owner over existing rows, changes none of th
    await tx.execute(sql`update attendance_close set state='closed',revision=1,closed_by=${closes.session.userId!}::uuid`);
   });
   expect(await late(closes)).toBe(LOCKED);
-  for(const [relation,change] of [['attendance_punch',"punch_at='09:05'"],['attendance_correction','requested_ot_minutes=45'],['attendance_day_adjustment',"day_kind='off_day'"],['attendance_overtime_source','revision=revision+1,current_calculation_id=null'],['roster_assignment','is_rest_day=true,shift_id=null'],['toil_accrual','days_credited=0.5'],['employment_shift_arrangement','superseded_at=now()']] as const)
+  for(const [relation,change] of [['attendance_punch',"punch_at='09:05'"],['attendance_correction','requested_ot_minutes=45'],['attendance_day_adjustment',"day_kind='off_day'"],['attendance_overtime_source','revision=revision+1,current_calculation_id=null'],['roster_assignment','is_rest_day=true,shift_id=null'],['toil_accrual',"status='reversed'"],['employment_shift_arrangement','superseded_at=now()']] as const)
    expect(await outcome(db.client.unsafe(`update ${relation} set ${change} where employment_id='${closes.worker}'::uuid`)),relation).toBe(LOCKED);
   // The next date, the other customer, and a date nobody closed: as before.
   expect(await clock(closes,NEXT)).toBe('accepted');expect(await late(never)).toBe('accepted');expect(await clock(never,NEXT)).toBe('accepted');

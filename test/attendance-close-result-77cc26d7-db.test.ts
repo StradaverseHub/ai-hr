@@ -201,7 +201,8 @@ describe('77cc26d7 · what keeps an employee open',()=>{
   // Checked again, HR sees the new answer, and that is what is stored.
   expect(await closeNow(f.ctx,{...both(),employmentIds:Object.values(ids),...MAY})).toMatchObject({employees:4,days:4*31,open:1,changed:[]});
   expect(linesOf(await stored(ids.mapping)).map(([date,line])=>[date,line.payItem?.code,line.quantity])).toEqual([[may(5),'LATE2','10']]);
-  for(const name of ['rule','holiday','group'])expect(linesOf(await stored(ids[name])),name).toEqual([]);
+  // An exempted day keeps its line, with nothing counted.
+  expect(linesOf(await stored(ids.rule)).map(([date,line])=>[date,line.quantity])).toEqual([[may(5),'0']]);for(const name of ['holiday','group'])expect(linesOf(await stored(ids[name])),name).toEqual([]);
  },360_000);
 
  it('an allowance policy that changes between the check and the close keeps the employee open too: HR has not seen that amount',async()=>{

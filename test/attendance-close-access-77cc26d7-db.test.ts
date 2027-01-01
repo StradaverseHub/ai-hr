@@ -33,10 +33,11 @@ const both=()=>({companyIds:[f.b.companyId,second],...WEEK});
 
 describe('77cc26d7 · who may close and who may unlock',()=>{
  it('an HR Admin role closes only in the companies it was given for, and unlocking starts with the Super Admin',async()=>{
-  const here=await personWith(f,'hr_admin',[f.b.companyId]),top=await personWith(f,'super_admin',[second]);
+  const here=await personWith(f,'hr_admin',[f.b.companyId]),top=await personWith(f,'super_admin');
   expect(await attendanceCloseAccess(f.ctx)).toEqual({close:sorted(f.b.companyId,second),unlock:[]});
   expect(await attendanceCloseAccess(here)).toEqual({close:[f.b.companyId],unlock:[]});
-  expect(await attendanceCloseAccess(top)).toEqual({close:[second],unlock:[second]});
+  // A Super Admin role is always for the whole customer (role_assignment_super_admin_group_wide).
+  expect(await attendanceCloseAccess(top)).toEqual({close:sorted(f.b.companyId,second),unlock:sorted(f.b.companyId,second)});
   for(const role of ['payroll_partner','manager','employee'] as const){
    const person=await personWith(f,role);expect(await attendanceCloseAccess(person),role).toEqual({close:[],unlock:[]});
    await expect(check(person,f.b.companyId),role).rejects.toThrow(AttendanceCloseRefused);
@@ -53,23 +54,28 @@ describe('77cc26d7 · who may close and who may unlock',()=>{
   // The rows are written by HR administrators only, in the database too. So the answer is no before the work and not after it.
   for(const role of ['manager','payroll_partner'] as const)for(const key of ['attendance.close','attendance.unlock'] as const)await grant(key,role,true,null);
   for(const role of ['manager','payroll_partner'] as const)expect(await attendanceCloseAccess(await personWith(f,role)),role).toEqual({close:[],unlock:[]});
-  // The whole customer's answer applies where a company has none of its own.
-  await grant('attendance.unlock','hr_admin',true,null);expect(await attendanceCloseAccess(f.ctx)).toEqual({close:[f.b.companyId],unlock:sorted(f.b.companyId,second)});
+  // As for every other permission: rows take the place of the standard answer for all roles, and those of the whole customer apply where a
+  // company has none of its own. So with a row for managers alone nobody may close at the first company, until HR administrators get one too.
+  expect(await attendanceCloseAccess(f.ctx)).toEqual({close:[],unlock:[second]});
+  for(const key of ['attendance.close','attendance.unlock'] as const)await grant(key,'hr_admin',true,null);
+  expect(await attendanceCloseAccess(f.ctx)).toEqual({close:[f.b.companyId],unlock:sorted(f.b.companyId,second)});
  },240_000);
 
  it('unlocking asks for the permission in the company of every chosen date, and one that is missing leaves all of them closed',async()=>{
   await closeNow(f.ctx,both());const closed=await storedRows(f.b.tenantId),ids=[first.employmentId,other.employmentId],ask=(ctx:SessionContext,employmentIds:string[])=>unlockAttendance(ctx,{employmentIds,...WEEK,reason:'Fictional reason'});
   await expect(ask(f.ctx,ids)).rejects.toEqual(refusal('permission'));
-  const here=await personWith(f,'super_admin',[f.b.companyId]);
+  const here=await personWith(f,'hr_admin',[f.b.companyId]);await grant('attendance.unlock','hr_admin',true,f.b.companyId);
   // The dates of the other company are not readable here: they are left out of what is unlocked, never unlocked on the way.
   expect(await storedRows(f.b.tenantId)).toEqual(closed);await expect(ask(here,[other.employmentId])).rejects.toEqual(refusal('nothing'));
-  expect(await ask(here,ids)).toMatchObject({employees:1,days:5});
+  expect(await ask(here,ids)).toMatchObject({employees:1,days:5,nothingToUnlock:1});
   expect((await attendanceCloseStates(f.ctx,{employmentIds:ids,...WEEK})).get(other.employmentId)).toMatchObject({status:'closed',closed:5});
   // An HR administrator of both with the permission in one of them only.
-  await grant('attendance.unlock','hr_admin',true,f.b.companyId);await closeNow(f.ctx,both());const again=await storedRows(f.b.tenantId);
+  await closeNow(f.ctx,both());const again=await storedRows(f.b.tenantId);
   await expect(ask(f.ctx,ids)).rejects.toEqual(refusal('permission'));expect(await storedRows(f.b.tenantId)).toEqual(again);
   for(const reason of ['','   '])await expect(unlockAttendance(here,{employmentIds:[first.employmentId],...WEEK,reason})).rejects.toEqual(refusal('reason'));
   expect(await ask(f.ctx,[first.employmentId])).toMatchObject({employees:1,days:5});
+  // The Super Admin keeps the right where the company has no answer of its own.
+  expect(await ask(await personWith(f,'super_admin'),[other.employmentId])).toMatchObject({employees:1,days:5});
  },300_000);
 
  it('only the person who ran a check may read it, close from it or stop it',async()=>{

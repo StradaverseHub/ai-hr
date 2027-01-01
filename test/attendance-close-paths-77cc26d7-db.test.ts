@@ -171,6 +171,8 @@ describe('77cc26d7 · HR changes a closed date',()=>{
  },240_000);
  it('16 · a dated shift that decides a closed date cannot be given or taken away; one from a later date can',async()=>{
   const other=(await createShift(f.ctx,{code:'DATED',name:'Fictional dated shift',startTime:'10:00',endTime:'19:00',breakMinutes:0,weeklyPattern:[1,2,3,4,5]})).id,from=(effectiveFrom:string)=>assignEmployeeShiftDated(f.ctx,{employmentId:id,shiftType:'fixed',shiftId:other,effectiveFrom});
+  // An earlier entry, because the only one of an employee can never be removed.
+  await assignEmployeeShiftDated(f.ctx,{employmentId:id,shiftType:'fixed',shiftId:who.shiftId,effectiveFrom:'2026-04-01'});
   await refusedThenDone(()=>from(may(4)));
   const [row]=await owner.db.select({id:s.employmentShiftArrangement.id}).from(s.employmentShiftArrangement).where(and(eq(s.employmentShiftArrangement.employmentId,id),eq(s.employmentShiftArrangement.validFrom,may(4))));
   await refusedThenDone(()=>removeShiftArrangement(f.ctx,{employmentId:id,arrangementId:row.id}));
@@ -212,7 +214,7 @@ describe('77cc26d7 · changes that stay allowed do not move what was stored',()=
   expect(start).toEqual([[may(4),'late_early','20'],[may(8),'absent','1'],[may(12),'absent','1'],[may(13),'absent','1']]);
   /** Saved without a refusal, and no stored row moved. */
   const unmoved=async(what:string,work:()=>Promise<unknown>)=>{await work();expect(await storedRows(f.b.tenantId),what).toEqual(before);};
-  const moves=async(what:string,work:()=>Promise<unknown>,gone:string)=>{const was=await live();await unmoved(what,work);const now=await live();expect(now,`${what}: the live figures do move`).not.toEqual(was);expect(now.some(([date])=>date===gone),what).toBe(false);};
+  const moves=async(what:string,work:()=>Promise<unknown>,gone:string)=>{const was=await live();await unmoved(what,work);const now=await live();expect(now,`${what}: the live figures do move`).not.toEqual(was);expect(now.some(([date,,quantity])=>date===gone&&Number(quantity)>0),what).toBe(false);};
   await moves('17 · the shift no longer works on Fridays',()=>updateShift(f.ctx,{shiftId:who.shiftId,name:'Fictional four days',code:'FOURDAYS',startTime:'09:00',endTime:'18:00',breakMinutes:0,weeklyPattern:[1,2,3,4]}),may(8));
   await moves('21 · a public holiday added for a past date',()=>createHoliday(f.ctx,{country:'MY',holidayDate:may(12),name:'Fictional holiday'}),may(12));
   await unmoved('23 · a public holiday on a Saturday, with its replacement date',async()=>{await createHoliday(f.ctx,{country:'MY',holidayDate:may(16),name:'Fictional Saturday holiday'});await withTenant(f.ctx,tx=>reconcileReplacementHolidaysTx(tx,f.ctx,id));});
@@ -299,8 +301,8 @@ describe('77cc26d7 · the database refuses a direct write, whoever writes and wh
  };
  const dayRow=async(date:string)=>(await owner.db.insert(s.attendance).values({tenantId:f.b.tenantId,employmentId:id,attendanceDate:date,status:'present',dayType:'workday'}).returning({id:s.attendance.id}))[0].id;
  /** A figure of the row, and the column with its date: null where the table itself keeps the date fixed. A dated shift decides every later date too. */
- const TABLES:[table:string,change:string,dateColumn:string|null][]=[['attendance','late_minutes=late_minutes+1','attendance_date'],['attendance_punch',"punch_at='09:01'",'attendance_date'],['attendance_correction','requested_ot_minutes=31','attendance_date'],
-  ['attendance_day_adjustment',"day_kind='off_day'",null],['roster_assignment','shift_id=null,is_rest_day=true','shift_date'],['toil_accrual','days_credited=0.5','worked_date'],['employment_shift_arrangement','superseded_at=now()',null]];
+ const TABLES:[table:string,change:string,dateColumn:string|null][]=[['attendance','late_minutes=coalesce(late_minutes,0)+1','attendance_date'],['attendance_punch',"punch_at='09:01'",'attendance_date'],['attendance_correction','requested_ot_minutes=31','attendance_date'],
+  ['attendance_day_adjustment',"day_kind='off_day'",null],['roster_assignment','shift_id=null,is_rest_day=true','shift_date'],['toil_accrual',"status='reversed'",'worked_date'],['employment_shift_arrangement','superseded_at=now()',null]];
  it.each(TABLES)('%s: a new row, a change, a delete, and a row moved onto or away from the date',async(table,change,dateColumn)=>{
   const other=await dayRow(may(18)),insert=newRow(DATE,other)[table],of=`where employment_id='${id}'::uuid and ${table==='attendance'?`id<>'${other}'::uuid`:'true'}`,run=(text:string)=>owner.client.unsafe(text);
   await lockDates(f,id,[DATE]);await refused(insert(owner.db));await openDates(id);
