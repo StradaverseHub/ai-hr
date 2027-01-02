@@ -11,7 +11,8 @@
  *    date stay fixed only where the table has room; on a phone, a tablet and 1024 beside the employee list they scroll with the table.
  *  · No page slides sideways, nothing that is drawn moves while it loads, and no text is missing. What moved only because the font of the
  *    Employee ID arrived late is written down under its own name.
- *  · The words of the deduction never make a table wider, so Status, Reason and Action stand where they stand without them.
+ *  · The words of the deduction never make a table wider, so Status, Reason and Action stand where they stand without them. On the card of an
+ *    application they fit in the box at 1280, and never stand one word a line.
  * Three tests on one preparation and one preview, so that one that stops does not hide the others.
  */
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -104,6 +105,12 @@ const over=(page:Page,words:string)=>page.evaluate(words=>{
  }));
 },words);
 
+/** On how many lines the rule stands in the card of an application for several dates. */
+const ruleLines=(page:Page)=>page.locator('[data-application-deduction]').evaluate(el=>{
+ const walk=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),tops=new Set<number>();
+ while(walk.nextNode()){const range=document.createRange();range.selectNodeContents(walk.currentNode);for(const line of range.getClientRects())if(line.width>4)tops.add(Math.round(line.top));}
+ return tops.size;
+});
 /** How many of these words of the deduction stand in a table, and which of them make it wider than it is without them. */
 const wider=(page:Page,selector:string)=>page.evaluate(selector=>{
  const all=[...document.querySelectorAll<HTMLElement>(selector)];
@@ -294,7 +301,8 @@ it('shows the setting, the breakdown and a request before and after the decision
  await looks({name:'setting',who:hr,address:editor,ready:BOX,says:[words.enable],drawn:true,act:async page=>{await page.locator('#ot-tab-calculation').click();await page.locator(BOX).scrollIntoViewIfNeeded();}});
  await looks({name:'breakdown',who:hr,address:breakdown,ready:'main table',says:[TAKEN],see:TAKEN,drawn:true,act:opened});
  // Before the decision the manager reads the minutes worked and the rule; afterwards the result, on the employee's day. HR reads it on the request too.
- await looks({name:'request-before',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h Overtime',`Overtime Minute Deduction: ${RULE}`,'The result is worked out after approval.'],see:RULE});
+ await looks({name:'request-before',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h Overtime',`Overtime Minute Deduction: ${RULE}`,'The result is worked out after approval.'],see:RULE,
+  act:async(page,size)=>{expect.soft(await ruleLines(page),`request-before ${size}: lines of the rule on the card`).toBeLessThanOrEqual(size==='narrow'?4:5);}});
  await approve();
  await looks({name:'request-after-manager',who:boss,address:teamDay,ready:'[data-day-section="overtime"]',says:['2h 30m',TAKEN],see:TAKEN});
  // HR's two buttons under Actions are wider in Monolith: at 390 the second one stands under the first, where it once reached past the page.
@@ -321,6 +329,7 @@ it('shows the employee, HR and the approver the minutes and the reason, at three
   // The card of an application: the whole table stands in its box at 1280, the new column too.
   if(at.name==='approval'){
    const room=await page.locator('[data-overtime-application] table').evaluate(table=>{const box=table.parentElement!;return [box.scrollWidth,box.clientWidth];});
+   const lines=await ruleLines(page);checks[`${name}: lines of the rule on the card`]=lines;expect.soft(lines,`${name}: lines of the rule on the card`).toBeLessThanOrEqual(4);
    checks[`${name}: the table and its box`]=room;if(size==='wide')check(`${name}: the table is wider than its box by`,room[0]-room[1],0);
   }
   if(at.details){

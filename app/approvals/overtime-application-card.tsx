@@ -43,7 +43,8 @@ export async function OvertimeApplicationCard({ rows, dayTypes, decidable, own }
 }) {
   const [t, th, tDay, tDeduction, locale, today] = [await getTranslations('approvals'), await getTranslations('attendanceHistory'), await getTranslations('dayType'), await getTranslations('attendance.minuteDeduction'), await getLocale(), todayInKualaLumpur()];
   // 67038202: the column stands only where a date's Overtime Pattern takes the minutes of a break off. Its heading may run onto a
-  // second line: Atelier keeps headings on one, and then the table would be wider than its box at 1280.
+  // second line: Atelier keeps headings on one, and then the table would be wider than its box at 1280. In a narrower window the table
+  // scrolls anyway, so there the rule has room for its sentence instead of one word a line.
   const deducts = rows.some((row) => row.minuteDeduction);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   const first = rows[0], last = rows[rows.length - 1];
@@ -112,7 +113,7 @@ export async function OvertimeApplicationCard({ rows, dayTypes, decidable, own }
                   {!own && !decidable(row) && <span className="block text-[11px]">{th('pendingStage')}</span>}
                 </td>
                 {deducts && <td className={cell} data-application-deduction={row.minuteDeduction ? '' : undefined}>
-                  {row.minuteDeduction ? <>{overtimeDeductionRuleText(tDeduction, row.minuteDeduction)}<span className="block text-[11px] text-muted-foreground">{tDeduction('ruleAfterApproval')}</span></> : <span className="text-muted-foreground">—</span>}
+                  {row.minuteDeduction ? <div className="min-w-24 max-xl:min-w-40">{overtimeDeductionRuleText(tDeduction, row.minuteDeduction)}<span className="block text-[11px] text-muted-foreground">{tDeduction('ruleAfterApproval')}</span></div> : <span className="text-muted-foreground">—</span>}
                 </td>}
               </tr>
             ))}
