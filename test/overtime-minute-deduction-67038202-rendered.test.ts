@@ -6,6 +6,7 @@
  *    Ticking and unticking the new box moves nothing above it, brings back what was typed, and leaves the page where it was.
  *  · What people read afterwards: the employee's Self Overtime and own day, HR's Attendance Breakdown, the approver's request for one
  *    date and for several, and the decided request.
+ *  · The setting, the breakdown and one request before and after the manager approves it, also in the Monolith look and 390 wide.
  *  · No page slides sideways, nothing that is drawn moves while it loads, and no text is missing.
  */
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -19,6 +20,7 @@ import * as s from '../db/schema';
 import {LOCALE_COOKIE,locales} from '../i18n/config';
 import {addCalendarDays} from '../lib/hr-date-calendar';
 import {todayInKualaLumpur} from '../lib/hr-date';
+import {UI_THEME_COOKIE,type UiTheme} from '../lib/ui-theme';
 import en from '../messages/en.json';
 import {saveOvertimePatternDraft,submitOvertimeApplication} from '../packs/attendance/service';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule} from './harness';
@@ -35,7 +37,7 @@ afterAll(async()=>{
  const failures=results.flatMap(r=>r.status==='rejected'?[r.reason]:[]);if(failures.length)throw new AggregateError(failures,'67038202 rendered cleanup failed');
 },30_000);
 
-const SIZES={wide:{width:1280,height:900},tablet:{width:768,height:1024},phone:{width:375,height:812}} as const;
+const SIZES={wide:{width:1280,height:900},tablet:{width:768,height:1024},phone:{width:375,height:812},narrow:{width:390,height:844}} as const;
 type Size=keyof typeof SIZES;type Theme='light'|'dark';
 const PATTERNS='/admin/attendance/settings/overtime-patterns',BOX='[data-ot-minute-deduction]';
 const RULES={...PLAIN_RULES,minuteDeduction:{condition:'upTo' as const,minutes:30,upToMinutes:180,breakConfirmed:true as const}};
@@ -59,15 +61,14 @@ it('shows the setting and its results at three widths, in both themes, and moves
  const draft=await saveOvertimePatternDraft(f.ctx,{draft:{code:'OT_BREAK',name:'Fictional overtime with a break',creationCompanyId:b.companyId,companyIds:[b.companyId],definition:version.definition as never}});
  const [person]=await owner.db.select({id:s.employment.personId}).from(s.employment).where(eq(s.employment.id,employmentId));
  const hr=await createAppUser(b.tenantId,null,'hr_admin'),own=await createAppUser(b.tenantId,person.id,'employee');
- // The requests are the employee's own. HR decides the first; the others wait for the manager, who has no HR role.
+ // The requests are the employee's own, and wait for the manager, who has no HR role. The manager approves the first one further down.
  const self=await employeeCtx(b,person.id),reason='Fictional month end stock count';
  const request=async(date:string)=>(await requestAttendanceCorrection(self,{employmentId,date,requestedOtMinutes:180,plannedStartTime:'18:00',plannedEndTime:'21:00',reason,requestKind:'self_overtime'})).correctionId;
  await configureAttendanceSubmissionFixtures(b);
- const approved=await request(first);await approveBy({ctx:f.ctx},approved);
  const manager=await participantApprover(b,{code:'STORE',departmentId:b.deptA}),boss=manager.ctx.userId!;
  const [superior]=await owner.db.select({id:s.employment.id}).from(s.employment).where(eq(s.employment.personId,manager.ctx.personId!));
  await setReportingLine(f.ctx,{subordinateEmploymentId:employmentId,managerEmploymentId:superior.id,lineType:'administrative',validFrom:day(-100)});
- await request(second);
+ const decided=await request(first);await request(second);
  const several=await submitOvertimeApplication(self,{employmentId,onBehalf:false,from:fourth,to:fifth,dates:await ticked(self,employmentId,fourth,fifth,[fourth,fifth],{start:'18:00',end:'20:00'}),reason});
  expect(several.state).toBe('submitted');
  await owner.db.update(s.appUser).set({onboardedAt:new Date()}).where(eq(s.appUser.tenantId,b.tenantId));
@@ -77,11 +78,12 @@ it('shows the setting and its results at three widths, in both themes, and moves
  browser=await chromium.launch({channel:'chrome',headless:true});await preview.start();
  const checks:Record<string,unknown>={},errors:string[]=[];
  const check=(name:string,value:unknown,expected:unknown)=>{checks[name]=value;writeFileSync(join(evidence,'67038202-checks.json'),JSON.stringify({checks,errors},null,1));expect.soft(value,name).toEqual(expected);};
- const settled=async(page:Page)=>{await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));await page.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'));};
+ /** Nothing that ends is still running; Monolith has a mark that never stops beating. */
+ const settled=async(page:Page)=>{await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));await page.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'||a.effect?.getComputedTiming().iterations===Infinity));};
  const moved=(page:Page)=>page.evaluate(()=>(window as unknown as {__moved:string[]}).__moved);
- const open=async(name:string,who:string,address:string,ready:string,size:Size,theme:Theme='light',locale='en')=>{
+ const open=async(name:string,who:string,address:string,ready:string,size:Size,theme:Theme='light',locale='en',look:UiTheme='atelier')=>{
   const context=await browser!.newContext({viewport:SIZES[size],colorScheme:theme,timezoneId:'Asia/Kuala_Lumpur'});
-  await context.addCookies([{name:'dev_user',value:who,url:origin},{name:LOCALE_COOKIE,value:locale,url:origin}]);
+  await context.addCookies([{name:'dev_user',value:who,url:origin},{name:LOCALE_COOKIE,value:locale,url:origin},{name:UI_THEME_COOKIE,value:look,url:origin}]);
   const page=await context.newPage();page.setDefaultTimeout(60_000);page.on('pageerror',error=>errors.push(`${name}: ${error.message}`.slice(0,400)));
   await page.addInitScript(chosen=>{
    try{localStorage.setItem('theme',chosen);}catch{/* blank page */}
@@ -109,8 +111,9 @@ it('shows the setting and its results at three widths, in both themes, and moves
 
  // The first visit compiles each page, so nothing is measured on it.
  const editor=`${PATTERNS}?pattern=${draft.patternId}&version=${draft.versionId}`,records=`/attendance/plan-ot?preset=custom&from=${first}&to=${third}`;
- for(const [who,address,ready] of [[hr,editor,BOX],[own,`/attendance/my-records/${first}`,'main h1'],[own,records,'main h1'],[hr,`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${second}`,'main table'],[boss,'/approvals?category=overtime','main h1'],
-  [hr,`/attendance/application-history/${approved}`,'main h1']] as const)await (await open('first visit',who,address,ready,'wide')).context().close();
+ const breakdown=`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${first}`,approvals='/approvals?category=overtime',teamDay=`/attendance/individual/${first}?emp=${employmentId}`,detail=`/attendance/application-history/${decided}`;
+ for(const [who,address,ready] of [[hr,editor,BOX],[own,`/attendance/my-records/${first}`,'main h1'],[own,records,'main h1'],[hr,breakdown,'main table'],[boss,approvals,'main h1'],
+  [boss,teamDay,'main h1'],[hr,detail,'main h1']] as const)await (await open('first visit',who,address,ready,'wide')).context().close();
 
  for(const [size,theme] of [['wide','light'],['wide','dark'],['tablet','light'],['phone','light'],['phone','dark']] as const){
   const name=`editor-${size}-${theme}`,page=await open(name,hr,editor,BOX,size,theme);
@@ -149,18 +152,42 @@ it('shows the setting and its results at three widths, in both themes, and moves
  {const page=await open('editor-preview',hr,editor,BOX,'wide');await page.locator('#ot-tab-preview').click();await settled(page);await fits(page,'editor-preview');
   await page.screenshot({path:join(evidence,'67038202-editor-preview.png'),fullPage:true});await page.context().close();}
 
+ /** One page in the normal look and in Monolith, 1280 and 390 wide; `drawn`: the normal look at 1280 is among the pictures above or below. */
+ const looks=async(at:{name:string;who:string;address:string;ready:string;says:string[];drawn?:boolean;act?:(page:Page)=>Promise<void>})=>{
+  for(const [look,size] of [['atelier','wide'],['atelier','narrow'],['monolith','wide'],['monolith','narrow']] as const){
+   if(at.drawn&&look==='atelier'&&size==='wide')continue;
+   const name=`look-${at.name}-${look}-${size}`,page=await open(name,at.who,at.address,at.ready,size,'light','en',look);
+   expect.soft(await page.evaluate(()=>document.documentElement.getAttribute('data-ui-theme')),name).toBe(look);
+   checks[`${name}: moved while loading`]=await moved(page);
+   await at.act?.(page);await settled(page);await fits(page,name);
+   // Monolith writes labels in capitals.
+   const said=(await page.locator('main').innerText()).replace(/\s+/g,' ').toLowerCase();for(const text of at.says)expect.soft(said,name).toContain(text.toLowerCase());
+   await page.screenshot({path:join(evidence,`67038202-${name}.png`),fullPage:true});
+   await page.context().close();
+  }
+ };
+ const opened=async(page:Page)=>{await page.locator('main details summary').filter({hasText:en.attendance.breakdownReview.details}).first().click();};
+ const RULE='Overtime Minute Deduction: 30 minutes, up to 180 minutes a day',TAKEN='3h 00m less 30 minutes for a break';
+ await looks({name:'setting',who:hr,address:editor,ready:BOX,says:[words.enable],drawn:true,act:async page=>{await page.locator('#ot-tab-calculation').click();await page.locator(BOX).scrollIntoViewIfNeeded();}});
+ await looks({name:'breakdown',who:hr,address:breakdown,ready:'main table',says:[TAKEN],drawn:true,act:opened});
+ // Before the decision the manager reads the minutes worked and the rule; afterwards the result, on the employee's day. HR reads it on the request too.
+ await looks({name:'request-before',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h Overtime',RULE,'The result is worked out after approval.']});
+ expect((await approveBy(manager,decided)).status).toBe('approved');
+ await looks({name:'request-after-manager',who:boss,address:teamDay,ready:'[data-day-section="overtime"]',says:['2h 30m',TAKEN]});
+ await looks({name:'request-after-hr',who:hr,address:detail,ready:'[data-overtime-deduction-result]',says:['Payable overtime','2h 30m',TAKEN],drawn:true});
+
  const reads:readonly {name:string;who:string;address:string;ready:string;says:string[];details?:boolean}[]=[
   {name:'self-overtime',who:own,address:records,ready:'[data-record-date]',says:['1h 30m','2h 00m less 30 minutes for a break','Counted automatically','2h 30m','3h 00m less 30 minutes for a break']},
   {name:'my-day',who:own,address:`/attendance/my-records/${first}`,ready:'main h1',says:['2h 30m','3h 00m less 30 minutes for a break']},
   {name:'my-day-above',who:own,address:`/attendance/my-records/${second}`,ready:'main h1',says:['3h 01m','No break deducted: more than 180 minutes']},
-  {name:'breakdown',who:hr,address:`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${first}`,ready:'main table',says:['3h 00m less 30 minutes for a break'],details:true},
-  {name:'approval',who:boss,address:'/approvals?category=overtime',ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h1m','Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.']},
-  {name:'request',who:hr,address:`/attendance/application-history/${approved}`,ready:'[data-overtime-deduction-result]',says:['Actual overtime','3h 00m','Overtime Minute Deduction','30 minutes','Payable overtime','2h 30m','3h 00m less 30 minutes for a break']},
+  {name:'breakdown',who:hr,address:breakdown,ready:'main table',says:['3h 00m less 30 minutes for a break'],details:true},
+  {name:'approval',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h1m','Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.']},
+  {name:'request',who:hr,address:detail,ready:'[data-overtime-deduction-result]',says:['Actual overtime','3h 00m','Overtime Minute Deduction','30 minutes','Payable overtime','2h 30m','3h 00m less 30 minutes for a break']},
  ];
  for(const at of reads)for(const [size,theme] of [['wide','light'],['tablet','light'],['phone','dark']] as const){
   const name=`${at.name}-${size}-${theme}`,page=await open(name,at.who,at.address,at.ready,size,theme);
   check(`${name}: moved while loading`,await moved(page),[]);
-  if(at.details){await page.locator('main details summary').filter({hasText:en.attendance.breakdownReview.details}).first().click();await settled(page);}
+  if(at.details){await opened(page);await settled(page);}
   await fits(page,name);
   const said=(await page.locator('main').innerText()).replace(/\s+/g,' ');
   for(const text of at.says)expect.soft(said,name).toContain(text);

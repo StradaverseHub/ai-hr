@@ -30,6 +30,7 @@ import type {OvertimeCalculationRoundingStep,OvertimeMinuteDeduction,OvertimePat
 import {createBatch,generatePayslips,readPayrollOvertimePatternCashTx,transferOvertimePatternToPayroll} from '../packs/payroll/service';
 import {activateOvertimePatternWithEligibility,calculateOvertimePatternDay,forkOvertimePatternDraft,overtimeRulesSwitchView,ownOvertimeRecords,readOvertimeCalculationTx,refreshOvertimePatternDaysTx,resolveOvertimeToilDurationTx,
  saveOvertimePatternDraft,startOvertimeRulesComparison} from '../packs/attendance/service';
+import {recordedAttendanceGroupPolicyTx} from '../packs/attendance/policy-selection';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {configureAttendanceSubmissionFixtures} from './helpers/attendance-submission-fixture';
 import {employeeCtx,hireOn,participantApprover} from './helpers/auto-preplanned-fixture';
@@ -51,14 +52,16 @@ beforeEach(async()=>{
 /** The first day after the setting starts whose next day is in the same pay month. */
 const source=()=>[2,3,4].find(at=>day(at).slice(0,7)===day(at+1).slice(0,7))!;
 /** One group on Auto from tomorrow, a pattern that pays by the hour at `rate`, and one worker. */
-async function company(p:{deduction?:OvertimeMinuteDeduction;rules?:Partial<OvertimePatternCalculationRules>;rate?:number;version?:1|2;/** Of a working day. */maximum?:number}={}){
+async function company(p:{deduction?:OvertimeMinuteDeduction;rules?:Partial<OvertimePatternCalculationRules>;rate?:number;version?:1|2;/** Of a working day. */maximum?:number;
+ /** What happens before the setting is saved. */first?:(who:{employmentId:string;personId:string})=>Promise<void>}={}){
  const item=await pricedEarning(f,{code:'DEDUCT_H',name:'Fictional overtime by the hour',rule:{kind:'per_hour',rate:p.rate??40}}),ruleId=await scheduleGroup(f,'Fictional deduction group');
  const rules={...PLAIN_RULES,...p.rules,...(p.deduction&&{minuteDeduction:p.deduction})};
  const versionId=await rulesPattern(f,{earningId:item,name:'Fictional deduction pattern',rules,hours:true});
  const policy=p.version===1?versionOne(versionId):versionTwo();if(p.maximum!==undefined)policy.overtime.days.normal.maximumMinutes=p.maximum;
- await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(1),policy});
+ const start=()=>insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(1),policy});if(!p.first)await start();
  const employmentId=await rulesWorker(f,ruleId,'Fictional deduction worker');await assignPattern(f,versionId,[employmentId]);
  const [row]=await owner.db.select({personId:s.employment.personId}).from(s.employment).where(eq(s.employment.id,employmentId));
+ if(p.first){await p.first({employmentId,personId:row.personId});await start();}
  await setStatutoryProfileMY(ctx,{personId:row.personId,icNumber:'900101011234'});
  return {item,ruleId,versionId,employmentId,personId:row.personId};
 }
@@ -85,6 +88,8 @@ const managerOf=async(employmentId:string)=>{
  await setReportingLine(adminCtx(b),{subordinateEmploymentId:employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:day(-100)});
  return employeeCtx(b,manager.personId,'manager');
 };
+/** The employee's own overtime request, 18:00 to 21:00. */
+const ask=async(as:SessionContext,employmentId:string,date:string)=>(await requestAttendanceCorrection(as,{employmentId,date,requestedOtMinutes:180,plannedStartTime:'18:00',plannedEndTime:'21:00',reason:'Fictional overtime',requestKind:'self_overtime'})).correctionId;
 const figures=(over:object)=>({condition:'upTo',configured:30,upTo:180,actual:180,eligible:180,breakAlreadyOut:0,deducted:30,result:150,...over});
 
 describe('67038202 · from the clock to the payslip',()=>{
@@ -350,14 +355,13 @@ describe('67038202 · what is read afterwards',()=>{
   const {employmentId,personId}=await company({deduction:WITHIN}),date=day(source());
   await configureAttendanceSubmissionFixtures(b);const approver=await participantApprover(b),manager=await managerOf(employmentId),self=await employeeCtx(b,personId);
   await work(employmentId,date,'21:00:00');moveTo(f,source()+1);
-  const request=async(on:string)=>(await requestAttendanceCorrection(self,{employmentId,date:on,requestedOtMinutes:180,plannedStartTime:'18:00',plannedEndTime:'21:00',reason:'Fictional overtime',requestKind:'self_overtime'})).correctionId;
   // It waits: 18:00 to 21:00 is 180 minutes worked, worked out as the list is read, and the rule of the day; no result yet.
-  const id=await request(date);
+  const id=await ask(self,employmentId,date);
   for(const reader of [approver.ctx,manager])
    expect(await listAttendanceCorrections(reader,{requestId:id})).toMatchObject([{id,status:'pending',systemOtMinutes:180,minuteDeduction:WITHIN}]);
   expect((await attendanceApplicationDetail(ctx,[b.companyId],id))!.overtimeResult).toBeNull();
   // A date nobody has worked yet has neither: there is no day to read them from.
-  const later=await request(day(source()+1)),[waiting]=await listAttendanceCorrections(approver.ctx,{requestId:later});
+  const later=await ask(self,employmentId,day(source()+1)),[waiting]=await listAttendanceCorrections(approver.ctx,{requestId:later});
   expect(waiting).toMatchObject({id:later,status:'pending',systemOtMinutes:null});expect(Object.hasOwn(waiting,'minuteDeduction')).toBe(false);
 
   await approveBy(approver,id);
@@ -368,6 +372,16 @@ describe('67038202 · what is read afterwards',()=>{
   // The decision counted the day again, and took the break off once.
   expect((await recorded(employmentId,date)).result).toMatchObject({outcome:'ready',minutes:'150/1',worked:[180]});
  },240_000);
+ it('a request filed before the setting starts is not changed by it: the minutes of the older calculation, no rule, and nothing taken off',async()=>{
+  const date=day(source());await configureAttendanceSubmissionFixtures(b);const approver=await participantApprover(b);let id='';
+  const {employmentId}=await company({deduction:WITHIN,first:async who=>{id=await ask(await employeeCtx(b,who.personId),who.employmentId,date);}});
+  await work(employmentId,date,'21:00:00');
+  expect((await withTenant(ctx,tx=>recordedAttendanceGroupPolicyTx(tx,ctx,{employmentId,date}))).state).toBe('legacyApplication');
+  const [waiting]=await listAttendanceCorrections(approver.ctx,{requestId:id});
+  expect(waiting).toMatchObject({id,status:'pending',systemOtMinutes:180});expect(Object.hasOwn(waiting,'minuteDeduction')).toBe(false);
+  const stored=await attendanceOf(employmentId,date);
+  expect(stored.otMinutes).toBe(180);expect(JSON.stringify(stored.calcTrace)).not.toContain('minuteDeduction');
+ },180_000);
 });
 
 describe('67038202 · cash read by Payroll',()=>{
