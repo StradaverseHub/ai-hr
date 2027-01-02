@@ -10,7 +10,7 @@
  *  · Each of these pictures is taken where its words are, and nothing lies over them. In the Attendance Breakdown the ID, the name and the
  *    date stay fixed only where the table has room; on a phone, a tablet and 1024 beside the employee list they scroll with the table.
  *  · No page slides sideways, nothing that is drawn moves while it loads, and no text is missing. What moved only because the font of the
- *    Employee ID arrived late, and one page that slid before this item, are written down under their own names.
+ *    Employee ID arrived late is written down under its own name.
  *  · The words of the deduction never make a table wider, so Status, Reason and Action stand where they stand without them.
  * Three tests on one preparation and one preview, so that one that stops does not hide the others.
  */
@@ -178,8 +178,8 @@ async function prepare(){
   await page.locator(ready).first().waitFor({state:'attached'});await page.waitForLoadState('networkidle');await page.evaluate(()=>document.fonts.ready);await settled(page);
   return page;
  };
- /** `known`: what sticks out of this page since before this item. Nothing else may, and everything that does is named. */
- const fits=async(page:Page,name:string,known:string[]=[])=>{
+ /** Nothing slides sideways; when something does, the elements that reach past the edge are named. */
+ const fits=async(page:Page,name:string)=>{
   const slides=await page.evaluate(()=>{
    const main=document.querySelector('main')!,doc=document.documentElement,by=Math.max(0,main.scrollWidth-main.clientWidth);main.scrollLeft=0;
    const edge=main.getBoundingClientRect().left+main.clientLeft+main.clientWidth;
@@ -188,8 +188,7 @@ async function prepare(){
    const out=past.filter(el=>![...el.children].some(one=>past.includes(one))).map(el=>el.closest('button, a')??el);
    return {page:Math.max(0,doc.scrollWidth-doc.clientWidth),main:by,out:[...new Set(out)].map(el=>`${el.tagName} ${(el.textContent??'').trim().slice(0,40)}`)};
   });
-  if(known.length){checks[`${name}: slides sideways by`]=slides.main;check(`${name}: sticks out`,{page:slides.page,out:slides.out},{page:0,out:known});}
-  else check(`${name}: slides sideways`,slides,{page:0,main:0,out:[]});
+  check(`${name}: slides sideways`,slides,{page:0,main:0,out:[]});
   expect.soft(await page.locator('main').innerText(),name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|calculationRules\.|minuteDeduction\./);
  };
  /** From the top of the page, wherever it is scrolled to: every heading, field and text of Step 3 above the new card, and its own heading and tick box. */
@@ -276,14 +275,14 @@ it('shows the setting at three widths, in both themes and six languages, and mov
 it('shows the setting, the breakdown and a request before and after the decision in Monolith and 390 wide too',async()=>{
  const {hr,boss,evidence,checks,check,noErrors,settled,moved,open,fits,approve,addresses:{editor,breakdown,approvals,teamDay,detail}}=stage;
  /** One page in the normal look and in Monolith, 1280 and 390 wide; `drawn`: the normal look at 1280 is among the pictures above or below. */
- const looks=async(at:{name:string;who:string;address:string;ready:string;says:string[];see?:string;drawn?:boolean;known?:(look:UiTheme,size:Size)=>string[];act?:(page:Page,size:Size)=>Promise<void>})=>{
+ const looks=async(at:{name:string;who:string;address:string;ready:string;says:string[];see?:string;drawn?:boolean;act?:(page:Page,size:Size)=>Promise<void>})=>{
   for(const [look,size] of [['atelier','wide'],['atelier','narrow'],['monolith','wide'],['monolith','narrow']] as const){
    if(at.drawn&&look==='atelier'&&size==='wide')continue;
    const name=`look-${at.name}-${look}-${size}`,page=await open(name,at.who,at.address,at.ready,size,'light','en',look);
    expect.soft(await page.evaluate(()=>document.documentElement.getAttribute('data-ui-theme')),name).toBe(look);
    checks[`${name}: moved while loading`]=await moved(page);
    checks[`${name}: still running at rest`]=await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running').map(a=>`${(a as CSSAnimation).animationName} ${a.timeline?.constructor.name} ${a.effect?.getComputedTiming().iterations}`));
-   await at.act?.(page,size);await settled(page);await fits(page,name,at.known?.(look,size));
+   await at.act?.(page,size);await settled(page);await fits(page,name);
    // Monolith writes labels in capitals.
    const said=(await page.locator('main').innerText()).replace(/\s+/g,' ').toLowerCase();for(const text of at.says)expect.soft(said,name).toContain(text.toLowerCase());
    if(at.see)check(`${name}: what lies over the words`,await over(page,at.see),[]);
@@ -298,10 +297,8 @@ it('shows the setting, the breakdown and a request before and after the decision
  await looks({name:'request-before',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h Overtime',`Overtime Minute Deduction: ${RULE}`,'The result is worked out after approval.'],see:RULE});
  await approve();
  await looks({name:'request-after-manager',who:boss,address:teamDay,ready:'[data-day-section="overtime"]',says:['2h 30m',TAKEN],see:TAKEN});
- // Known, and not of this item: HR's two buttons under Actions stand in one line that does not break (app/attendance/application-history/[id]/page.tsx).
- // Monolith's buttons are wider, so at 390 the second one reaches past the page.
- await looks({name:'request-after-hr',who:hr,address:detail,ready:'[data-overtime-deduction-result]',says:['Payable overtime','2h 30m',TAKEN],see:TAKEN,drawn:true,
-  known:(look,size)=>look==='monolith'&&size==='narrow'?[`BUTTON ${en.attendanceHistory.withdraw}`]:[]});
+ // HR's two buttons under Actions are wider in Monolith: at 390 the second one stands under the first, where it once reached past the page.
+ await looks({name:'request-after-hr',who:hr,address:detail,ready:'[data-overtime-deduction-result]',says:['Payable overtime','2h 30m',TAKEN],see:TAKEN,drawn:true});
  noErrors('the looks');
 },900_000);
 
