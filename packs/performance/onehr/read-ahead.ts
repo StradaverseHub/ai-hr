@@ -20,7 +20,9 @@ export const STALE_MINUTES = 5;
 export const HELD_MINUTES = 30;
 export const KEEP_DAYS = 2;
 
-type Job = { id: string; kind: string; review_id: string; context_id: string; reader_user_id: string; attempts: number; claim: string };
+/** A calibrator's seat; empty for a line manager's job. A seat's job keeps its calibration session in context_id. */
+export type Seat = 'hod' | 'bu' | 'bg';
+type Job = { id: string; kind: string; review_id: string; context_id: string; reader_user_id: string; attempts: number; claim: string; seat: Seat | null };
 export type ReadAheadRun = { state: 'off' | 'busy' | 'ran'; done: number; skipped: number; retried: number; held: number };
 export type ReadAheadOptions = { runCap?: number; dayCap?: number; now?: () => Date };
 
@@ -34,6 +36,21 @@ const inTenant = <T>(timer: Db, tenantId: string, run: (tx: Tx) => Promise<T>) =
   await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
   return run(tx as unknown as Tx);
 });
+
+/** One calibration session, one person, one reader: `app.onehr_read_ahead_seat_turn` says whether it is their turn. */
+export type SeatTurn = { sessionId: string; reviewId: string; readerUserId: string };
+
+/** The seats to read one person now, in reading order: asked by the timer when it works out what is due. */
+export const seatsDue = (timer: Db, tenantId: string, reviewId: string) => inTenant(timer, tenantId, async (tx) => Array.from(
+  await tx.execute<{ session_id: string; seat: Seat; reader_user_id: string }>(sql`select session_id, seat, reader_user_id from app.onehr_read_ahead_seats_due(${reviewId}::uuid)`)));
+
+/** Asked by the timer when a job is taken up and again just before the call. Anything but true means no longer due. */
+export const seatTurn = (timer: Db, tenantId: string, t: SeatTurn) => inTenant(timer, tenantId, async (tx) => Array.from(
+  await tx.execute<{ due: boolean }>(sql`select app.onehr_read_ahead_seat_turn(${t.sessionId}::uuid, ${t.reviewId}::uuid, ${t.readerUserId}::uuid) as due`))[0]?.due === true);
+
+/** The same rule for the signed-in reader, asked inside the transaction that stores their reading. */
+export const mySeatTurnTx = async (tx: Tx, sessionId: string, reviewId: string) => Array.from(
+  await tx.execute<{ due: boolean }>(sql`select app.onehr_read_ahead_my_turn(${sessionId}::uuid, ${reviewId}::uuid) as due`))[0]?.due === true;
 
 type Ahead = { asking: () => Promise<void>; failed: (error: unknown) => void };
 
@@ -134,8 +151,8 @@ async function claim(timer: Db, tenantId: string, now: Date): Promise<Job | unde
      where id = (select id from onehr_read_ahead_job where tenant_id = ${tenantId} and (
          (state = 'queued' and due_at <= ${at}::timestamptz)
          or (state = 'running' and claimed_at <= ${at}::timestamptz - make_interval(mins => ${STALE_MINUTES})))
-       order by due_at, id limit 1 for update skip locked)
-    returning id, kind, review_id, context_id, reader_user_id, attempts, claim`));
+       order by seat_rank, due_at, id limit 1 for update skip locked)
+    returning id, kind, review_id, context_id, reader_user_id, attempts, claim, seat`));
   return job;
 }
 
