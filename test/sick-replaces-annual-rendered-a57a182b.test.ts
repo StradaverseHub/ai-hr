@@ -21,6 +21,7 @@ import en from '../messages/en.json';
 import ta from '../messages/ta.json';
 import { closeAll, migrateTestDb, owner, resetDb } from './harness';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
+import { canDraw } from './helpers/script-fonts';
 import { D, addDays, sickReplacesAnnualFixture, type Person } from './helpers/sick-replaces-annual-fixture';
 
 let preview: OwnedVisualPreview | undefined, browser: Browser | undefined;
@@ -255,7 +256,11 @@ it('the employee, the approver and HR read what is replaced before and after the
   for (const look of [[1280, 'en', 'light'], [1440, 'ta', 'light'], [768, 'en', 'dark'], [375, 'ta', 'light']] as Look[]) {
     const page = await as(hr, look), name = `${look[0]}-${look[1]}-${look[2]}`, words = WORDS[look[1]].leave.annualReplacement;
     await open(page, `/admin/leave-config/leave-management?emp=${f.employee.employmentId}&tab=history&year=${year}`, '[data-testid="leave-adjusted"]');
-    expect.soft(await pastItsList(page), `${name}: the label "${words.adjusted}" fits in the Status column`).toEqual([]);
+    // Without a font for the language every letter is a wide box, and the width says nothing.
+    const past = await pastItsList(page);
+    checks[`${name} HR history`] = { past, drawn: canDraw(look[1]) };
+    save();
+    if (canDraw(look[1])) expect.soft(past, `${name}: the label "${words.adjusted}" fits in the Status column`).toEqual([]);
     await whole(page, `3-hr-history-${name}`, 1100);
     await open(page, `/admin/leave-config/leave-management?emp=${f.employee.employmentId}&tab=history&year=${year}&open=${annual}`, '[role="dialog"] [data-part="replacement"]');
     expect.soft(plain(await page.getByRole('dialog').innerText())).toContain(words.reason_sick_leave_approved);
