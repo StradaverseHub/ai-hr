@@ -297,7 +297,7 @@ describe("The line manager's Grade H line in Everyone's reminder", () => {
     const waiting = await hire('Example Joiner');
     await owner.db.insert(onehrGradehPerson).values({ tenantId: b.tenantId, cycleId, employmentId: waiting.employmentId, route: 'B', appraiserEmploymentId: who.employmentId, addedBy: starter.userId!, addedReason: 'Example' });
     expect(await page(who)).toBe(2);
-    await owner.db.execute(sql`update employment set import_pending_attempt_id = ${randomUUID()}::uuid where id = ${waiting.employmentId}`);
+    await owner.db.transaction(async (tx) => { await tx.execute(sql`set local session_replication_role = replica`); await tx.execute(sql`update employment set import_pending_attempt_id = ${randomUUID()}::uuid where id = ${waiting.employmentId}`); });
     expect([await page(who), await page(manager)]).toEqual([1, 1]);
     expect([await count(who), await count(manager)]).toEqual([1, 1]);
   });

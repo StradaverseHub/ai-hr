@@ -278,7 +278,7 @@ describe('a late pass for the part', () => {
 
   const gone: [string, (p: Person) => Promise<unknown>][] = [
     ['has left', (p) => owner.db.update(schema.employment).set({ terminatedOn: addDays(today, -1) }).where(eq(schema.employment.id, p.employmentId))],
-    ['has an import not released yet', (p) => owner.db.execute(sql`update employment set import_pending_attempt_id = ${randomUUID()}::uuid where id = ${p.employmentId}`)],
+    ['has an import not released yet', (p) => owner.db.transaction(async (tx) => { await tx.execute(sql`set local session_replication_role = replica`); await tx.execute(sql`update employment set import_pending_attempt_id = ${randomUUID()}::uuid where id = ${p.employmentId}`); })],
   ];
   it.each(gone)('for the team does not wait for someone who %s', async (_why, change) => {
     await pass(manager);
