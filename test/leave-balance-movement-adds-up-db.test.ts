@@ -124,16 +124,19 @@ beforeAll(async () => {
   await record(w.of('earned', 1), [given('FULL', 2025), { type: 'FULL', on: '2025-07-01', days: -4, as: 'FULL' }, given('FULL', 2026), { type: 'FULL', on: '2026-08-03', days: -3, as: 'FULL' }]);
 
   // Two entries of the yearly expiry on one date: 5 days brought forward, 2 of them used in February, so 3 expired; then the leave of February was
-  // cancelled and the 2 days that came back expired as well. Afterwards one of the three took 11 days, and for one HR took the days by hand instead.
+  // cancelled and the 2 days that came back expired as well. Afterwards one of them took 11 days. For two others HR took the days by hand
+  // instead, and one of these took 11 days afterwards; for the last one the yearly expiry took 3 and HR dated 2 more on the same date.
   const expired = (days: number): Entry => ({ type: 'KEPT', on: '2026-03-31', days, entry: 'adjustment', reason: CARRY_FORFEIT_REASON_EXPIRY });
-  for (const copy of [1, 2]) {
-    const who = w.of('recalculated', copy);
-    await record(who, [given('KEPT', 2025, 5), given('KEPT', 2026), { type: 'KEPT', on: '2026-02-10', days: -2, as: 'KEPT' }, expired(-3), expired(-2)]);
+  const byHand = (days: number): Entry => ({ type: 'KEPT', on: '2026-03-31', days, entry: 'adjustment', reason: 'Fictional: carried days expired' });
+  const later: Entry = { type: 'KEPT', on: '2026-05-04', days: -11, as: 'KEPT' };
+  for (const [who, second] of [[w.of('recalculated', 1), expired(-2)], [w.of('recalculated', 2), expired(-2)], [w.of('earned', 2), byHand(-2)]] as const) {
+    await record(who, [given('KEPT', 2025, 5), given('KEPT', 2026), { type: 'KEPT', on: '2026-02-10', days: -2, as: 'KEPT' }, expired(-3), second]);
     const [cancelled] = await owner.db.update(schema.leaveRequest).set({ status: 'cancelled' }).where(and(eq(schema.leaveRequest.employmentId, who.employmentId), eq(schema.leaveRequest.leaveTypeId, w.types.KEPT!))).returning({ id: schema.leaveRequest.id });
     await owner.db.insert(schema.leaveLedger).values({ tenantId: b.tenantId, employmentId: who.employmentId, leaveTypeId: w.types.KEPT!, entryType: 'debit', days: '2.00', effectiveOn: '2026-02-10', sourceRequestId: cancelled!.id });
   }
-  await record(w.of('recalculated', 2), [{ type: 'KEPT', on: '2026-05-04', days: -11, as: 'KEPT' }]);
-  await record(w.of('recalculated', 3), [given('KEPT', 2025, 5), given('KEPT', 2026), { type: 'KEPT', on: '2026-03-31', days: -5, entry: 'adjustment', reason: 'Fictional: carried days expired' }]);
+  await record(w.of('recalculated', 2), [later]);
+  await record(w.of('recalculated', 3), [given('KEPT', 2025, 5), given('KEPT', 2026), byHand(-5)]);
+  await record(w.of('earned', 3), [given('KEPT', 2025, 5), given('KEPT', 2026), byHand(-5), later]);
 }, 300_000);
 afterAll(closeAll);
 
@@ -272,10 +275,16 @@ describe('the carried days that expired', () => {
     expect((await file(END)).get(`${who.code}|KEPT`)).toEqual({ brought: '5.00', taken, share: '0.00', expired: '5.00', balance });
   }, 120_000);
 
-  it('days that HR took by hand on that date are not said to count still', async () => {
-    const who = w.of('recalculated', 3), panel = await drawn((await overview(who, END)).rows.find((row) => codeOf(row) === 'KEPT')!, who);
-    expect([panel.available, added(panel)]).toEqual(['14.00', 1400]);
-    expect(panel.html).not.toContain('leave-details-forfeit-counted');
+  // An adjustment of HR stands for the days that expire only while the yearly expiry took nothing for the leave year, as in that job.
+  it.each<[string, 'recalculated' | 'earned', number, string, string | null]>([
+    ['that HR took by hand on that date do not count still', 'recalculated', 3, '14.00', null],
+    ['that HR took by hand do not count still when fewer are left now', 'earned', 3, '3.00', null],
+    ['that are left after the yearly expiry took a part count still, also beside an adjustment of as many on that date', 'earned', 2, '14.00', '2.00'],
+  ])('days %s', async (_, kind, copy, available, counted) => {
+    const who = w.of(kind, copy), panel = await drawn((await overview(who, END)).rows.find((row) => codeOf(row) === 'KEPT')!, who);
+    expect([panel.available, added(panel)]).toEqual([available, cents(Number(available))]);
+    if (counted == null) expect(panel.html).not.toContain('leave-details-forfeit-counted');
+    else expect(panel.html).toContain(`Another ${counted} are over the limit or expired, and still count in the balance.`);
   }, 60_000);
 });
 

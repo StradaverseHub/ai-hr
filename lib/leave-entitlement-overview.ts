@@ -212,6 +212,31 @@ export type HistoryBreakdown = {
   derivation?: LeaveSummaryDerivation | null;
 };
 
+/** What `expiredNotTaken` reads of the breakdown. */
+export type ExpiryFacts = {
+  balance: number; carriedForward: number; carryForwardExpiryDate: string | null;
+  /** Over the limit and expired, by the rules; and the entries that really took days off. */
+  forfeited: number; forfeitedThisCycle: number;
+  transactions: readonly { effectiveOn: string; entryType: string; days: number }[];
+  derivation?: LeaveSummaryDerivation | null;
+};
+/**
+ * DAYS OVER THE LIMIT OR EXPIRED THAT STILL COUNT IN THE BALANCE, because no entry took them yet.
+ *
+ * An adjustment that HR dated on the expiry date, of just the amount that expires, stands for the entry by the rule of the yearly expiry
+ * (`expireCarriedLeave`, core/leave.ts): only while that job took nothing for the leave year. Once it did, its own entries say what was
+ * taken and it takes the rest, so the rest still counts until then, whatever HR's adjustment says.
+ */
+export function expiredNotTaken(b: ExpiryFacts): number {
+  const r2 = (n: number) => Math.round(n * 100) / 100, date = b.carryForwardExpiryDate;
+  const untaken = Math.max(0, r2(b.forfeited - b.forfeitedThisCycle));
+  if (untaken === 0 || date == null || b.derivation?.forfeited.some((f) => f.kind === 'carry_expiry')) return untaken;
+  const used = b.transactions.reduce((sum, row) => (row.entryType === 'debit' && row.effectiveOn <= date ? sum - row.days : sum), 0);
+  const missing = Math.max(0, r2(b.carriedForward - used)), expires = Math.min(missing, Math.max(0, b.balance));
+  const stands = b.transactions.some((row) => row.entryType === 'adjustment' && row.effectiveOn === date && (r2(row.days) === -expires || r2(row.days) === -missing));
+  return stands ? Math.max(0, r2(untaken - expires)) : untaken;
+}
+
 export type HistoryKind = 'carry_forward' | 'forfeit' | 'credit' | 'adjustment' | 'system_adjustment' | 'taken' | 'other_deduction';
 export type HistorySource = 'year_opening' | 'entitlement' | 'leave_adjustments' | 'automatic' | 'application' | 'import' | 'leave_credit';
 

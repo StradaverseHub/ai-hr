@@ -7,7 +7,7 @@ import { formatDmy } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
 import { entitlementStatusNeedsNotice, ENTITLEMENT_STATUS_LABEL_KEY } from '@/lib/entitlement-status';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
-import { entitlementTransactionHistory } from '@/lib/leave-entitlement-overview';
+import { entitlementTransactionHistory, expiredNotTaken } from '@/lib/leave-entitlement-overview';
 import { earnedToDateExplanation } from '@/lib/earned-to-date-explain';
 import { leaveHistoryHref } from '@/lib/leave-management-link';
 import { isPoolBorrower } from '@/lib/shared-leave-balance';
@@ -111,10 +111,7 @@ export async function EntitlementDetails({
     return { ...item, record: found };
   });
   const system = dv?.adjustments.system ?? [];
-  // Days over the limit or expired that no entry took yet. HR's own adjustment of just that amount on the expiry date stands for the
-  // entry, as it does for the yearly expiry (expireCarriedLeave).
-  const expiredUntaken = Math.round((bd.forfeited - bd.forfeitedThisCycle) * 100) / 100;
-  const stillCounted = manual.some((m) => m.effectiveOn === bd.carryForwardExpiryDate && m.days === -expiredUntaken) ? 0 : expiredUntaken;
+  const stillCounted = expiredNotTaken(bd);
 
   // ── B. a4c7243d stage 3: Earned to Date in its own method's words, and earned-by-rule beside credited ──
   // The kernel's own operands and result (derivation.earned.byRule); nothing is worked out here. A pooled
