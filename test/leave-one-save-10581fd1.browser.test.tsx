@@ -6,7 +6,7 @@
  *     names stay to half a pixel, whatever the bar says and however many dots it carries, in the three looks, from 1280 to 375 pixels,
  *     in English and Tamil. Each dot is seen, beside the name of its step;
  *   · a step that is not shown is not on the screen, and no key reaches it; a problem on it opens it and shows the field;
- *   · Enter in a field saves, once, on every step and in the table that is open for editing;
+ *   · Enter in a field saves, once, on every step, and in the drawer of a table, where a required field left empty is shown as well;
  *   · the reminder: its words and its three buttons fit the window in the six languages, the page behind it does not move, and Escape is
  *     Stay, with the focus back where it was;
  *   · the browser's Back off the leave type asks before the router hears of it.
@@ -139,7 +139,8 @@ const negativeBox = () => inStep<HTMLInputElement>('policy', '[data-testid="poli
 const negativeMax = () => inStep<HTMLInputElement>('policy', 'input[name="maxNegativeBalance"]:not([type="hidden"])');
 const noticeField = () => inStep<HTMLInputElement>('application', 'input[name="minAdvanceDays"]');
 const defaultTable = () => screen.getByTestId<HTMLSelectElement>('default-table-select');
-const tableName = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Table name' });
+const drawer = () => screen.getByRole('dialog');
+const tableName = () => within(drawer()).getByRole<HTMLInputElement>('textbox', { name: /^Table name/ });
 /** Types as HR does, without the page scrolling to the field. */
 async function type(el: HTMLInputElement | HTMLSelectElement, value: string) {
   act(() => { el.focus({ preventScroll: true }); fireEvent.change(el, { target: { value } }); });
@@ -277,16 +278,30 @@ describe('10581fd1 · a step that is not shown', () => {
   }, 60_000);
 
   it.each(SIZES)('at %i by %i pixels: a required field left empty there opens the step and is on the screen, with the focus', async (width, height) => {
-    const host = await mount({ size: [width, height], href: addressOf('tables', { editTemplate: STANDARD_TABLE }) });
-    await type(tableName(), '');
+    const host = await mount({ size: [width, height], href: addressOf('policy') });
+    await press(negativeBox());
     await go('type');
     await save();
-    await waitFor(() => expect(shownStep()).toEqual(['tables']));
+    await waitFor(() => expect(shownStep()).toEqual(['policy']));
     await settle();
     expect(host.saves).toEqual([]);
+    expect(document.activeElement).toBe(negativeMax());
+    expect(says().textContent).toBe('Nothing was saved. Correct 1 field on Leave Policy.');
+    await waitFor(() => expect(onScreen(negativeMax()), `${at(negativeMax())} in ${at(main())} under ${at(bar())}, scrolled ${main().scrollTop} of ${main().scrollHeight}, step ${body().scrollTop} of ${body().scrollHeight}`).toEqual([true, true]));
+  }, 60_000);
+
+  // 45febbb2: a table is changed in its drawer, over the steps, and saved there.
+  it.each(SIZES)('at %i by %i pixels: a required field left empty in the drawer of a table comes into view there, with the focus', async (width, height) => {
+    const host = await mount({ size: [width, height], href: addressOf('tables', { editTemplate: STANDARD_TABLE }) });
+    const area = drawer().querySelector<HTMLElement>('[data-drawer-body]')!;
+    await type(tableName(), '');
+    area.scrollTop = area.scrollHeight;
+    await settle();
+    expect(inside(tableName(), area), 'scrolled away').toBe(false);
+    await press(screen.getByTestId('entitlement-drawer-save'));
+    expect(host.saves).toEqual([]);
     expect(document.activeElement).toBe(tableName());
-    expect(says().textContent).toBe('Nothing was saved. Correct 1 field on Entitlement Table.');
-    await waitFor(() => expect(onScreen(tableName()), `${at(tableName())} in ${at(main())} under ${at(bar())}, scrolled ${main().scrollTop} of ${main().scrollHeight}, step ${body().scrollTop} of ${body().scrollHeight}`).toEqual([true, true]));
+    await waitFor(() => expect(inside(tableName(), area), `${at(tableName())} in ${at(area)}`).toBe(true));
   }, 60_000);
 });
 
@@ -294,7 +309,6 @@ describe('10581fd1 · Enter saves', () => {
   it.each<[string, string, () => HTMLInputElement, string, boolean]>([
     ['the name on Basic Information, after "Save changes?"', addressOf('type'), nameField, 'Fictional Renamed Leave', true],
     ['a number on Application Rules', addressOf('application'), noticeField, '7', false],
-    ['the name of the table that is open for editing', addressOf('tables', { editTemplate: STANDARD_TABLE }), tableName, 'Fictional Table', false],
   ])('%s: once, as the button does', async (_, href, field, value, asks) => {
     const host = await mount({ href });
     await userEvent.fill(field(), value);
@@ -307,6 +321,18 @@ describe('10581fd1 · Enter saves', () => {
     expect(host.saves.map((sent) => sent.cards.length)).toEqual([1]);
     expect(field().value).toBe(value);
     expect(window.location.pathname + window.location.search, 'and the browser sent no form of its own').toBe(href);
+  });
+
+  it('the name of a table in its drawer: once, and the drawer closes', async () => {
+    const host = await mount({ href: addressOf('tables', { editTemplate: STANDARD_TABLE }) });
+    await userEvent.fill(tableName(), 'Fictional Table');
+    await settle();
+    tableName().focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5_000 });
+    expect(host.saves.map((sent) => sent.cards.map((card) => card.kind))).toEqual([['table']]);
+    expect(host.stored.tables[STANDARD_TABLE]!.name).toBe('Fictional Table');
+    expect(window.location.pathname + window.location.search, 'and the browser sent no form of its own').toBe(addressOf('tables'));
   });
 
   it('with changes on two steps, all of them; with none, nothing', async () => {

@@ -331,6 +331,7 @@ export function SelectionPreview({ selection, formId }: { selection: EmployeeSel
       />
     </button>
   );
+  const selected = (count: number) => t.rich('panel.selected', { count, b: (chunks) => <b className="text-base font-semibold">{chunks}</b> });
   return (
     <div className="space-y-4" onKeyDown={noEnter}>
       <div
@@ -339,8 +340,12 @@ export function SelectionPreview({ selection, formId }: { selection: EmployeeSel
         data-block="selected"
         data-testid="entitlement-selection-bar"
       >
-        <p aria-live="polite" className={cn('min-h-5 w-full text-sm tabular-nums sm:w-auto sm:flex-1', !known.chosen && 'opacity-50')} data-testid="entitlement-selection-selected">
-          {counts ? t.rich('panel.selected', { count: counts.chosen, b: (chunks) => <b className="text-base font-semibold">{chunks}</b> }) : t('panel.off.checking')}
+        {/* As long and as high as it is for many employees, so the number moves nothing when it comes or changes. */}
+        <p aria-live="polite" className="grid w-full text-sm tabular-nums sm:w-auto sm:flex-1">
+          <span aria-hidden className="invisible col-start-1 row-start-1">{selected(99_999)}</span>
+          <span className={cn('col-start-1 row-start-1 flex items-center', !known.chosen && 'opacity-50')} data-testid="entitlement-selection-selected">
+            <span>{counts ? selected(counts.chosen) : t('panel.off.checking')}</span>
+          </span>
         </p>
         {all((count) => t('panel.selectAll', { count }), counts?.selectable ?? 0, true)}
         {all((count) => t('panel.deselectAll', { count }), selection.mode === 'criteria' && selection.table.isDefault ? 0 : (counts?.selected ?? 0), false)}

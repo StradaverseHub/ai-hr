@@ -309,7 +309,8 @@ describe('the drawer holds still', () => {
     const area = scrolls().getBoundingClientRect();
     expect([Math.abs(bar.top - area.top) <= 1, bar.bottom < area.bottom]).toEqual([true, true]);
 
-    await press(block('list').querySelectorAll('input')[1]!);
+    // One of them unticked: a change, so there is something to save.
+    await press(block('list').querySelectorAll('input')[0]!);
     await answer('moves');
     await press(byId('entitlement-drawer-save'));
     await vi.waitFor(() => expect(byId('entitlement-selection-confirm-step').textContent).toContain(THREE[2]!.name));

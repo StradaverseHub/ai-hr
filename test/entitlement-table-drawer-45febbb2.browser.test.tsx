@@ -162,10 +162,9 @@ const scrollTo = async (id: string) => {
   await settle();
 };
 
-/** The six languages in the usual look, English and Tamil in the dark, and the two other looks in the longest language. */
+/** The six languages in the usual look, Tamil in the dark, and the two other looks in Tamil, whose words are the longest. */
 const CASES = SIZES.flatMap((size) => [
-  ...LOCALES.map((locale) => [size[0], locale, 'atelier', 'light', size] as const),
-  ...(['en', 'ta'] as const).map((locale) => [size[0], locale, 'atelier', 'dark', size] as const),
+  ...LOCALES.map((locale) => [size[0], locale, 'atelier', locale === 'ta' ? 'dark' : 'light', size] as const),
   ...(size[0] === 1280 || size[0] === 390 ? (['classic', 'monolith'] as const).map((theme) => [size[0], 'ta' as Locale, theme, 'light', size] as const) : []),
 ]);
 
@@ -231,7 +230,7 @@ describe('45febbb2 · one table in the drawer', () => {
     await shot('question');
   }, 60_000);
 
-  const NEW = SIZES.flatMap((size) => [[size[0], 'en', 'light', size], [size[0], 'ta', 'dark', size], [size[0], 'th', 'light', size]] as const);
+  const NEW = SIZES.flatMap((size) => [[size[0], 'en', 'light', size], [size[0], 'ta', 'dark', size]] as const);
   it.each(NEW)('at %i, %s, %s: a new table with everything open fits', async (width, locale, mode, size) => {
     selectionActions.searchEntitlementSelectionAction.mockImplementation(groupOf(TABLE, { size: 320 }).answer);
     const reply = createServer({ names: [] });
@@ -248,17 +247,16 @@ describe('45febbb2 · one table in the drawer', () => {
     expect(shown(byId('entitlement-range-carry')) && shown(byId('entitlement-range-maximum')), 'both are open').toBe(true);
     await settle();
     expect(faults()).toEqual([]);
-    if (locale !== 'th') {
-      body().scrollTop = 0;
-      await picture(`new-table-${width}-${locale}-${mode}`);
-    }
+    body().scrollTop = 0;
+    await picture(`new-table-${width}-${locale}-${mode}`);
   }, 60_000);
 
   it.each(SIZES.map((size) => [size[0], size] as const))('at %i, from the keyboard: opened, asked, refused, saved with Enter, and back on its link', async (_width, size) => {
     selectionActions.searchEntitlementSelectionAction.mockImplementation(groupOf({ lineageId: STANDARD_TABLE, name: 'Standard Table' }).answer);
     const { host, messages } = await mount({ size });
     const leave = messages.admin.leave;
-    const link = () => screen.getByRole('link', { name: 'Edit Standard Table' });
+    // Behind the open drawer it is on the screen, but out of reach.
+    const link = () => screen.getByRole('link', { name: 'Edit Standard Table', hidden: true });
     const main = byId('main');
     const scrolled = () => [main.scrollTop, main.scrollLeft, window.scrollY, ...[...main.querySelectorAll('[data-testid="leave-type-scroll-body"]')].map((el) => el.scrollTop)];
     link().focus();

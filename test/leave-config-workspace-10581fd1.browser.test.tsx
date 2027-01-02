@@ -382,7 +382,8 @@ describe('10581fd1 · nothing moves while HR works on a step', () => {
     scroller.scrollTop = 40;
     await settle();
     const before = { ...places(), scrolledTo: scroller.scrollTop };
-    if (size[0] < 640) expect(before.scrolledTo, 'a phone scrolls the page').toBe(40);
+    // 45febbb2: Entitlement Table is a list and one line now, hardly longer than a phone, so it cannot scroll that far.
+    if (size[0] < 640 && step !== 'entitlementTables') expect(before.scrolledTo, 'a phone scrolls the page').toBe(40);
     await press(buttons().discard);
     await press(within(screen.getByRole('alertdialog')).getByRole('button', { name: en.admin.leave.discardChanges }));
     expect(shows(step), 'discarded').toBe(typed);
