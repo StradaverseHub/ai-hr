@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {isDeepStrictEqual} from 'node:util';
-import {requiredEvidence} from './manifest.mjs';
+import {requiredEvidence,unitJob} from './manifest.mjs';
 import {BUILD_ARTIFACT,BUILD_ZIP_MAX,inspectCiBuildPacket} from './build-artifact.mjs';
 import {NEXT_APPLICATION_STATE,NEXT_APPLICATION_FAILURE,NEXT_APPLICATION_MEMBERS,inspectNextStatePacket} from './next-application-cache-protocol.mjs';
 import {assessResumeCoverage} from './resume-assessment.mjs';
@@ -17,7 +17,7 @@ const positiveId = value => Number.isSafeInteger(value) && value > 0;
 const terminal = new Set(['success', 'failure', 'cancelled', 'timed_out', 'skipped']);
 const maxArchiveBytes = 64 * 1024 ** 2;
 const timestamp = value => typeof value === 'string' ? Date.parse(value) : NaN;
-const jobName = unit => unit.kind === 'browser' ? `browser (${unit.engine})` : `test (${unit.id})`;
+const jobName = unitJob;
 
 /** Digest check precedes bounded JSON-only extraction; no caller-supplied extracted object is trusted. */
 function archiveJson(artifact, bytes, filename, members = null, extractor = './extract-artifact.py') {

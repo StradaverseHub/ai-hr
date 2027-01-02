@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {isDeepStrictEqual} from 'node:util';
 import {relative} from 'node:path';
-import {hash,requiredEvidence} from './manifest.mjs';
+import {hash,requiredEvidence,unitJob} from './manifest.mjs';
 import {verifyUnitReport} from './verify-shards.mjs';
 import {validatePostgresEvidence} from './postgres-evidence.mjs';
 import {REPOSITORY,REPOSITORY_ID,WORKFLOW_ID} from './release-policy.mjs';
@@ -22,7 +22,6 @@ const focusedJobs=['resolve','selected-tests','typecheck','linux-build','native-
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const id=x=>Number.isSafeInteger(x)&&x>0;
 const same=(a,b,message)=>assert(isDeepStrictEqual(a,b),message);
-const unitJob=u=>u.kind==='browser'?`browser (${u.engine})`:`test (${u.id})`;
 const rel=(cwd,name)=>relative(cwd,name).split('\\').join('/');
 const quotesOk=q=>Array.isArray(q)&&q.length>0&&q.length<=8&&q.every(x=>typeof x==='string'&&x.trim().length>0&&x.length<=1000);
 /** The decision a certificate binds: the reviewed 23 November words for their own gate, otherwise a per-gate approval
