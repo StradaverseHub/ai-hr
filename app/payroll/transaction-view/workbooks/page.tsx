@@ -1,5 +1,6 @@
 import { getTranslations, getFormatter } from 'next-intl/server';
 import { Button, Card, PageHeader, pageWideCls } from '@/components/ui';
+import { attendancePayCompanies } from '@/app/attendance/payroll-results/scope';
 import { scopedAdmin } from '@/lib/scope';
 import { bulkJobActive } from '@/lib/bulk-job';
 import { listTransactionWorkbooks } from '@/core/payroll-transaction-export';
@@ -12,7 +13,7 @@ export default async function TransactionWorkbookList({
   const { job, unavailable, tab } = await searchParams;
   const t = await getTranslations('payroll.transactions.view.workbooks');
   const format = await getFormatter();
-  const jobs = await listTransactionWorkbooks(s, scopeIds);
+  const jobs = await listTransactionWorkbooks(s, scopeIds, async () => (await attendancePayCompanies(s)).scopeIds);
   const preparing = jobs.filter((item) => bulkJobActive(item.state)).map((item) => item.id);
   // 77cc26d7 — the Attendance Payroll Results file is prepared here too; from its page, Back returns to that page.
   const attendance = tab === 'attendance';

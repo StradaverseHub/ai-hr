@@ -153,12 +153,14 @@ async function assertCompanyAccess(tx: Tx, companyIds: readonly string[], employ
   if (!row?.allowed) throw new BulkJobAuthorityLost();
 }
 
+/** Whether a stored question is for Attendance Payroll Results, whose companies are not those of the other workbooks. */
+export const isAttendanceWorkbook = (input: unknown) => (input as { kind?: unknown } | null)?.kind === 'attendance';
 /**
  * What a workbook asks of its reader in every one of its companies: payroll rights. Attendance Payroll Results asks for an HR
  * administrator role there, like its page (board 77cc26d7), which has payroll rights: a payroll partner gets neither.
  */
-async function assertExportAccess(tx: Tx, kind: unknown, companyIds: readonly string[], employmentId?: string) {
-  if (kind !== 'attendance') return assertCompanyAccess(tx, companyIds, employmentId);
+async function assertExportAccess(tx: Tx, input: unknown, companyIds: readonly string[], employmentId?: string) {
+  if (!isAttendanceWorkbook(input)) return assertCompanyAccess(tx, companyIds, employmentId);
   const own = new Set((await adminCompaniesTx(tx)).map((row) => row.id));
   if (!companyIds.length || companyIds.some((id) => !own.has(id.toLowerCase()))) throw new BulkJobAuthorityLost();
 }
@@ -166,7 +168,7 @@ async function assertExportAccess(tx: Tx, kind: unknown, companyIds: readonly st
 export function enqueueTransactionExport(ctx: SessionContext, query: TransactionWorkbookQuery) {
   query = exportQuery.parse(query);
   return withTenant(ctx, async (tx) => {
-    await assertExportAccess(tx, query.kind, query.filters.companyIds, employmentOf(query));
+    await assertExportAccess(tx, query, query.filters.companyIds, employmentOf(query));
     return enqueueBulkJobTx(tx, ctx, {
       kind: TRANSACTION_EXPORT_KIND,
       companyIds: query.filters.companyIds,
@@ -244,7 +246,7 @@ export const transactionExportJobHandler: BulkJobHandler = {
   mode: 'per-step',
   async prepare(ctx, job) {
     const query = exportJobQuery(job);
-    await withTenant(ctx, (tx) => assertExportAccess(tx, query.kind, job.company_ids, employmentOf(query)));
+    await withTenant(ctx, (tx) => assertExportAccess(tx, query, job.company_ids, employmentOf(query)));
     return { steps: [], phase: 'exporting' };
   },
   async applyStepTx() {
@@ -274,7 +276,7 @@ export const transactionExportJobHandler: BulkJobHandler = {
       });
       await withTenant(ctx, async (tx) => {
         await unit.fenceTx(tx);
-        await assertExportAccess(tx, query.kind, job.company_ids, employmentOf(query));
+        await assertExportAccess(tx, query, job.company_ids, employmentOf(query));
         let part = 0;
         for await (const bytes of createReadStream(path, { highWaterMark: partBytes })) {
           await tx.execute(sql`select app.payroll_transaction_export_store(${job.id}::uuid, ${part++}, ${bytes as Buffer}::bytea)`);
@@ -294,8 +296,9 @@ export type TransactionWorkbookItem = {
 };
 /** The viewer's own most recent transaction workbooks (at most 25), newest first, keeping those whose every company is
  * in the selected scope. One indexed read of the list's columns only (listBulkJobSummariesTx). The Workbooks page and
- * its "still preparing" poll both read through here, so the poll answers for exactly the rows the page shows. */
-export async function listTransactionWorkbooks(ctx: SessionContext, scopeIds: readonly string[]): Promise<TransactionWorkbookItem[]> {
+ * its "still preparing" poll both read through here, so the poll answers for exactly the rows the page shows.
+ * `attendanceScope`: the companies of a file of Attendance Payroll Results, which has its own (board 77cc26d7), asked only when there is one. */
+export async function listTransactionWorkbooks(ctx: SessionContext, scopeIds: readonly string[], attendanceScope?: () => Promise<readonly string[]>): Promise<TransactionWorkbookItem[]> {
   // listBulkJobsTx's rows and order (the creator index bulk_job_creator) with only the list's columns: never the
   // captured session, plan, counters or row errors. Read under the viewer's row security like every job read.
   const rows = await withTenant(ctx, (tx) => tx.execute<{
@@ -303,8 +306,9 @@ export async function listTransactionWorkbooks(ctx: SessionContext, scopeIds: re
   }>(sql`select id, state, company_ids, input, result, created_at, finished_at from bulk_job
     where tenant_id = ${ctx.tenantId}::uuid and created_by = ${ctx.userId ?? null}::uuid and kind = ${TRANSACTION_EXPORT_KIND}
     order by created_at desc limit 25`));
+  const attendanceIds = attendanceScope && rows.some((row) => isAttendanceWorkbook(row.input)) ? await attendanceScope() : [];
   return rows
-    .filter((row) => row.company_ids.length > 0 && row.company_ids.every((id) => scopeIds.includes(id)))
+    .filter((row) => row.company_ids.length > 0 && row.company_ids.every((id) => (isAttendanceWorkbook(row.input) ? attendanceIds : scopeIds).includes(id)))
     .map((row) => {
       const result = row.result as { kind?: unknown } | null;
       const input = row.input as { kind?: unknown } | null;
@@ -316,13 +320,13 @@ export async function listTransactionWorkbooks(ctx: SessionContext, scopeIds: re
     });
 }
 /** Whether any workbook the list shows is still being prepared (the page's poll; no page render). */
-export async function transactionWorkbooksPreparing(ctx: SessionContext, scopeIds: readonly string[]): Promise<boolean> {
-  return (await listTransactionWorkbooks(ctx, scopeIds)).some((item) => bulkJobActive(item.state));
+export async function transactionWorkbooksPreparing(ctx: SessionContext, scopeIds: readonly string[], attendanceScope?: () => Promise<readonly string[]>): Promise<boolean> {
+  return (await listTransactionWorkbooks(ctx, scopeIds, attendanceScope)).some((item) => bulkJobActive(item.state));
 }
 export function readTransactionExportJob(ctx: SessionContext, id: string) {
   return withTenant(ctx, async (tx) => {
     const job = await bulkJobTx(tx, id, { kind: TRANSACTION_EXPORT_KIND });
-    await assertExportAccess(tx, (job.input as { kind?: unknown } | null)?.kind, job.company_ids,
+    await assertExportAccess(tx, job.input, job.company_ids,
       job.state === 'completed' ? transactionWorkbookReceipt(job.result).employmentId : undefined);
     return job;
   });

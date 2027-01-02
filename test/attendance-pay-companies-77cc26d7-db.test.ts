@@ -38,6 +38,8 @@ import {overtimeNotSent} from '../app/attendance/payroll-results/not-sent';
 import ListPage from '../app/attendance/payroll-results/page';
 import {checkOvertimeNotSent} from '../app/payroll/process/overtime-not-sent-action';
 import {GET as downloadWorkbook} from '../app/payroll/transaction-view/workbooks/[id]/route';
+import WorkbooksPage from '../app/payroll/transaction-view/workbooks/page';
+import {GET as stillPreparing} from '../app/payroll/transaction-view/workbooks/preparing/route';
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {setPayrollConfig} from '../core/payroll-config';
 import {enqueueTransactionExport,transactionExportJobHandler} from '../core/payroll-transaction-export';
@@ -68,12 +70,13 @@ const sorted=(ids:readonly string[])=>[...ids].sort();
 let f:Deductions,place:Record<Key,{companyId:string;departmentId:string}>,hana:string,hanaPerson:string;
 const ids=(keys:readonly Key[])=>keys.map(key=>place[key].companyId);
 
-/** Four companies, the child under the parent, and somebody at the first company who can be the manager of an employee of another. */
+/** Four companies, the child under the parent, and somebody at the other company who manages an employee there (a manager sees only people of
+ * the company they work at themselves). */
 async function customer(){
  f=await deductionBase();const [other,parent,child]=[await secondCompany(f,'Fictional Other Company'),await secondCompany(f,'Fictional Parent Company'),await secondCompany(f,'Fictional Child Company')];
  await owner.db.update(s.company).set({parentCompanyId:parent.companyId}).where(eq(s.company.id,child.companyId));
  place={one:{companyId:f.b.companyId,departmentId:f.b.deptA},other,parent,child};
- const boss=await worker(f,{ruleId:null,name:'Fictional Hana'});hana=boss.employmentId;hanaPerson=boss.personId;
+ const boss=await worker(f,{ruleId:null,name:'Fictional Hana',...other});hana=boss.employmentId;hanaPerson=boss.personId;
 }
 const reportsToHana=(employmentId:string)=>owner.db.insert(s.reportingLine).values({tenantId:f.b.tenantId,subordinateEmploymentId:employmentId,managerEmploymentId:hana,lineType:'administrative',validFrom:'2026-01-01',reason:'Fictional line'});
 async function signIn(roles:readonly [Role,Key|null][]):Promise<SessionContext>{
@@ -109,7 +112,7 @@ describe('77cc26d7 · the companies of Attendance Payroll Results',()=>{
  };
  const MONTH='2026-05',APRIL='2026-04-27',LATE='Late In: 10 minutes 10 minutes deducted';
  let late:Record<Key,string>;
- const employees=(keys:readonly Key[])=>sorted(keys.flatMap(key=>key==='one'?[late.one,hana]:[late[key]]));
+ const employees=(keys:readonly Key[])=>sorted(keys.flatMap(key=>key==='other'?[late.other,hana]:[late[key]]));
  beforeAll(async()=>{
   await customer();
   const ruleId=await group(f,'Fictional group');await savedSetting(f,{ruleId,from:'2026-04-01',minutes:await minutesItem(f)});late={} as Record<Key,string>;
@@ -150,8 +153,10 @@ describe('77cc26d7 · the companies of Attendance Payroll Results',()=>{
  it.each(READERS)('$name: the file, and closing attendance, take the same companies',async({grants,hr})=>{
   const ctx=await signIn(grants),own=sorted(ids(hr)),foreign=KEYS.filter(key=>!hr.includes(key));as(ctx);
   for(const key of KEYS){
-   const form=new FormData();form.set('month',MONTH);form.set('company',place[key].companyId);const jobId=jobOf(await startAttendancePayExportAction(form)),job=await prepared(jobId);
+   const form=new FormData();form.set('month',MONTH);form.set('company',place[key].companyId);const jobId=jobOf(await startAttendancePayExportAction(form)),waiting=await (await stillPreparing()).json(),job=await prepared(jobId);
    expect(job,key).toMatchObject({state:'completed',error:null});expect(sorted(job.companies),key).toEqual(hr.includes(key)?[place[key].companyId]:own);
+   // It waits and is offered in the list of prepared files, also when its company is not one a role was given for by name (a child company).
+   expect(waiting,key).toEqual({preparing:true});expect(await html(WorkbooksPage({searchParams:Promise.resolve({tab:'attendance',job:jobId})})),key).toContain(`href="/payroll/transaction-view/workbooks/${jobId}"`);
    const response=await download(jobId);expect(response.status,key).toBe(200);
    const book=XLSX.read(Buffer.from(await response.arrayBuffer()),{type:'buffer'}),rows=XLSX.utils.sheet_to_json<Record<string,unknown>>(book.Sheets['By date'],{raw:false,defval:null}).filter(one=>one['Payroll Category']==='Late In and Early Out');
    expect(rows.map(one=>[one.Employee,one.Result]).sort(),key).toEqual((hr.includes(key)?[key]:hr).map(one=>[CUT_OFF[one].name,'10']).sort());
@@ -166,13 +171,14 @@ describe('77cc26d7 · the companies of Attendance Payroll Results',()=>{
   const states=await attendanceCloseStates(ctx,{employmentIds:Object.values(late),from:may(4),to:may(8),companyIds:ids(KEYS)});expect(sorted([...states.keys()])).toEqual(sorted(hr.map(key=>late[key])));
  },240_000);
 
- it('a file asked for as HR Admin is not made, and not given out, once they only run the payroll of that company',async()=>{
-  const ctx=await signIn([['hr_admin','one']]);as(ctx);const ask=()=>enqueueTransactionExport(ctx,{kind:'attendance',filters:{companyIds:[place.one.companyId],payMonth:MONTH,locale:'en'}});
+ it('a file asked for as HR Admin is not made, not listed and not given out, once they only run the payroll of that company',async()=>{
+  const ctx=await signIn([['hr_admin','one'],['hr_admin','other']]);as(ctx);const ask=()=>enqueueTransactionExport(ctx,{kind:'attendance',filters:{companyIds:[place.one.companyId],payMonth:MONTH,locale:'en'}});
   const made=(await ask()).row.id;expect(await prepared(made)).toMatchObject({state:'completed'});expect((await download(made)).status).toBe(200);
   const waiting=(await ask()).row.id;expect(waiting).not.toBe(made);
-  await owner.db.update(s.roleAssignment).set({role:'payroll_partner'}).where(eq(s.roleAssignment.appUserId,ctx.userId!));
+  await owner.db.update(s.roleAssignment).set({role:'payroll_partner'}).where(and(eq(s.roleAssignment.appUserId,ctx.userId!),eq(s.roleAssignment.companyId,place.one.companyId)));
   expect(await prepared(waiting)).toMatchObject({state:'failed'});
-  as({...ctx,roles:['payroll_partner'],grants:[{role:'payroll_partner',companyId:place.one.companyId}]} as SessionContext);expect((await download(made)).status).not.toBe(200);
+  as({...ctx,roles:['payroll_partner','hr_admin'],grants:[{role:'payroll_partner',companyId:place.one.companyId},{role:'hr_admin',companyId:place.other.companyId}]} as SessionContext);
+  expect((await download(made)).status).toBe(404);expect(await html(WorkbooksPage({searchParams:Promise.resolve({tab:'attendance'})}))).not.toContain(made);
  },180_000);
 
  it('the day of somebody they only manage has no part for Payroll; the day of their own employee has one',async()=>{
