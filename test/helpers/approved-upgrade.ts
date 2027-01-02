@@ -1240,6 +1240,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:23440,when:1795495022038,tag:'15401_onehr_read_ahead_competency'},
  {idx:23441,when:1795495023038,tag:'15402_onehr_read_ahead_seat'},
  {idx:23442,when:1795495024038,tag:'15403_onehr_read_ahead_calibration'},
+ {idx:23443,when:1795495025038,tag:'15404_onehr_read_ahead_marks'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -2163,6 +2164,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '15401_onehr_read_ahead_competency':'ae77b0ab40c0ae192730ae511124391024aa059a04bfafa3568c56f2680a8dc2',
  '15402_onehr_read_ahead_seat':'cf5ad50eb2eb945bef997bd7b49544e10981a0c20e19c14fb88c9e42ad56ca71',
  '15403_onehr_read_ahead_calibration':'29ec4da9c34b8894d3361aaa4e4c17ff91c4aee8179424c0f049cb826ed501ee',
+ '15404_onehr_read_ahead_marks':'81937d15ff4e5bafae860ca7d5ef43959596d57d97704fa115365fa6569524b0',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

@@ -956,6 +956,7 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23440,version:'7',when:1795495022038,tag:'15401_onehr_read_ahead_competency',breakpoints:true},
  {idx:23441,version:'7',when:1795495023038,tag:'15402_onehr_read_ahead_seat',breakpoints:true},
  {idx:23442,version:'7',when:1795495024038,tag:'15403_onehr_read_ahead_calibration',breakpoints:true},
+ {idx:23443,version:'7',when:1795495025038,tag:'15404_onehr_read_ahead_marks',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3010,7 +3011,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_progress_ratings(uuid)',app:true},
    {fn:'app.onehr_submitted_counts(uuid)',app:true},
    {fn:'app.onehr_led_cycle_lines()',app:true},
-   // 15400 to 15403: readings worked out ahead; the application asks only about the signed-in reader's own turn.
+   // 15400 to 15404: readings worked out ahead; the application asks only about the signed-in reader's own turn.
    {fn:'app.onehr_read_ahead_noted()',app:false},
    {fn:'app.onehr_read_ahead_comp_answers(jsonb)',app:false},
    {fn:'app.onehr_read_ahead_comp_noted()',app:false},
@@ -3020,6 +3021,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_read_ahead_my_turn(uuid,uuid)',app:true},
    {fn:'app.onehr_read_ahead_hold_review(uuid)',app:false},
    {fn:'app.onehr_read_ahead_hold_my_turn(uuid,uuid)',app:true},
+   {fn:'app.onehr_read_ahead_seat_noted()',app:false},
+   {fn:'app.onehr_read_ahead_marked_reviews(text,uuid)',app:false},
+   {fn:'app.onehr_read_ahead_cycles()',app:false},
+   {fn:'app.onehr_read_ahead_queue_seats(uuid[],timestamptz[],text[])',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

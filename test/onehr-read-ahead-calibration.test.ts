@@ -137,6 +137,8 @@ describe.each([['the superuser who owns the test storage', null], ['an owner wit
     const adapter = answers(), kept = async () => (await stored()).map((row) => [row.contextId, row.actorUserId, row.source, row.data]);
     await queue(timer.db);
     expect(await pass({}, () => timer)).toMatchObject({ state: 'ran', retried: 0 });
+    // The job got as far as making the reading, rather than being passed over as no longer due.
+    expect(hooks.asserts + hooks.sources).toBeGreaterThan(0);
     const job = { kept: await kept(), calls: adapter.mock.calls.map((call) => JSON.stringify(call)) };
     await raw(sql`delete from performance_assessment_insight`);
     adapter.mockClear();

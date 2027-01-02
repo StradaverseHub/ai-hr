@@ -44,7 +44,7 @@ export type SeatTurn = { sessionId: string; reviewId: string; readerUserId: stri
 export const seatsDue = (timer: Db, tenantId: string, reviewId: string) => inTenant(timer, tenantId, async (tx) => Array.from(
   await tx.execute<{ session_id: string; seat: Seat; reader_user_id: string }>(sql`select session_id, seat, reader_user_id from app.onehr_read_ahead_seats_due(${reviewId}::uuid)`)));
 
-/** Asked by the timer when a job is taken up and again just before the call. Anything but true means no longer due. */
+/** One seat, person and reader, by the rule alone. The timer asks `seatsDue`, which also names the seats. Anything but true means not due. */
 export const seatTurn = (timer: Db, tenantId: string, t: SeatTurn) => inTenant(timer, tenantId, async (tx) => Array.from(
   await tx.execute<{ due: boolean }>(sql`select app.onehr_read_ahead_seat_turn(${t.sessionId}::uuid, ${t.reviewId}::uuid, ${t.readerUserId}::uuid) as due`))[0]?.due === true);
 
@@ -53,18 +53,18 @@ export const mySeatTurnTx = async (tx: Tx, sessionId: string, reviewId: string) 
   await tx.execute<{ due: boolean }>(sql`select app.onehr_read_ahead_my_turn(${sessionId}::uuid, ${reviewId}::uuid) as due`))[0]?.due === true;
 
 /** Queues the calibrators whose turn it is to read one person now, one job for each seat and reader, and says how many.
- * Nothing calls it yet. It checks no window and no AI switch: the timer does, when it takes the job. */
+ * It checks no window and no AI switch: the pass below asks for open parts only, and looks again when it takes the job. */
 export async function queueSeats(timer: Db, tenantId: string, reviewId: string): Promise<number> {
   if (!readAheadKindOn('pm_calib')) return 0;
-  const due = await seatsDue(timer, tenantId, reviewId);
-  for (const s of due) await inTenant(timer, tenantId, (tx) => tx.execute(sql`
-    insert into onehr_read_ahead_job as j (tenant_id, kind, review_id, context_id, reader_user_id, seat)
-    values (${tenantId}, 'pm_calib', ${reviewId}, ${s.session_id}, ${s.reader_user_id}, ${s.seat})
-    on conflict (tenant_id, kind, review_id, reader_user_id, context_id) do update set
-      state = case when j.state = 'running' then 'running' else 'queued' end,
-      again = (j.state = 'running'), attempts = 0, queued_at = now(), due_at = now(), updated_at = now()`));
-  return due.length;
+  return inTenant(timer, tenantId, (tx) => queueSeatsTx(tx, [{ review_id: reviewId, marked_at: new Date().toISOString() }], null));
 }
+
+type Marked = { review_id: string; marked_at: string };
+const queueSeatsTx = async (tx: Tx, marked: Marked[], openParts: string[] | null) => (await tx.execute<{ made: number }>(sql`
+  select app.onehr_read_ahead_queue_seats(array(select (m->>'review_id')::uuid from jsonb_array_elements(w.list) with ordinality q(m, n) order by n),
+    array(select (m->>'marked_at')::timestamptz from jsonb_array_elements(w.list) with ordinality q(m, n) order by n),
+    case when ${openParts === null}::boolean then null else array(select jsonb_array_elements_text(${JSON.stringify(openParts ?? [])}::jsonb)) end) made
+  from (select ${JSON.stringify(marked)}::jsonb list) w`))[0].made;
 
 type Ahead = { asking: () => Promise<void>; failed: (error: unknown) => void; still?: (tx: Tx, hold: boolean) => Promise<void> };
 
@@ -136,10 +136,10 @@ const KINDS = {
     refusal: 'This assessment insight is not assigned to you.',
     due: async (timer: Db, tenantId: string, job: Job, now: Date) => {
       if (!job.seat) return false;
-      const policy = await livePolicy(timer, tenantId, job, now, sql`exists (select 1 from performance_onehr_calibration s
-        where s.id = ${job.context_id} and s.tenant_id = r.tenant_id and s.cycle_id = r.cycle_id and s.tier = ${job.seat})`);
-      return !!policy && seatPartOpen(policy, job.seat, now)
-        && await seatTurn(timer, tenantId, { sessionId: job.context_id, reviewId: job.review_id, readerUserId: job.reader_user_id });
+      const policy = await livePolicy(timer, tenantId, job, now, sql`true`);
+      // The rule names the session, its seat and the reader, for this person's own cycle.
+      return !!policy && seatPartOpen(policy, job.seat, now) && (await seatsDue(timer, tenantId, job.review_id))
+        .some((s) => s.session_id === job.context_id && s.seat === job.seat && s.reader_user_id === job.reader_user_id);
     },
     read: async (ctx: SessionContext, job: Job, ahead: Ahead) =>
       (await readAheadPerformanceInsight(ctx, job.review_id, job.context_id, ahead)).status !== 'none',
@@ -163,6 +163,64 @@ async function reader(tenantId: string, job: Job, features: readonly ('pm' | 'tc
   } catch (error) {
     if (error instanceof ModuleNotEnabledError) return null;
     throw error;
+  }
+}
+
+/** People looked at in one transaction, and in one pass. */
+const MARK_BATCH = 100, MARKS_A_PASS = 1000;
+/** A part not looked at for this long is looked at as if it had just opened: nothing was marked while the kind was off. */
+const SEEN_MINUTES = 60;
+
+/** Notes which seats' parts are open now, as "cycle:seat". One that opened since the last pass, or whose dates or settings changed,
+ * marks everyone placed at that tier; one that closed is forgotten, so that it counts as opening when it opens again. */
+async function openParts(timer: Db, tenantId: string, now: Date): Promise<string[]> {
+  const at = now.toISOString();
+  return inTenant(timer, tenantId, async (tx) => {
+    const cycles = await tx.execute<{ cycle_id: string; policy: Policy; setup: string }>(sql`select cycle_id, policy, setup from app.onehr_read_ahead_cycles()`);
+    const open = cycles.flatMap((c) => (Object.keys(SEAT_PART) as Seat[]).filter((seat) => seatPartOpen(c.policy, seat, now))
+      .map((seat) => ({ cycle_id: c.cycle_id, seat, setup: `${c.setup}:${JSON.stringify(c.policy.windows[SEAT_PART[seat]])}` })));
+    const list = sql`jsonb_to_recordset(${JSON.stringify(open)}::jsonb) as o(cycle_id uuid, seat text, setup text)`;
+    await tx.execute(sql`delete from onehr_read_ahead_opening p where p.tenant_id = ${tenantId}
+      and not exists (select 1 from ${list} where o.cycle_id = p.cycle_id and o.seat = p.seat)`);
+    await tx.execute(sql`insert into onehr_read_ahead_mark (tenant_id, scope, scope_id) select ${tenantId}, o.seat, o.cycle_id from ${list}
+      where not exists (select 1 from onehr_read_ahead_opening p where p.tenant_id = ${tenantId} and p.cycle_id = o.cycle_id and p.seat = o.seat
+        and p.setup = o.setup and p.seen_at > ${at}::timestamptz - make_interval(mins => ${SEEN_MINUTES}))`);
+    await tx.execute(sql`insert into onehr_read_ahead_opening as p (tenant_id, cycle_id, seat, setup, seen_at)
+      select ${tenantId}, o.cycle_id, o.seat, o.setup, ${at}::timestamptz from ${list}
+      on conflict (tenant_id, cycle_id, seat) do update set setup = excluded.setup, seen_at = excluded.seen_at`);
+    return open.map((o) => `${o.cycle_id}:${o.seat}`);
+  });
+}
+
+/** Takes up to `take` things marked, oldest first, with every mark about them; a mark that lands meanwhile stays for the next look.
+ * The wider ones become marks on people, the people's become jobs. Both happen with the marks' removal or not at all. */
+async function lookAtMarks(timer: Db, tenantId: string, now: Date, people: boolean, parts: string[], take: number, drop: boolean): Promise<number> {
+  const due = sql`m.tenant_id = ${tenantId} and (m.scope = 'review') = ${people}::boolean and (m.on_day is null or m.on_day <= ${todayInKualaLumpur(now)}::date)`;
+  return inTenant(timer, tenantId, async (tx) => {
+    const taken = Array.from(await tx.execute<{ scope: string; scope_id: string; marked_at: string }>(sql`
+      with first as (select m.scope, m.scope_id from onehr_read_ahead_mark m where ${due} group by m.scope, m.scope_id order by min(m.id) limit ${take}),
+      gone as (delete from onehr_read_ahead_mark m using first f where ${due} and m.scope = f.scope and m.scope_id = f.scope_id returning m.scope, m.scope_id, m.on_day, m.marked_at)
+      select scope, scope_id, min(case when on_day is null then marked_at else now() end)::text marked_at from gone group by scope, scope_id`));
+    if (!taken.length || drop) return taken.length;
+    if (people) await queueSeatsTx(tx, taken.map((m) => ({ review_id: m.scope_id, marked_at: m.marked_at })), parts);
+    else await tx.execute(sql`insert into onehr_read_ahead_mark (tenant_id, scope, scope_id, marked_at)
+      select ${tenantId}, 'review', r, min(w.marked_at) from jsonb_to_recordset(${JSON.stringify(taken)}::jsonb) as w(scope text, scope_id uuid, marked_at timestamptz)
+      cross join lateral app.onehr_read_ahead_marked_reviews(w.scope, w.scope_id) r group by r order by 4`);
+    return taken.length;
+  });
+}
+
+/** Turns the marks left by the saves into the calibrators' jobs. A mark that cannot be worked out is dropped alone. */
+async function queueMarked(timer: Db, tenantId: string, clock: () => Date) {
+  const parts = await openParts(timer, tenantId, clock());
+  for (const people of [false, true]) for (let seen = 0, take = MARK_BATCH; seen < MARKS_A_PASS;) {
+    let found: number;
+    try { found = await lookAtMarks(timer, tenantId, clock(), people, parts, take, false); } catch {
+      if (take > 1) { take = 1; continue; }
+      found = await lookAtMarks(timer, tenantId, clock(), people, parts, 1, true);
+    }
+    if (!found) break;
+    seen += found;
   }
 }
 
@@ -208,7 +266,7 @@ async function work(timer: Db, tenantId: string, job: Job, now: Date, clock: () 
   return { state: heard.length ? 'failed' : 'done' };
 }
 
-/** Takes the next job; `seats` false leaves the calibrators' jobs where they are. */
+/** Takes the next job: the line managers' first, then the calibrators', each the longest due first. `seats` false leaves the calibrators' jobs where they are. */
 async function claim(timer: Db, tenantId: string, now: Date, seats: boolean): Promise<Job | undefined> {
   const at = now.toISOString();
   const [job] = await inTenant(timer, tenantId, (tx) => tx.execute<Job>(sql`
@@ -218,7 +276,7 @@ async function claim(timer: Db, tenantId: string, now: Date, seats: boolean): Pr
          (state = 'queued' and due_at <= ${at}::timestamptz)
          or (state = 'running' and claimed_at <= ${at}::timestamptz - make_interval(mins => ${STALE_MINUTES})))
          and (${seats}::boolean or seat is null)
-       order by seat_rank, due_at, id limit 1 for update skip locked)
+       order by (seat is not null), due_at, seat_rank, id limit 1 for update skip locked)
     returning id, kind, review_id, context_id, reader_user_id, attempts, claim, seat`));
   return job;
 }
@@ -257,9 +315,11 @@ export async function runReadAhead(timerUrl: string, open: () => { db: Db; close
     try {
       let taken = 0;
       for (const tenantId of tenantIds) {
-        // A row that counts towards today's cap stays until tomorrow.
+        // A failure here leaves the marks for the next pass, and the jobs already queued go on.
+        if (readAheadKindOn('pm_calib')) try { await queueMarked(timer.db, tenantId, clock); } catch { /* looked at again at the next pass */ }
+        // A row that counts towards today's cap stays until tomorrow. A calibrator's job still waiting its turn behind the day's cap stays too.
         await inTenant(timer.db, tenantId, (tx) => tx.execute(sql`delete from onehr_read_ahead_job where tenant_id = ${tenantId}
-          and queued_at <= ${clock().toISOString()}::timestamptz - make_interval(days => ${KEEP_DAYS}) and state <> 'running'
+          and queued_at <= ${clock().toISOString()}::timestamptz - make_interval(days => ${KEEP_DAYS}) and state <> 'running' and not (seat is not null and state = 'queued')
           and calls_on is distinct from ${todayInKualaLumpur(clock())}::date`));
         while (taken < runCap) {
           const now = clock();

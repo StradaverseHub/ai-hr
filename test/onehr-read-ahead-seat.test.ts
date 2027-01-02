@@ -291,7 +291,7 @@ describe('the timer\'s jobs', () => {
     await expect(trial(null, [add('chief', id.chief)], async () => null)).rejects.toThrow();
     await expect(trial(null, [add('bu', S)], async () => null)).rejects.toThrow();
   });
-  it('takes line managers first, then HOD, BU and BG, the oldest first in each', async () => {
+  it('takes line managers first, then the seats, the longest due first', async () => {
     const rows: [string, string | null, string, number][] = [['bg', 'bg', id.bg, 9], ['bu', 'bu', id.bu, 8], ['hod new', 'hod', id.hod, 6], ['hod old', 'hod', id.hand, 7], ['line', null, S, 1]];
     for (const [, seat, context, age] of rows) await owner.db.execute(sql`insert into onehr_read_ahead_job (tenant_id, kind, review_id, context_id, reader_user_id, seat, due_at) values (${f.b.tenantId}, ${seat ? 'pm_calib' : 'pm_lm'}, ${S}, ${context}, ${user('M2')}, ${seat}, now() - make_interval(hours => ${age}))`);
     let taken: (string | undefined)[] = [];
@@ -311,6 +311,6 @@ describe('the timer\'s jobs', () => {
       await owner.db.execute(sql`drop table public.seat_rule_taken`);
       await owner.db.execute(sql`delete from onehr_read_ahead_job`);
     }
-    expect(taken).toEqual(['line', 'hod old', 'hod new', 'bu', 'bg']);
+    expect(taken).toEqual(['line', 'bg', 'bu', 'hod old', 'hod new']);
   });
 });

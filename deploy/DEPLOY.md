@@ -399,7 +399,7 @@ the notification (it stays in the inbox). Logs carry counts only — no token, k
 
 `scripts/onehr-read-ahead-sweep.ts` works out a line manager's AI reading of a team member ahead of their visit: the
 performance reading after a save, and the competency reading once the person submits their answers or the answers sent in
-change. It can also work out the calibration reading of an HOD, a BU calibrator or a BG CEO on their turn, which nothing queues yet. It is in no crontab and does nothing unless `ONEHR_READ_AHEAD=1` is set for the application as well as the timer, the
+change. It can also work out the calibration reading of an HOD, a BU calibrator or a BG CEO on their turn, from the marks their saves leave. It is in no crontab and does nothing unless `ONEHR_READ_AHEAD=1` is set for the application as well as the timer, the
 provider data review `performance_narrative_selection_v1` is approved, and that kind's own record in
 `lib/ai/provider-data-approvals.ts` (`onehr_read_ahead_pm_lm_v1` for performance, `onehr_read_ahead_comp_lm_v1` for
 competency, `onehr_read_ahead_pm_calib_v1` for calibration; all pending) is approved. Approving one kind does not switch on another. It needs `DATABASE_URL`,
