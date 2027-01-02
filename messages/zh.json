@@ -33302,12 +33302,69 @@
       "eventState": "Switch",
       "on": "On",
       "dayTitle": "{day} · emails: {count}",
-      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "dayHelp": "数量按当前情况计算。打开邮件即可加载姓名。时间为马来西亚时间。",
       "loading": "Counting…",
       "would": "Would get it: {count}",
       "optedOut": "Opted out: {count}",
       "noEmail": "No email address: {count}",
-      "skipCount": "People who would not get it that day: {count}."
+      "skipCount": "People who would not get it that day: {count}.",
+      "noneThatDay": "当天没有应发的邮件。",
+      "previousDay": "前一天",
+      "nextDay": "后一天",
+      "leftCount": "不发送：{count}",
+      "showPeople": "显示人员",
+      "hidePeople": "隐藏人员",
+      "listLoading": "正在计算收件人…",
+      "listFailed": "无法读取该名单。",
+      "retry": "重试",
+      "nothingSent": "当天没有邮件进入队列。",
+      "leftNotKept": "邮件进入队列后，不保留未发送人员的记录。",
+      "queuedHeading": "当天已入队：{count}",
+      "getsHeading": "会收到：{count}",
+      "leftHeading": "不发送：{count}",
+      "reasonFilter": "不发送原因",
+      "chip": "{name}（{count}）",
+      "allReasons": "全部",
+      "nobody": "没有人。",
+      "more": "还有 {count} 人",
+      "unnamed": "没有登录账户、未列出姓名：{count}",
+      "tasks": "待办事项：{count}",
+      "step": {
+        "kpi": "需设定 KPI",
+        "ack": "需确认 KPI"
+      },
+      "role": {
+        "bgceo": "BG CEO",
+        "buceo": "BU CEO",
+        "cg": "校准人",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "已发送",
+        "waiting": "等待发送",
+        "failed": "发送失败"
+      },
+      "heldDay": {
+        "email_off": "此邮件已关闭，因此不会发送。以下是本应收到的人员。",
+        "day_skipped": "当天已跳过，因此不会发送。以下是本应收到的人员。"
+      },
+      "why": {
+        "opted_out": "已选择不接收",
+        "sign_in_blocked": "登录已被封锁",
+        "left": "已离职",
+        "admin_account": "管理员账户",
+        "executive_chairman": "执行主席",
+        "role_off": "其领导角色的邮件已关闭",
+        "nothing_to_do": "无待办事项",
+        "part_closed": "当天未开放",
+        "results_released": "结果已发布",
+        "already_sent": "今天已发送",
+        "day_skipped": "当天已跳过",
+        "email_off": "邮件已关闭",
+        "other_email_today": "今天会收到另一封邮件",
+        "no_email": "没有邮箱地址",
+        "not_send_day": "不是其发送日"
+      }
     },
     "partDates": {
       "opens": "Opens",

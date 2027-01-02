@@ -33302,12 +33302,69 @@
       "eventState": "Suis",
       "on": "Dihidupkan",
       "dayTitle": "{day} · e-mel: {count}",
-      "dayHelp": "Bilangan adalah mengikut keadaan sekarang. Tiada nama dipaparkan.",
+      "dayHelp": "Kiraan mengikut keadaan sekarang. Buka e-mel untuk memuatkan nama. Masa ialah waktu Malaysia.",
       "loading": "Sedang mengira…",
       "would": "Akan menerima: {count}",
       "optedOut": "Memilih keluar: {count}",
       "noEmail": "Tiada alamat e-mel: {count}",
-      "skipCount": "Orang yang tidak akan menerimanya pada hari itu: {count}."
+      "skipCount": "Orang yang tidak akan menerimanya pada hari itu: {count}.",
+      "noneThatDay": "Tiada e-mel pada hari ini.",
+      "previousDay": "Hari sebelumnya",
+      "nextDay": "Hari berikutnya",
+      "leftCount": "Dikecualikan: {count}",
+      "showPeople": "Tunjuk orang",
+      "hidePeople": "Sembunyi orang",
+      "listLoading": "Sedang mengira penerima…",
+      "listFailed": "Senarai itu tidak dapat dibaca.",
+      "retry": "Cuba lagi",
+      "nothingSent": "Tiada apa yang dibariskan untuk hari ini.",
+      "leftNotKept": "Siapa yang dikecualikan tidak disimpan setelah e-mel dibariskan.",
+      "queuedHeading": "Dibariskan pada hari itu: {count}",
+      "getsHeading": "Akan terima: {count}",
+      "leftHeading": "Dikecualikan: {count}",
+      "reasonFilter": "Sebab dikecualikan",
+      "chip": "{name} ({count})",
+      "allReasons": "Semua",
+      "nobody": "Tiada sesiapa.",
+      "more": "{count} lagi",
+      "unnamed": "Tiada akaun log masuk, jadi nama tidak disenaraikan: {count}",
+      "tasks": "Perkara menunggu: {count}",
+      "step": {
+        "kpi": "KPI perlu ditetapkan",
+        "ack": "KPI perlu diakui"
+      },
+      "role": {
+        "bgceo": "CEO BG",
+        "buceo": "CEO BU",
+        "cg": "Penentu ukur",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "Dihantar",
+        "waiting": "Menunggu dihantar",
+        "failed": "Gagal"
+      },
+      "heldDay": {
+        "email_off": "E-mel ini dimatikan, jadi tidak akan dihantar. Inilah orang yang sepatutnya menerimanya.",
+        "day_skipped": "Hari ini dilangkau, jadi e-mel tidak akan dihantar. Inilah orang yang sepatutnya menerimanya."
+      },
+      "why": {
+        "opted_out": "Memilih tidak menerima",
+        "sign_in_blocked": "Log masuk disekat",
+        "left": "Telah meninggalkan syarikat",
+        "admin_account": "Akaun pentadbir",
+        "executive_chairman": "Pengerusi Eksekutif",
+        "role_off": "E-mel dimatikan untuk peranan ketuanya",
+        "nothing_to_do": "Tiada apa perlu dibuat",
+        "part_closed": "Tidak dibuka pada hari ini",
+        "results_released": "Keputusan sudah dikeluarkan",
+        "already_sent": "Sudah dihantar hari ini",
+        "day_skipped": "Hari dilangkau",
+        "email_off": "E-mel dimatikan",
+        "other_email_today": "Menerima e-mel lain hari ini",
+        "no_email": "Tiada alamat e-mel",
+        "not_send_day": "Bukan hari penghantarannya"
+      }
     },
     "partDates": {
       "opens": "Opens",

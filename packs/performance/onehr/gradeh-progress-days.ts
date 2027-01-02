@@ -11,16 +11,16 @@ type Window = { opensAt?: string | null; closesAt?: string | null } | undefined;
 export const utcDate = (v: string) => new Date(`${v.replace(' ', 'T')}Z`);
 
 /** When a part first opened, or opens, for one leader: the earlier of the fallback time and the moment everyone it waits for
- * was done, never before its window. Null: no such time, so it has not opened. */
+ * was done, never before its opening date when it has one. With no fallback time, the opening date. Null: neither, so there is
+ * no such time. */
 export function firstOpen(window: Window, fallbackAt: string, waits: Awaited): Date | null {
-  // A part with no opening date has not opened (gradehWindowShut).
-  if (!window?.opensAt) return null;
-  const start = new Date(window.opensAt);
+  const start = window?.opensAt ? new Date(window.opensAt) : null;
   if (!fallbackAt) return start;
   const fallback = utcDate(fallbackAt);
-  const at = [...Number.isNaN(fallback.getTime()) ? [] : [fallback], ...waits.all ? [waits.last ?? start] : []]
+  // Done with no time on record counts from the start.
+  const at = [...Number.isNaN(fallback.getTime()) ? [] : [fallback], ...waits.all ? [waits.last ?? start ?? new Date(0)] : []]
     .sort((a, b) => a.getTime() - b.getTime())[0];
-  return at ? (at > start ? at : start) : null;
+  return at ? (start && start > at ? start : at) : null;
 }
 
 /** The send days of one part. Opened after the send time: the next day. A closing day before the first one is dropped.

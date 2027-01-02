@@ -393,9 +393,16 @@ export async function leaderProgressPick(tx: Tx, tenantId: string, cycle: Cycle,
 }
 
 /** The run's own choice of leaders, counted. */
+/** Leaders with no account to list by name: counted with no email address, but in no left-out row. */
+export const unnamedLeaders = (pick: Pick<LeaderProgressPick, 'noAddress' | 'leftOut'>) =>
+  pick.noAddress - pick.leftOut.filter((p) => p.reason === 'no_email' || p.reason === 'sign_in_blocked').length;
+
 export async function leaderCounts(tx: Tx, tenantId: string, cycle: Cycle, at: Date, day: string | null) {
   const pick = await leaderProgressPick(tx, tenantId, cycle, day, at);
-  return { people: pick.recipients.length, optedOut: pick.optedOut, noEmail: pick.noAddress };
+  return {
+    people: pick.recipients.length, optedOut: pick.optedOut, noEmail: pick.noAddress,
+    left: pick.leftOut.length + unnamedLeaders(pick),
+  };
 }
 
 export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date): Promise<{ queued: number }> {

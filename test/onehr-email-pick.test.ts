@@ -14,6 +14,10 @@ import { defaultPolicy } from '../packs/performance/onehr/model';
 import framework from '../packs/performance/onehr/framework.json';
 import { setEmailSwitch } from '../packs/performance/onehr/email-service';
 import { skipEmail } from '../packs/performance/onehr/email-skip';
+import { emailCalendar } from '../packs/performance/onehr/email-calendar';
+import { emailDay } from '../packs/performance/onehr/email-day';
+import { emailDayList } from '../packs/performance/onehr/email-day-list';
+import { emailDayAction, emailDayListAction } from '../app/performance/onehr/email-calendar-actions';
 import { outcome } from '../packs/performance/onehr/email-pick';
 import { gradehReminderPick, gradehReminderSweep, recheckGradehReminder } from '../packs/performance/onehr/gradeh-reminder-email';
 import { addDays } from '../packs/performance/onehr/email-days';
@@ -23,6 +27,10 @@ import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBas
 import { todayInKualaLumpur } from '../lib/hr-date';
 
 vi.mock('../lib/onehr-mail-ipc', () => new Proxy({}, { get: (_t, name) => (name === 'then' ? undefined : () => { throw new Error('Mail was touched.'); }), has: () => true }));
+
+const signedIn = vi.hoisted(() => ({ session: null as unknown }));
+vi.mock('../lib/session', () => ({ getSession: async () => signedIn.session }));
+vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 
 const today = todayInKualaLumpur();
 const year = Number(today.slice(0, 4));
@@ -281,5 +289,75 @@ describe("Everyone's reminder: who gets it and who is left out", () => {
     const there = { ...starter, tenantId: other.tenantId, userId: await createAppUser(other.tenantId, null, 'super_admin') };
     await expect(withTenant(there, (tx) => everyoneReminderPick(tx, other.tenantId, cycleId, today, NOW))).rejects.toThrow(/access is required/);
     await expect(withTenant(there, (tx) => tx.execute(sql`select * from app.onehr_reminder_left_out_super(${cycleId}::uuid, ${seen()}::uuid[])`))).resolves.toHaveLength(0);
+  });
+});
+
+describe('the people on one email of a day', () => {
+  const early = new Date(`${today}T08:00:00+08:00`);
+  const list = (day = today, email: 'gradeh' | 'reminder' = 'gradeh', when = early) => emailDayList(starter, cycleId, day, email, when);
+  const now = async () => {
+    const read = await list();
+    if (read.kind !== 'now') throw new Error(read.kind);
+    return read;
+  };
+
+  it('lists as many as the day counts, for every email of the day', async () => {
+    await optOut(staff[0]!, 'reminder'); await noAddress(staff[1]!);
+    await on('reminder');
+    const emails = (await emailDay(starter, cycleId, today, early)).filter((x) => x.people !== null);
+    expect(emails.map((x) => x.email)).toEqual(expect.arrayContaining(['gradeh']));
+    for (const x of emails) {
+      const read = await emailDayList(starter, cycleId, today, x.email, early);
+      if (read.kind !== 'now') throw new Error(read.kind);
+      expect({ email: x.email, gets: read.gets.length, left: read.left.length + read.unnamed }).toEqual({ email: x.email, gets: x.people, left: x.left });
+    }
+  });
+
+  it("lists Everyone's reminder as the day counts it, with the things waiting", async () => {
+    await owner.db.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{modules,gradeh}', 'false') where cycle_id = ${cycleId}`);
+    const open = { opensAt: `${addDays(today, -5)}T00:00:00+08:00`, closesAt: `${addDays(today, 3)}T23:00:00+08:00` };
+    await owner.db.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{windows}', ${JSON.stringify({ tc_self: open })}::jsonb) where cycle_id = ${cycleId}`);
+    await on('reminder'); await optOut(staff[0]!, 'reminder');
+    const { days } = await emailCalendar(starter, cycleId, early);
+    const day = Object.keys(days).sort().find((d) => d >= today && days[d]!.some((e) => e.email === 'reminder'))!;
+    const counted = (await emailDay(starter, cycleId, day, early)).find((e) => e.email === 'reminder')!;
+    const read = await emailDayList(starter, cycleId, day, 'reminder', early);
+    if (read.kind !== 'now') throw new Error(read.kind);
+    expect([read.gets.length, read.left.length]).toEqual([counted.people, counted.left]);
+    expect(read.gets.find((p) => p.name === NAMES[1])?.about).toEqual({ tasks: 1 });
+  });
+
+  it('names each person with Employee ID, unit, what it is about and the reason, and no address or rating', async () => {
+    await optOut(staff[0]!, 'reminder'); await noAddress(staff[1]!);
+    const read = await now();
+    expect(read.gets.map((p) => p.name)).toEqual(NAMES.slice(2).sort());
+    expect(read.gets[0]).toMatchObject({ eid: expect.any(String), unit: expect.stringMatching(/./), about: { step: 'kpi' } });
+    expect(read.left.map((p) => [p.name, p.reason]).sort()).toEqual([[NAMES[0], 'opted_out'], [NAMES[1], 'no_email']].sort());
+    expect(JSON.stringify(read)).not.toMatch(/@|"(band|rating|score|remark|email)"/);
+  });
+
+  it('says nothing for a past day with nothing queued, and who was queued once it has gone', async () => {
+    expect(await list(addDays(today, -1))).toEqual({ kind: 'none' });
+    await sweep();
+    const read = await list(today, 'gradeh', NOW);
+    if (read.kind !== 'sent') throw new Error(read.kind);
+    expect(read.rows.map((p) => [p.name, p.status])).toEqual([...NAMES].sort().map((n) => [n, 'waiting']));
+  });
+
+  it.each([
+    ['a BG admin', 'hr_admin', true], ['an HR admin', 'hr_admin', false], ['an employee', 'employee', false],
+  ] as const)('refuses %s the page, the counts and the lists', async (_who, role, scoped) => {
+    await sweep();
+    const other: SessionContext = {
+      ...starter, userId: staff[0]!.userId, roles: [role], grants: [{ role, companyId: scoped ? b.companyId : null }],
+    };
+    await owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: other.userId!, role, companyId: scoped ? b.companyId : null });
+    await expect(emailCalendar(other, cycleId, NOW)).rejects.toThrow(/super admin only/);
+    await expect(emailDay(other, cycleId, today, NOW)).rejects.toThrow(/super admin only/);
+    await expect(emailDayList(other, cycleId, today, 'gradeh', NOW)).rejects.toThrow(/super admin only/);
+    await expect(emailDayList(other, cycleId, addDays(today, 1), 'gradeh', NOW)).rejects.toThrow(/super admin only/);
+    signedIn.session = other;
+    expect(await emailDayAction(cycleId, today)).toEqual({ error: expect.stringMatching(/super admin only/) });
+    expect(await emailDayListAction(cycleId, today, 'gradeh')).toEqual({ error: expect.stringMatching(/super admin only/) });
   });
 });

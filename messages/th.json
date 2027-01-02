@@ -33302,12 +33302,69 @@
       "eventState": "Switch",
       "on": "On",
       "dayTitle": "{day} · emails: {count}",
-      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "dayHelp": "จำนวนนับตามสถานะปัจจุบัน เปิดอีเมลเพื่อโหลดรายชื่อ เวลาเป็นเวลามาเลเซีย",
       "loading": "Counting…",
       "would": "Would get it: {count}",
       "optedOut": "Opted out: {count}",
       "noEmail": "No email address: {count}",
-      "skipCount": "People who would not get it that day: {count}."
+      "skipCount": "People who would not get it that day: {count}.",
+      "noneThatDay": "วันนี้ไม่มีอีเมลที่ถึงกำหนด",
+      "previousDay": "วันก่อนหน้า",
+      "nextDay": "วันถัดไป",
+      "leftCount": "ไม่ได้รับ: {count}",
+      "showPeople": "แสดงรายชื่อ",
+      "hidePeople": "ซ่อนรายชื่อ",
+      "listLoading": "กำลังคำนวณผู้รับ…",
+      "listFailed": "อ่านรายการนี้ไม่ได้",
+      "retry": "ลองอีกครั้ง",
+      "nothingSent": "ไม่มีอีเมลเข้าคิวในวันนี้",
+      "leftNotKept": "เมื่ออีเมลเข้าคิวแล้ว ระบบไม่ได้เก็บว่าใครถูกเว้นไว้",
+      "queuedHeading": "เข้าคิวในวันนั้น: {count}",
+      "getsHeading": "ได้รับ: {count}",
+      "leftHeading": "ไม่ได้รับ: {count}",
+      "reasonFilter": "เหตุผลที่ไม่ได้รับ",
+      "chip": "{name} ({count})",
+      "allReasons": "ทั้งหมด",
+      "nobody": "ไม่มี",
+      "more": "อีก {count}",
+      "unnamed": "ไม่มีบัญชีเข้าสู่ระบบ จึงไม่แสดงชื่อ: {count}",
+      "tasks": "งานที่รออยู่: {count}",
+      "step": {
+        "kpi": "ต้องตั้ง KPI",
+        "ack": "ต้องรับทราบ KPI"
+      },
+      "role": {
+        "bgceo": "BG CEO",
+        "buceo": "BU CEO",
+        "cg": "ผู้ปรับเทียบ",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "ส่งแล้ว",
+        "waiting": "รอส่ง",
+        "failed": "ส่งไม่สำเร็จ"
+      },
+      "heldDay": {
+        "email_off": "อีเมลนี้ปิดอยู่ จึงจะไม่ถูกส่ง รายชื่อนี้คือผู้ที่จะได้รับ",
+        "day_skipped": "วันนี้ถูกข้าม จึงจะไม่ถูกส่ง รายชื่อนี้คือผู้ที่จะได้รับ"
+      },
+      "why": {
+        "opted_out": "เลือกไม่รับ",
+        "sign_in_blocked": "การเข้าสู่ระบบถูกบล็อก",
+        "left": "ออกจากบริษัทแล้ว",
+        "admin_account": "บัญชีผู้ดูแลระบบ",
+        "executive_chairman": "ประธานกรรมการบริหาร",
+        "role_off": "ปิดอีเมลสำหรับบทบาทผู้นำของเขา",
+        "nothing_to_do": "ไม่มีอะไรต้องทำ",
+        "part_closed": "ยังไม่เปิดในวันนี้",
+        "results_released": "เผยแพร่ผลแล้ว",
+        "already_sent": "ส่งไปแล้ววันนี้",
+        "day_skipped": "ข้ามวันนี้",
+        "email_off": "อีเมลปิดอยู่",
+        "other_email_today": "ได้รับอีเมลอื่นในวันนี้",
+        "no_email": "ไม่มีที่อยู่อีเมล",
+        "not_send_day": "ไม่ใช่วันส่งของเขา"
+      }
     },
     "partDates": {
       "opens": "Opens",
