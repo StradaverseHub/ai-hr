@@ -53,7 +53,7 @@ describe('the script that asks for the check of the cases an earlier build left 
   for(const id of asked){const {requestedAt,generation,...rest}=after.get(id)!,was=before.get(id)!;expect(requestedAt.getTime()).toBeLessThan(started+60_000);expect(generation).toBe(was.generation+1);expect({...was,...rest}).toEqual(was);}
 
   // While they wait, while the runner has them, and while a failure waits for its next try.
-  for(const state of [{},{claimedAt:new Date()},{claimedAt:null,requestedAt:new Date(Date.now()+15*60_000),lastError:'Fictional failure'}]){
+  for(const state of [{lastError:null},{claimedAt:new Date()},{claimedAt:null,requestedAt:new Date(Date.now()+15*60_000),lastError:'Fictional failure'}]){
    for(const id of asked)await owner.db.update(schema.replacementHolidayQueue).set(state).where(eq(schema.replacementHolidayQueue.employmentId,id));
    const waiting=await queue();expect(await recheck()).toEqual({apply:false,...found,waiting:2,queued:0});expect(await recheck(true)).toEqual({apply:true,...found,waiting:2,queued:0});expect(await queue()).toEqual(waiting);
   }
