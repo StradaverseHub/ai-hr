@@ -78,8 +78,8 @@ it('shows the setting and its results at three widths, in both themes, and moves
  browser=await chromium.launch({channel:'chrome',headless:true});await preview.start();
  const checks:Record<string,unknown>={},errors:string[]=[];
  const check=(name:string,value:unknown,expected:unknown)=>{checks[name]=value;writeFileSync(join(evidence,'67038202-checks.json'),JSON.stringify({checks,errors},null,1));expect.soft(value,name).toEqual(expected);};
- /** Nothing that ends is still running; Monolith has a mark that never stops beating. */
- const settled=async(page:Page)=>{await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));await page.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'||a.effect?.getComputedTiming().iterations===Infinity));};
+ /** Nothing that ends by itself is still running. Monolith has a mark that never stops beating, and a page heading that follows the scrolling. */
+ const settled=async(page:Page)=>{await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));await page.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'||!(a.timeline instanceof DocumentTimeline)||a.effect?.getComputedTiming().iterations===Infinity));};
  const moved=(page:Page)=>page.evaluate(()=>(window as unknown as {__moved:string[]}).__moved);
  const open=async(name:string,who:string,address:string,ready:string,size:Size,theme:Theme='light',locale='en',look:UiTheme='atelier')=>{
   const context=await browser!.newContext({viewport:SIZES[size],colorScheme:theme,timezoneId:'Asia/Kuala_Lumpur'});
@@ -146,6 +146,19 @@ it('shows the setting and its results at three widths, in both themes, and moves
   const name=`editor-phone-${locale}`,page=await open(name,hr,editor,BOX,'phone','light',locale);
   await page.locator('#ot-tab-calculation').click();await page.locator(BOX).waitFor();await settled(page);await fits(page,name);
   await page.locator(BOX).scrollIntoViewIfNeeded();await page.screenshot({path:join(evidence,`67038202-${name}.png`),fullPage:true});
+  await page.context().close();
+ }
+ // A new pattern: the rules are there with their starting values, nothing has to be added first, and the deduction is off.
+ for(const size of ['wide','phone'] as const){
+  const name=`editor-new-${size}`,page=await open(name,hr,`${PATTERNS}?new=1`,BOX,size);
+  check(`${name}: moved while loading`,await moved(page),[]);
+  await page.locator('#ot-tab-calculation').click();await settled(page);await fits(page,name);
+  const panel=page.locator('#ot-panel-calculation'),said=(await panel.innerText()).replace(/\s+/g,' ');
+  expect.soft(said,name).toContain('These are the starting values. They are saved with Save draft.');expect.soft(said,name).not.toMatch(/Add Calculation Rules|Remove Calculation Rules|No Calculation Rules/);
+  check(`${name}: buttons in the step`,await panel.getByRole('button').count(),0);
+  check(`${name}: starting values`,{ticked:await panel.locator('input[type=checkbox]:checked').evaluateAll(all=>all.map(el=>(el.closest('label')??el.parentElement)!.textContent!.trim().slice(0,20))),chosen:await panel.locator('select').evaluateAll(all=>all.map(el=>(el as HTMLSelectElement).selectedOptions[0].text))},{ticked:['After Shift Overtime'],chosen:['Round Down','15 Minutes']});
+  // High enough to hold the whole step in one picture.
+  await page.setViewportSize({width:SIZES[size].width,height:size==='wide'?1500:2400});await settled(page);await page.screenshot({path:join(evidence,`67038202-${name}.png`)});
   await page.context().close();
  }
  // The Preview step: 180 minutes, and the minutes after the deduction.
