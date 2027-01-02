@@ -53,10 +53,15 @@ const describeFailure=async(_job:BulkJobRow,error:unknown)=>{
  return {error:message,...(code?{errors:coded(code,message)}:{})};
 };
 
+/** The bell tells the person who started a check or a close that it ended, unless they watched it to the end: the window asks every two
+ * seconds, so the last look is then a few seconds old at most. */
+const WATCHED_MS=10_000;
+const watchedToTheEnd=(job:BulkJobRow)=>!!job.watched_at&&!!job.finished_at&&new Date(job.finished_at).getTime()-new Date(job.watched_at).getTime()<=WATCHED_MS;
+
 type Employees={employmentIds:string[]};
 export const attendanceCloseCheckJobHandler:BulkJobHandler<Employees>={
  kind:ATTENDANCE_CLOSE_CHECK_JOB,mode:'per-step',chunkBudgetMs:150,maxStepsPerChunk:4,
- phaseOf:()=>'checking',quietNotice:()=>true,describeFailure,
+ phaseOf:()=>'checking',quietNotice:watchedToTheEnd,describeFailure,
  async prepare(ctx,job):Promise<BulkJobPrepared|BulkJobRefused>{
   const {companyIds,employmentIds,from,to}=job.input as CloseCheckInput,problem=closeRangeProblem(from,to);
   if(problem)return refusal('range',problem);
@@ -120,7 +125,7 @@ type CloseStep=Employees|Record<string,never>;
 const inputOf=(job:BulkJobRow)=>job.input as CloseInput,planOf=(job:BulkJobRow)=>job.plan as ClosePlan;
 export const attendanceCloseJob=({waitSeconds}:{waitSeconds:number}):BulkJobHandler<CloseStep>=>({
  kind:ATTENDANCE_CLOSE_JOB,mode:'per-step',chunkBudgetMs:200,maxStepsPerChunk:4,
- phaseOf:kind=>kind==='mark'?'marking':kind==='store'?'storing':'waiting',quietNotice:()=>true,describeFailure,
+ phaseOf:kind=>kind==='mark'?'marking':kind==='store'?'storing':'waiting',quietNotice:watchedToTheEnd,describeFailure,
  isTransient:error=>error instanceof BulkJobWaiting||isTransientBulkJobError(error),
  async prepare(ctx,job):Promise<BulkJobPrepared|BulkJobRefused>{
   const {checkId,accept}=inputOf(job);

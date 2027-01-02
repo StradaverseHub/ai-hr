@@ -11,6 +11,8 @@ import {formatDmy} from '@/lib/date-display';
 import {formatPayPeriodMonth} from '@/lib/hr-date';
 import {keysetPageState, parseKeysetPageQuery} from '@/lib/pagination';
 import {CLOSE_STATUS_EMPLOYEES_MAX, attendancePayListPage} from '@/packs/attendance/service';
+import {CloseAttendanceButton, CloseTicksBar} from './close-ticks';
+import {AttendanceClosing} from './closing';
 import {startAttendancePayExportAction} from './export-actions';
 import {ATTENDANCE_PAY_PATH, attendancePayFilterOf, attendancePayHref, type AttendancePaySearch} from './filters';
 import {AttendancePayTable} from './list-table';
@@ -26,6 +28,9 @@ import {AttendanceCloseCounts} from './status-counts';
  * results and the closing status of those employees only, each a fixed number of statements whatever the size of the company
  * (test/77cc26d7-attendance-pay-scale). The numbers for each Attendance Status are about everybody, so they come after the page
  * (./status-counts.tsx).
+ *
+ * CLOSING: ticks, buttons and windows are ./closing.tsx, for who may close or unlock at a company of the list. `check` and `close` in the address
+ * are a job that the bell told about: its window opens with the page (read there, in the browser).
  *
  * GUARD: requireAdmin, the Attendance module, and only the companies where the reader is an HR administrator (./scope.ts): the lists of
  * managers and employees never open here, also not for somebody who is HR in another company.
@@ -44,7 +49,10 @@ export default async function AttendancePayrollResultsPage({searchParams}: {
   const state = keysetPageState(pq, list, list.rows.map((row) => row.employmentId));
   // The file is a payroll workbook: it needs the Payroll module, and payroll rights, which HR administrators have in their companies.
   const canDownload = list.rows.length > 0 && !inverted && isModuleEnabled(s, 'payroll');
-  const rows = list.rows.map((row) => ({...row, href: attendancePayHref(`${ATTENDANCE_PAY_PATH}/${row.employmentId}`, params), results: row.results.map((result, at) => ({company: nameOf.get(result.companyId) ?? '', result, state: row.close[at]}))}));
+  const {closing} = list, closable = new Set([...closing.companyIds, ...closing.unlock]), may = closable.size > 0 && list.rows.length > 0;
+  const scope = {search: {...params, month: filter.payMonth}, total: list.unknown ? null : list.total, period: closing.period, mayClose: may && closing.companyIds.length > 0, mayUnlock: may && closing.unlock.length > 0,
+    notIncluded: closing.companyIds.length ? filter.companyIds.filter((id) => !closing.companyIds.includes(id)).map((id) => nameOf.get(id) ?? '') : []};
+  const rows = list.rows.map((row) => ({...row, tick: row.results.some((result) => closable.has(result.companyId)), href: attendancePayHref(`${ATTENDANCE_PAY_PATH}/${row.employmentId}`, params), results: row.results.map((result, at) => ({company: nameOf.get(result.companyId) ?? '', result, state: row.close[at]}))}));
   const monthOption = (month: string) => {const period = list.periods.get(month), name = formatPayPeriodMonth(month, locale); return period ? t('filter.periodOption', {month: name, period: payPeriodText(period, say)}) : name;};
   const narrowed = filter.from || filter.to ? t('filter.narrowed', {from: filter.from ? formatDmy(filter.from) : t('filter.start'), to: filter.to ? formatDmy(filter.to) : t('filter.end')}) : null;
   // The list with another Attendance Status; the one that is chosen leads back to all of them.
@@ -84,21 +92,25 @@ export default async function AttendancePayrollResultsPage({searchParams}: {
         </form>
         {inverted && <p role="alert" className="px-4 pb-3 text-sm text-destructive">{t('filter.inverted')}</p>}
         {narrowed && <p className="px-4 pb-3 text-sm text-muted-foreground" data-pay-narrowed="">{narrowed}</p>}
-        <AttendanceCloseCounts query={new URLSearchParams({...others, month: filter.payMonth}).toString()} hrefs={hrefs} status={filter.status} max={CLOSE_STATUS_EMPLOYEES_MAX} />
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pr-4">
-          <SectionHeader className="border-b-0" title={t('listTitle')} count={list.unknown ? undefined : list.total.count} countCapped={list.total.capped} />
-          {canDownload && (
-            <div className="flex items-center gap-2 py-2 pl-4">
-              <Button asChild variant="ghost" size="sm"><Link href="/payroll/transaction-view/workbooks?tab=attendance">{t('files')}</Link></Button>
-              <WorkbookExportForm action={startAttendancePayExportAction}>
-                {Object.entries({...params, month: filter.payMonth}).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-                <Button type="submit" variant="outline" size="sm">{t('download')}</Button>
-              </WorkbookExportForm>
+        <AttendanceClosing scope={scope}>
+          <AttendanceCloseCounts query={new URLSearchParams({...others, month: filter.payMonth}).toString()} hrefs={hrefs} status={filter.status} max={CLOSE_STATUS_EMPLOYEES_MAX} />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pr-4">
+            <SectionHeader className="border-b-0" title={t('listTitle')} count={list.unknown ? undefined : list.total.count} countCapped={list.total.capped} subtitle={canDownload ? t('downloadHint') : undefined} />
+            <div className="flex flex-wrap items-center gap-2 py-2 pl-4">
+              {canDownload && <>
+                <Button asChild variant="ghost" size="sm"><Link href="/payroll/transaction-view/workbooks?tab=attendance">{t('files')}</Link></Button>
+                <WorkbookExportForm action={startAttendancePayExportAction}>
+                  {Object.entries({...params, month: filter.payMonth}).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+                  <Button type="submit" variant="outline" size="sm">{t('download')}</Button>
+                </WorkbookExportForm>
+              </>}
+              <CloseAttendanceButton />
             </div>
-          )}
-        </div>
-        {!list.unknown && <Pager basePath={ATTENDANCE_PAY_PATH} params={params} state={state} maxPageSize={200} />}
-        {rows.length ? <AttendancePayTable rows={rows} showCompany={filter.companyIds.length > 1} /> : <p className="border-t border-border p-4 text-sm text-muted-foreground" data-pay-empty={list.unknown ?? 'none'}>{nothing}</p>}
+          </div>
+          <CloseTicksBar />
+          {!list.unknown && <Pager basePath={ATTENDANCE_PAY_PATH} params={params} state={state} maxPageSize={200} />}
+          {rows.length ? <AttendancePayTable rows={rows} showCompany={filter.companyIds.length > 1} ticks={may} /> : <p className="border-t border-border p-4 text-sm text-muted-foreground" data-pay-empty={list.unknown ?? 'none'}>{nothing}</p>}
+        </AttendanceClosing>
       </Card>
     </div>
   );

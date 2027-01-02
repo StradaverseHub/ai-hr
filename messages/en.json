@@ -6408,7 +6408,8 @@
         "company": "{company}: {employees, plural, one {# employee} other {# employees}}, {days, plural, one {# date} other {# dates}}.",
         "open": "Open the list",
         "failed": "It could not be checked whether approved overtime is missing from Payroll. You can continue."
-      }
+      },
+      "downloadHint": "The Excel file holds only the employees who match the filters above, on all pages of this list."
     },
     "breakdownReview": {
       "sheetDaily": "Daily",
@@ -6603,7 +6604,184 @@
         "failed": "The employees for each Attendance Status could not be counted. Reload the page to try again."
       },
       "listSlow": "Finding the employees with this Attendance Status took too long. Choose a department or search for an employee, then select Apply.",
-      "listMany": "The Attendance Status filter works for up to {max, number} employees. Choose a [[legalEntity.oneLower]] or a department, then select Apply."
+      "listMany": "The Attendance Status filter works for up to {max, number} employees. Choose a [[legalEntity.oneLower]] or a department, then select Apply.",
+      "button": {
+        "close": "Close Attendance",
+        "unlock": "Unlock Attendance",
+        "historyUnlock": "History and unlock"
+      },
+      "ticks": {
+        "hint": "Tick employees to close or unlock attendance only for them.",
+        "hintClose": "Tick employees to close attendance only for them.",
+        "hintUnlock": "Tick employees to unlock their attendance.",
+        "count": "{count, plural, one {# employee} other {# employees}} chosen",
+        "clear": "Clear",
+        "one": "Choose {name}",
+        "page": "Choose every employee on this page"
+      },
+      "window": {
+        "title": "Close Attendance",
+        "titleCheck": "Close attendance for {period}?",
+        "titleClosing": "Closing attendance for {period}",
+        "titleEnded": "Close Attendance: {period}",
+        "people": {
+          "ticked": "For {count, plural, one {# chosen employee} other {# chosen employees}}.",
+          "list": "For everyone in this list: {count}.",
+          "notIncluded": "Not included, because you may not close attendance there: {companies}."
+        },
+        "problem": {
+          "companies_differ": "The [[legalEntity.otherLower]] in this list have different cut-off periods. Choose one [[legalEntity.oneLower]], or choose both attendance dates, then select Apply.",
+          "not_over": "A date can be closed once it is over. The first date of this period is {from}.",
+          "too_long": "This period has {days} dates, from {from} to {to}. At most {max} can be closed at a time. Choose the attendance dates, then select Apply."
+        },
+        "result": "Result of the check",
+        "employees": "Employees",
+        "details": "Details",
+        "line": {
+          "ready": "Ready to close",
+          "waiting": "Requests still waiting for approval",
+          "clock": "Missing clock in or clock out",
+          "other": "Something else to correct first",
+          "closed": "Closed already"
+        },
+        "show": {
+          "waiting": "Show requests",
+          "clock": "Show dates",
+          "other": "Show details"
+        },
+        "starting": "Waiting to start.",
+        "checking": "{done, number} of {total, number} employees checked.",
+        "checked": "{employees, plural, one {# employee} other {# employees}} checked, with {days, plural, one {# date} other {# dates}} to close.",
+        "checkStopped": "The check was stopped. Nothing was closed.",
+        "lost": "No answer from the server. Trying again.",
+        "noWorker": "The background service is not running. This starts when it is back.",
+        "note": "After closing, nobody can change these dates or decide requests for them.",
+        "allClosed": "Every date of these employees is closed already.",
+        "nobody": "Nobody can be closed yet.",
+        "stayOpen": "{count, plural, one {The # employee with open items stays open.} other {The # employees with open items stay open.}}",
+        "accepted": "Missing clock in or clock out accepted with a remark for {count, plural, one {# employee} other {# employees}}.",
+        "canAccept": "HR can accept a missing clock in or clock out with a remark: select Show dates.",
+        "close": "Close {count, plural, one {# employee} other {# employees}}",
+        "cancel": "Cancel",
+        "leave": "Back to the list",
+        "stop": "Stop",
+        "rest": "Close the rest",
+        "again": "Check again",
+        "back": "Back to the result",
+        "more": "Show more",
+        "retry": "Try again",
+        "loading": "Loading the employees.",
+        "loadFailed": "The employees could not be loaded.",
+        "remark": {
+          "hint": "Write a remark for each date to accept it. An employee can be closed when every date has a remark.",
+          "forAll": "One remark for all dates shown",
+          "useForAll": "Use for all shown",
+          "label": "Remark for {name}, {date}",
+          "placeholder": "Remark"
+        },
+        "stopping": "Stopping.",
+        "behind": "Attendance is already being closed by somebody else. This starts after it.",
+        "marking": "Locking the dates.",
+        "waiting": "Waiting for attendance that is still being saved. After 15 minutes this stops by itself and the dates are open again.",
+        "storing": "Storing the results: {done, number} of {total, number} employees.",
+        "mayLeave": "You can leave this window. You get a notification when it is finished.",
+        "stopped": "Closing was stopped.",
+        "closedUntilThen": "{count, plural, =0 {Nobody was closed, and all dates are open again.} one {The # employee closed until then stays closed. The others are open again.} other {The # employees closed until then stay closed. The others are open again.}}",
+        "done": "{employees, plural, =0 {Nobody was closed.} one {# employee closed, with {days, plural, one {# date} other {# dates}}.} other {# employees closed, with {days, plural, one {# date} other {# dates}}.}}",
+        "left": {
+          "open": "{count, plural, one {# employee stays open, because something has to be done first.} other {# employees stay open, because something has to be done first.}}",
+          "attendance": "{count, plural, one {# employee stays open, because the attendance changed after the check.} other {# employees stay open, because their attendance changed after the check.}}",
+          "setting": "{count, plural, one {# employee stays open, because a setting changed, or payroll was closed in between.} other {# employees stay open, because a setting changed, or payroll was closed in between.}}",
+          "allowances": "{count, plural, one {# allowance is not stored yet, because another date of its period is open.} other {# allowances are not stored yet, because another date of their period is open.}}",
+          "failed": "Some employees could not be stored because of an error. They stay open. Check again, then close them."
+        }
+      },
+      "item": {
+        "overtimeRequest": "Overtime request waiting",
+        "otherRequest": "Attendance request waiting",
+        "offline": "Offline clocking waiting to be checked",
+        "overtimeWaiting": "Overtime waiting for approval",
+        "noClockIn": "No clock in",
+        "noClockOut": "No clock out",
+        "notOver": "The shift is not over yet",
+        "noPayrollMonth": "No payroll month takes this date",
+        "closingElsewhere": "Being closed by somebody else now",
+        "allowance": "An allowance of this period cannot be worked out. Check its allowance policy",
+        "leaveUnknown": "Approved leave does not say how much of the day it covers",
+        "overtimeUnsettled": "Overtime is not settled, so the late minutes are not certain",
+        "leaveHidden": "Your access does not include the leave and schedule of this employee",
+        "overtimeRefused": "Overtime cannot be worked out",
+        "payHidden": "You do not have payroll access for this employee"
+      },
+      "failure": {
+        "permission": "You may not do this for one of these [[legalEntity.otherLower]]. Ask an administrator to check your permissions.",
+        "moved": "One of these employees now works at a [[legalEntity.oneLower]] where you are not an HR administrator. An administrator of that [[legalEntity.oneLower]] must unlock the attendance.",
+        "range": "Choose 1 to 31 dates that are over, with the first date before the last.",
+        "selection": "Choose at least one employee. At most 200 can be unlocked at a time.",
+        "reason": "Write a reason or remark of at most 500 characters.",
+        "check_expired": "This check can no longer be used. Check again before you close.",
+        "check_unfinished": "The check has not finished. Check again before you close.",
+        "payroll_closed": "Payroll is closed for {dates}. Unlock that payroll first.",
+        "nothing": "None of these dates is closed.",
+        "wait_ended": "Other attendance was still being saved after 15 minutes, so closing stopped. You can close the rest from the same check.",
+        "running": "Another check of yours is still running. Wait a moment, then check again.",
+        "installing": "This feature is still being installed. Nothing was started. Try again in a few minutes.",
+        "too_many": "This list has more employees than can be closed at once. Choose a [[legalEntity.oneLower]] or a department, or tick the employees.",
+        "lost": "No answer came from the server. Reload the page to see what was done, then try again.",
+        "unknown": "This could not be done because of an error. Reload the page to see what was done, then try again."
+      },
+      "unlock": {
+        "employee": "Employee",
+        "employees": "Employees",
+        "more": "and {count} more",
+        "from": "First date",
+        "to": "Last date",
+        "reason": "Reason (required)",
+        "note": "Requests and corrections are possible again on these dates. If payroll was already processed with them, process it again.",
+        "submit": "Unlock {count, plural, one {# date} other {# dates}}",
+        "oneDate": "Unlock {date}",
+        "done": "{days, plural, one {# date} other {# dates}} unlocked for {employees, plural, one {# employee} other {# employees}}.",
+        "allowances": "{count, plural, one {# stored allowance was withdrawn. It is stored again when its period is closed.} other {# stored allowances were withdrawn. They are stored again when their period is closed.}}",
+        "nothing": "{count, plural, one {# chosen employee had no closed date that you could unlock.} other {# chosen employees had no closed date that you could unlock.}}"
+      },
+      "history": {
+        "title": "History of the date",
+        "loading": "Loading the history.",
+        "failed": "The history could not be loaded.",
+        "empty": "Another [[legalEntity.oneLower]] closed this date, so its history is not shown here.",
+        "somebody": "an administrator",
+        "closed": "Closed by {name}",
+        "unlocked": "Unlocked by {name}",
+        "reason": "Reason: {reason}",
+        "leaveChanged": "Leave changed after closing, by {name}",
+        "leave": {
+          "approved": "{leave} was approved.",
+          "cancelled": "{leave} was cancelled.",
+          "replaced": "{leave} was replaced by {by}.",
+          "taken": "{leave} no longer covers this date.",
+          "hidden": "Your access does not include this leave."
+        },
+        "accepted": {
+          "in": "Missing clock in accepted: {remark}",
+          "out": "Missing clock out accepted: {remark}"
+        },
+        "changed": "Changed: {what}",
+        "unchanged": "Nothing changed since it was closed before.",
+        "none": "none",
+        "absentNow": "now absent",
+        "absentNoLonger": "no longer absent",
+        "change": {
+          "overtime": "overtime from {from} to {to} hours",
+          "late_in": "Late In from {from} to {to} minutes",
+          "early_out": "Early Out from {from} to {to} minutes",
+          "line": "{item} from {from} to {to}"
+        },
+        "payroll": {
+          "included": "now included in Payroll",
+          "excluded": "now excluded from Payroll",
+          "left": "no payroll month takes this date now"
+        }
+      }
     }
   },
   "org": {
@@ -49699,6 +49877,34 @@
         "cancelled": {
           "title": "Replacement public holidays are always on",
           "body": "A public holiday that falls on a rest day now always moves to the next working day. There is nothing to start again."
+        }
+      },
+      "attendanceCloseCheck": {
+        "completed": {
+          "title": "Attendance check finished",
+          "body": "Nothing is closed yet. Open Close Attendance to see who is ready."
+        },
+        "failed": {
+          "title": "Attendance check stopped",
+          "body": "Nothing was closed. Open Close Attendance to see why."
+        },
+        "cancelled": {
+          "title": "Attendance check stopped",
+          "body": "Nothing was closed. You can check again at any time."
+        }
+      },
+      "attendanceClose": {
+        "completed": {
+          "title": "Attendance closing finished",
+          "body": "Open Close Attendance to see who is closed and who stays open."
+        },
+        "failed": {
+          "title": "Attendance closing stopped",
+          "body": "Some employees may be closed. Open Close Attendance to see why it stopped."
+        },
+        "cancelled": {
+          "title": "Attendance closing stopped",
+          "body": "Who was closed until then stays closed. Open Close Attendance to close the rest."
         }
       }
     },

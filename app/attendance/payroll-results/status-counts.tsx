@@ -5,6 +5,7 @@ import {useEffect, useState} from 'react';
 import {useFormatter, useTranslations} from 'next-intl';
 import {AttendanceCloseBadge} from '@/components/attendance-close-status';
 import {CLOSE_STATUSES, type CloseStatus} from '@/lib/attendance-close';
+import {useClosingVersion} from './close-ticks';
 
 type Counts = Record<CloseStatus, number>;
 type Answer = {counts: Counts} | {unknown: 'slow' | 'many' | 'failed'};
@@ -22,12 +23,13 @@ async function readCounts(query: string, signal: AbortSignal): Promise<Answer> {
  */
 export function AttendanceCloseCounts({query, hrefs, status, max}: {query: string; hrefs: Record<CloseStatus, string>; status?: CloseStatus; max: number}) {
   const t = useTranslations('attendance.closing'), format = useFormatter();
-  const [answer, setAnswer] = useState<{query: string; value: Answer} | null>(null);
+  const [answer, setAnswer] = useState<{query: string; value: Answer} | null>(null), version = useClosingVersion();
   useEffect(() => {
     const request = new AbortController();
     readCounts(query, request.signal).catch((): Answer => ({unknown: 'failed'})).then((value) => {if (!request.signal.aborted) setAnswer({query, value});});
     return () => request.abort();
-  }, [query]);
+    // After closing or unlocking here the same question is asked again, and the numbers stay until the new ones are there.
+  }, [query, version]);
   const shown = answer?.query === query ? answer.value : null, counts = shown && 'counts' in shown ? shown.counts : null, unknown = shown && 'unknown' in shown ? shown.unknown : null;
   const place = 'col-start-1 row-start-1';
   return (

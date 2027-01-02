@@ -105,8 +105,9 @@ async function listWhereTx(tx:Tx,ctx:SessionContext,p:AttendancePayFilter):Promi
 /** What the filters offer: the departments of the employees on the list, and the cut-off period of each payroll month as the companies set it (null
  * where they differ; the results carry each employee's own periods). */
 export type AttendancePayChoices={departments:{id:string;name:string}[];periods:Map<string,{start:string;end:string}|null>};
-/** Close Attendance from the list: the companies of the filter where the reader may close, and the dates it starts from. */
-export type AttendancePayClosing={companyIds:string[];period:ClosePeriod};
+/** Closing and unlocking from the list: the companies of the filter where the reader may close, those where they may unlock, and the dates it
+ * starts from. */
+export type AttendancePayClosing={companyIds:string[];unlock:string[];period:ClosePeriod};
 export type AttendancePayPageRow=AttendancePayListRow&{/** The closing status of each result, in the same order. Null: the result has no date. */close:(AttendanceCloseState|null)[]};
 export type AttendancePayList=KeysetRead&AttendancePayChoices&{rows:AttendancePayPageRow[];closing:AttendancePayClosing;
  /** Something about the whole list could not be told in the time a page waits, or for so many employees, so there is no list. */
@@ -117,7 +118,7 @@ export type AttendancePayList=KeysetRead&AttendancePayChoices&{rows:AttendancePa
 export async function attendancePayListPage(ctx:SessionContext,asked:AttendancePayFilter&{payMonths?:readonly string[];page:Pick<KeysetPageQuery,'limit'|'after'|'before'|'last'|'exactCount'|'size'>}):Promise<AttendancePayList>{
  if(!MONTH.test(asked.payMonth))throw new RangeError('Invalid payroll month');
  const limit=Math.min(asked.page.limit,ATTENDANCE_PAY_PAGE_MAX),empty=()=>({rows:[],total:{count:0,capped:false},hasPrev:false,hasNext:false,anchorFound:true});
- const nobody=():AttendancePayList=>({...empty(),departments:[],periods:new Map(),closing:{companyIds:[],period:{problem:'companies_differ'}}});
+ const nobody=():AttendancePayList=>({...empty(),departments:[],periods:new Map(),closing:{companyIds:[],unlock:[],period:{problem:'companies_differ'}}});
  if(!asked.companyIds.length)return nobody();
  return withAttendanceTenant(ctx,async tx=>{
   await tx.execute(sql`set local jit=off`);
@@ -148,9 +149,9 @@ async function closeStatesOfResultsTx(tx:Tx,ctx:SessionContext,results:readonly 
 async function choicesTx(tx:Tx,ctx:SessionContext,p:AttendancePayFilter&{payMonths?:readonly string[]}):Promise<AttendancePayChoices&{closing:AttendancePayClosing}>{
  const departments=await tx.selectDistinct({id:department.id,name:sql<string>`coalesce(nullif(trim(${department.label}),''),${department.name})`,code:company.legalName}).from(employment)
   .innerJoin(assignment,currentAssignmentJoin()).innerJoin(department,eq(department.id,assignment.departmentId)).innerJoin(company,eq(company.id,department.companyId)).where(and(eq(employment.tenantId,ctx.tenantId),population(p)));
- const periodOf=await companyCutOffPeriodsTx(tx,p.companyIds),{close}=await attendanceCloseAccessTx(tx,ctx),companyIds=p.companyIds.filter(id=>close.has(id));
+ const periodOf=await companyCutOffPeriodsTx(tx,p.companyIds),{close,unlock}=await attendanceCloseAccessTx(tx,ctx),may=(at:ReadonlySet<string>)=>p.companyIds.filter(id=>at.has(id)),companyIds=may(close),dated=companyIds.length?companyIds:may(unlock);
  return {departments:organisationFilterChoices(departments),periods:new Map((p.payMonths??[p.payMonth]).map(month=>[month,periodOf('attendance',month)])),
-  closing:{companyIds,period:closePeriodOf({overtime:periodOf('overtime',p.payMonth,companyIds),attendance:periodOf('attendance',p.payMonth,companyIds),from:p.from,to:p.to})}};
+  closing:{companyIds,unlock:may(unlock),period:closePeriodOf({overtime:periodOf('overtime',p.payMonth,dated),attendance:periodOf('attendance',p.payMonth,dated),from:p.from,to:p.to})}};
 }
 
 /** How many employees of the list have each closing status: the same answer as its filter gives. Null: it could not be told in time (`slow`) or is

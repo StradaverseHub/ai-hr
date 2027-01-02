@@ -4,7 +4,11 @@ import {readFileSync} from 'node:fs';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createTranslator,NextIntlClientProvider} from 'next-intl';
-import {describe,expect,it} from 'vitest';
+import {describe,expect,it,vi} from 'vitest';
+
+// Step 2: the unlock form stands in the panel of a date; its action needs a server and is not called here.
+vi.mock('../app/attendance/payroll-results/close-actions',()=>({unlockAttendanceAction:vi.fn()}));
+
 import {AttendancePayDates} from '../app/attendance/payroll-results/[employmentId]/dates-table';
 import {AttendancePayTable} from '../app/attendance/payroll-results/list-table';
 import {attendancePayFilterOf} from '../app/attendance/payroll-results/filters';
@@ -89,7 +93,7 @@ describe('77cc26d7 · a date says the same in the list and when it is opened',()
   const hourly=result({recordedDays:[LATE,ABSENT,EARLY],notes:[{kind:'hourly'}]}),closedOut=result({recordedDays:[LATE,ABSENT,EARLY],amountsVisible:false,refusals:[{reason:'payHidden',date:null}]});
   let looked=0;
   for(const one of [FULL,REFUSED,HIDDEN,UNDEDUCTED,hourly,closedOut]){
-   const list=render(messages,'en',AttendancePayDates,{name:'Nurul Aina binti Contoh',dates:attendancePayDates([one]),facts:FACTS,states:new Map()}),panel=await panels(one);
+   const list=render(messages,'en',AttendancePayDates,{employmentId:'e1',name:'Nurul Aina binti Contoh',dates:attendancePayDates([one]),facts:FACTS,states:new Map()}),panel=await panels(one);
    for(const [date,opened] of panel){
     const cells=[...list.split('<tr').find(part=>part.includes(`data-pay-date="${date}"`))!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(3).map(cell=>words(cell[1]));expect(cells).toHaveLength(CELLS.length+1);
     expect(words(opened),date).not.toContain('There is no result for Payroll on this date.');

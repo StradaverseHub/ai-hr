@@ -9,9 +9,12 @@ import { AttendanceDayApplications } from '@/components/attendance-day-applicati
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { adminCompanyContextForPage, scopedSession } from '@/lib/scope';
+import { AttendanceCloseDetailsButton } from '@/components/attendance-close-details';
 import { AttendanceCloseStatus } from '@/components/attendance-close-status';
 import { AttendancePayLines } from '@/components/attendance-pay-lines';
+import { wasClosed } from '@/lib/attendance-close';
 import { attendancePayDates } from '@/lib/attendance-pay-results';
+import { formatDmy } from '@/lib/date-display';
 import { isAdmin } from '@/lib/authz';
 import { saveAttendanceClockDataAction } from './actions';
 import { AttendanceClockData } from '@/components/attendance-clock-data';
@@ -117,7 +120,8 @@ export default async function IndividualAttendanceDayPage({
   // 77cc26d7 — what this date gives to Payroll and whether HR has closed it, for administrators of the company that employed the person on it, and nobody else.
   const pay=admin?await attendancePayDay(s,{employmentId:selected.employmentId,companyIds:(await adminCompanyContextForPage(s)).scopeIds,date}):null;
   const paySection=pay?.results.length?<Card className="overflow-hidden" data-day-section="payroll-results"><SectionHeader title={t('payResults.dailyTitle')}/><div className="space-y-4 p-4">
-    {pay.state&&<DayField label={t('closing.title')} value={<AttendanceCloseStatus state={pay.state}/>}/>}
+    {pay.state&&<div className="flex flex-wrap items-start justify-between gap-3"><DayField label={t('closing.title')} value={<AttendanceCloseStatus state={pay.state}/>}/>
+      {wasClosed(pay.state)&&<AttendanceCloseDetailsButton title={t('payResults.dateTitle',{name:selected.name,date:formatDmy(date)})} employmentId={selected.employmentId} name={selected.name} date={date} closed={pay.state.closed>0} mayUnlock={pay.mayUnlock}/>}</div>}
     <AttendancePayLines day={attendancePayDates(pay.results,{from:date,to:date})[0]??null} clock={row?{in:row.checkInAt?.slice(0,5)??null,out:row.checkOutAt?.slice(0,5)??null,start:row.shiftStart?.slice(0,5)??null,end:row.shiftEnd?.slice(0,5)??null}:null}/></div></Card>:null;
   const unclockedAvailable=admin?await canSubmitUnclockedAttendanceWork(s,selected.employmentId,date):false;
   const unclockedForm=unclockedAvailable?<AttendanceUnclockedWork employmentId={selected.employmentId} date={date}/>:null;

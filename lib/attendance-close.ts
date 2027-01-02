@@ -22,6 +22,12 @@ export const UNLOCK_EMPLOYEES_MAX=200;
 export type AttendanceCloseRefusal='permission'|'moved'|'range'|'selection'|'reason'|'check_expired'|'check_unfinished'|'payroll_closed'|'nothing';
 export const CLOSE_WAIT_ENDED='wait_ended';
 export type AttendanceCloseFailure=AttendanceCloseRefusal|typeof CLOSE_WAIT_ENDED;
+/** Every reason a screen has a sentence for. running: this person's own check still runs. installing: the background service does not know this
+ * kind of job yet. too_many: a narrowed list with more employees than one close takes, or one that could not be told in time. lost: no answer
+ * came. unknown: an error without a sentence of its own. */
+export const CLOSE_FAILURES=['permission','moved','range','selection','reason','check_expired','check_unfinished','payroll_closed','nothing','wait_ended','running','installing','too_many','lost','unknown'] as const;
+export type CloseFailure=typeof CLOSE_FAILURES[number];
+export const closeFailureOf=(code:string|undefined):CloseFailure=>CLOSE_FAILURES.find(one=>one===code)??'unknown';
 
 export const ATTENDANCE_CLOSE_CHECK_JOB='attendance_close_check',ATTENDANCE_CLOSE_JOB='attendance_close';
 /** Why a range cannot be closed, in words, or null. A date can be closed once it is over, so the last one is yesterday. */
@@ -151,6 +157,9 @@ export type AttendanceCloseState={employmentId:string;status:CloseStatus;/** Dat
  /** Closed dates on which leave changed after they were closed (D3). */leaveChanged:number;
  /** The day of the last close, and the last date that is counted: a period that is not over is closed up to yesterday. */closedOn:string|null;until:string|null};
 
+/** Whether one date has a history: it is closed, or it was. */
+export const wasClosed=(state:Pick<AttendanceCloseState,'closed'|'unlocked'>)=>state.closed>0||state.unlocked>0;
+
 const overtimeHours=(day:Pick<ClosedDay,'overtime'>)=>overtimeMinutesText(day.overtime.reduce((sum,row)=>{const minutes=row.state==='counted'&&row.minutes?overtimeMinutesOf(row.minutes):null;return minutes?addOvertimeMinutes(sum,minutes):sum;},NO_OVERTIME_MINUTES));
 export type CloseLineFigure={quantity:string|null;unit:ClosedLine['unit'];amount:ClosedLine['amount'];payMonth:string};
 /** One thing that is different between two closes of a date: "overtime from 2.00 to 3.00 hours". */
@@ -176,3 +185,10 @@ export function closeDifferences(before:ClosedDay,after:ClosedDay):CloseDifferen
  }
  return out;
 }
+
+export type CloseHistoryEntry=
+ |{kind:'closed';at:string;by:string|null;revision:number;missingClock:'in'|'out'|null;remark:string|null;/** Against the close before it. Null: the first close. */changes:CloseDifference[]|null}
+ |{kind:'unlocked';at:string;by:string|null;revision:number;reason:string}
+ |{kind:'leave_changed';at:string;by:string|null;revision:number;action:string;/** The leave that changed. Null: the reader may not see it. */leave:LeaveNamed|null;/** The leave that took its place on the date, when one leave replaced another. */replacedBy:LeaveNamed|null};
+/** A leave type with its names in the other languages. */
+export type LeaveNamed={name:string;i18n:Record<string,{name:string}>|null};

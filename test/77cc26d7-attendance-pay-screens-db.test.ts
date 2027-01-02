@@ -78,7 +78,8 @@ const words=(part:string)=>part.replace(/<[^>]+>/g,' ').replace(/&#x27;/g,"'").r
 const list=(search:Record<string,string>={})=>html(ListPage({searchParams:Promise.resolve(search)}));
 const employeePage=(employmentId:string,search:Record<string,string>={})=>html(EmployeePage({params:Promise.resolve({employmentId}),searchParams:Promise.resolve(search)}));
 /** The cells of the list's row of one employee, as words, and last its remarks. */
-const row=(page:string,employmentId:string)=>[...(page.split('<tbody').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').split('</tbody>')[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(cell=>words(cell[1]));
+/** The cells of one employee, from the name on: the box before it is for closing attendance (test/attendance-close-window-77cc26d7-db.test.ts). */
+const row=(page:string,employmentId:string)=>[...(page.split('<tbody').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').split('</tbody>')[0].matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].flatMap(cell=>cell[1].includes('data-pay-tick')?[]:[words(cell[2])]);
 const dateRow=(page:string,date:string)=>[...(page.split('<tr').find(part=>part.includes(`data-pay-date="${date}"`))??'').matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(cell=>words(cell[1]));
 
 describe('77cc26d7 · the list, one employee and the file',()=>{

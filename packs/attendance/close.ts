@@ -9,15 +9,16 @@ import type {SessionContext,Tx} from '../../db/client';
 import {actorOf,appendEvents} from '../../db/events';
 import {uuidArrayParam} from '../../db/sql-arrays';
 import {actorDisplayNamesTx} from '../../core/actor-display-names';
-import {bulkJobProgress,bulkJobTx,bulkJobWorkerStatusTx,enqueueBulkJobTx,requestBulkJobCancel} from '../../core/bulk-job';
+import {bulkJobProgress,bulkJobTx,bulkJobWaitingTx,bulkJobWorkerStatusTx,enqueueBulkJobTx,markBulkJobWatchedTx,requestBulkJobCancel} from '../../core/bulk-job';
+import {bulkJobActive} from '../../lib/bulk-job';
 import {withAttendanceTenant} from '../../core/module-gate';
-import {ATTENDANCE_CLOSE_CHECK_JOB,ATTENDANCE_CLOSE_JOB,CLOSE_RANGE_MAX_DAYS,CLOSE_REMARK_MAX,UNLOCK_EMPLOYEES_MAX,WAITING_ITEMS,closeDifferences,closeRangeProblem,type AcceptedClock,type CloseAttendanceResult,type CloseCheckGroup,type CloseDifference,type CloseOpenItem,type ClosedDay,type ClosedLine} from '../../lib/attendance-close';
+import {ATTENDANCE_CLOSE_CHECK_JOB,ATTENDANCE_CLOSE_JOB,CLOSE_RANGE_MAX_DAYS,CLOSE_REMARK_MAX,UNLOCK_EMPLOYEES_MAX,WAITING_ITEMS,closeDifferences,closeRangeProblem,type AcceptedClock,type CloseAttendanceResult,type CloseCheckGroup,type CloseHistoryEntry,type CloseOpenItem,type LeaveNamed,type ClosedDay,type ClosedLine} from '../../lib/attendance-close';
 import {isCalendarDate} from '../../lib/calendar-date';
 import {formatDmy} from '../../lib/date-display';
 import {addCalendarDays} from '../../lib/hr-date-calendar';
 import {lockPayrollForAttendanceUnlockTx,markPayrollForAttendanceUnlockTx} from '../payroll/service';
 import {AttendanceCloseRefused,assertMayCloseTx,attendanceCloseAccessTx,attendanceCloseCompaniesTx} from './close-access';
-import {usableCloseCheckTx,type CloseCheckInput,type CloseInput} from './close-job';
+import {usableCloseCheckTx,type CloseCheckInput,type CloseCheckPlan,type CloseInput,type ClosePlan} from './close-job';
 
 const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const uuids=(ids:readonly string[])=>{if(ids.some(id=>!UUID.test(id)))throw new AttendanceCloseRefused('selection','Choose the employees and companies again.');return [...new Set(ids.map(id=>id.toLowerCase()))].sort();};
@@ -41,10 +42,19 @@ export async function startAttendanceCloseCheck(ctx:SessionContext,p:{companyIds
 }
 export type CloseCheckRow={employmentId:string;companyId:string;name:string;employeeCode:string|null;group:CloseCheckGroup;days:number;allowances:number;openItems:CloseOpenItem[]};
 export type CloseCheckCursor={employmentId:string;companyId:string};
+/** What both windows read of their job. `range`: the dates, once the job has started. `watch`: the person looks at it now, so the bell stays
+ * silent when it ends (close-job.ts). */
+async function watchedJobTx(tx:Tx,id:string,kind:string,watch?:boolean){
+ const row=await bulkJobTx(tx,id,{kind}),plan=row.plan as CloseCheckPlan|null;
+ if(watch&&bulkJobActive(row.state))await markBulkJobWatchedTx(tx,id);
+ return {job:bulkJobProgress(row),plan,range:plan&&{from:plan.from,to:plan.to},worker:await bulkJobWorkerStatusTx(tx,kind)};
+}
 /** What the check found, a page at a time: who has something open first, then who is ready, each by name. Only for the person who started it. The
- * totals are the job's counters. `group`: only these employees. Somebody with a line at two companies is in one group with both. */
-export const readAttendanceCloseCheck=(ctx:SessionContext,p:{checkId:string;limit?:number;after?:CloseCheckCursor;group?:CloseCheckGroup})=>withAttendanceTenant(ctx,async tx=>{
- const job=bulkJobProgress(await bulkJobTx(tx,p.checkId,{kind:ATTENDANCE_CLOSE_CHECK_JOB})),limit=Math.min(Math.max(p.limit??50,1),200),after=p.after;
+ * totals are the job's counters. `group`: only these employees. Somebody with a line at two companies is in one group with both. `limit` 0: only
+ * how the check goes. */
+export const readAttendanceCloseCheck=(ctx:SessionContext,p:{checkId:string;limit?:number;after?:CloseCheckCursor;group?:CloseCheckGroup;watch?:boolean})=>withAttendanceTenant(ctx,async tx=>{
+ const {job,range,worker}=await watchedJobTx(tx,p.checkId,ATTENDANCE_CLOSE_CHECK_JOB,p.watch),limit=Math.min(Math.max(p.limit??50,0),200),after=p.after;
+ if(!limit)return {job,range,worker,rows:[] as CloseCheckRow[],next:null};
  if(after)uuids([after.employmentId,after.companyId]);
  const waiting=sql`any(${`{${WAITING_ITEMS.join(',')}}`}::text[])`,place=sql`x."group"='ready',x.name,x."employmentId",x."companyId"`;
  const rows=Array.from(await tx.execute<CloseCheckRow>(sql`with own as materialized (
@@ -57,7 +67,7 @@ export const readAttendanceCloseCheck=(ctx:SessionContext,p:{checkId:string;limi
   select x."employmentId"::text as "employmentId",x."companyId"::text as "companyId",x.name,x."employeeCode",x."group",jsonb_array_length(x.days) as days,jsonb_array_length(x.allowances) as allowances,x."openItems" from own x
   where true ${p.group?sql`and x."group"=${p.group}`:sql``} ${after?sql`and (${place})>(select ${place} from own x where x."employmentId"=${after.employmentId}::uuid and x."companyId"=${after.companyId}::uuid)`:sql``}
   order by ${place} limit ${limit+1}`)),page=rows.slice(0,limit),last=page[page.length-1];
- return {job,worker:await bulkJobWorkerStatusTx(tx,ATTENDANCE_CLOSE_CHECK_JOB),rows:page,next:rows.length>limit?{employmentId:last.employmentId,companyId:last.companyId} satisfies CloseCheckCursor:null};
+ return {job,range,worker,rows:page,next:rows.length>limit?{employmentId:last.employmentId,companyId:last.companyId} satisfies CloseCheckCursor:null};
 });
 
 /** Starts the close of what one check found. `accept`: the missing clockings HR accepts, each with a remark. The same check can be closed
@@ -74,12 +84,13 @@ export async function startAttendanceClose(ctx:SessionContext,p:{checkId:string;
   return {jobId:row.id};
  });
 }
-/** How a close goes, for the person who started it, with the names of the first employees who stayed open because the check was no longer right. */
-export const readAttendanceClose=(ctx:SessionContext,jobId:string)=>withAttendanceTenant(ctx,async tx=>{
- const job=bulkJobProgress(await bulkJobTx(tx,jobId,{kind:ATTENDANCE_CLOSE_JOB})),changed=((job.result as CloseAttendanceResult|null)?.changed??[]).slice(0,CHANGED_NAMES_MAX).map(row=>row.employmentId);
+/** How a close goes, for the person who started it, with the names of the first employees who stayed open because the check was no longer right.
+ * `checkId`: the check it was started from, which can be used again after a stop. `behind`: another close runs first. */
+export const readAttendanceClose=(ctx:SessionContext,jobId:string,p:{watch?:boolean}={})=>withAttendanceTenant(ctx,async tx=>{
+ const {job,plan,range,worker}=await watchedJobTx(tx,jobId,ATTENDANCE_CLOSE_JOB,p.watch),behind=job.state==='queued'&&await bulkJobWaitingTx(tx,jobId),changed=((job.result as CloseAttendanceResult|null)?.changed??[]).slice(0,CHANGED_NAMES_MAX).map(row=>row.employmentId);
  const names=changed.length?Array.from(await tx.execute<{employmentId:string;name:string;employeeCode:string|null}>(sql`select e.id::text as "employmentId",person.full_name as name,e.employee_code as "employeeCode" from employment e join person on person.id=e.person_id
   where e.tenant_id=${ctx.tenantId}::uuid and e.id=any(${uuidArrayParam(changed)}) order by person.full_name,e.id`)):[];
- return {job,worker:await bulkJobWorkerStatusTx(tx,ATTENDANCE_CLOSE_JOB),names};
+ return {job,range,worker,behind,checkId:(plan as ClosePlan|null)?.checkId??null,names};
 });
 /** Stops a check or a close. Who is closed stays closed; the rest stays open. */
 export const stopAttendanceClose=(ctx:SessionContext,jobId:string)=>requestBulkJobCancel(ctx,jobId);
@@ -145,12 +156,6 @@ export async function storedCloseDaysTx(tx:Tx,ctx:SessionContext,p:{employmentId
 }
 export const storedCloseDays=(ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string})=>withAttendanceTenant(ctx,tx=>storedCloseDaysTx(tx,ctx,p));
 
-export type CloseHistoryEntry=
- |{kind:'closed';at:string;by:string|null;revision:number;missingClock:'in'|'out'|null;remark:string|null;/** Against the close before it. Null: the first close. */changes:CloseDifference[]|null}
- |{kind:'unlocked';at:string;by:string|null;revision:number;reason:string}
- |{kind:'leave_changed';at:string;by:string|null;revision:number;action:string;/** The leave that changed. Null: the reader may not see it. */leave:LeaveNamed|null;/** The leave that took its place on the date, when one leave replaced another. */replacedBy:LeaveNamed|null};
-/** A leave type with its names in the other languages. */
-export type LeaveNamed={name:string;i18n:Record<string,{name:string}>|null};
 /** Everything that happened to one date, oldest first: who, when, why, and what the next close changed. The differences are worked out from the
  * stored results, which never change. */
 export const attendanceCloseHistory=(ctx:SessionContext,p:{employmentId:string;date:string})=>withAttendanceTenant(ctx,async(tx):Promise<CloseHistoryEntry[]>=>{
