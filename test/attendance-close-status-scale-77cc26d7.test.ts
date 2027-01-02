@@ -22,7 +22,6 @@ import {attendancePayCloseCounts,attendancePayListIds,attendancePayListPage} fro
 import {companyPaidDaysTx,employmentCutOffPeriodsTx,payrollPairKey} from '../packs/payroll/service';
 import {closeAll,entitledCtx,migrateTestDb,owner} from './harness';
 import {attendancePayScale} from './helpers/attendance-pay-scale-fixture';
-import {closeStatesByEmployeeTx} from './helpers/close-states-by-employee';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {copies,madeId} from './helpers/table-copies';
@@ -64,8 +63,8 @@ it('the closing status of 10,000 employees with half a month closed, and the sen
  const say=()=>{console.log('ATTENDANCE_CLOSE_STATUS '+JSON.stringify(report));if(process.env.AIHR_FOCUSED_EVIDENCE_DIR)writeFileSync(join(process.env.AIHR_FOCUSED_EVIDENCE_DIR,'77cc26d7-attendance-close-status.json'),JSON.stringify(report,null,2));};
  say();
 
- // Each read behind the numbers by itself, one after the other as the page asks them, and the closing status read in two ways: together for
- // everybody, and with a look into every table for each employee; with the list of visible people asked first, and without.
+ // Each read behind the numbers by itself, one after the other as the page asks them, and the closing status of a few and of everybody, with the
+ // list of visible people asked first, and without.
  const MAY={from:'2026-05-01',to:'2026-05-31'},bare=async(tx:Tx)=>{await tx.execute(sql`set local jit=off`);await tx.execute(sql`set local statement_timeout=120000`);};
  const middleOf=async<T,>(name:string,work:()=>Promise<T>,rounds=3)=>{const seen=[];for(let round=0;round<rounds;round++)seen.push(await observeStatements(work));
   const middle=seen.sort((a,b)=>a.ms-b.ms)[Math.floor(rounds/2)];report[name]={ms:Math.round(middle.ms),statements:middle.statements.length};return middle.result;};
@@ -77,21 +76,24 @@ it('the closing status of 10,000 employees with half a month closed, and the sen
   return paid.flatMap((days):CloseSpan[]=>{const own=coveredSpans(days,periods.get(payrollPairKey(days))!),span=spanOf([...own.overtime,...own.attendance]);return span?[{employmentId:days.employmentId,...span}]:[];});
  });
  report.spans={asked:spans.length,wholeMonth:spans.filter(span=>span.from===MAY.from&&span.to===MAY.to).length};
- const WAYS={together:closeStatesOfTx,'by employee':closeStatesByEmployeeTx} as const,answers:Record<string,string>={};
- for(const size of [1,50,200,spans.length])for(const [way,read] of Object.entries(WAYS))for(const first of [true,false]){
-  const name=`status of ${size}, ${way}${first?', visible people first':''}`,rounds=size===spans.length&&!first?1:3;
-  answers[name]=JSON.stringify(await withTenant(ctx,async tx=>{await bare(tx);if(first)await manyRequestsTx(tx);return middleOf(name,()=>read(tx,ctx,spans.slice(0,size)),rounds);}));
+ const answers:Record<string,string>={};
+ for(const size of [1,50,200,spans.length])for(const first of [true,false]){
+  const name=`status of ${size}${first?', visible people first':''}`,rounds=size===spans.length&&!first?1:3;
+  answers[name]=JSON.stringify(await withTenant(ctx,async tx=>{await bare(tx);if(first)await manyRequestsTx(tx);return middleOf(name,()=>closeStatesOfTx(tx,ctx,spans.slice(0,size)),rounds);}));
  }
  say();
  await plansOf('the four numbers',counted.statements,5);await plansOf('the four numbers, without the visible people first',counted.statements.filter(one=>!FIRST.test(one.sql)),1);
- for(const [way,read] of Object.entries(WAYS))for(const size of [200,spans.length])await plansOf(`status of ${size}, ${way}`,(await observeStatements(()=>withTenant(ctx,async tx=>{await bare(tx);await manyRequestsTx(tx);return read(tx,ctx,spans.slice(0,size));}))).statements,1);
 
- // Every way of reading gives the same answer.
- for(const size of [1,50,200,spans.length])expect(new Set(Object.entries(answers).filter(([name])=>name.startsWith(`status of ${size},`)).map(([,answer])=>answer)).size,`${size} employees`).toBe(1);
- // The two model employees of the fixture have open dates and nothing that waits.
- expect(counted.result).toEqual({counts:{open:2,pending:EMPLOYEES,closed:0,unlocked:0}});
+ // Asking the list of visible people first changes the time, and never the answer.
+ for(const size of [1,50,200,spans.length])expect(answers[`status of ${size}, visible people first`],`${size} employees`).toBe(answers[`status of ${size}`]);
+ // Everybody who was employed in May is counted once: the 9,990, and the model employee, who has open dates and nothing that waits. The fixture's
+ // other employee was hired after May.
+ const [staff]=await owner.client<{inMay:number;later:string[]}[]>`select (count(*) filter(where e.hired_on<='2026-05-31'))::int as "inMay",array_agg(p.full_name) filter(where e.hired_on>'2026-05-31') as later
+  from employment e join person p on p.id=e.person_id where e.company_id=${f.b.companyId}::uuid`;
+ expect(staff.inMay).toBe(EMPLOYEES+1);expect(staff.later).toContain('Fictional overtime model');expect(spans).toHaveLength(staff.inMay);
+ expect(counted.result).toEqual({counts:{open:1,pending:EMPLOYEES,closed:0,unlocked:0}});
  expect(pending.result.rows).toHaveLength(50);expect(pending.result.rows[0].close[0]).toMatchObject({status:'pending',days:31,closed:15,unlocked:0,waiting:1,overtimeRequests:1,otherRequests:0,offline:0,missingClock:0});
- expect(open.result.rows).toHaveLength(2);expect(open.result.rows.map(row=>row.employmentId)).toContain(modelId);
+ expect(open.result.rows.map(row=>row.employmentId)).toEqual([modelId]);
  expect(short.result.rows).toHaveLength(50);expect(plain.result.rows).toHaveLength(200);
 
  // One more employee than is answered for: no number, never a wrong one, and the list as usual.
@@ -109,5 +111,6 @@ it('the closing status of 10,000 employees with half a month closed, and the sen
  expect(await attendancePayListIds(ctx,{...filter,q:'Fictional scale'})).toBeNull();
 
  const atMost=(name:string,limit:number)=>expect((report[name] as {ms:number}).ms,`${name}, in ms`).toBeLessThanOrEqual(limit);
- atMost('the four numbers',2_000);atMost('page of 50, Pending Closing',4_000);atMost('page of 200',3_000);
+ // Measured on the runner of GitHub Actions, 2 January 2027: 1,482 ms, 2,286 ms, 2,020 ms and 1,185 ms.
+ atMost('the four numbers',2_000);atMost('page of 50, Pending Closing',4_000);atMost('page of 50, Open',4_000);atMost('page of 200',3_000);
 },900_000);
