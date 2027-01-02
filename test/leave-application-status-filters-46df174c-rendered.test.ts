@@ -327,7 +327,8 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
     const passed: string[] = [];
     for (let i = 0; i < 40 && passed.at(-1) !== 'Clear All'; i++) { await page.keyboard.press('Tab'); const name = (await holds())!; if (passed.at(-1) !== name) passed.push(name); }
     checks['tab order'] = passed;
-    expect(passed).toEqual(['Leave Date, from', 'Leave Date, to', 'Company', 'Department', 'Leave Type', 'Employee', 'More Filters', 'Apply', 'Clear All']);
+    // Export (0c66303a) stands on the line of Filters, and the fields open under that line.
+    expect(passed).toEqual(['Export', 'Leave Date, from', 'Leave Date, to', 'Company', 'Department', 'Leave Type', 'Employee', 'More Filters', 'Apply', 'Clear All']);
     await more(page).focus();
     await page.keyboard.press('Space');
     await panel(page).waitFor();

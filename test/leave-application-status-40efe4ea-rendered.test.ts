@@ -185,7 +185,7 @@ it('fits, holds still, reads only, in every language, and is HR\'s alone', async
     const words = await page.getByRole('dialog').innerText();
     for (const want of ['Muhammad Hafizuddin bin Abdul Rahman', 'FIC-103', 'Submitted', 'Direct Superior: Marcus Manager', 'HR: Any HR administrator', 'Waiting for approval, since today']) expect(words).toContain(want);
     expect(words).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
-    expect(await page.getByRole('dialog').getByRole('button').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? one.textContent!.trim())), 'Close, and the decision on this one').toEqual(['Close details', 'Approve', 'Reject']);
+    expect(await page.getByRole('dialog').getByRole('button').evaluateAll((all) => all.map((one) => one.getAttribute('aria-label') ?? one.textContent!.trim())), 'Close, the decision on this one, and Cancel Leave (0c66303a)').toEqual(['Close details', 'Approve', 'Reject', 'Cancel Leave']);
     expect(await page.getByRole('dialog').evaluate((el) => ({ left: el.getBoundingClientRect().left >= 0, right: el.getBoundingClientRect().right <= window.innerWidth, sideways: el.scrollWidth <= el.clientWidth }))).toEqual({ left: true, right: true, sideways: true });
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
