@@ -294,6 +294,31 @@ describe('67038202 · what is read afterwards',()=>{
   const rows=(await attendanceForEmploymentsRange(ctx,[employmentId],date,date)).get(employmentId)??[];
   expect((await readAttendanceBreakdown(ctx,employmentId,rows,date,date)).days[0].overtime).toMatchObject({kind:'pattern',actualMinutes:null,minuteDeduction:null});
  },180_000);
+ /** The literals are what the build before this setting wrote for such a day: these keys and no other. */
+ it('a day stored before this setting existed is read by the pages and by Payroll without an error, and does not count as changed',async()=>{
+  const {employmentId,personId}=await company(),date=day(source());
+  await work(employmentId,date,'21:00:00');
+  const was=await recorded(employmentId,date),keys=(value:object)=>Object.keys(value).sort();
+  expect(keys(was.mark!)).toEqual(['calculationId','revision','sourceId','status']);
+  const duration=JSON.parse(was.evidence).policyExecutionProposal.duration;
+  expect(keys(duration)).toEqual(['authority','classes','intervalBasis','lateOffsetMinutes','parts','payableMinutes','selectionSteps','status']);
+  expect(duration.classes.map(keys)).toEqual([['calendarDate','dayClass','eligibleMinutes','payableMinutes','range','steps','unplacedPayableMinutes']]);
+  expect(was.evidence).not.toContain('"minuteDeduction"');
+
+  expect(await own(await employee(personId),employmentId)).toMatchObject([{date,status:'counted',formulaOvertime:{status:'ready',payableExact:{numerator:'180',denominator:'1'}}}]);
+  const rows=(await attendanceForEmploymentsRange(ctx,[employmentId],date,date)).get(employmentId)??[];
+  expect((await readAttendanceBreakdown(ctx,employmentId,rows,date,date)).days[0].overtime).toMatchObject({kind:'pattern',outcome:'ready',
+   eligible:{state:'known',text:'180'},approved:{state:'known',text:'180'},payable:{state:'known',text:'180'},minuteDeduction:null});
+  // Payroll works the day out again and takes it only where that is exactly what was stored: a day that changed is refused.
+  const {batchId,sent}=await transfer(employmentId,date);
+  expect((await sent).status).toBe('transferred');
+  const [pending]=(await pendingBatchMoney(ctx,{batchId})).lines.filter(line=>line.overtimeCash);
+  expect(pending.overtimeCash!.amountMinorUnits).toBe('12000');expect(pending.overtimeCash!.minuteDeduction??null).toBeNull();
+  // 3 hours at RM 40.
+  expect(await payslip(batchId,employmentId)).toBe('120.00');
+  const now=await recorded(employmentId,date);
+  expect([now.id,now.revision,now.evidence,now.mark]).toEqual([was.id,was.revision,was.evidence,was.mark]);
+ },240_000);
  it('the Attendance Breakdown of a switched-over day: eligible, approved, the break, the payable minutes and the pattern',async()=>{
   const {employmentId}=await company({deduction:WITHIN}),date=day(source());
   await work(employmentId,date,'21:00:00');

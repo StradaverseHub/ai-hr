@@ -359,7 +359,10 @@ describe('67038202 · what is kept for the screens',()=>{
   const stored={status:'ready' as const,durationStatus:'ready' as const,payableExact:{unit:'minutes' as const,numerator:'90',denominator:'1'},sourceId:id(30),calculationId:id(31),versionId};
   const trace=(more:object)=>({overtimePattern:{status:'recorded',sourceId:id(30),calculationId:id(31),revision:1,...more}});
   expect(formulaOvertimeRecord(trace({minuteDeduction:figures({})}),stored)).toMatchObject({status:'ready',minuteDeduction:figures({})});
-  for(const more of [{},{minuteDeduction:figures({result:1})}])expect(Object.hasOwn(formulaOvertimeRecord(trace(more),stored)!,'minuteDeduction')).toBe(false);
+  // A mark from before the setting, one without the minutes worked, and one that does not add up: the payable record stays, without a sentence.
+  const {actual:_worked,...without}=figures({});
+  for(const more of [{},{minuteDeduction:without},{minuteDeduction:figures({result:1})}])expect(formulaOvertimeRecord(trace(more),stored),JSON.stringify(more)).toEqual(
+   {status:'ready',cashStatus:'ready',reason:null,payableExact:{unit:'minutes',numerator:'90',denominator:'1'},sourceId:id(30),calculationId:id(31),versionId});
   expect(wholeOvertimeMinutes({unit:'minutes',numerator:'180',denominator:'2'})).toBe(90);expect(wholeOvertimeMinutes({unit:'minutes',numerator:'181',denominator:'2'})).toBeNull();expect(wholeOvertimeMinutes(null)).toBeNull();
  });
  it('says why in words',()=>{
