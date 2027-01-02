@@ -978,6 +978,11 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23462,version:'7',when:1795495020062,tag:'20062_onehr_gradeh_appraisee_names',breakpoints:true},
  {idx:23463,version:'7',when:1795495020063,tag:'20063_onehr_bg_admin_email_once',breakpoints:true},
  {idx:23464,version:'7',when:1795495020064,tag:'20064_onehr_gradeh_progress_left_out',breakpoints:true},
+ {idx:23465,version:'7',when:1795495020065,tag:'20065_onehr_read_ahead',breakpoints:true},
+ {idx:23466,version:'7',when:1795495020066,tag:'20066_onehr_read_ahead_competency',breakpoints:true},
+ {idx:23467,version:'7',when:1795495020067,tag:'20067_onehr_read_ahead_seat',breakpoints:true},
+ {idx:23468,version:'7',when:1795495020068,tag:'20068_onehr_read_ahead_calibration',breakpoints:true},
+ {idx:23469,version:'7',when:1795495020069,tag:'20069_onehr_read_ahead_marks',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3067,6 +3072,21 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_chair_place(uuid)',app:false},
    {fn:'app.onehr_ye_chair_box_more()',app:true},
    {fn:'app.onehr_ye_chair_steps()',app:true},
+   // 20065 to 20069: readings worked out ahead; the application asks only about the signed-in reader's own turn.
+   {fn:'app.onehr_read_ahead_noted()',app:false},
+   {fn:'app.onehr_read_ahead_comp_answers(jsonb)',app:false},
+   {fn:'app.onehr_read_ahead_comp_noted()',app:false},
+   {fn:'app.onehr_read_ahead_scope(text[])',app:false},
+   {fn:'app.onehr_read_ahead_hod_role(uuid)',app:false},
+   {fn:'app.onehr_read_ahead_seat_turn(uuid,uuid,uuid)',app:false},
+   {fn:'app.onehr_read_ahead_seats_due(uuid)',app:false},
+   {fn:'app.onehr_read_ahead_my_turn(uuid,uuid)',app:true},
+   {fn:'app.onehr_read_ahead_hold_review(uuid)',app:false},
+   {fn:'app.onehr_read_ahead_hold_my_turn(uuid,uuid)',app:true},
+   {fn:'app.onehr_read_ahead_seat_noted()',app:false},
+   {fn:'app.onehr_read_ahead_marked_reviews(text,uuid)',app:false},
+   {fn:'app.onehr_read_ahead_cycles()',app:false},
+   {fn:'app.onehr_read_ahead_queue_seats(uuid[],timestamp with time zone[],text[])',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
