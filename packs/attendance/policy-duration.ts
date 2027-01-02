@@ -8,8 +8,9 @@ import {attendancePolicyIntervalMinutes as minutes,unionAttendancePolicyInterval
 import {partitionAttendancePolicyWork,type AttendancePolicyPart,type PolicyCalendarProof} from './policy-partition';
 import {attendancePolicyClockSecondEvidence,type PolicyClockSecond,type PolicyClockSecondEvidence} from '../../lib/attendance-policy-clocks';
 import {overtimeDate,overtimeUuid} from '../../lib/overtime-pattern-schema';
-import {finalizePolicyOvertimeDuration,type PolicyOvertimeDurationStep} from '../../core/attendance-calc';
+import {finalizePolicyOvertimeDuration,limitPolicyOvertimeDuration,type PolicyOvertimeDurationStep} from '../../core/attendance-calc';
 import type {OvertimePatternRange,OvertimeSelectedRange} from '../../lib/overtime-pattern-ranges';
+import {overtimeMinutesToDeduct,type OvertimeDeductionFigures} from '../../lib/overtime-minute-deduction';
 
 export type PolicyDurationMethod='actual'|'preApproved'|'intersect';
 /** Board 24f1f0c9 — the Overtime Pattern resolved for the source day (the day the work starts, HR question 1) through
@@ -36,7 +37,10 @@ export type PolicyDurationProposalInput={
  * Only a version-2 revision reads it: a version-1 setting still refuses such a pattern when the day is priced. */
 export type PolicyDurationRanges=Partial<Record<string,readonly OvertimePatternRange[]>>;
 /** A version-2 revision ("rules from pattern"): policy-execution-proposal.ts passes the group's own fields and the resolved pattern. */
-export type PolicyDurationProposalInputV2=Omit<PolicyDurationProposalInput,'policy'>&{policy:AttendanceGroupPolicyV2;rangesByDate?:PolicyDurationRanges};
+export type PolicyDurationProposalInputV2=Omit<PolicyDurationProposalInput,'policy'>&{policy:AttendanceGroupPolicyV2;rangesByDate?:PolicyDurationRanges;
+ /** 67038202: break minutes the day's overtime has already lost (attendancePolicyBreakAlreadyOut). Needed, and read, only when
+  * the pattern's Overtime Minute Deduction is on. */
+ breakAlreadyOutMinutes?:number};
 export type PolicyDurationSelectionStep=
  |{kind:'disabled';before:number;after:0}
  |{kind:'breaks';basis:'actual'|'approvedPlan';before:number;after:number}
@@ -63,7 +67,10 @@ export type PolicyDurationProposal=
       * prices this range; it is never chosen again from the rounded minutes. */
      range?:OvertimeSelectedRange;
      /** Present only for a positive rounding remainder; physical allocations stay unchanged. */
-     roundingCountAttribution?:PolicyRoundingCountAttribution}[];payableMinutes:number};
+     roundingCountAttribution?:PolicyRoundingCountAttribution}[];payableMinutes:number;
+   /** 67038202: present only when the pattern's Overtime Minute Deduction is on. Its figures are those of the whole day, before the
+    * range and the rounding; each date's own share is the `minuteDeduction` step of its class. */
+   minuteDeduction?:OvertimeDeductionFigures};
 
 /** Shared eligibility selection before any class threshold, rounding or maximum. It neither
  * approves a request nor supplies payable minutes. Manual comparisons and final duration use
@@ -150,16 +157,34 @@ export function deriveAttendancePolicyDurationProposal(input:PolicyDurationPropo
  // 2f803985 (approved order): the selected minutes are already split into per-date portions; the
  // threshold, maximum and rounding are finalized LAST and separately for each date's portion, so the
  // shift date and the next date's early overtime each round on their own minutes.
- const groups=[...new Map(parts.map(part=>[part.dayClass+'|'+part.date,{dayClass:part.dayClass,date:part.date}])).values()];
- for(const {dayClass,date} of groups){
+ const groups=[...new Map(parts.map(part=>[part.dayClass+'|'+part.date,{dayClass:part.dayClass,date:part.date}])).values()].map(({dayClass,date})=>{
+  const indexes=parts.map((part,index)=>({part,index})).filter(row=>row.part.dayClass===dayClass&&row.part.date===date);
+  return {dayClass,date,indexes,eligibleMinutes:indexes.reduce((sum,row)=>sum+row.part.minutes,0),
+   plannedLimit:plannedParts?.status==='ready'?plannedParts.parts.filter(part=>part.dayClass===dayClass&&part.date===date).reduce((sum,part)=>sum+part.minutes,0):null};
+ });
+ // 67038202 (D2 to D4): the Overtime Minute Deduction is decided once, from the day's total after each date's limits, and taken from
+ // the earliest date first. Without it `deductOn` is empty and nothing below differs.
+ const deductOn=new Map<string,number>();let minuteDeduction:OvertimeDeductionFigures|undefined;
+ if(rules.minuteDeduction){
+  const setting=rules.minuteDeduction,breakAlreadyOut='breakAlreadyOutMinutes' in input?input.breakAlreadyOutMinutes:undefined;
+  if(breakAlreadyOut===undefined||!Number.isSafeInteger(breakAlreadyOut)||breakAlreadyOut<0||breakAlreadyOut>bound)throw Error('The Overtime Minute Deduction needs the break minutes already taken off.');
+  const limited=groups.map(({dayClass,date,eligibleMinutes,plannedLimit})=>{
+   const row=limitPolicyOvertimeDuration({policy:policy.overtime,dayClass,approvedEligibleMinutes:eligibleMinutes,preApprovedLimitMinutes:plannedLimit,periodMinutes:bound});
+   if(row.status!=='known')throw Error('Known selected intervals must produce a known duration.');
+   return {key:dayClass+'|'+date,date,minutes:row.minutes};
+  }).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);
+  const eligible=limited.reduce((sum,row)=>sum+row.minutes,0),deducted=overtimeMinutesToDeduct(setting,eligible,breakAlreadyOut);
+  let left=deducted;
+  for(const row of limited){const taken=Math.min(left,row.minutes);left-=taken;if(taken)deductOn.set(row.key,taken);}
+  minuteDeduction={condition:setting.condition,configured:setting.minutes,upTo:setting.condition==='upTo'?setting.upToMinutes:null,
+   actual:minutes(subtract(actual,breaks,bound),bound),eligible,breakAlreadyOut,deducted,result:eligible-deducted};
+ }
+ for(const {dayClass,date,indexes,eligibleMinutes,plannedLimit} of groups){
   const direction=input.allocationByClass[dayClass];
   if(direction===undefined)return refuse('formulaAllocationUnavailable');
   if(!['earliest','latest'].includes(direction))throw Error('The selected central version must supply explicit count allocation.');
-  const indexes=parts.map((part,index)=>({part,index})).filter(row=>row.part.dayClass===dayClass&&row.part.date===date);
-  const eligibleMinutes=indexes.reduce((sum,row)=>sum+row.part.minutes,0);
-  const plannedLimit=plannedParts?.status==='ready'?plannedParts.parts.filter(part=>part.dayClass===dayClass&&part.date===date).reduce((sum,part)=>sum+part.minutes,0):null;
   const ranges=rules.source==='pattern'&&'rangesByDate' in input?input.rangesByDate?.[date]:undefined;
-  const finalized=finalizePolicyOvertimeDuration({policy:policy.overtime,dayClass,approvedEligibleMinutes:eligibleMinutes,preApprovedLimitMinutes:plannedLimit,periodMinutes:bound,ranges});
+  const finalized=finalizePolicyOvertimeDuration({policy:policy.overtime,dayClass,approvedEligibleMinutes:eligibleMinutes,preApprovedLimitMinutes:plannedLimit,periodMinutes:bound,deductMinutes:deductOn.get(dayClass+'|'+date)??0,ranges});
   if(finalized.status!=='known'){
    if(finalized.reason==='rangeNotCovered')return {status:'unavailable',authority:'proposalOnly',date,reason:'rangeNotCovered'};
    throw Error('Known selected intervals must produce a known duration.');
@@ -188,7 +213,7 @@ export function deriveAttendancePolicyDurationProposal(input:PolicyDurationPropo
  if(payableMinutes>bound)return refuse('durationLimitExceeded');
  for(const part of parts)part.allocations.sort((a,b)=>a.from-b.from||a.to-b.to);
  return {status:'calculated',authority:'proposalOnly',intervalBasis:input.method==='preApproved'?'approvedPlan':'actual',lateOffsetMinutes:removedLateMinutes,
-  selectionSteps,parts,classes,payableMinutes};
+  selectionSteps,parts,classes,payableMinutes,...(minuteDeduction?{minuteDeduction}:{})};
 }
 
 export type PolicyClockDurationProposalInput=Omit<PolicyDurationProposalInput,'workedIntervals'|'eligibleActualIntervals'>&{
@@ -224,4 +249,15 @@ export function attendancePolicyLatenessAfterOffset(stored:StoredAttendanceGroup
  const step=duration.selectionSteps.find(row=>row.kind==='lateOffset');
  if(!step||step.kind!=='lateOffset')return null;
  return {lateMinutes:step.requested,offsetMinutes:step.applied,remainingMinutes:Math.max(0,step.requested-step.applied)};
+}
+
+/** 67038202 — break minutes a day with the Overtime Minute Deduction has lost in all: what the rule took off, and what was out before
+ * it. Replacement Credit takes its own break off the same minutes and must leave out this part. Zero when the setting is off. */
+export function attendancePolicyBreakTaken(duration:PolicyDurationProposal|undefined):number{
+ return duration?.status==='calculated'&&duration.minuteDeduction?duration.minuteDeduction.deducted+duration.minuteDeduction.breakAlreadyOut:0;
+}
+/** 67038202 — the salary-free figures a day's mark keeps of its Overtime Minute Deduction (packs/attendance/overtime-calculation.ts).
+ * Null when the setting is off, or when the day had no overtime left to take a break from. */
+export function attendancePolicyMinuteDeduction(duration:PolicyDurationProposal|undefined):OvertimeDeductionFigures|null{
+ return duration?.status==='calculated'&&duration.minuteDeduction&&duration.minuteDeduction.eligible>0?{...duration.minuteDeduction}:null;
 }

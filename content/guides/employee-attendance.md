@@ -28,7 +28,7 @@ Use the withdrawal/cancellation action offered for a pending record instead of s
 
 - The type: planned in advance (applied before the day), applied after working, or not applied.
 - The planned time, when there is a plan, and your actual clock-in and clock-out.
-- The actual overtime clocked and the payable overtime attendance recorded for payroll, in hours and minutes. Before approval, or before a planned day is worked, payable overtime reads "Not final yet". The money amount appears only on your payslip.
+- The actual overtime clocked and the payable overtime attendance recorded for payroll, in hours and minutes. Before approval, or before a planned day is worked, payable overtime reads "Not final yet". Where your company takes the minutes of a break off overtime, a line under the payable overtime says how many, or why none were taken off. The money amount appears only on your payslip.
 - The status: Counted automatically (no application was needed), Pending Approval, Planned (not worked yet), Approved, Rejected or Withdrawn, with who the application is with, the rejection reason, and Withdraw where it is still allowed.
 
 The This month card at the top shows the overtime you planned, the overtime approved, what you actually clocked, and how much of the monthly limit is used.

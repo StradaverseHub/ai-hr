@@ -67,7 +67,8 @@ export type OwnOvertimeRecord = {
   } | null;
   clockIn: string | null;
   clockOut: string | null;
-  /** Clocked overtime as the day's stored trace recorded it, before approval; null when not recorded. */
+  /** Clocked overtime as the day's stored trace recorded it, before approval; null when not recorded. A day of a
+   * switched-over Schedule Group records it only with the figures of its Overtime Minute Deduction (67038202). */
   clockedMinutes: number | null;
   /** Payable figure attendance recorded for payroll (legacy minutes). Null when none is recorded. */
   payableMinutes: number | null;
@@ -248,7 +249,7 @@ function toRecord(r: RawRecord, employmentId: string, today: string, formulas: M
       workflow,
     } : null,
     clockIn: r.clock_in?.slice(0, 5) ?? null, clockOut: r.clock_out?.slice(0, 5) ?? null,
-    clockedMinutes: r.raw_minutes, payableMinutes: r.ot_minutes, formulaOvertime,
+    clockedMinutes: r.raw_minutes ?? formulaOvertime?.minuteDeduction?.actual ?? null, payableMinutes: r.ot_minutes, formulaOvertime,
     payableFinal: r.status !== 'pending' && r.status !== 'planned',
     apply,
   };

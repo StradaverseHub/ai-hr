@@ -41,7 +41,7 @@ import type {ImportActor} from '../lib/import-reference';
 import { randomUUID } from 'node:crypto';
 import {runTaxSkippedSql, taxHeldRowsTx, type TaxHeldEmployeeRow} from './payroll-tax-holds';
 import {overtimeLimitRefusalOf, type OvertimeLimitRefusal, type OvertimeMonthlyLimitEvidence} from '../lib/overtime-monthly-limit';
-import {readPayrollOvertimePatternCashTx, OvertimePayrollError, type OvertimePayrollErrorCode} from './payroll-overtime-pattern';
+import {readPayrollOvertimePatternCashTx, OvertimePayrollError, type OvertimeMinuteDeductionRecord, type OvertimePayrollErrorCode} from './payroll-overtime-pattern';
 import {OvertimeOwnerError} from '../packs/attendance/service';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, lte, ne, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -2854,6 +2854,8 @@ export type PendingOvertimeCashEvidence = {
   sourceId: string; calculationId: string;
   formulaBindingId?: string; sourceRevision: number; settlementId: string;
   lineId: string; earningItemId: string; date: string; currency: string; minorScale: number; amountMinorUnits: string;
+  /** 67038202 — the break taken off the day's overtime, as Attendance recorded it; absent when there was none. */
+  minuteDeduction?: OvertimeMinuteDeductionRecord;
 };
 export type PendingOvertimeReview =
   | {status: 'available'; lineCount: number}
@@ -3012,7 +3014,8 @@ export function pendingBatchMoneyTx(tx: Tx, ctx: SessionContext, p: { batchId: s
             sourceRevision: line.sourceRevision, settlementId: line.settlementId, lineId: line.lineId,
             ...(line.formulaBindingId?{formulaBindingId:line.formulaBindingId}:{}),
             earningItemId: line.earningItemId, date: line.date, currency: line.evidence.mapping.currency,
-            minorScale: 2, amountMinorUnits: line.amountMinorUnits}};
+            minorScale: 2, amountMinorUnits: line.amountMinorUnits,
+            ...(cash.minuteDeductions?.has(line.calculationId) ? {minuteDeduction: cash.minuteDeductions.get(line.calculationId)} : {})}};
       });
       lines.push(...formulaLines);
       formulaOvertimeReview = {status: 'available', lineCount: formulaLines.length};

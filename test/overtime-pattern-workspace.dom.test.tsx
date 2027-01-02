@@ -37,7 +37,9 @@ const words=en.overtimePatterns;
 function tab(key:typeof OVERTIME_WORKSPACE_SECTIONS[number]) {const label=words.guided[key==='basic'?'general':key];fireEvent.click(screen.getByRole('tab',{name:new RegExp(label)}));return screen.getByRole('tabpanel',{name:new RegExp(label)});}
 
 const single={id:companyId,currency:'MYR'};
-const posted=()=>JSON.parse((document.querySelector('input[name="overtimeDraft"]') as HTMLInputElement).value);
+/** The page asks before leaving once this hidden field differs from what the page opened with. */
+const draftText=()=>(document.querySelector('input[name="overtimeDraft"]') as HTMLInputElement).value;
+const posted=()=>JSON.parse(draftText());
 beforeEach(()=>{cleanup();__resetUnsavedGuards();vi.clearAllMocks();mocks.preview.mockResolvedValue(readyPreview());mocks.save.mockResolvedValue({ok:true,value:{patternId,versionId,revision:8}});mocks.assign.mockResolvedValue({ok:true,value:{assignmentId:'assignment'}});mocks.choices.mockResolvedValue({ok:true,value:setup});});
 
 const gradeA='00000000-0000-4000-8000-0000000000c1',gradeB='00000000-0000-4000-8000-0000000000c2',earning='00000000-0000-4000-8000-0000000000e1';
@@ -46,6 +48,9 @@ const richSetup:OvertimePatternSetup={...setup,earningItems:[{id:earning,label:'
 const futureDate='2099-12-01';
 function readyPreview(overrides:Record<string,unknown>={}) {return {ok:true,value:{asOf:todayInKualaLumpur(),matched:{count:2,capped:false},unmatched:{count:5,capped:false},scheduleGroup:{employees:{count:0,capped:false},groups:[]},conflicts:[],mayOverlap:[],rows:[{employmentId:employeeId,employeeCode:'SYNTH-01',name:'Fictional Employee',companyId,companyName:'Fictional Company',gradeName:'Executive',employmentType:'permanent'}],nextCursor:null,issues:[],ready:true,...overrides}};}
 function draftDetail(planned:unknown=null) {const item=detail();item.versions[0]={...item.versions[0],definition:{...pattern,rates:[]},plannedEligibility:planned};return item;}
+/** The same draft with Calculation Rules already saved (67038202: a draft without them cannot be switched on before it is saved once). */
+const SAVED_RULES={beforeShift:false,afterShift:true,splitAtMidnight:false,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'down',step:15}} as const;
+function rulesDraft(planned:unknown=null,more:Record<string,unknown>={}) {const item=draftDetail(planned);item.versions[0]={...item.versions[0],definition:{...pattern,rates:[],calculationRules:{...SAVED_RULES,...more}} as never};return item;}
 
 describe('Overtime Pattern editor (board 4197534a)',()=>{
  it('moves freely between General Settings, Eligibility and Preview without a Code or Name and keeps what was typed',()=>{
@@ -168,7 +173,7 @@ describe('Overtime Pattern editor (board 4197534a)',()=>{
  });
  it('previews who matches and activates from the Applies from date only when every check passes',async()=>{
   mocks.preview.mockResolvedValue(readyPreview());mocks.activate.mockResolvedValue({ok:true,value:{versionId,effectiveFrom:futureDate,assignmentIds:[],navigate:'/next'}});
-  const item=draftDetail({v:1,criteria:{},employmentIds:[],priority:100,from:futureDate});
+  const item=rulesDraft({v:1,criteria:{},employmentIds:[],priority:100,from:futureDate});
   wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
   const panel=tab('preview');
   await waitFor(()=>expect(mocks.preview).toHaveBeenCalledOnce());
@@ -182,7 +187,7 @@ describe('Overtime Pattern editor (board 4197534a)',()=>{
  });
  it('keeps Activate unavailable while a conflict is shown',async()=>{
   mocks.preview.mockResolvedValue(readyPreview({ready:false,conflicts:[{code:'OT002',name:'Special Overtime',employees:2}]}));
-  const item=draftDetail({v:1,criteria:{},employmentIds:[],priority:100,from:futureDate});
+  const item=rulesDraft({v:1,criteria:{},employmentIds:[],priority:100,from:futureDate});
   wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
   const panel=tab('preview');
   expect(await within(panel).findByText(/OT002 - Special Overtime/)).toBeVisible();
@@ -220,12 +225,14 @@ describe('Step 3 Calculation Rules (board 24f1f0c9)',()=>{
   wrap(<OvertimeWorkspace detail={null} setup={richSetup} newPatternCompany={single}/>);
   expect(screen.getAllByRole('tab').map(item=>item.getAttribute('aria-label'))).toEqual(['1.'+words.guided.general,'2.'+words.guided.eligibility,'3.'+words.guided.calculation,'4.'+words.guided.preview]);
  });
- it('stores nothing until rules are added, then saves them with the draft',async()=>{
+ it('shows the starting values from the start, asks for no Add button and saves them with the draft (67038202)',async()=>{
   const item=draftDetail();wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
   const panel=tab('calculation');
-  expect(within(panel).getByText(rules.notSet)).toBeVisible();
-  expect(posted().definition.calculationRules).toBeUndefined();
-  fireEvent.click(within(panel).getByRole('button',{name:rules.add}));
+  expect(within(panel).queryByText(rules.notSet)).toBeNull();
+  expect(within(panel).queryAllByRole('button')).toEqual([]);
+  expect(panel.querySelector('[data-ot-rules-starting]')).toHaveTextContent('These are the starting values. They are saved with Save draft.');
+  // The same starting values as a new Schedule > Overtime setting, and no deduction.
+  expect(posted().definition.calculationRules).toEqual({beforeShift:false,afterShift:true,splitAtMidnight:false,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'down',step:15}});
   expect(within(panel).getByRole('checkbox',{name:new RegExp('^'+setting.afterShift)})).toBeChecked();
   expect(within(panel).getByRole('checkbox',{name:new RegExp('^'+setting.beforeShift)})).not.toBeChecked();
   fireEvent.click(within(panel).getByRole('checkbox',{name:new RegExp('^'+setting.beforeShift)}));
@@ -243,6 +250,32 @@ describe('Step 3 Calculation Rules (board 24f1f0c9)',()=>{
   fireEvent.click(screen.getAllByRole('button',{name:words.saveDraft})[0]);
   await waitFor(()=>expect(mocks.save).toHaveBeenCalledOnce());
   expect(mocks.save.mock.calls[0][0].draft.definition.calculationRules).toEqual({...expected,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'none',step:null}});
+  // Saved: they are no longer starting values.
+  await waitFor(()=>expect(panel.querySelector('[data-ot-rules-starting]')).toBeNull());
+ });
+ it('lets an untouched draft be left without a warning, but not be switched on before its rules are saved (67038202)',async()=>{
+  const item=draftDetail({v:1,criteria:{},employmentIds:[],priority:100,from:futureDate});
+  wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
+  const opened=draftText();
+  const panel=tab('preview'),activate=within(panel).getByRole('button',{name:words.editor.activateFrom.replace('{date}',futureDate)});
+  await waitFor(()=>expect(mocks.preview).toHaveBeenCalled());
+  expect(await within(panel).findByText('Fictional Employee',{exact:false})).toBeInTheDocument();
+  expect(activate).toBeDisabled();
+  expect(within(panel).getByText(words.previewStep.unsaved)).toBeInTheDocument();
+  expect(draftText()).toBe(opened);
+  fireEvent.click(within(panel).getByRole('button',{name:words.saveDraft}));
+  await waitFor(()=>expect(mocks.save).toHaveBeenCalledOnce());
+  expect(mocks.save.mock.calls[0][0].draft.definition.calculationRules).toEqual(SAVED_RULES);
+  await waitFor(()=>expect(activate).toBeEnabled());
+  expect(within(panel).queryByText(words.previewStep.unsaved)).toBeNull();
+ });
+ it('says that an activated version without rules has none, and never shows starting values there (67038202)',()=>{
+  const item=detail(true);wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
+  const panel=tab('calculation');
+  expect(within(panel).getByText(rules.notSet)).toBeVisible();
+  expect(within(panel).queryAllByRole('checkbox')).toEqual([]);
+  expect(panel.querySelector('[data-ot-minute-deduction]')).toBeNull();
+  expect(within(tab('preview')).getByText(rules.notSet)).toBeInTheDocument();
  });
  it('shows saved rules read-only on an activated pattern and summarises them on Preview',()=>{
   const item=detail(true);item.versions[0]={...item.versions[0],definition:{...pattern,calculationRules:{beforeShift:false,afterShift:true,splitAtMidnight:true,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'down',step:30}}}};
@@ -250,24 +283,144 @@ describe('Step 3 Calculation Rules (board 24f1f0c9)',()=>{
   const panel=tab('calculation');
   expect(within(panel).getByRole('checkbox',{name:new RegExp('^'+setting.splitAtMidnight)})).toBeChecked();
   expect(within(panel).getByRole('checkbox',{name:new RegExp('^'+setting.splitAtMidnight)})).toBeDisabled();
-  expect(within(panel).queryByRole('button',{name:rules.add})).toBeNull();
-  expect(within(panel).queryByRole('button',{name:rules.remove})).toBeNull();
+  expect(within(panel).queryAllByRole('button')).toEqual([]);
+  expect(panel.querySelector('[data-ot-rules-starting]')).toBeNull();
   const preview=tab('preview');
   expect(within(preview).getByText(`${setting.afterShift} · ${setting.splitAtMidnight} · ${setting.roundDown} · ${setting.stepMinutes.replace('{n}','30')}`)).toBeInTheDocument();
  });
- it('removes saved rules: the draft posts null so the server drops them, and Add brings defaults back',async()=>{
-  const item=draftDetail();item.versions[0]={...item.versions[0],definition:{...item.versions[0].definition as object,calculationRules:{beforeShift:true,afterShift:true,splitAtMidnight:false,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'down',step:15}}} as never};
+});
+
+describe('Overtime Minute Deduction in Step 3 (board 67038202)',()=>{
+ const text=words.calculationRules.deduction;
+ const box=(panel:HTMLElement,name:string)=>within(panel).getByRole('checkbox',{name});
+ const open=(item=rulesDraft())=>{wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);return tab('calculation');};
+ const fill=(panel:HTMLElement,minutes:string,upTo?:string)=>{
+  fireEvent.change(within(panel).getByRole('textbox',{name:text.minutes}),{target:{value:minutes}});
+  if(upTo!==undefined)fireEvent.change(within(panel).getByRole('textbox',{name:text.upToMinutes}),{target:{value:upTo}});
+ };
+ const save=()=>fireEvent.click(screen.getAllByRole('button',{name:words.saveDraft})[0]);
+ it('uses the words that were approved',()=>{
+  expect(text).toMatchObject({title:'Overtime Minute Deduction',enable:'Enable Overtime Minute Deduction',condition:'Deduction Condition',
+   upTo:'Deduct only when overtime duration is within the specified limit',always:'Always deduct regardless of overtime duration',
+   minutes:'Deduction Minutes',upToMinutes:'Maximum Applicable Overtime Duration',
+   confirm:'Employees take these minutes as a break and do not work them.',
+   confirmHint:'Overtime that is worked must be paid. If someone works through the break, add those minutes as overtime in Payroll.'});
+ });
+ it('is off by default, shows only its tick box and changes nothing that is saved',()=>{
+  const panel=open();
+  expect(box(panel,text.enable)).not.toBeChecked();
+  expect(panel.querySelector('[data-ot-minute-deduction]')).toHaveAttribute('data-ot-minute-deduction','off');
+  expect(within(panel).queryAllByRole('textbox')).toEqual([]);expect(within(panel).queryAllByRole('radio')).toEqual([]);
+  expect(posted().definition.calculationRules).toEqual(SAVED_RULES);
+  expect(Object.hasOwn(posted().definition.calculationRules,'minuteDeduction')).toBe(false);
+  const opened=draftText();
+  // Ticked and cleared again: the page holds exactly what it opened with.
+  fireEvent.click(box(panel,text.enable));expect(draftText()).not.toBe(opened);
+  fireEvent.click(box(panel,text.enable));expect(draftText()).toBe(opened);
+ });
+ it('posts the complete setting: with a limit, and without one',async()=>{
+  const panel=open();
+  fireEvent.click(box(panel,text.enable));
+  expect(within(panel).getByRole('radio',{name:text.upTo})).toBeChecked();
+  fill(panel,'30','180');fireEvent.click(box(panel,text.confirm));
+  expect(posted().definition.calculationRules).toEqual({...SAVED_RULES,minuteDeduction:{condition:'upTo',minutes:30,upToMinutes:180,breakConfirmed:true}});
+  // Without a limit the maximum is neither shown nor posted; it comes back when the first condition is chosen again.
+  fireEvent.click(within(panel).getByRole('radio',{name:text.always}));
+  expect(within(panel).queryByRole('textbox',{name:text.upToMinutes})).toBeNull();
+  expect(posted().definition.calculationRules.minuteDeduction).toEqual({condition:'always',minutes:30,breakConfirmed:true});
+  fireEvent.click(within(panel).getByRole('radio',{name:text.upTo}));
+  expect(within(panel).getByRole('textbox',{name:text.upToMinutes})).toHaveValue('180');
+  save();await waitFor(()=>expect(mocks.save).toHaveBeenCalledOnce());
+  expect(mocks.save.mock.calls[0][0].draft.definition.calculationRules.minuteDeduction).toEqual({condition:'upTo',minutes:30,upToMinutes:180,breakConfirmed:true});
+ });
+ it('keeps what was typed when the box is cleared, and posts none of it',()=>{
+  const panel=open(rulesDraft(null,{minuteDeduction:{condition:'upTo',minutes:30,upToMinutes:180,breakConfirmed:true}})),opened=draftText();
+  expect(box(panel,text.enable)).toBeChecked();expect(box(panel,text.confirm)).toBeChecked();
+  expect(within(panel).getByRole('textbox',{name:text.minutes})).toHaveValue('30');
+  fireEvent.click(box(panel,text.enable));
+  expect(within(panel).queryAllByRole('textbox')).toEqual([]);
+  expect(posted().definition.calculationRules).toEqual(SAVED_RULES);expect(draftText()).not.toBe(opened);
+  fireEvent.click(box(panel,text.enable));
+  expect(within(panel).getByRole('textbox',{name:text.minutes})).toHaveValue('30');expect(within(panel).getByRole('textbox',{name:text.upToMinutes})).toHaveValue('180');
+  expect(posted().definition.calculationRules.minuteDeduction).toEqual({condition:'upTo',minutes:30,upToMinutes:180,breakConfirmed:true});
+  expect(draftText()).toBe(opened);
+ });
+ it('refuses to save an unfinished deduction from any step, opens Step 3 and marks what is missing',async()=>{
+  const panel=open(),opened=draftText();
+  fireEvent.click(box(panel,text.enable));fill(panel,'30');
+  expect(draftText()).not.toBe(opened);
+  // Typed but unfinished: nothing is marked before the first save, and the posted draft has no half setting.
+  expect(panel.querySelector('[aria-invalid="true"]')).toBeNull();
+  expect(Object.hasOwn(posted().definition.calculationRules,'minuteDeduction')).toBe(false);
+  tab('basic');save();
+  await waitFor(()=>expect(screen.getByRole('tabpanel',{name:new RegExp(words.guided.calculation)})).toBeVisible());
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(screen.getByText(text.incomplete)).toBeInTheDocument();
+  const limit=within(panel).getByRole('textbox',{name:text.upToMinutes});
+  expect(limit).toBeInvalid();expect(limit).toHaveFocus();expect(limit).toHaveAccessibleDescription('Enter a whole number from 1 to 1440.');
+  expect(within(panel).getByRole('textbox',{name:text.minutes})).not.toBeInvalid();
+  expect(box(panel,text.confirm)).toBeInvalid();expect(within(panel).getByText(text.confirmError)).toBeVisible();
+  // Each mark goes as its field is completed; then the draft can be saved.
+  fill(panel,'30','180');expect(limit).not.toBeInvalid();
+  fireEvent.click(box(panel,text.confirm));expect(within(panel).queryByText(text.confirmError)).toBeNull();
+  save();await waitFor(()=>expect(mocks.save).toHaveBeenCalledOnce());
+ });
+ it.each(['0','1441','12.5','-5','abc',''])('does not take %j as a number of minutes',value=>{
+  const panel=open();
+  fireEvent.click(box(panel,text.enable));fill(panel,value,'180');fireEvent.click(box(panel,text.confirm));
+  save();
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(within(panel).getByRole('textbox',{name:text.minutes})).toBeInvalid();
+ });
+ it('cannot be saved without the tick that the break is not worked',()=>{
+  const panel=open();
+  fireEvent.click(box(panel,text.enable));fill(panel,'30','180');save();
+  expect(mocks.save).not.toHaveBeenCalled();
+  expect(box(panel,text.confirm)).toHaveFocus();expect(box(panel,text.confirm)).toBeRequired();
+  expect(box(panel,text.confirm)).toHaveAccessibleDescription(new RegExp(text.confirmError));
+ });
+ it('says so when a day within the limit would pay nothing',()=>{
+  const panel=open();
+  fireEvent.click(box(panel,text.enable));fill(panel,'60','60');
+  expect(within(panel).getByText('The deduction is not below the limit, so a day with up to 60 minutes of overtime pays nothing.')).toBeVisible();
+  fill(panel,'59','60');
+  expect(within(panel).queryByText(/pays nothing/)).toBeNull();
+ });
+ it('shows a saved deduction read-only on an activated pattern and in the Preview summary',()=>{
+  const item=detail(true);item.versions[0]={...item.versions[0],definition:{...pattern,calculationRules:{...SAVED_RULES,minuteDeduction:{condition:'always',minutes:30,breakConfirmed:true}}} as never};
+  const panel=open(item as never);
+  expect(box(panel,text.enable)).toBeChecked();expect(box(panel,text.enable)).toBeDisabled();
+  expect(within(panel).getByRole('radio',{name:text.always})).toBeChecked();expect(within(panel).getByRole('radio',{name:text.always})).toBeDisabled();
+  expect(within(panel).getByRole('textbox',{name:text.minutes})).toBeDisabled();expect(box(panel,text.confirm)).toBeDisabled();
+  const line=en.attendance.minuteDeduction;
+  expect(within(tab('preview')).getByText(new RegExp(`${line.label}: .*30 minutes`))).toBeInTheDocument();
+ });
+ it('previews one day after the deduction, and asks to complete it first',async()=>{
+  const item=rulesDraft(null,{minuteDeduction:{condition:'upTo',minutes:30,upToMinutes:180,breakConfirmed:true}});
+  item.versions[0]={...item.versions[0],definition:{...(item.versions[0].definition as object),eligibility:{id:'days',type:'group',logic:'and',children:[{id:'day_type',type:'selection',field:'dayType',operator:'in',values:['workday']}]},rates:[{id:'ot_ranges',name:'Overtime Settings',description:'',priority:0,when:{id:'ot_ranges_all',type:'constant',value:true},timeBand:null,accumulation:'day',tierMode:'whole',tiers:[
+   {id:'ot_ranges_0',from:'0',to:null,payment:{method:'quantity',unit:'hours'},mapping:{earningItemId:earning,currency:'MYR'},rounding:{step:'30',mode:'down'}},
+  ]}]} as never};
   wrap(<OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/>);
-  const panel=tab('calculation');
-  expect(within(panel).getByRole('checkbox',{name:new RegExp('^'+setting.beforeShift)})).toBeChecked();
-  fireEvent.click(within(panel).getByRole('button',{name:rules.remove}));
-  expect(within(panel).getByText(rules.notSet)).toBeVisible();
-  expect(posted().definition.calculationRules).toBeNull();
-  fireEvent.click(screen.getAllByRole('button',{name:words.saveDraft})[0]);
-  await waitFor(()=>expect(mocks.save).toHaveBeenCalledOnce());
-  expect(mocks.save.mock.calls[0][0].draft.definition.calculationRules).toBeNull();
-  fireEvent.click(within(panel).getByRole('button',{name:rules.add}));
-  expect(posted().definition.calculationRules).toEqual({beforeShift:false,afterShift:true,splitAtMidnight:false,offsetLateness:false,showLatenessExceptionAfterOffset:false,rounding:{mode:'down',step:15}});
+  const panel=tab('preview'),posting=words.settingsTable.posting,section=within(panel).getByRole('region',{name:posting.title});
+  const minutes=within(section).getByLabelText(posting.minutes),value=(label:string)=>within(section).getByText(label).nextElementSibling;
+  // 180 pays 150 and 181 pays 181; the range then rounds 181 down to 180.
+  fireEvent.change(minutes,{target:{value:'180'}});
+  expect(value(posting.afterDeduction)).toHaveTextContent(/^150 minutes/);expect(value(posting.rounded)).toHaveTextContent('150 minutes');
+  fireEvent.change(minutes,{target:{value:'181'}});
+  expect(value(posting.afterDeduction)).toHaveTextContent(/^181 minutes/);expect(value(posting.rounded)).toHaveTextContent('180 minutes');
+  fireEvent.click(box(tab('calculation'),text.confirm));
+  expect(within(tab('preview')).getByText(posting.deductionIncomplete)).toBeInTheDocument();
+ });
+ it.each(Object.keys(catalogues) as (keyof typeof catalogues)[])('shows the open box in %s with no missing message',locale=>{
+  const errors:unknown[]=[],item=rulesDraft(null,{minuteDeduction:{condition:'upTo',minutes:30,upToMinutes:30,breakConfirmed:true}});
+  render(<NextIntlClientProvider locale={locale} messages={catalogues[locale]} onError={error=>errors.push(error)}><OvertimeWorkspace detail={item} version={item.versions[0]} setup={richSetup}/></NextIntlClientProvider>);
+  const local=catalogues[locale].overtimePatterns.calculationRules.deduction;
+  fireEvent.click(screen.getByRole('tab',{name:new RegExp(catalogues[locale].overtimePatterns.guided.calculation)}));
+  for(const label of [local.enable,local.confirm])expect(screen.getByRole('checkbox',{name:label})).toBeVisible();
+  for(const label of [local.upTo,local.always])expect(screen.getByRole('radio',{name:label})).toBeVisible();
+  for(const label of [local.minutes,local.upToMinutes])expect(screen.getByRole('textbox',{name:label})).toBeVisible();
+  fireEvent.click(screen.getByRole('tab',{name:new RegExp(catalogues[locale].overtimePatterns.guided.preview)}));
+  expect(errors).toEqual([]);
  });
 });
 

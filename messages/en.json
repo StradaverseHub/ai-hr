@@ -6434,6 +6434,7 @@
         "otActual": "Actual overtime (min)",
         "otEligible": "Eligible overtime (min)",
         "otApproved": "Approved overtime (min)",
+        "otDeduction": "Overtime Minute Deduction (min)",
         "otPayable": "Final payable overtime (min)",
         "otPayItemCode": "Overtime Pay Item code",
         "otPayItemName": "Overtime Pay Item name",
@@ -6566,6 +6567,19 @@
       "alsoMoved": "Public holiday, moved to {date}",
       "alsoShift": "{day}, {shift}",
       "alsoReference": "{text} (for reference only)"
+    },
+    "minuteDeduction": {
+      "label": "Overtime Minute Deduction",
+      "actual": "Actual overtime",
+      "payable": "Payable overtime",
+      "minutes": "{minutes, plural, one {# minute} other {# minutes}}",
+      "less": "{eligible} less {minutes, plural, one {# minute} other {# minutes}} for a break{rounded, select, yes {, then rounded} other {}}",
+      "lessRest": "{eligible} less {minutes, plural, one {# minute} other {# minutes}} for a break ({out} were already taken off){rounded, select, yes {, then rounded} other {}}",
+      "overLimit": "No break deducted: more than {limit, plural, one {# minute} other {# minutes}}",
+      "alreadyOut": "No break deducted: {out, plural, one {# minute was} other {# minutes were}} already taken off",
+      "ruleUpTo": "{minutes, plural, one {# minute} other {# minutes}}, up to {limit, plural, one {# minute} other {# minutes}} a day",
+      "ruleAlways": "{minutes, plural, one {# minute} other {# minutes}} a day",
+      "ruleAfterApproval": "The result is worked out after approval."
     }
   },
   "org": {
@@ -37517,6 +37531,9 @@
         "dayType": "Day type",
         "notIncluded": "This day type is not ticked, so this pattern does not pay its overtime.",
         "incomplete": "Complete the Overtime Settings table to see the result.",
+        "deductionIncomplete": "Complete the Overtime Minute Deduction in 3. Calculation Rules to see the result.",
+        "afterDeduction": "Minutes after deduction",
+        "afterDeductionValue": "{minutes} minutes, when no other break was taken off",
         "range": "Range",
         "rangeValue": "{from} to {to}",
         "noLimit": "no limit",
@@ -37683,14 +37700,32 @@
     "calculationRules": {
       "title": "Calculation Rules",
       "intro": "Each pattern keeps its own Calculation Rules, dated with the pattern's Applies from. They take effect only when a Schedule Group's overtime is switched over to Overtime Patterns, a separate checked step. Until then, Schedule > Overtime keeps deciding and nothing changes.",
-      "order": "The day's eligible overtime minutes are selected with these rules first. Then the approved overtime, the minimum and the maximum of the Schedule Group apply. If this pattern has ranges in 1. General Settings, the minutes left choose one range, and they are rounded only once: a range with Round down or Round up uses its own rounding and the Overtime Rounding below is skipped; a range with No rounding uses the Overtime Rounding below.",
+      "order": "The day's eligible overtime minutes are selected with these rules first. Then the approved overtime, the minimum and the maximum of the Schedule Group apply. Then the Overtime Minute Deduction, if it is on, takes the minutes of a break off the day's total. If this pattern has ranges in 1. General Settings, the minutes left choose one range, and they are rounded only once: a range with Round down or Round up uses its own rounding and the Overtime Rounding below is skipped; a range with No rounding uses the Overtime Rounding below.",
       "notSet": "No Calculation Rules are set for this pattern yet.",
-      "add": "Add Calculation Rules",
-      "remove": "Remove Calculation Rules",
       "midnightSource": "When overtime crosses midnight into a day handled by another pattern, the rules of the pattern for the day the overtime starts apply.",
       "unsupportedRounding": "The saved rounding ({rounding}) is not offered here. It is kept unless you choose another option.",
       "savedRounding": "Saved rounding: {mode} {step}",
-      "rangeOrder": "Once a Schedule Group takes its rules from Overtime Patterns, the minutes left after the approved overtime, the minimum and the maximum choose one range and are rounded only once. A range with Round down or Round up uses its own rounding. A range with No rounding uses the Overtime Rounding in 3. Calculation Rules."
+      "rangeOrder": "Once a Schedule Group takes its rules from Overtime Patterns, the minutes left after the approved overtime, the minimum, the maximum and the Overtime Minute Deduction choose one range and are rounded only once. A range with Round down or Round up uses its own rounding. A range with No rounding uses the Overtime Rounding in 3. Calculation Rules.",
+      "starting": "These are the starting values. They are saved with <b>Save draft</b>.",
+      "deduction": {
+        "title": "Overtime Minute Deduction",
+        "enable": "Enable Overtime Minute Deduction",
+        "enableHint": "Takes the minutes of a break off the overtime of a day, once a day, before rounding.",
+        "condition": "Deduction Condition",
+        "upTo": "Deduct only when overtime duration is within the specified limit",
+        "upToExample": "Example with 30 and 180: 120 minutes count as 90. 180 minutes count as 150. 181 minutes count as 181.",
+        "always": "Always deduct regardless of overtime duration",
+        "alwaysExample": "Example with 30: 120 minutes count as 90. 240 minutes count as 210.",
+        "minutes": "Deduction Minutes",
+        "upToMinutes": "Maximum Applicable Overtime Duration",
+        "unit": "minutes",
+        "nothingPaid": "The deduction is not below the limit, so a day with up to {limit} minutes of overtime pays nothing.",
+        "confirm": "Employees take these minutes as a break and do not work them.",
+        "confirmHint": "Overtime that is worked must be paid. If someone works through the break, add those minutes as overtime in Payroll.",
+        "numberError": "Enter a whole number from 1 to {max}.",
+        "confirmError": "Tick this box to save the deduction.",
+        "incomplete": "Complete the Overtime Minute Deduction in 3. Calculation Rules, then save again."
+      }
     }
   },
   "systemTestingWorkspace": {
@@ -59851,6 +59886,7 @@
     "choose": "Choose {name}",
     "daysTitle": "{n, plural, one {# day} other {# days}} with a difference",
     "dayLine": "{date}: {paid} minutes paid, {proposed} with the pattern’s rules.",
+    "dayDeducted": "{minutes, plural, one {# minute is} other {# minutes are}} taken off for a break.",
     "dayUnavailable": "{date}: {paid} minutes paid, not worked out with the pattern’s rules. {reason}",
     "unavailable": {
       "noSetting": "No Overtime Setting applied to the Schedule Group on this day.",

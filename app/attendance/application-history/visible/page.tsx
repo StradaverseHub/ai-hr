@@ -4,6 +4,7 @@ import { scopedSession } from '@/lib/scope';
 import { requireModule } from '@/lib/authz';
 import { listAttendanceCorrections, resolveApprovedOt } from '@/packs/attendance/service';
 import { PageHeader, Card, ErrorBanner, Button, inputCls, pageWideCls } from '@/components/ui';
+import { overtimeDeductionRuleText } from '@/components/overtime-deduction-text';
 import { AttendanceWorkflowProgress } from '@/components/attendance-workflow-progress';
 import { Pager } from '@/components/pager';
 import { paginateRows, parsePageQuery } from '@/lib/pagination';
@@ -17,7 +18,7 @@ export default async function VisibleAttendanceApplications({ searchParams }: {
 }) {
   await requireModule('attendance');
   const { s, scopeIds } = await scopedSession(), sp = await searchParams;
-  const t = await getTranslations('attendanceHistory'), locale = await getLocale();
+  const t = await getTranslations('attendanceHistory'), d = await getTranslations('attendance.minuteDeduction'), locale = await getLocale();
   const rows = await listAttendanceCorrections(s, { companyIds: scopeIds, status: 'pending' });
   const page = paginateRows(rows, parsePageQuery(sp));
   const minutes = (value: number | null | undefined) => value == null ? t('notRecorded') : t('durationMinutes', { minutes: value });
@@ -38,7 +39,7 @@ export default async function VisibleAttendanceApplications({ searchParams }: {
           <td className="px-4 py-3"><p className="font-medium">{row.employee}</p><p className="text-xs text-muted-foreground">{row.employeeCode}</p></td>
           <td className="px-4 py-3 tabular-nums">{attendanceHistoryDate(row.attendanceDate, locale)}</td>
           <td className="space-y-2 px-4 py-3"><p>{t(`subtypes.${row.requestKind ?? 'unknown'}`)}</p>{(row.proposedCheckIn || row.proposedCheckOut) && <p>{row.proposedCheckIn?.slice(0, 5) ?? t('notRecorded')} → {row.proposedCheckOut?.slice(0, 5) ?? t('notRecorded')}</p>}
-            {row.requestedOtMinutes != null && <div className="space-y-1 text-xs"><p>{t('requestedOt')}: {minutes(row.requestedOtMinutes)}</p><p>{t('recordedOvertime')}: {minutes(row.systemOtMinutes)}</p><p>{t('previewOvertime')}: {minutes(previewOt)}</p></div>}
+            {row.requestedOtMinutes != null && <div className="space-y-1 text-xs"><p>{t('requestedOt')}: {minutes(row.requestedOtMinutes)}</p><p>{t('recordedOvertime')}: {minutes(row.systemOtMinutes)}</p><p>{t('previewOvertime')}: {minutes(previewOt)}</p>{row.minuteDeduction && <p>{d('label')}: {overtimeDeductionRuleText(d, row.minuteDeduction)}<span className="block text-muted-foreground">{d('ruleAfterApproval')}</span></p>}</div>}
             {row.hasAttachment && <a href={`/attendance/requests/attachment/${row.id}`} className="inline-flex min-h-11 items-center text-primary underline">{t('attachment')}</a>}
             {row.workflow && <details><summary className="min-h-11 cursor-pointer py-3 text-primary">{t('progress')}</summary><AttendanceWorkflowProgress workflow={row.workflow} status={row.status} /></details>}
           </td>

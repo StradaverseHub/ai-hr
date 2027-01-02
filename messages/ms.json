@@ -6434,6 +6434,7 @@
         "otActual": "Kerja lebih masa sebenar (min)",
         "otEligible": "Kerja lebih masa layak (min)",
         "otApproved": "Kerja lebih masa diluluskan (min)",
+        "otDeduction": "Potongan Minit Kerja Lebih Masa (min)",
         "otPayable": "Kerja lebih masa akhir dibayar (min)",
         "otPayItemCode": "Kod Item Gaji kerja lebih masa",
         "otPayItemName": "Nama Item Gaji kerja lebih masa",
@@ -6566,6 +6567,19 @@
       "alsoMoved": "Cuti umum, dipindahkan ke {date}",
       "alsoShift": "{day}, {shift}",
       "alsoReference": "{text} (untuk rujukan sahaja)"
+    },
+    "minuteDeduction": {
+      "label": "Potongan Minit Kerja Lebih Masa",
+      "actual": "Kerja lebih masa sebenar",
+      "payable": "Kerja lebih masa dibayar",
+      "minutes": "{minutes} minit",
+      "less": "{eligible} tolak {minutes} minit untuk rehat{rounded, select, yes {, kemudian dibundarkan} other {}}",
+      "lessRest": "{eligible} tolak {minutes} minit untuk rehat ({out} minit sudah ditolak){rounded, select, yes {, kemudian dibundarkan} other {}}",
+      "overLimit": "Tiada rehat ditolak: lebih daripada {limit} minit",
+      "alreadyOut": "Tiada rehat ditolak: {out} minit sudah ditolak",
+      "ruleUpTo": "{minutes} minit, sehingga {limit} minit sehari",
+      "ruleAlways": "{minutes} minit sehari",
+      "ruleAfterApproval": "Hasilnya dikira selepas kelulusan."
     }
   },
   "org": {
@@ -37517,6 +37531,9 @@
         "dayType": "Jenis hari",
         "notIncluded": "Jenis hari ini tidak ditanda, jadi corak ini tidak membayar kerja lebih masanya.",
         "incomplete": "Lengkapkan jadual Tetapan Kerja Lebih Masa untuk melihat hasilnya.",
+        "deductionIncomplete": "Lengkapkan Potongan Minit Kerja Lebih Masa dalam 3. Peraturan Pengiraan untuk melihat hasilnya.",
+        "afterDeduction": "Minit selepas potongan",
+        "afterDeductionValue": "{minutes} minit, jika tiada rehat lain ditolak",
         "range": "Julat",
         "rangeValue": "{from} hingga {to}",
         "noLimit": "tiada had",
@@ -37683,14 +37700,32 @@
     "calculationRules": {
       "title": "Peraturan Pengiraan",
       "intro": "Setiap corak menyimpan Peraturan Pengiraannya sendiri, bertarikh mengikut tarikh Berkuat Kuasa Dari corak itu. Peraturan ini hanya berkuat kuasa apabila kerja lebih masa sesuatu Kumpulan Jadual dialihkan ke Corak Kerja Lebih Masa, iaitu langkah berasingan yang disemak. Sehingga itu, Jadual > Kerja Lebih Masa terus menentukan dan tiada apa-apa yang berubah.",
-      "order": "Minit kerja lebih masa yang layak pada hari itu dipilih dengan peraturan ini terlebih dahulu. Kemudian kerja lebih masa yang diluluskan, minimum dan maksimum Kumpulan Jadual digunakan. Jika corak ini mempunyai julat dalam 1. Tetapan Umum, minit yang tinggal memilih satu julat dan dibundarkan sekali sahaja: julat dengan Bundar ke bawah atau Bundar ke atas menggunakan pembundarannya sendiri dan Pembundaran Kerja Lebih Masa di bawah dilangkau; julat dengan Tiada pembundaran menggunakan Pembundaran Kerja Lebih Masa di bawah.",
+      "order": "Minit kerja lebih masa yang layak pada hari itu dipilih dengan peraturan ini terlebih dahulu. Kemudian kerja lebih masa yang diluluskan, minimum dan maksimum Kumpulan Jadual digunakan. Selepas itu Potongan Minit Kerja Lebih Masa, jika dihidupkan, menolak minit rehat daripada jumlah hari itu. Jika corak ini mempunyai julat dalam 1. Tetapan Umum, minit yang tinggal memilih satu julat dan dibundarkan sekali sahaja: julat dengan Bundar ke bawah atau Bundar ke atas menggunakan pembundarannya sendiri dan Pembundaran Kerja Lebih Masa di bawah dilangkau; julat dengan Tiada pembundaran menggunakan Pembundaran Kerja Lebih Masa di bawah.",
       "notSet": "Belum ada Peraturan Pengiraan untuk corak ini.",
-      "add": "Tambah Peraturan Pengiraan",
-      "remove": "Buang Peraturan Pengiraan",
       "midnightSource": "Apabila kerja lebih masa melepasi tengah malam ke hari yang dikendalikan oleh corak lain, peraturan corak bagi hari kerja lebih masa itu bermula akan digunakan.",
       "unsupportedRounding": "Pembundaran yang disimpan ({rounding}) tidak ditawarkan di sini. Ia dikekalkan melainkan anda memilih pilihan lain.",
       "savedRounding": "Pembundaran disimpan: {mode} {step}",
-      "rangeOrder": "Apabila Kumpulan Jadual mengambil peraturannya daripada Corak Kerja Lebih Masa, minit yang tinggal selepas kerja lebih masa yang diluluskan, minimum dan maksimum memilih satu julat dan dibundarkan sekali sahaja. Julat dengan Bundar ke bawah atau Bundar ke atas menggunakan pembundarannya sendiri. Julat dengan Tiada pembundaran menggunakan Pembundaran Kerja Lebih Masa dalam 3. Peraturan Pengiraan."
+      "rangeOrder": "Apabila Kumpulan Jadual mengambil peraturannya daripada Corak Kerja Lebih Masa, minit yang tinggal selepas kerja lebih masa yang diluluskan, minimum, maksimum dan Potongan Minit Kerja Lebih Masa memilih satu julat dan dibundarkan sekali sahaja. Julat dengan Bundar ke bawah atau Bundar ke atas menggunakan pembundarannya sendiri. Julat dengan Tiada pembundaran menggunakan Pembundaran Kerja Lebih Masa dalam 3. Peraturan Pengiraan.",
+      "starting": "Ini ialah nilai permulaan. Nilai ini disimpan dengan <b>Simpan draf</b>.",
+      "deduction": {
+        "title": "Potongan Minit Kerja Lebih Masa",
+        "enable": "Hidupkan Potongan Minit Kerja Lebih Masa",
+        "enableHint": "Menolak minit rehat daripada kerja lebih masa sehari, sekali sehari, sebelum pembundaran.",
+        "condition": "Syarat Potongan",
+        "upTo": "Potong hanya apabila tempoh kerja lebih masa dalam had yang ditetapkan",
+        "upToExample": "Contoh dengan 30 dan 180: 120 minit dikira 90. 180 minit dikira 150. 181 minit dikira 181.",
+        "always": "Sentiasa potong tanpa mengira tempoh kerja lebih masa",
+        "alwaysExample": "Contoh dengan 30: 120 minit dikira 90. 240 minit dikira 210.",
+        "minutes": "Minit Potongan",
+        "upToMinutes": "Tempoh Maksimum Kerja Lebih Masa yang Terlibat",
+        "unit": "minit",
+        "nothingPaid": "Potongan tidak kurang daripada had, jadi hari dengan kerja lebih masa sehingga {limit} minit tidak dibayar apa-apa.",
+        "confirm": "Pekerja mengambil minit ini sebagai rehat dan tidak bekerja pada waktu itu.",
+        "confirmHint": "Kerja lebih masa yang dilakukan mesti dibayar. Jika seseorang bekerja semasa rehat itu, tambahkan minit tersebut sebagai kerja lebih masa dalam Gaji.",
+        "numberError": "Masukkan nombor bulat dari 1 hingga {max}.",
+        "confirmError": "Tandakan kotak ini untuk menyimpan potongan.",
+        "incomplete": "Lengkapkan Potongan Minit Kerja Lebih Masa dalam 3. Peraturan Pengiraan, kemudian simpan semula."
+      }
     }
   },
   "systemTestingWorkspace": {
@@ -59851,6 +59886,7 @@
     "choose": "Pilih {name}",
     "daysTitle": "{n, plural, other {# hari}} dengan perbezaan",
     "dayLine": "{date}: {paid} minit dibayar, {proposed} dengan peraturan corak.",
+    "dayDeducted": "{minutes} minit ditolak untuk rehat.",
     "dayUnavailable": "{date}: {paid} minit dibayar, tidak dikira dengan peraturan corak. {reason}",
     "unavailable": {
       "noSetting": "Tiada Tetapan Kerja Lebih Masa terpakai pada Kumpulan Jadual pada hari ini.",

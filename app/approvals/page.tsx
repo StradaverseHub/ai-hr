@@ -88,6 +88,7 @@ import {
 } from './bulk-selection';
 import { isOvertimeCorrection, type BulkRow, type BulkCategory } from '@/lib/approvals-bulk';
 import { OvertimeApplicationCard, overtimeApplicationGroups } from './overtime-application-card';
+import { overtimeDeductionRuleText } from '@/components/overtime-deduction-text';
 import { listLeaveTypes } from '@/core/read';
 // AI v2 W6: the approver recommendation beside each assigned leave request, and the "Passes every check" filter.
 import { LeaveRecommendationRow, PassingFilter, passingIds, readApprovalRecommendations } from './leave-recommendations';
@@ -151,6 +152,7 @@ export default async function ApprovalsPage({
   const tClock = await getTranslations('attendance.clockData');
   const tHistory = await getTranslations('attendanceHistory');
   const tDay = await getTranslations('dayType');
+  const tDeduction = await getTranslations('attendance.minuteDeduction');
   const tLeave = await getTranslations('leave'); // Emergency Leave (0106) — group label for EL child rows
   // r260 — Personnel Management's own field labels, so a proposed profile change is named in the
   // approver's queue exactly as the employee reads it on their record and HR reads it on the card.
@@ -819,6 +821,9 @@ export default async function ApprovalsPage({
                         )}
                       </span>
                     )}
+                    {/* 67038202: the minutes worked and the rule in words; the result exists only after the decision. They may run onto a
+                        second line and ask for no more room than the requested window above them, so Reason and Action keep theirs. */}
+                    {c.minuteDeduction && <p className="mt-1 max-w-56 whitespace-normal text-xs" data-overtime-deduction-rule="">{c.systemOtMinutes != null && <span className="block">{tDeduction('actual')}: {formatMinutesToHM(c.systemOtMinutes)}</span>}{tDeduction('label')}: {overtimeDeductionRuleText(tDeduction, c.minuteDeduction)}<span className="block">{tDeduction('ruleAfterApproval')}</span></p>}
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">
                     {c.reason ?? '—'}

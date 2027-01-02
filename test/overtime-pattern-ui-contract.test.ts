@@ -65,11 +65,12 @@ describe('Overtime Patterns uses the existing Attendance access and storage owne
   expect(workspace).toContain("OVERTIME_WORKSPACE_SECTIONS=['basic','eligibility','calculation','preview']");
   // Free navigation: no step gate before moving between tabs.
   expect(workspace).toContain('function moveTab(next:Section) {setSection(next);}');expect(workspace).not.toContain('checkStep(');
-  expect(workspace).toContain('validateOvertimePatternDraft(pattern)');
+  // 67038202: `definition` is the pattern as it is posted, with its Overtime Minute Deduction.
+  expect(workspace).toContain('validateOvertimePatternDraft(definition)');
   // Saved values the table cannot express are never rewritten; the lifecycle runs through explicit, audited actions.
   expect(workspace).toContain('definitionToOvertimeSettings(initialDefinition,');expect(workspace).toContain('payItems={setup.payItems} companyIds={companyIds}');
   for(const removed of ['OvertimeRatesSection','OvertimeFormulaSection','OvertimeMappingSection',"t('creationCompany')","t('currency')","t('minorScale')","t('eligibilityBasis')","t('durationAllocation')",'stopOvertimeAction','archiveOvertimeAction','validateOvertimeAction','setCreationCompanyId','saveOvertimeAssignmentAction'])expect(workspace,removed).not.toContain(removed);
-  expect(workspace).toContain('const draft:OvertimeEditorDraft={code,name,description,definition:pattern,companyIds');
+  expect(workspace).toContain('const draft:OvertimeEditorDraft={code,name,description,definition,companyIds');
   expect(existsSync(resolve(root,'lib/overtime-pattern-ui-shape.ts'))).toBe(false);
   expect(existsSync(resolve(root,'components/overtime-patterns/starter-initializer.tsx'))).toBe(false);
   expect(page).not.toContain('OvertimeStarterInitializer');

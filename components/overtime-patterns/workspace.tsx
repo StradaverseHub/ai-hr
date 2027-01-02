@@ -27,6 +27,8 @@ import {OvertimeSettingsPostingPreview,OvertimeSettingsTable} from './overtime-s
 import {OvertimeEligibilityStep,useEligibilitySummary,type OvertimeEmployeeOption} from './eligibility-step';
 import {OvertimeEligibilityPreviewPanel} from './eligibility-preview';
 import {OvertimeCalculationRulesStep,useCalculationRulesSummary} from './calculation-rules-step';
+import {overtimeDeductionForm,readOvertimeDeductionForm,type OvertimeDeductionField} from './minute-deduction-card';
+import {defaultOvertimePatternCalculationRules} from '@/lib/overtime-pattern-calculation-rules';
 import {todayInKualaLumpur} from '@/lib/hr-date';
 
 /** Board 4197534a: General Settings, Eligibility and Preview can be opened in any order; nothing typed is lost when
@@ -75,10 +77,21 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const choiceText=useOvertimeChoiceText();
   const summary=useEligibilitySummary();
   const rulesSummary=useCalculationRulesSummary();
-  const [pattern,setPattern]=useState<OvertimePattern>(()=>initialDefinition);
-  // 24f1f0c9: Remove in Step 3 posts calculationRules:null so the server drops saved rules; an untouched draft never posts
-  // the key and the saved rules stay (lib/overtime-pattern-editor-scope.ts).
-  const [rulesRemoved,setRulesRemoved]=useState(false);
+  const archived=Boolean(detail?.pattern.archivedAt);
+  const editable=!readOnly&&(!detail||detail.writable)&&(!version||!version.activatedAt)&&!archived;
+  // 67038202: a draft without Calculation Rules opens with the starting values. They are posted with the next Save draft and count
+  // as not saved for switching on; an untouched draft still leaves the page without a warning, because nobody changed anything.
+  const [startingRules,setStartingRules]=useState(()=>editable&&!initialDefinition.calculationRules);
+  // The Overtime Minute Deduction is held as its own form, so an unfinished one can be typed; `pattern` never holds it.
+  const [pattern,setPattern]=useState<OvertimePattern>(()=>{
+    if(!initialDefinition.calculationRules)return editable?{...initialDefinition,calculationRules:defaultOvertimePatternCalculationRules()}:initialDefinition;
+    const {minuteDeduction:_held,...rules}=initialDefinition.calculationRules;return {...initialDefinition,calculationRules:rules};
+  });
+  const [deduction,setDeduction]=useState(()=>overtimeDeductionForm(initialDefinition.calculationRules?.minuteDeduction));
+  const [missing,setMissing]=useState<OvertimeDeductionField[]>([]);
+  const [refusedSaves,setRefusedSaves]=useState(0);
+  const readDeduction=readOvertimeDeductionForm(deduction);
+  const definition:OvertimePattern=pattern.calculationRules&&readDeduction.value?{...pattern,calculationRules:{...pattern.calculationRules,minuteDeduction:readDeduction.value}}:pattern;
   // 948d1662: a saved Pay Item is kept on a projected older draft only when it pays by hours (the table's Minutes/Hours units).
   const [settings,setSettings]=useState<OvertimeSettings|null>(()=>definitionToOvertimeSettings(initialDefinition,id=>setup.payItems.some(item=>item.id===id&&item.pricedBy==='hours')));
   const [code,setCode]=useState(detail?.pattern.code??'');
@@ -100,18 +113,18 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   const [closeReason,setCloseReason]=useState('');
   const [pending,startTransition]=useTransition();
   const busy=useRef(false),mounted=useRef(true);
-  const archived=Boolean(detail?.pattern.archivedAt);
-  const editable=!readOnly&&(!detail||detail.writable)&&(!version||!version.activatedAt)&&!archived;
-  const draft:OvertimeEditorDraft={code,name,description,definition:pattern,companyIds,...(settings?{settings}:{}),plannedEligibility:planned};
-  if(rulesRemoved&&!pattern.calculationRules)draft.definition={...pattern,calculationRules:null};
-  const fingerprint=JSON.stringify(draft);
+  const draft:OvertimeEditorDraft={code,name,description,definition,companyIds,...(settings?{settings}:{}),plannedEligibility:planned};
+  // An unfinished deduction is not in the draft, but it is a change the page must not lose without asking.
+  const fingerprint=JSON.stringify(readDeduction.missing.length?{...draft,deduction}:draft);
   const baseline=useRef(fingerprint);
   const dirty=fingerprint!==baseline.current;
+  const unsaved=dirty||startingRules&&Boolean(version);
   const choices:OvertimeChoices={...setup.choices,employmentId:employeeOptions};
   const criterionChoices=setup.choices as Partial<Record<string,{id:string;label:string}[]>>;
   const companyName=(id:string)=>setup.companies.find(company=>company.id===id)?.name??id;
   const criterionLabel=(field:string,id:string)=>{const option=criterionChoices[field]?.find(item=>item.id===id);return option?choiceText(field,option):id;};
   useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+  useEffect(()=>{if(refusedSaves)document.querySelector<HTMLElement>('#ot-panel-calculation [aria-invalid="true"]')?.focus();},[refusedSaves]);
   function perform(work:()=>Promise<void>) {
     if(busy.current)return;
     busy.current=true;setFailure(null);setNotice(null);
@@ -119,13 +132,19 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
   }
   function succeeded(result:{ok:true}|OvertimeActionFailure):boolean {if(!result.ok){if(mounted.current){setFailure(result);if(result.notice)setNotice(result.notice);}return false;}return mounted.current;}
   const plannedForPost=():OvertimePlannedEligibility|null=>Number.isInteger(planned.priority)&&planned.priority>=0&&planned.priority<=9999?planned:null;
-  const save=()=>perform(async()=>{
+  // 67038202: an unfinished deduction is never posted; Step 3 opens with its missing fields marked and the first one in focus.
+  const save=()=>{
+    if(!readDeduction.missing.length){saveDraft();return;}
+    if(busy.current)return;
+    setFailure({ok:false,code:'invalid'});setNotice('calculationRules.deduction.incomplete');setMissing(readDeduction.missing);setSection('calculation');setRefusedSaves(value=>value+1);
+  };
+  const saveDraft=()=>perform(async()=>{
     if(!code.trim()||!name.trim()){setFailure({ok:false,code:'invalid'});setNotice('editor.codeNameRequired');return;}
     const posted=plannedForPost();if(!posted){setFailure({ok:false,code:'invalid'});setNotice('editor.priorityInvalid');return;}
-    try {validateOvertimePatternDraft(pattern);}catch(error){setFailure({ok:false,code:'invalid',issues:error instanceof OvertimePatternError?[error.issue]:undefined});return;}
+    try {validateOvertimePatternDraft(definition);}catch(error){setFailure({ok:false,code:'invalid',issues:error instanceof OvertimePatternError?[error.issue]:undefined});return;}
     const result=await saveOvertimeDraftAction(detail?{patternId:detail.pattern.id,versionId:version?.id,expectedRevision:version?.revision,draft:{...draft,plannedEligibility:posted}}:{starterKey,draft:{...draft,plannedEligibility:posted}});
     if(!succeeded(result)||!result.ok)return;
-    baseline.current=fingerprint;setSavedRevision(value=>value+1);setNotice('saved');
+    baseline.current=fingerprint;setStartingRules(false);setMissing([]);setSavedRevision(value=>value+1);setNotice('saved');
     router.replace(result.value.navigate);
   });
   const loadPreview=(cursor?:string)=>startPreview(async()=>{
@@ -164,7 +183,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
     return [...rows,settings.dayHours?t('previewStep.dayBasis',{hours:settings.dayHours}):null].filter(Boolean).join('; ');
   },[settings,setup.payItems,t]);
   const localIssues=[
-    ...(dirty&&editable?[t('previewStep.unsaved')]:[]),
+    ...(unsaved&&editable?[t('previewStep.unsaved')]:[]),
     ...(!companyIds.length?[t('previewStep.noCompanies')]:[]),
     ...(!planned.from?[t('previewStep.noFrom')]:[]),
     ...((pattern.eligibility.type==='group'&&!pattern.eligibility.children.length)||overtimeDayTypes(pattern.eligibility)?.length===0?[t('previewStep.noDayTypes')]:[]),
@@ -175,9 +194,9 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
     {label:t('previewStep.companies'),value:companyIds.length>3?t('previewStep.companyCount',{count:companyIds.length}):companyIds.map(companyName).join(', ')||'—'},
     {label:t('previewStep.eligibility'),value:[criteriaText||t('previewStep.everyone'),planned.employmentIds.length?t('previewStep.named',{count:planned.employmentIds.length}):null].filter(Boolean).join(' · ')},
     {label:t('previewStep.appliesFrom'),value:planned.from??'—'},
-    {label:t('calculationRules.title'),value:rulesSummary(pattern.calculationRules)},
+    {label:t('calculationRules.title'),value:rulesSummary(definition.calculationRules)},
   ];
-  const canActivate=editable&&Boolean(version)&&!dirty&&Boolean(preview?.ready)&&!previewLoading;
+  const canActivate=editable&&Boolean(version)&&!unsaved&&Boolean(preview?.ready)&&!previewLoading;
   const versionAssignments=detail?.assignments.filter(assignment=>assignment.versionId===version?.id&&!assignment.supersededAt)??[];
   const today=todayInKualaLumpur();
   return <div className="space-y-5">
@@ -207,10 +226,11 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
           <OvertimeEligibilityStep setup={setup} companyIds={companyIds} onCompanies={setCompanyIds} planned={planned} onPlanned={setPlanned} employeeOptions={employeeOptions} onEmployeeOptions={setEmployeeOptions} code={code} disabled={!editable}/>
         </div>
         <div role="tabpanel" id="ot-panel-calculation" aria-labelledby="ot-tab-calculation" hidden={section!=='calculation'} className="space-y-4 rounded-xl border border-border bg-card p-5">
-          <OvertimeCalculationRulesStep value={pattern.calculationRules} onChange={calculationRules=>{setRulesRemoved(!calculationRules);setPattern(({calculationRules:_previous,...current})=>calculationRules?{...current,calculationRules}:current);}} disabled={!editable}/>
+          <OvertimeCalculationRulesStep value={pattern.calculationRules} onChange={calculationRules=>setPattern(current=>({...current,calculationRules}))}
+            deduction={deduction} onDeduction={next=>{setDeduction(next);setMissing(current=>current.length?readOvertimeDeductionForm(next).missing.filter(field=>current.includes(field)):current);}} missing={missing} starting={startingRules} disabled={!editable}/>
         </div>
       </fieldset>
-      {editable?<div className="mt-4 flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{t(dirty?'unsaved':'savedState')}</span><ActionButton guardNavigation aria-busy={pending} type="submit" className={button} disabled={pending}>{t(pending?'working':'saveDraft')}</ActionButton></div>:<p className="mt-4 text-sm text-muted-foreground">{t(readOnly?'editor.viewOnly':'immutableHelp')}</p>}
+      {editable?<div className="mt-4 flex items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{t(unsaved?'unsaved':'savedState')}</span><ActionButton guardNavigation aria-busy={pending} type="submit" className={button} disabled={pending}>{t(pending?'working':'saveDraft')}</ActionButton></div>:<p className="mt-4 text-sm text-muted-foreground">{t(readOnly?'editor.viewOnly':'immutableHelp')}</p>}
     </form>
     {section==='eligibility'&&versionAssignments.length?<section className="space-y-3 rounded-xl border border-border bg-card p-5" aria-label={t('editor.currentEligibility')}>
       <h3 className="font-semibold">{t('editor.currentEligibility')}</h3>
@@ -224,7 +244,7 @@ function EditableOvertimeWorkspace({detail,version,setup,starterKey,newPatternCo
       </div></details>;})}
     </section>:null}
     <div role="tabpanel" id="ot-panel-preview" aria-labelledby="ot-tab-preview" hidden={section!=='preview'} className="space-y-5 rounded-xl border border-border bg-card p-5">
-      {section==='preview'&&settings?<OvertimeSettingsPostingPreview value={settings} payItems={setup.payItems} dayTypes={(setup.choices.dayType??[]).map(option=>({id:option.id,label:choiceText('dayType',option)}))} includedDayTypes={overtimeDayTypes(pattern.eligibility)}/>:null}
+      {section==='preview'&&settings?<OvertimeSettingsPostingPreview value={settings} payItems={setup.payItems} dayTypes={(setup.choices.dayType??[]).map(option=>({id:option.id,label:choiceText('dayType',option)}))} includedDayTypes={overtimeDayTypes(pattern.eligibility)} deduction={deduction.on?readDeduction.value??null:undefined}/>:null}
       {section==='preview'?<OvertimeEligibilityPreviewPanel preview={preview} loading={previewLoading} failed={previewFailed} onRefresh={()=>loadPreview()} search={previewSearch} onSearch={setPreviewSearch} onNextPage={()=>preview?.nextCursor&&loadPreview(preview.nextCursor)} settingsSummary={settingsSummary} localIssues={localIssues} details={details}/>:null}
       <p className="text-sm text-muted-foreground">{summary({code,companyNames:companyIds.map(companyName),planned,label:(field,id)=>criterionLabel(field,id),employees:planned.employmentIds.length})}</p>
       {editable?<div className="flex flex-wrap items-center justify-between gap-3"><span className="text-xs text-muted-foreground">{t('editor.activateHelp')}</span><div className="flex flex-wrap gap-2"><ActionButton guardNavigation aria-busy={pending} type="button" className={button} disabled={pending} onClick={save}>{t('saveDraft')}</ActionButton><ActionButton guardNavigation aria-busy={pending} type="button" className={btnPrimary} disabled={pending||!canActivate} onClick={activate}>{planned.from?t('editor.activateFrom',{date:planned.from}):t('activate')}</ActionButton></div></div>:null}

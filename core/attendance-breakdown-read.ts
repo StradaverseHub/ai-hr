@@ -29,6 +29,7 @@ import {withAttendanceTenant} from './module-gate';
 import {deductAbsentDaysByEmployment} from './absence-days';
 import {explainAttendanceDay, otByRate, statusOf, flagOf, type AttendanceRangeRow, type AttendanceStatus, type OtByRate} from '../packs/attendance/service';
 import {exactOvertimeMinutesText, recordedMinorUnitsText} from '../lib/overtime-records';
+import type {OvertimeDeductionFigures} from '../lib/overtime-minute-deduction';
 import type {DayUsed} from '../lib/day-type';
 
 /** A ringgit figure: shown, hidden from a caller without payroll rights, or decided by Payroll from a quantity. */
@@ -52,6 +53,8 @@ export type BreakdownOvertime =
   | {
       kind: 'pattern'; actualMinutes: number | null; eligible: BreakdownMinutes; approved: BreakdownMinutes; payable: BreakdownMinutes;
       outcome: 'ready' | 'ineligible' | 'refused'; approvalStatus: string; patternName: string | null; patternVersion: number | null;
+      /** 67038202: the day's Overtime Minute Deduction as its own mark recorded it; null when the day had none. */
+      minuteDeduction: OvertimeDeductionFigures | null;
       lines: BreakdownOvertimeLine[] | 'hidden'; posting: BreakdownPosting; settlement: 'cash' | 'toil' | null;
     };
 export type BreakdownDay = {
@@ -95,7 +98,10 @@ export type PatternFact = {
   currency: string | null; minorScale: number | null; patternName: string | null; patternVersion: number | null;
   settlementMode: 'cash' | 'toil' | null; batchPeriod: string | null; batchStatus: string | null;
 };
-type EvidenceFact = {calculationId: string; raw: unknown; eligible: unknown; approved: unknown};
+/** `policy`: a day of a Schedule Group switched over to Overtime Patterns keeps its figures in the policy's own duration, as whole
+ * minutes after each step, and its pattern with each dated part; `raw`, `eligible` and `approved` are then null (67038202). */
+type EvidenceFact = {calculationId: string; raw: unknown; eligible: unknown; approved: unknown;
+  policy?: {eligible: unknown; approved: unknown; patternName: string | null; patternVersion: number | null}};
 export type LineFact = {calculationId: string; componentId: string; code: string; name: string; amountMinorUnits: string; quantityUnit: string | null; quantityNumerator: string | null; quantityDenominator: string | null};
 export type AllowanceFact = {
   id: string; payMonth: string; policyType: string; payItemId: string | null;
@@ -172,11 +178,18 @@ export async function readAttendanceBreakdownFactsTx(
   }));
   // 4–5. Payroll-protected overtime evidence and lines, read only for companies the caller holds payroll rights for.
   const visibleCalculations = patterns.filter((p) => p.calculationId && amountVisible.get(p.companyId) === true).map((p) => p.calculationId!);
-  const evidence = visibleCalculations.length ? (await tx.execute<{calculation_id: string; raw: unknown; eligible: unknown; approved: unknown}>(sql`
-    select calculation_id, evidence->'duration'->'rawMinutes' as raw, evidence->'duration'->'eligibleMinutes' as eligible,
-      evidence->'duration'->'approvedMinutes' as approved
-    from attendance_overtime_calculation_evidence where calculation_id = any(${uuidArrayParam(visibleCalculations)})`))
-    .map((row) => ({calculationId: row.calculation_id, raw: row.raw, eligible: row.eligible, approved: row.approved})) : [];
+  // 67038202: on a switched-over day the first selection step is the break (what was eligible) and the last one what was approved.
+  const evidence = visibleCalculations.length ? (await tx.execute<{calculation_id: string; raw: unknown; eligible: unknown; approved: unknown;
+    policy_eligible: unknown; policy_approved: unknown; pattern_name: string | null; pattern_version: number | null}>(sql`
+    with stored as materialized (select calculation_id, evidence->'duration' as duration, evidence->'policyExecutionProposal' as policy
+      from attendance_overtime_calculation_evidence where calculation_id = any(${uuidArrayParam(visibleCalculations)}))
+    select stored.calculation_id, stored.duration->'rawMinutes' as raw, stored.duration->'eligibleMinutes' as eligible,
+      stored.duration->'approvedMinutes' as approved, stored.policy->'duration'->'selectionSteps'->0->'after' as policy_eligible,
+      stored.policy->'duration'->'selectionSteps'->-1->'after' as policy_approved, ver.name as pattern_name, ver.ordinal as pattern_version
+    from stored left join overtime_pattern_version ver on ver.id = (stored.policy->'formulaParts'->0->>'versionId')::uuid`))
+    .map((row) => ({calculationId: row.calculation_id, raw: row.raw, eligible: row.eligible, approved: row.approved,
+      ...(row.policy_eligible === null || row.policy_eligible === undefined ? {} : {policy: {eligible: row.policy_eligible, approved: row.policy_approved,
+        patternName: row.pattern_name, patternVersion: row.pattern_version === null ? null : Number(row.pattern_version)}})})) : [];
   const lines = visibleCalculations.length ? (await tx.execute<{
     calculation_id: string; component_id: string; code: string; name: string; amount_minor_units: string; quantity_unit: string | null; quantity_numerator: string | null; quantity_denominator: string | null;
   }>(sql`
@@ -350,15 +363,17 @@ function overtimeOf(row: AttendanceRangeRow, fact: PatternFact | undefined, evid
     // administrators of the company (and the employee themself), exactly like the Pay Item lines; for anyone else the
     // read returns no row, so they are shown as "Amount hidden" rather than as a misleading "Not recorded". This screen
     // changes no row security; test/383bf151-attendance-breakdown-review.test.ts pins the rule.
-    const minutes = (value: unknown): BreakdownMinutes => !moneyVisible ? {state: 'hidden'} : minutesOf(value);
+    const minutes = (value: unknown, policy: unknown): BreakdownMinutes => !moneyVisible ? {state: 'hidden'} : ev?.policy ? wholeMinutesOf(policy) : minutesOf(value);
     const payable: BreakdownMinutes = fact.payableNumerator !== null && fact.payableDenominator !== null && fact.durationOutcome !== 'refused'
       ? {state: 'known', text: exactOvertimeMinutesText({unit: 'minutes', numerator: fact.payableNumerator, denominator: fact.payableDenominator})}
       : {state: 'not_recorded'};
     const lines = moneyVisible ? (linesBy.get(fact.calculationId) ?? []).map((line) => overtimeLineOf(line, fact.minorScale)) : 'hidden' as const;
     return {
-      kind: 'pattern', actualMinutes: row.otMinutes, eligible: ev ? minutes(ev.eligible) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'},
-      approved: ev ? minutes(ev.approved) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'}, payable, outcome: fact.outcome,
-      approvalStatus: fact.approvalStatus ?? 'unknown', patternName: fact.patternName, patternVersion: fact.patternVersion, lines,
+      // 67038202: a switched-over day stores its actual overtime only with the figures of its Overtime Minute Deduction.
+      kind: 'pattern', actualMinutes: row.otMinutes ?? row.formulaOvertime?.minuteDeduction?.actual ?? null, eligible: ev ? minutes(ev.eligible, ev.policy?.eligible) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'},
+      approved: ev ? minutes(ev.approved, ev.policy?.approved) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'}, payable, outcome: fact.outcome,
+      approvalStatus: fact.approvalStatus ?? 'unknown', patternName: fact.patternName ?? ev?.policy?.patternName ?? null,
+      patternVersion: fact.patternName !== null ? fact.patternVersion : ev?.policy?.patternVersion ?? null, minuteDeduction: row.formulaOvertime?.minuteDeduction ?? null, lines,
       posting: fact.settlementMode === 'cash' ? posting(fact.batchPeriod, fact.batchStatus) : {state: 'not_sent'}, settlement: fact.settlementMode,
     };
   }
@@ -366,6 +381,10 @@ function overtimeOf(row: AttendanceRangeRow, fact: PatternFact | undefined, evid
   if (!row.otMinutes) return {kind: 'none'};
   return {kind: 'legacy', actualMinutes: row.otMinutes, byRate: otByRate(row, {separateOtherRate: true})};
 }
+
+/** Whole minutes as a policy's duration step records them; anything else is "not recorded". */
+const wholeMinutesOf = (value: unknown): BreakdownMinutes =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? {state: 'known', text: String(value)} : {state: 'not_recorded'};
 
 /** An OvertimeValue as recorded ({state:'known', value:{unit:'minutes', numerator, denominator}}); anything else is "not recorded". */
 function minutesOf(value: unknown): BreakdownMinutes {

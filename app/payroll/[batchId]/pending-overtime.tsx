@@ -6,6 +6,7 @@ import type {PendingBatchMoney,PendingOvertimeCashEvidence,PendingOvertimeReview
 import {OvertimeLimitSplitDetails} from '@/components/overtime-limit-split';
 import {overtimeLimitRefusalText} from '@/lib/overtime-monthly-limit';
 import {overtimeMoneyText} from '@/components/overtime-patterns/calculation-result';
+import {overtimeDeductionText} from '@/components/overtime-deduction-text';
 
 /** A known refusal must never be rendered as an empty, basic-salary-only run. */
 export function PendingMoneyStatus({hasLines,review}:{hasLines:boolean;review?:PendingOvertimeReview}) {
@@ -38,9 +39,11 @@ export function PendingOvertimeCashAmount({evidence}:{evidence:PendingOvertimeCa
 
 /** Evidence stays separate from an earning label and never substitutes a mutable name for an ID. */
 export function PendingOvertimeCashDetails({evidence}:{evidence:PendingOvertimeCashEvidence}) {
-  const t=useTranslations('overtimePatterns');
+  const t=useTranslations('overtimePatterns'),deduction=useTranslations('attendance.minuteDeduction');
+  const taken=evidence.minuteDeduction&&overtimeDeductionText(deduction,evidence.minuteDeduction.figures,evidence.minuteDeduction.payableMinutes);
   return <div className="mt-1 space-y-1 text-xs text-muted-foreground">
     <p>{t('recordedCalculation')} · {evidence.date}</p>
+    {taken&&<p data-overtime-deduction="">{deduction('label')}: {taken}</p>}
     <details><summary className="cursor-pointer">{t('calculationTrace')}</summary>
       <p className="mt-2 break-all">{t('calculationReference',{id:evidence.calculationId,revision:evidence.sourceRevision})}</p>
       {evidence.formulaBindingId&&<p className="mt-2 break-all">{t('attendanceFormulaBinding',{id:evidence.formulaBindingId})}</p>}

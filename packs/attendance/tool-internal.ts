@@ -57,7 +57,7 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
   'deriveAttendancePolicyClockDurationProposal','deriveAttendancePolicyDurationProposal','deriveStatus','earlyOutMinutes','effectiveOvertimeRows',
   'emptyAllowanceRules','emptyAllowanceRulesV3','emptyAllowanceRulesV4','emptyOtSplit','evaluateAllowancePeriods','exceptionDecisionsFrom',
   'exceptionLookupFrom','explainAttendanceDay','finalizePolicyOvertimeDuration','flagOf','haversineMetres','inScope','isWorkingDayKind','isoWeekday',
-  'latenessMinutes','netScheduledMinutes','newScheduleMemo','normaliseMappingInput','normalizeWeekPattern','offlineClockPolicyRevision',
+  'latenessMinutes','limitPolicyOvertimeDuration','netScheduledMinutes','newScheduleMemo','normaliseMappingInput','normalizeWeekPattern','offlineClockPolicyRevision',
   'offlineEffectiveInstant','otByRate','otMonthToDateDuration','otSplitTotal','otherRateFromTrace','overtimeCalculationRows',
   'overtimeStarterIdentity','ownClockScheduleMemo','payableHoursForCycle','personalAttendanceStatus','punchOrderKey','radiusWarning','rateForDay',
   'resolveApprovedOt','resolveGeofence','resolvedAttendanceRuleFrom','rotationLookupFrom','rotationScheduleRow','scheduleGroupAdministratorSql','scheduleGroupDisplayName',

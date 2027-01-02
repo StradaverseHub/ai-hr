@@ -296,6 +296,7 @@ export function OvertimeRulesSwitch({ view, closeHref }: { view: OvertimeRulesSw
                                         {day.reason && day.proposedMinutes === null
                                           ? t('dayUnavailable', { date: formatDmy(day.date), paid: Math.round(day.paidMinutes), reason: unavailable(day.reason) })
                                           : t('dayLine', { date: formatDmy(day.date), paid: Math.round(day.paidMinutes), proposed: Math.round(day.proposedMinutes ?? 0) })}
+                                        {day.minutesDeducted ? ` ${t('dayDeducted', { minutes: day.minutesDeducted })}` : ''}
                                         {day.reason && day.proposedMinutes !== null ? ` ${unavailable(day.reason)}` : ''}
                                       </li>
                                     ))}

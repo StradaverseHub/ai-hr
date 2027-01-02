@@ -7,7 +7,7 @@ import {attendancePolicyPlanInput,attendancePolicyPlanNotRequested,type PolicyPl
 import type {PolicyApprovalInput} from './policy-approval-input';
 import {attendancePolicyIntervalMinutes,intersectAttendancePolicyIntervals} from '../../lib/attendance-policy-intervals';
 import {overtimePatternRanges} from '../../lib/overtime-pattern-ranges';
-import type {PolicyWorkInput} from './policy-work-input';
+import {attendancePolicyBreakAlreadyOut,type PolicyWorkInput} from './policy-work-input';
 import type {PolicyFormulaInput,PolicyDurationFormulaInput} from './policy-formula-input';
 import {deriveAttendancePolicyDurationProposal,selectAttendancePolicyCandidate,type PolicyDurationProposal,type PolicyDurationProposalInput,type PolicyDurationRanges} from './policy-duration';
 
@@ -91,8 +91,13 @@ function composeAttendancePolicyDuration(context:AttendancePolicyExecutionContex
   eligiblePlannedIntervals:plannedIntervals,unpaidIntervals:work.unpaidIntervals,lateOffsetIntervals:work.lateOffsetIntervals,
   calendar:context.calendar,method,approval:manual?.state==='known'?'approved':'policyAuto',allocationByClass,
   ...(manual?.state==='known'?{manualApprovedIntervals:manual.intervals}:{})};
+ // 67038202: only a pattern whose Overtime Minute Deduction is on asks what break is already out, so no other day's input changes.
+ const deducts=selected.pattern?.state==='known'&&selected.pattern.rules.minuteDeduction!==undefined;
+ if(deducts&&context.placement.state!=='known')return unavailable('workUnavailable');
+ const breakAlreadyOut=deducts&&context.placement.state==='known'
+  ?{breakAlreadyOutMinutes:attendancePolicyBreakAlreadyOut(context.placement,work,method==='preApproved'?plannedIntervals:null)}:{};
  const duration=selected.pattern?.state==='known'
-  ?deriveAttendancePolicyDurationProposal({...input,policy:attendanceGroupPolicyV2From(selected.policy),patternRules:{rules:selected.pattern.rules},rangesByDate})
+  ?deriveAttendancePolicyDurationProposal({...input,policy:attendanceGroupPolicyV2From(selected.policy),patternRules:{rules:selected.pattern.rules},rangesByDate,...breakAlreadyOut})
   :deriveAttendancePolicyDurationProposal({...input,policy:selected.policy});
  const formulaParts:Extract<PolicyExecutionProposal,{state:'proposed'}>['formulaParts']=[];
  if(duration.status==='calculated')for(const part of duration.parts){

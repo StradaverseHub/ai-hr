@@ -16,10 +16,13 @@ export type OvertimeRulesQuantity={componentId:string;unit:'minutes'|'hours'|'da
  * when it is not known, as for a day with `quantities`, which only Payroll prices. A day with no proposed minutes was not
  * compared: `reason` says why. `groupId` is the Schedule Group the day belongs to. */
 export type OvertimeComparedDay={date:string;groupId:string|null;paidMinutes:number;proposedMinutes:number|null;paidMinorUnits:number|null;proposedMinorUnits:number|null;
- amount:'same'|'different'|'unavailable';reason?:OvertimeDayUnavailable;quantities?:OvertimeRulesQuantity[]};
+ amount:'same'|'different'|'unavailable';reason?:OvertimeDayUnavailable;quantities?:OvertimeRulesQuantity[];
+ /** 67038202: the minutes the pattern's Overtime Minute Deduction takes off this day; absent when it takes none. The day was compared,
+  * so this is not a `reason`: it only says where the difference comes from. */
+ minutesDeducted?:number};
 /** One attendance day of the stored report that would not come out the same. It holds no money: the month's amounts are kept
  * apart for payroll administrators. `reason` is set when the day could not be worked out again. */
-export type OvertimeRulesComparedDay=Pick<OvertimeComparedDay,'date'|'paidMinutes'|'proposedMinutes'|'amount'|'reason'>;
+export type OvertimeRulesComparedDay=Pick<OvertimeComparedDay,'date'|'paidMinutes'|'proposedMinutes'|'amount'|'reason'|'minutesDeducted'>;
 /** The days of a month that were not compared, counted by reason. */
 export type OvertimeRulesNotCompared=Partial<Record<OvertimeDayUnavailable,number>>;
 export type OvertimeRulesMonth={paidMinutes:number;proposedMinutes:number;daysCompared:number;daysDiffering:number;daysUnavailable:number;
@@ -53,7 +56,7 @@ export function overtimeRulesMonth(all:readonly OvertimeComparedDay[]):OvertimeR
   amountState:days.some(day=>day.amount==='unavailable')?'unavailable':days.some(day=>day.amount==='different')?'different':'same',
   paidMinorUnits:days.some(day=>day.paidMinorUnits===null)?null:sum(day=>day.paidMinorUnits),
   proposedMinorUnits:days.some(day=>day.proposedMinorUnits===null)?null:sum(day=>day.proposedMinorUnits),
-  days:differing.map(({date,paidMinutes,proposedMinutes,amount,reason})=>({date,paidMinutes,proposedMinutes,amount,...(reason?{reason}:{})})).slice(0,31),
+  days:differing.map(({date,paidMinutes,proposedMinutes,amount,reason,minutesDeducted})=>({date,paidMinutes,proposedMinutes,amount,...(reason?{reason}:{}),...(minutesDeducted?{minutesDeducted}:{})})).slice(0,31),
   notCompared:left,groupDays,quantities:[...quantities.values()].map(row=>({...row,paid:row.paid===null?null:rounded(row.paid),proposed:rounded(row.proposed)}))
    .sort((a,b)=>a.componentId<b.componentId?-1:a.componentId>b.componentId?1:a.unit<b.unit?-1:1)};
 }
@@ -70,7 +73,9 @@ export type OvertimeRulesPlan={version:1;groups:OvertimeRulesPlanGroup[]};
  * database asks the same of a switch (app.guard_overtime_rules_switch(), migration 10440). */
 export const overtimeRulesGroupReady=(group:OvertimeRulesPlanGroup)=>group.patterns.length>0&&group.patterns.every(pattern=>pattern.state!=='missing');
 const rulesKey=(rules:OvertimePatternCalculationRules)=>JSON.stringify([rules.beforeShift,rules.afterShift,rules.splitAtMidnight,rules.offsetLateness,
- rules.offsetLateness&&rules.showLatenessExceptionAfterOffset===true,rules.rounding.mode,rules.rounding.step]);
+ rules.offsetLateness&&rules.showLatenessExceptionAfterOffset===true,rules.rounding.mode,rules.rounding.step,
+ // 67038202: a Schedule Group never had a deduction of its own, so a pattern with one is different from it.
+ ...(rules.minuteDeduction?[rules.minuteDeduction]:[])]);
 /** Lists, for each Schedule Group on Auto, the patterns it uses, the rules they would need and where one pattern would have to
  * be two. `named` are the versions the groups' settings name; `live` the versions of the same patterns that apply on the
  * start date, with their Calculation Rules (null when they have none). */

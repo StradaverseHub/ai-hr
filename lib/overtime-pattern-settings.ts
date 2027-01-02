@@ -18,6 +18,8 @@
  * Pure and client-safe. It never calculates money. */
 import type {OvertimeCondition,OvertimePattern,OvertimeQuantityUnit,OvertimeRate,OvertimeTier} from './overtime-pattern-model';
 import {OVERTIME_STARTERS} from './overtime-pattern-starters';
+import {overtimeMinutesToDeduct} from './overtime-minute-deduction';
+import type {OvertimeMinuteDeduction} from './overtime-pattern-calculation-rules';
 
 export type OvertimeSettingsRounding='none'|'down'|'up';
 export type OvertimeSettingsUnit=''|OvertimeQuantityUnit;
@@ -184,18 +186,19 @@ export function parseOvertimeSettings(raw:unknown):OvertimeSettings {
  return {rows,dayHours:str(r.dayHours,8)};
 }
 
-/** Preview (no money, no writes): which range a day's overtime minutes fall into, the minutes after that range's
- * rounding, the converted quantity and the Pay Item it goes to — the same order the calculation uses. Rounding never
- * pays more minutes than worked (a rounded-up value is held to the actual minutes, as in the calculation). */
+/** Preview (no money, no writes): the minutes left after the pattern's Overtime Minute Deduction (67038202, for a day without
+ * another break), which range they fall into, the minutes after that range's rounding, the converted quantity and the Pay
+ * Item it goes to — the same order the calculation uses. Rounding never pays more minutes than worked (a rounded-up value is held to the actual minutes, as in the calculation). */
 export type OvertimeSettingsPreview=
  |{state:'notIncluded'}
  |{state:'incomplete'}
- |{state:'ready';row:number;from:string;to:string;rounded:number;unit:OvertimeQuantityUnit;quantity:string;earningItemId:string;posted?:{unit:'hours'|'days';quantity:string}};
+ |{state:'ready';row:number;from:string;to:string;/** 67038202: present when the pattern has an Overtime Minute Deduction. */afterDeduction?:number;rounded:number;unit:OvertimeQuantityUnit;quantity:string;earningItemId:string;posted?:{unit:'hours'|'days';quantity:string}};
 /** Display only: an exact ratio to two decimals, half away from zero. */
 const twoDecimals=(numerator:number,divisor:number)=>{const hundredths=Math.round(numerator*100/divisor);return `${Math.floor(hundredths/100)}.${String(hundredths%100).padStart(2,'0')}`;};
-export function overtimeSettingsPreview(settings:OvertimeSettings,minutes:number,dayType:string,includedDayTypes:readonly string[]|null,pricing:OvertimePayItemPricing=()=>undefined):OvertimeSettingsPreview {
+export function overtimeSettingsPreview(settings:OvertimeSettings,minutes:number,dayType:string,includedDayTypes:readonly string[]|null,pricing:OvertimePayItemPricing=()=>undefined,deduction?:OvertimeMinuteDeduction):OvertimeSettingsPreview {
  if(includedDayTypes&&!includedDayTypes.includes(dayType))return {state:'notIncluded'};
  if(!Number.isInteger(minutes)||minutes<0||overtimeSettingsProblems(settings,pricing).some(problem=>problem!=='earningItem'&&problem!=='remark'))return {state:'incomplete'};
+ const afterDeduction=deduction?minutes-overtimeMinutesToDeduct(deduction,minutes):undefined;minutes=afterDeduction??minutes;
  const index=settings.rows.findIndex(row=>minutes>=Number(row.from)&&(row.to.trim()===''||minutes<=Number(row.to)));
  if(index<0)return {state:'incomplete'};
  const row=settings.rows[index],step=Number(row.roundTo);
@@ -207,5 +210,5 @@ export function overtimeSettingsPreview(settings:OvertimeSettings,minutes:number
  // b6acf424: a Pay Item priced in the other unit receives the converted quantity (the same conversion Payroll makes).
  const converted=overtimeRowConversion(row,pricing);
  const posted=converted?{unit:converted,quantity:twoDecimals(rounded,converted==='hours'?60:Number(overtimeDayHoursToMinutes(settings.dayHours)))}:undefined;
- return {state:'ready',row:index,from:row.from,to:row.to,rounded,unit,quantity,earningItemId:row.earningItemId,...(posted?{posted}:{})};
+ return {state:'ready',row:index,from:row.from,to:row.to,...(afterDeduction===undefined?{}:{afterDeduction}),rounded,unit,quantity,earningItemId:row.earningItemId,...(posted?{posted}:{})};
 }

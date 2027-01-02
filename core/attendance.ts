@@ -17,6 +17,7 @@ import {settleReadGroup} from '../lib/settle-read-group';
 import {parsePageQuery,pageState,PAGE_SIZE_OPTIONS,type PageQuery,type PageState} from '../lib/pagination';
 import {withModulePresentationRead} from './module-presentation-read';
 import {summarizeOvertimeRecords,type FormulaOvertimeRecord,type OvertimeRecordSummary} from '../lib/overtime-records';
+import type {OvertimeMinuteDeduction} from '../lib/overtime-pattern-calculation-rules';
 import { exceptionDecisionsFrom, exceptionDecisionsTx, exceptionLookupFrom, scheduleGroupEmployeeWhere, scheduleGroupLookupFrom, scheduleGroupRosterWhere,
   SCHEDULE_GROUP_EMPLOYEE_FIELDS, SCHEDULE_GROUP_ROSTER_FIELDS, SCHEDULE_GROUP_SHIFT_FIELDS } from './schedule-group-controls';
 import { provenCompanyDatesTx } from './employment-company';
@@ -5887,7 +5888,9 @@ export function listAttendanceCorrections(
     const visibleIds = new Set([...genericVisible, ...v2Visible, ...v3Visible].map(r => r.id));
     const visible = rows.filter(r => visibleIds.has(r.id));
     const workflows = await attendanceWorkflowsForTx(tx, visible.map(r => r.id));
-    const comparisons = new Map<string, Promise<number | null>>();
+    // 67038202: the day's rules are resolved here already, so the approver is told the Overtime Minute Deduction without another read.
+    const comparisons = new Map<string, Promise<{ minutes: number | null; minuteDeduction?: OvertimeMinuteDeduction }>>();
+    const minuteDeductions = new Map<string, OvertimeMinuteDeduction>();
     const comparisonFor = (r: typeof visible[number]) => {
       const hasProposedClocks = r.proposedCheckIn != null || r.proposedCheckOut != null;
       const key = `${r.employmentId}:${r.attendanceDate}:${hasProposedClocks}`;
@@ -5895,11 +5898,13 @@ export function listAttendanceCorrections(
       if (!pending) {
         pending = (async () => {
           const raw = await attendancePolicyRawInputTx(tx, ctx, { employmentId: r.employmentId, date: r.attendanceDate });
-          if (raw.state === 'unavailable') return null;
-          if (raw.state !== 'policy') return r.systemOtMinutes;
-          if (hasProposedClocks) return null;
+          if (raw.state === 'unavailable') return { minutes: null };
+          if (raw.state !== 'policy') return { minutes: r.systemOtMinutes };
+          const { pattern, policy } = raw.context.selected;
+          const minuteDeduction = policy.overtime.enabled && pattern?.state === 'known' ? pattern.rules.minuteDeduction : undefined;
+          if (hasProposedClocks) return { minutes: null, minuteDeduction };
           const comparison = attendancePolicySystemEligibleMinutes(raw.context, raw.work);
-          return comparison.state === 'known' ? comparison.minutes : null;
+          return { minutes: comparison.state === 'known' ? comparison.minutes : null, minuteDeduction };
         })();
         comparisons.set(key, pending);
       }
@@ -5913,9 +5918,11 @@ export function listAttendanceCorrections(
       if (row.submittedPolicyBound && (row.proposedCheckIn != null || row.proposedCheckOut != null)) {
         row.systemOtMinutes = null; continue;
       }
-      row.systemOtMinutes = await comparisonFor(row);
+      const compared = await comparisonFor(row);
+      row.systemOtMinutes = compared.minutes;
+      if (compared.minuteDeduction) minuteDeductions.set(row.id, compared.minuteDeduction);
     }
-    return visible.map(r => ({ ...r, workflow: workflows.get(r.id) ?? null, canDecide: (workflows.get(r.id)?.routingVersion === 3 || workflows.get(r.id)?.routingVersion === 4) ? v3Visible.find(a => a.id === r.id)?.canDecide === true : workflows.get(r.id)?.routingVersion === 2 ? v2Visible.find(a => a.id === r.id)?.canDecide === true : true }));
+    return visible.map(r => ({ ...r, ...(minuteDeductions.has(r.id) ? { minuteDeduction: minuteDeductions.get(r.id) } : {}), workflow: workflows.get(r.id) ?? null, canDecide: (workflows.get(r.id)?.routingVersion === 3 || workflows.get(r.id)?.routingVersion === 4) ? v3Visible.find(a => a.id === r.id)?.canDecide === true : workflows.get(r.id)?.routingVersion === 2 ? v2Visible.find(a => a.id === r.id)?.canDecide === true : true }));
   });
 }
 

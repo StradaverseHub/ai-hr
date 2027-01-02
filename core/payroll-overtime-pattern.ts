@@ -34,6 +34,7 @@ import { payrollDaysOutsideTenureTx } from './payroll-employment-eligibility';
 import { EXCLUDE_TOIL_BANKED_DAYS, collectableCycleIds, prefillOvertimeFromAttendanceTx, resolveBatchScopeFilter, resolveEmploymentOvertimeWindowTx, resolveEmploymentOvertimeWindowsTx, type BatchScope } from './payroll';
 import { applyOvertimeMonthlyLimitsTx, overtimeFloorErrorTx, type OvertimeLineCounting } from '../packs/payroll/overtime-limit';
 import type { OvertimeLimitRefusal, OvertimeMonthlyLimitEvidence } from '../lib/overtime-monthly-limit';
+import { readOvertimeDeductionFigures, type OvertimeDeductionFigures } from '../lib/overtime-minute-deduction';
 import { OVERTIME_HELD_SHOWN, clipHeldName, overtimeHeldMessage, type OvertimeHeld } from '../lib/overtime-held';
 
 /** Shared policy configuration precedes a batch lock; source locking remains the transfer
@@ -159,7 +160,11 @@ export type PayrollOvertimePatternLine={sourceId:string;calculationId:string;for
 export type OvertimeFormulaPosting={pricing:'formula_builder';unit:'minutes'|'hours'|'days';numerator:string;denominator:string;formulaId:string;formulaRevisionId:string};
 export type PayrollOvertimePatternCash={lines:PayrollOvertimePatternLine[];byEmployment:Map<string,PayrollOvertimePatternLine[]>;
  /** e51a0471 — the split at the monthly limit, per employee under one. Absent when nobody in the run is. */
- monthlyLimits?:Map<string,OvertimeMonthlyLimitEvidence>};
+ monthlyLimits?:Map<string,OvertimeMonthlyLimitEvidence>;
+ /** 67038202 — by calculation: what a day's Overtime Minute Deduction took off and the minutes left, as Attendance recorded them. For
+  * the run's details only; the payslip keeps the payable minutes, as always. Absent when no day in the run had one. */
+ minuteDeductions?:Map<string,OvertimeMinuteDeductionRecord>};
+export type OvertimeMinuteDeductionRecord={figures:OvertimeDeductionFigures;payableMinutes:number|null};
 
 /** Board 948d1662 — lines of one calculation before quantity pricing, with the per-date floor checks that run on the
  * priced amount. A quantity line's amountMinorUnits is '0' until priceQuantityLinesTx fills it. `quantities` holds each
@@ -416,7 +421,7 @@ async function preparedLinesTx(tx:Tx,ctx:SessionContext,r:CalculationRead,batch:
 
 /** Retained obligations remain readable after Attendance module removal. No employee/source locks here. */
 export async function readPayrollOvertimePatternCashTx(tx:Tx,ctx:SessionContext,p:{batchId:string}):Promise<PayrollOvertimePatternCash>{
- const claims=await readOvertimeCashSettlementsTx(tx,ctx,p);const lines:PayrollOvertimePatternLine[]=[];const pending:PreparedOvertimeLines[]=[];let batchRow:typeof payrollBatch.$inferSelect|undefined;const formulaBindings=new Map<string,Awaited<ReturnType<typeof readAttendanceFormulaOvertimeBindingTx>>>();
+ const claims=await readOvertimeCashSettlementsTx(tx,ctx,p);const minuteDeductions=new Map<string,OvertimeMinuteDeductionRecord>();const lines:PayrollOvertimePatternLine[]=[];const pending:PreparedOvertimeLines[]=[];let batchRow:typeof payrollBatch.$inferSelect|undefined;const formulaBindings=new Map<string,Awaited<ReturnType<typeof readAttendanceFormulaOvertimeBindingTx>>>();
  for(const claim of claims){
   if(claim.settlement.formulaBindingId){const bindingId=claim.settlement.formulaBindingId;let proof=formulaBindings.get(bindingId);if(!proof){const [batch]=await tx.select().from(payrollBatch).where(eq(payrollBatch.id,p.batchId));if(!batch)fail('unavailable');proof=await readAttendanceFormulaOvertimeBindingTx(tx,ctx,bindingId,batch);formulaBindings.set(bindingId,proof);}
    const day=proof.days.find(day=>day.sourceId===claim.source.id);if(!day)fail('coverage');
@@ -434,11 +439,13 @@ export async function readPayrollOvertimePatternCashTx(tx:Tx,ctx:SessionContext,
   await targetTx(tx,ctx,{batchId:p.batchId,employmentId:claim.source.employmentId,date:claim.source.attendanceDate,
    dates:calculationDates(contribution),companyId:claim.source.companyId,status:b.status==='draft'||b.status==='processing'?b.status:'processed'});
   pending.push(await preparedLinesTx(tx,ctx,contribution,b,claim.settlement.id));batchRow=b;
+  const duration=record(record(record(evidence.evidence)?.policyExecutionProposal)?.duration),figures=readOvertimeDeductionFigures(duration?.minuteDeduction);
+  if(figures)minuteDeductions.set(calculation.id,{figures,payableMinutes:typeof duration?.payableMinutes==='number'?duration.payableMinutes:null});
  }
  // e51a0471 — the monthly limit cuts the recorded lines before anything is priced, so both parts go through the one pricing below.
  let monthlyLimits:PayrollOvertimePatternCash['monthlyLimits'];
  if(pending.length){monthlyLimits=await applyOvertimeMonthlyLimitsTx(tx,ctx,batchRow!,pending);lines.push(...await priceQuantityLinesTx(tx,ctx,batchRow!,pending));}
- const byEmployment=new Map<string,PayrollOvertimePatternLine[]>();for(const line of lines){const list=byEmployment.get(line.employmentId)??[];list.push(line);byEmployment.set(line.employmentId,list);}return {lines,byEmployment,...(monthlyLimits?.size?{monthlyLimits}:{})};
+ const byEmployment=new Map<string,PayrollOvertimePatternLine[]>();for(const line of lines){const list=byEmployment.get(line.employmentId)??[];list.push(line);byEmployment.set(line.employmentId,list);}return {lines,byEmployment,...(monthlyLimits?.size?{monthlyLimits}:{}),...(minuteDeductions.size?{minuteDeductions}:{})};
 }
 
 /** Combined order: legacy policy re-rate/filter; formula filter only; one hours cap then one money cap.

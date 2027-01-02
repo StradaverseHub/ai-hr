@@ -368,6 +368,9 @@ function parseOvertimePattern(raw: unknown, draft: boolean): OvertimePattern {
     if (r.dayMinutes !== undefined)
         dayMinutes = r.dayMinutes === null ? null : draft ? controlString(r.dayMinutes, 'dayMinutes', 16) : overtimeDecimal(r.dayMinutes, 'dayMinutes', true);
     const calculationRules = r.calculationRules === undefined ? undefined : parseOvertimePatternCalculationRules(r.calculationRules, 'calculationRules', draft);
+    // 67038202: a formula pattern's own deductions already take minutes off; the same break must not be taken off twice.
+    if (calculationRules?.minuteDeduction && deductions.length)
+        overtimeRefuse('invalid', 'calculationRules.minuteDeduction', 'This pattern already has deductions of its own. Remove them before using Overtime Minute Deduction.');
     const pattern: OvertimePattern = { v: 1, currency, definitions, eligibilityBasis: r.eligibilityBasis, durationAllocation: r.durationAllocation, eligibility: s.condition(r.eligibility, 'eligibility'), eligibleMinutes: minutes(r.eligibleMinutes, 'eligibleMinutes'), durationCap: minutes(r.durationCap, 'durationCap'), durationRounding, deductions, rates, paymentCap: money(r.paymentCap, 'paymentCap'), moneyRounding: { stage: round.stage as 'line' | 'dayMapping', mode: round.mode as OvertimeRoundingMode }, ...(dayMinutes !== undefined ? { dayMinutes } : {}), ...(calculationRules !== undefined ? { calculationRules } : {}) };
     if (!draft)
         validateQuantityShape(pattern);

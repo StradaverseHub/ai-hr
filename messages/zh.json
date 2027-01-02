@@ -6434,6 +6434,7 @@
         "otActual": "实际加班（分钟）",
         "otEligible": "符合条件的加班（分钟）",
         "otApproved": "已批准加班（分钟）",
+        "otDeduction": "加班分钟扣除（分钟）",
         "otPayable": "最终应付加班（分钟）",
         "otPayItemCode": "加班薪资项目代码",
         "otPayItemName": "加班薪资项目名称",
@@ -6566,6 +6567,19 @@
       "alsoMoved": "公共假日，已移至 {date}",
       "alsoShift": "{day}，{shift}",
       "alsoReference": "{text}（仅供参考）"
+    },
+    "minuteDeduction": {
+      "label": "加班分钟扣除",
+      "actual": "实际加班",
+      "payable": "应付加班",
+      "minutes": "{minutes} 分钟",
+      "less": "{eligible}，扣除休息 {minutes} 分钟{rounded, select, yes {，然后取整} other {}}",
+      "lessRest": "{eligible}，扣除休息 {minutes} 分钟（此前已扣除 {out} 分钟）{rounded, select, yes {，然后取整} other {}}",
+      "overLimit": "未扣除休息：超过 {limit} 分钟",
+      "alreadyOut": "未扣除休息：此前已扣除 {out} 分钟",
+      "ruleUpTo": "{minutes} 分钟，适用于一天不超过 {limit} 分钟",
+      "ruleAlways": "每天 {minutes} 分钟",
+      "ruleAfterApproval": "批准后才会计算结果。"
     }
   },
   "org": {
@@ -37517,6 +37531,9 @@
         "dayType": "日期类型",
         "notIncluded": "此日期类型未勾选，因此本方案不支付其加班。",
         "incomplete": "请完成加班设置表格以查看结果。",
+        "deductionIncomplete": "请完成 3. 计算规则 中的加班分钟扣除以查看结果。",
+        "afterDeduction": "扣除后分钟数",
+        "afterDeductionValue": "{minutes} 分钟（没有扣除其他休息时）",
         "range": "区间",
         "rangeValue": "{from} 至 {to}",
         "noLimit": "无上限",
@@ -37683,14 +37700,32 @@
     "calculationRules": {
       "title": "计算规则",
       "intro": "每个模式都有自己的计算规则，并按该模式的生效日期记录。只有在排班组的加班切换到加班模式（另行核对的单独步骤）后，这些规则才会生效。在此之前，仍由 排班 > 加班 决定，一切不变。",
-      "order": "系统先按这些规则选取当天符合条件的加班分钟，然后应用排班组的已批准加班、最低分钟数和最高分钟数。如果此模式在 1. 常规设置 中设有区间，剩余的分钟会选定一个区间，并且只取整一次：设为向下取整或向上取整的区间使用自身的取整方式，跳过下方的加班取整；设为不取整的区间使用下方的加班取整。",
+      "order": "系统先按这些规则选取当天符合条件的加班分钟，然后应用排班组的已批准加班、最低分钟数和最高分钟数。接着，如果启用了加班分钟扣除，会从当天总数中扣除休息分钟。如果此模式在 1. 常规设置 中设有区间，剩余的分钟会选定一个区间，并且只取整一次：设为向下取整或向上取整的区间使用自身的取整方式，跳过下方的加班取整；设为不取整的区间使用下方的加班取整。",
       "notSet": "此模式尚未设置计算规则。",
-      "add": "添加计算规则",
-      "remove": "移除计算规则",
       "midnightSource": "当加班跨过午夜进入由另一模式处理的日期时，适用加班开始当天所用模式的规则。",
       "unsupportedRounding": "已保存的舍入（{rounding}）在此不提供。除非您选择其他选项，否则将保留。",
       "savedRounding": "已保存的舍入：{mode} {step}",
-      "rangeOrder": "当排班组采用加班模式的规则后，经过已批准加班、最低分钟数和最高分钟数处理后剩余的分钟会选定一个区间，并且只取整一次。设为向下取整或向上取整的区间使用自身的取整方式。设为不取整的区间使用 3. 计算规则 中的加班取整。"
+      "rangeOrder": "当排班组采用加班模式的规则后，经过已批准加班、最低分钟数、最高分钟数和加班分钟扣除处理后剩余的分钟会选定一个区间，并且只取整一次。设为向下取整或向上取整的区间使用自身的取整方式。设为不取整的区间使用 3. 计算规则 中的加班取整。",
+      "starting": "这些是初始值，点击<b>保存草稿</b>后才会保存。",
+      "deduction": {
+        "title": "加班分钟扣除",
+        "enable": "启用加班分钟扣除",
+        "enableHint": "每天一次，在取整之前从当天的加班中扣除休息分钟。",
+        "condition": "扣除条件",
+        "upTo": "仅当加班时长在指定上限以内时扣除",
+        "upToExample": "以 30 和 180 为例：120 分钟计为 90，180 分钟计为 150，181 分钟计为 181。",
+        "always": "无论加班时长多少都扣除",
+        "alwaysExample": "以 30 为例：120 分钟计为 90，240 分钟计为 210。",
+        "minutes": "扣除分钟数",
+        "upToMinutes": "适用的最长加班时长",
+        "unit": "分钟",
+        "nothingPaid": "扣除分钟数不小于上限，因此加班不超过 {limit} 分钟的日子不会获得加班费。",
+        "confirm": "员工会把这些分钟用作休息，期间不工作。",
+        "confirmHint": "实际工作的加班必须支付。如果有人在休息期间工作，请在薪资中把这些分钟添加为加班。",
+        "numberError": "请输入 1 到 {max} 的整数。",
+        "confirmError": "请勾选此项以保存扣除。",
+        "incomplete": "请完成 3. 计算规则 中的加班分钟扣除，然后再次保存。"
+      }
     }
   },
   "systemTestingWorkspace": {
@@ -59851,6 +59886,7 @@
     "choose": "选择 {name}",
     "daysTitle": "{n, plural, other {# 天}}有差异",
     "dayLine": "{date}：已支付 {paid} 分钟，按模式规则为 {proposed} 分钟。",
+    "dayDeducted": "扣除休息 {minutes} 分钟。",
     "dayUnavailable": "{date}：已支付 {paid} 分钟，无法按模式规则计算。{reason}",
     "unavailable": {
       "noSetting": "此日没有适用于该排班组的加班设置。",

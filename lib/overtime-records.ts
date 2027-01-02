@@ -1,6 +1,9 @@
 /** Client-safe display projection of immutable OT records; no calculation, money or live policy. */
+import {readOvertimeDeductionFigures,type OvertimeDeductionFigures} from './overtime-minute-deduction';
 export type ExactOvertimeMinutes={unit:'minutes';numerator:string;denominator:string};
-export type FormulaOvertimeRecord={status:'ready'|'ineligible'|'refused';cashStatus:'ready'|'ineligible'|'refused';reason:'sourceUnavailable'|'recordUnavailable'|'durationRefused'|null;payableExact:ExactOvertimeMinutes|null;sourceId:string|null;calculationId:string|null;versionId:string|null};
+export type FormulaOvertimeRecord={status:'ready'|'ineligible'|'refused';cashStatus:'ready'|'ineligible'|'refused';reason:'sourceUnavailable'|'recordUnavailable'|'durationRefused'|null;payableExact:ExactOvertimeMinutes|null;sourceId:string|null;calculationId:string|null;versionId:string|null;
+ /** 67038202: the day's Overtime Minute Deduction as its mark recorded it; absent when the day had none. */
+ minuteDeduction?:OvertimeDeductionFigures};
 export type OvertimeDurationRecord={status:'ready'|'ineligible'|'refused';durationStatus:'ready'|'ineligible'|'refused';payableExact:ExactOvertimeMinutes|null;sourceId:string;calculationId:string;versionId:string|null};
 const record=(x:unknown):Record<string,unknown>|null=>x!==null&&typeof x==='object'&&!Array.isArray(x)?x as Record<string,unknown>:null;
 export function formulaOvertimeRecord(rawTrace:unknown,stored:OvertimeDurationRecord|undefined):FormulaOvertimeRecord|null{
@@ -11,10 +14,17 @@ export function formulaOvertimeRecord(rawTrace:unknown,stored:OvertimeDurationRe
  if(!stored)return null;
  if(marker&&(marker.status!=='recorded'||marker.sourceId!==stored.sourceId||marker.calculationId!==stored.calculationId))return refused('recordUnavailable');
  if(stored.durationStatus==='refused'||!validExactMinutes(stored.payableExact))return refused('durationRefused');
- return {status:stored.durationStatus,cashStatus:stored.status,reason:null,payableExact:{...stored.payableExact!},sourceId:stored.sourceId,calculationId:stored.calculationId,versionId:stored.versionId};
+ const minuteDeduction=readOvertimeDeductionFigures(marker?.minuteDeduction);
+ return {status:stored.durationStatus,cashStatus:stored.status,reason:null,payableExact:{...stored.payableExact!},sourceId:stored.sourceId,calculationId:stored.calculationId,versionId:stored.versionId,...(minuteDeduction?{minuteDeduction}:{})};
 }
 export function validExactMinutes(x:unknown):x is ExactOvertimeMinutes{const r=record(x);return !!r&&r.unit==='minutes'&&typeof r.numerator==='string'&&/^[0-9]{1,78}$/.test(r.numerator)&&typeof r.denominator==='string'&&/^[1-9][0-9]{0,77}$/.test(r.denominator);}
 const gcd=(a:bigint,b:bigint):bigint=>{while(b){const r=a%b;a=b;b=r;}return a;};
+/** Recorded minutes as a whole number, or null when they are not one. */
+export function wholeOvertimeMinutes(value:ExactOvertimeMinutes|null):number|null{
+ if(!validExactMinutes(value))return null;
+ const n=BigInt(value.numerator),d=BigInt(value.denominator);
+ return n%d===BigInt('0')&&n/d<=BigInt(4320)?Number(n/d):null;
+}
 export function exactOvertimeMinutesText(value:ExactOvertimeMinutes):string{
  if(!validExactMinutes(value))throw new Error('Invalid recorded overtime duration');let n=BigInt(value.numerator),d=BigInt(value.denominator);const g=gcd(n,d);n/=g;d/=g;let rest=d,twos=0,fives=0;while(rest%BigInt('2')===BigInt('0')){rest/=BigInt('2');twos++;}while(rest%BigInt('5')===BigInt('0')){rest/=BigInt('5');fives++;}if(rest!==BigInt('1'))return n+'/'+d;const digits=Math.max(twos,fives),scaled=n*BigInt('10')**BigInt(digits)/d,text=scaled.toString().padStart(digits+1,'0');return digits?text.slice(0,-digits)+'.'+text.slice(-digits).replace(/0+$/,''):text;
 }
