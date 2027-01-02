@@ -32687,6 +32687,9 @@
       "noManagerTeam": "those with no line manager on file",
       "and": "and"
     },
+    "leftOut": {
+      "not_send_day": "ไม่ใช่วันส่งอีเมลของบุคคลนี้"
+    },
     "gradehProgress": {"people": "People: {n}", "submitted": "Appraisal submitted", "acknowledged": "Acknowledged", "hodFinished": "HOD finished (both stages)", "pot": "Potential", "perf": "Performance", "stageDone": "submitted", "stageOpen": "not submitted yet", "reviewed": "({n} of {people} changed or agreed)", "closes": "closes {when}", "signOffCloses": "Sign-off closes", "daysLeft": "3 days left", "lastDay": "Last day", "nowOpen": "Now open", "yourDepartment": "your department"},
     "letterAccountTitle": "จดหมายสำหรับบัญชีนี้",
     "letterAccountHelp": "รับลิงก์ที่ปลอดภัยไปยังจดหมายที่ต้องดำเนินการ การตั้งค่านี้ใช้ได้แม้บัญชีไม่มีข้อมูลการจ้างงาน การส่งอีเมลต้องเป็นไปตามการตั้งค่าการแจ้งเตือนของ[[legalEntity.oneLower]] นโยบายองค์กร และบริการอีเมลที่พร้อมใช้งาน อีเมลไม่มีเนื้อหาจดหมายหรือไฟล์แนบ",

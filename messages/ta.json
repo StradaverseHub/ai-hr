@@ -32687,6 +32687,9 @@
       "noManagerTeam": "those with no line manager on file",
       "and": "and"
     },
+    "leftOut": {
+      "not_send_day": "இது அவர்களுக்கான அனுப்பும் நாள் அல்ல"
+    },
     "gradehProgress": {"people": "People: {n}", "submitted": "Appraisal submitted", "acknowledged": "Acknowledged", "hodFinished": "HOD finished (both stages)", "pot": "Potential", "perf": "Performance", "stageDone": "submitted", "stageOpen": "not submitted yet", "reviewed": "({n} of {people} changed or agreed)", "closes": "closes {when}", "signOffCloses": "Sign-off closes", "daysLeft": "3 days left", "lastDay": "Last day", "nowOpen": "Now open", "yourDepartment": "your department"},
     "letterAccountTitle": "இந்தக் கணக்கிற்கான கடிதங்கள்",
     "letterAccountHelp": "உங்கள் கவனம் தேவைப்படும் கடிதங்களுக்கான பாதுகாப்பான இணைப்புகளைப் பெறுங்கள். உங்கள் கணக்கில் வேலைவாய்ப்புப் பதிவு இல்லாவிட்டாலும் இந்த விருப்பம் பொருந்தும். மின்னஞ்சலுக்கு நிறுவன அறிவிப்பு அமைப்புகள், நிறுவனக் கொள்கை மற்றும் கிடைக்கக்கூடிய மின்னஞ்சல் சேவை தேவை. கடித உள்ளடக்கமோ இணைப்புக் கோப்போ சேர்க்கப்படாது.",
