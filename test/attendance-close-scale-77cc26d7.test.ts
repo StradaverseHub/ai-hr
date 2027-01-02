@@ -6,6 +6,7 @@
  *  - the check, the close, a close that is stopped half way and started again from the same check, and the status of 200 employees;
  *  - a clock-in and a clock-out of today, and an import of 200 clockings for 100 employees: with the triggers switched off, with them on
  *    while nobody has ever closed, with 155,000 closed dates, and (the clockings) while the close is storing;
+ *    A single clocking above 0.6 s also prints the statements that it waited for longest;
  *  - the time that the triggers themselves take, as the database counts it, for one row and for 5,000 rows in one statement.
  *
  * The limits are set from the runs 53205046538 and 53219369559 (2 January 2027), and the measured value stands beside each. None is ten times
@@ -16,7 +17,7 @@ import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {sql} from 'drizzle-orm';
 import {afterAll,beforeAll,expect,it} from 'vitest';
-import {withTenant,type SessionContext} from '../db/client';
+import {client,withTenant,type SessionContext} from '../db/client';
 import {addImportedPunchesBatchTx,withClockingImportWrite} from '../core/attendance';
 import type {CloseAttendanceResult} from '../lib/attendance-close';
 import {checkAttendanceCloseTx} from '../packs/attendance/close-check';
@@ -51,12 +52,22 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
  const ids=(await owner.client<{id:string}[]>`select id from employment where employee_code like 'SCALE%' order by employee_code`).map(row=>row.id);expect(ids).toHaveLength(EMPLOYEES);
 
  // ── What the lock costs others. Each measure takes employees and dates of its own. ──
+ /** How long a clocking took. One that took long also says for which statements it waited: from when each was sent until the next one was. */
+ const SLOW_MS=600;
+ const timed=async(what:string,work:()=>Promise<unknown>)=>{
+  const options=(client as unknown as {options:{debug?:unknown}}).options,previous=options.debug,sent:{connection:number;sql:string;at:number}[]=[];
+  options.debug=(connection:number,text:string)=>{sent.push({connection,sql:text.replace(/\s+/g,' ').trim().slice(0,200),at:performance.now()});};
+  const began=performance.now();try{await work();}finally{options.debug=previous;}const ended=performance.now(),ms=ended-began;
+  if(ms>SLOW_MS){const waits=sent.map((one,at)=>({...one,ms:Math.round((sent.slice(at+1).find(later=>later.connection===one.connection)?.at??ended)-one.at),afterMs:Math.round(one.at-began)}));
+   console.log('ATTENDANCE_CLOSE_SCALE_SLOW '+JSON.stringify({what,ms:Math.round(ms),statements:sent.length,longest:waits.sort((a,b)=>b.ms-a.ms).slice(0,4).map(({connection,sql,ms,afterMs})=>({connection,ms,afterMs,sql}))}));}
+  return ms;
+ };
  let next=0;
  const clockings=async(name:string)=>{
   const inMs:number[]=[],outMs:number[]=[];
   for(const employmentId of ids.slice(next,next+=CLOCKINGS)){
-   let began=performance.now();await checkIn(ctx,{employmentId,date:today,time:'08:55'});inMs.push(performance.now()-began);
-   began=performance.now();await checkOut(ctx,{employmentId,date:today,time:'11:30'});outMs.push(performance.now()-began);
+   inMs.push(await timed(`clock-in, ${name}`,()=>checkIn(ctx,{employmentId,date:today,time:'08:55'})));
+   outMs.push(await timed(`clock-out, ${name}`,()=>checkOut(ctx,{employmentId,date:today,time:'11:30'})));
   }
   const figures={clockInMs:median(inMs),clockOutMs:median(outMs),slowestMs:Math.round(Math.max(...inMs,...outMs))};note(`clockings, ${name}`,figures);return figures;
  };
@@ -115,7 +126,7 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
  });
  await during;expect(during).not.toBeNull();expect(half.state).toBe('cancelled');const kept=await statesOf(ctx.tenantId),done=(kept.closed??0)/DATES;
  expect(done).toBeGreaterThanOrEqual(STOP_AT);expect(done).toBeLessThanOrEqual(EMPLOYEES);expect(kept).toEqual({closed:done*DATES,open:(EMPLOYEES+1-done)*DATES});
- const stoppedMs=Math.round(performance.now()-began);note('close, stopped',{ms:stoppedMs,employees:done,metrics:await metricsOf(first.jobId)});
+ const stoppedMs=Math.round(performance.now()-began),stoppedMetrics=await metricsOf(first.jobId);note('close, stopped',{ms:stoppedMs,employees:done,metrics:stoppedMetrics});
 
  // ── Started again from the same check: the rest, and nobody twice. ──
  began=performance.now();const second=await startAttendanceClose(ctx,{checkId}),ended=await jobToEnd(second.jobId,watched('close, the rest'));expect(ended.state,ended.error??'').toBe('completed');
@@ -149,7 +160,8 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
  expect(new Set([...questions.values()].map(one=>one.statements)).size).toBe(1);atMost('the question for 200 employees',questions.get(200)!.ms,5_000); // 1,087
  atMost('status of 200 employees',states.ms,200); // 25
  atMost('unlock of 200 employees',unlockMs,5_000); // 863
- // The check 39 s with 100 employees in a step; both closes together 149 s with 25. The longest step of each 0.9 s: a writer waits at most 3 s.
- atMost('the check',checkMs,120_000);atMost('the close',stoppedMs+restMs,400_000);for(const one of [checkMetrics,metrics])atMost('the longest step',one.maxChunkMs,3_000);
+ // The check 39 s with 100 employees in a step; both closes together 149 s with 25. The longest step of each 0.9 s. The rule for a step is about
+ // one second (docs/SCALE-AND-RELEASE-RULES.md); 50 employees in a step of the close took 1.57 s, which is too long and must not pass.
+ atMost('the check',checkMs,120_000);atMost('the close',stoppedMs+restMs,400_000);for(const one of [checkMetrics,stoppedMetrics,metrics])atMost('the longest step',one.maxChunkMs,1_500);
  // Two thirds of the 25 minutes of a run: building the company, every measure and both closes.
 },1_000_000);
