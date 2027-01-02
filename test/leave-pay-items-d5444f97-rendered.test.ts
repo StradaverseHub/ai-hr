@@ -4,7 +4,9 @@
  *
  *   · "Leavers this period" on a draft payroll: with nothing chosen it says "Not set" and links to Leave Policy of the
  *     leave type that is Annual Leave (coded AL here, with the seeded ANNUAL archived);
- *   · Leave Policy there: the two choices of "When an employee resigns" and the one of Negative Balance are made with the
+ *   · Leave Policy there: Leave Encashment alone is saved (2bea4d8e), and the payroll goes on to say "Not set" beside the
+ *     leaver below zero;
+ *   · the two choices of "When an employee resigns" and the one of Negative Balance are made with the
  *     keyboard from a long list, saved with the tab's one Save, and are still there after a reload. The step bar has four steps, and the
  *     address of the Payroll Impact step that is gone opens Leave Policy at Unpaid Leave;
  *   · back on the payroll: Leave Encashment for days left, Overtaken Leave below zero, "None needed" at zero, with the days
@@ -190,16 +192,25 @@ it('names the pay items on Annual Leave and shows the one that fits beside each 
     await page.keyboard.press('Enter');
     await expect.poll(() => field.innerText()).toBe(`${name} (${code})`);
   };
+  const texts = () => Promise.all([section, negative].map((part) => part.locator('button[aria-haspopup="listbox"]').allInnerTexts()));
+  // 2bea4d8e — one alone is saved. The other stays empty, and the payroll says so for the leaver it is for.
   await choose('encashment', 'LV_ENCASH', 'Leave encashment');
   await saveButton.click();
-  await section.getByText(T.chooseFor.replace('{use}', T.use.overtaken), { exact: true }).waitFor();
-  await shot('leave-policy-missing', fieldOf('overtaken'));
+  await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
+  expect(await section.getByText(T.chooseFor.replace('{use}', T.use.overtaken), { exact: true }).count(), 'the other is not asked for').toBe(0);
+  await shot('leave-policy-one-alone', fieldOf('overtaken'));
+  await open(payroll);
+  expect(await leavers()).toEqual({
+    'Fictional Plus': [...figures['Fictional Plus'], 'Leave encashment (LV_ENCASH)'], 'Fictional Minus': [...figures['Fictional Minus'], notSet], 'Fictional Level': [...figures['Fictional Level'], P.payItemNoneNeeded],
+  });
+  await shot('leavers-one-alone', page.getByTestId('leavers-table'));
+  await open(policy);
+  expect(await texts(), 'one alone, after a reload').toEqual([['Leave encashment (LV_ENCASH)', T.choose], [T.choose]]);
   await choose('overtaken', 'OVR_LV', 'Overtaken leave');
   await choose('negative', 'NEG_LV', 'Negative leave');
   await saveButton.click();
   await bar.getByText(en.admin.leaveConfigTypes.saveBar.saved, { exact: true }).waitFor();
   await open(policy);
-  const texts = () => Promise.all([section, negative].map((part) => part.locator('button[aria-haspopup="listbox"]').allInnerTexts()));
   expect(await texts(), 'kept after a reload').toEqual([['Leave encashment (LV_ENCASH)', 'Overtaken leave (OVR_LV)'], ['Negative leave (NEG_LV)']]);
   await shot('leave-policy', fieldOf('negative'));
 

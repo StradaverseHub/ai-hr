@@ -14,7 +14,7 @@ import { validateEpfElection } from './epf-election';
 import { convertLegacyEpfTopupsMY } from './epf-topup-conversion-db';
 import { legacyTopupConversionCsv } from './epf-topup-conversion';
 import { readReviewedTp3OpeningMYTx,prepareReviewedTp3OpeningMYTx,canMaintainPassportProfileMY,canMaintainBankProfileMY,readReviewedPassportMYTx,prepareReviewedPassportMYTx,prepareReviewedBankMYTx,readReviewedStatutoryEditableMYTx,reviewedStatutoryChoiceMetadataMYTx,readReviewedStatutoryLabelsMYTx,lockReviewedStatutoryProfileMYTx,withStatutoryProfileWriteMY,prepareReviewedStatutoryProfileMYTx,confirmReviewedStatutoryProfileMYTx,readReviewedStatutoryProfileReferenceMYTx,correctAccidentalHrdfOptOutsMY, defaultSocsoEisNumber, dobFromIC, getStatutoryProfileMY, getStatutoryProfilesMYTx, getStatutoryEditSnapshotMY, isValidIC, normalizeIC, setBankProfileMY, setRegistrationNumbersMY, setIcProfileMY, canApplyIcProfileChangeMY, setOthersStatutoryMY, setPassportProfileMY, validatePassportProfileMY, setStatutoryProfileMY, initializeHiredStatutoryMY, setTaxProfileMY, setTp3ProfileMY, taxNumberSharedWithMY } from './statutory';
-import { annualEntitlement, entitlement, MY_LEAVE_TYPES } from './leave';
+import { annualEntitlement, entitlement, entitlementPerEvent, MY_LEAVE_TYPES } from './leave';
 import { MY_HOLIDAY_CALENDARS, MY_HOLIDAYS_2026, MY_STATES } from './holidays';
 import {
   annualTaxFor,
@@ -168,6 +168,7 @@ export const myPack: CountryPack = {
     types: MY_LEAVE_TYPES,
     entitlement,
     annualEntitlement,
+    entitlementPerEvent,
   },
   holidays: MY_HOLIDAYS_2026,
   // 0c726f32 — the published calendars (2026, 2027) the Holidays screen can load.

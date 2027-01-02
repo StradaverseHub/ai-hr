@@ -63,7 +63,7 @@ const inactive = async (id: string) =>
   (await owner.db.select({ at: schema.leaveType.archivedAt }).from(schema.leaveType).where(eq(schema.leaveType.id, id)))[0]!.at != null;
 async function newInactiveType(name: string): Promise<string> {
   const code = `FIC_${randomUUID().slice(0, 8).toUpperCase()}`;
-  return (await createLeaveType(ctx(), { category: 'operational', code, name, paid: true, active: false })).id;
+  return (await createLeaveType(ctx(), { counting: 'calendar_days', category: 'operational', code, name, paid: true, active: false })).id;
 }
 /** What both switches post. */
 function switchOn(id: string) {

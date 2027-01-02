@@ -167,10 +167,13 @@ export type LeaveTypeTabsData = {
   eventDaysPerEvent?: number | null;
   eventMaxEvents?: number | null;
   eventMaxTotalDays?: number | null;
-  /** 2e1666ba Part 3 — the server's answer to core/leave.ts eventCycleRefusedFor(type): the statutory types whose
-   *  days the law decides (Annual, Maternity, Paternity) may not use the Event / Lifetime Quota. Decided on the server,
-   *  never re-spelt here. Optional for older callers and fixtures: absent reads as not refused. */
+  /** 2e1666ba Part 3 — the server's answer to core/leave.ts eventCycleRefusedFor(type): Annual Leave, whose days are
+   *  given each leave year, may not use the Event / Lifetime Quota. Decided on the server, never re-spelt here. Optional
+   *  for older callers and fixtures: absent reads as not refused. */
   eventCycleRefused?: boolean;
+  /** 2bea4d8e — what the law gives for each event, for Maternity and Paternity Leave: shown under the figures HR enters.
+   *  From the country pack. Absent or null: no line. `times`: for how many events. */
+  eventLegal?: { use: 'maternity'; days: number } | { use: 'paternity'; days: number; times: number } | null;
   /** ea12f4c1 — Entitlement Type as stored. Optional for older callers and fixtures: absent reads as Balance-Based. */
   entitlementType?: LeaveEntitlementType;
   /** ea12f4c1 — why this leave type can never be No Balance, in words, or null when it can. Decided on the server
@@ -382,6 +385,7 @@ export function LeaveTypeStep({
     eventMaxEvents = null,
     eventMaxTotalDays = null,
     eventCycleRefused = false,
+    eventLegal = null,
     entitlementType = 'balance',
     noBalanceRefused = null,
     role,
@@ -443,6 +447,9 @@ export function LeaveTypeStep({
   // rev 4) starts blank: the field asks HR to choose one and will not save blank.
   const storedCycle = yearCycleOverride != null && (LEAVE_CYCLE_CHOICES as readonly string[]).includes(yearCycleOverride) ? yearCycleOverride : '';
   const [cycleChoice, setCycleChoice] = useState<string>(storedCycle);
+  // 2bea4d8e — "Days given earlier stay…" is said until the change to the event cycle is saved. Its place stays after that, as long
+  // as the page is open, so the Save moves nothing.
+  const [cycleOnOpening] = useState(storedCycle);
   // 80f9d462 — the other choices of Leave Policy a section beside them follows before they are saved. The card that holds each one
   // reports it, also when Discard Changes draws the card again from what is stored.
   const [chosen, setChosen] = useState<ChosenEarning>({ method: rules.accrualMethod ?? null, usable: rules.accrualUnconfigured == null && !sweep.notInUse });
@@ -644,8 +651,8 @@ export function LeaveTypeStep({
                   {/* marker: tells the action to touch the year_cycle_override column (tri-state guard) */}
                   <input type="hidden" name="yearCycle" value="1" />
                   {/* 2e1666ba rev 4 — four cycles, each described inside the list; no "Company default". A type still on
-                      NULL shows the required "Choose a leave cycle" and cannot be saved blank. Event / Lifetime Quota
-                      is greyed out, with no reason, for the statutory types (eventCycleRefused, decided on the server). */}
+                      NULL shows the required "Choose a leave cycle" and cannot be saved blank. 2bea4d8e: where Event /
+                      Lifetime Quota is greyed out, the list says why in one line. */}
                   <DescribedSelect
                     label={t('subStep.yearTypeLabel')}
                     name="yearCycleValue"
@@ -664,8 +671,11 @@ export function LeaveTypeStep({
                         value: 'event',
                         label: t('subStep.yearTypeEvent'),
                         description: t('subStep.yearTypeEventOptionHelp'),
-                        // b3a88b4c — a type that follows Replacement Credit is not given per event (the service refuses it).
-                        disabled: (eventCycleRefused || replacement?.follows === true) && cycleChoice !== 'event',
+                        // Annual Leave (eventCycleRefused, decided on the server) and b3a88b4c, a type that follows Replacement
+                        // Credit, by the box as it is on the page: the service refuses both.
+                        ...((eventCycleRefused || follows) && cycleChoice !== 'event'
+                          ? { disabled: true, disabledReason: t(eventCycleRefused ? 'subStep.yearTypeEventNotAnnual' : 'subStep.yearTypeEventNotCredit') }
+                          : {}),
                       },
                     ]}
                   />
@@ -710,7 +720,21 @@ export function LeaveTypeStep({
                           className={cn(inputCls, 'w-28')}
                         />
                       </Field>
-                      <p className="text-xs text-muted-foreground sm:col-span-3">{t('subStep.eventQuotaHelp')}</p>
+                      <div className="space-y-1 text-xs text-muted-foreground sm:col-span-3">
+                        {eventLegal ? (
+                          <p data-testid="event-quota-legal">
+                            {eventLegal.use === 'maternity'
+                              ? t('subStep.eventLegalMaternity', { days: eventLegal.days })
+                              : t('subStep.eventLegalPaternity', { days: eventLegal.days, times: eventLegal.times })}
+                          </p>
+                        ) : null}
+                        {storedCycle !== 'event' || cycleOnOpening !== 'event' ? (
+                          <p data-testid="event-quota-earlier-days" aria-hidden={storedCycle === 'event' || undefined} className={cn(storedCycle === 'event' && 'invisible')}>
+                            {t('subStep.eventEarlierDays')}
+                          </p>
+                        ) : null}
+                        <p>{t('subStep.eventQuotaHelp')}</p>
+                      </div>
                     </div>
                   ) : null}
                 </TabCardForm>

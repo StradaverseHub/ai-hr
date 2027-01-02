@@ -467,7 +467,7 @@ describe('§6 · what gives days leaves it out', () => {
 
   it('a new leave type starts Balance-Based on the calendar year; made No Balance it is open to everybody, and a copy keeps it with its conditions', async () => {
     const who = await hire('Aina New');
-    const { id } = await createLeaveType(hr, { code: 'FIC_NEW', name: 'Fictional New Leave' });
+    const { id } = await createLeaveType(hr, { counting: 'calendar_days', code: 'FIC_NEW', name: 'Fictional New Leave' });
     expect(await row(id)).toMatchObject({ entitlementType: 'balance', yearCycleOverride: 'c2c', eligibility: null, probationEligibility: null });
     expect(await choose(id, 'none')).toEqual({ ok: true, saved: 1 });
     expect((await listEligibleLeaveTypesFor(who.ctx, who.employmentId)).map((t) => t.id)).toContain(id);

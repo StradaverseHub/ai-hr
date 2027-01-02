@@ -1,3 +1,22 @@
+# Event / Lifetime Quota for Maternity and Paternity Leave (board 2bea4d8e), 2 January 2027
+
+Reserve `11240_leave_event_quota_maternity_paternity`, journal index `14640`, timestamp `1795495011240`, SQL SHA-256
+`6234bb6c83c66e6b762c2bc6006deb37d7136d6f69a5c828ac261692e5fab2ef`. PROVISIONAL: allocated by the release
+coordinator on 2 January 2027. Follows `11220_leave_replaces_annual_leave` (index `14620`); `11230` (index `14630`) belongs to another
+branch. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11240 may be installed after
+it. It needs `9600` (the check it replaces) and none of its neighbours. Admission must recheck both installations' watermarks, ordered
+applied hashes and every competing reservation. Applies as the restricted owner.
+
+One CHECK on `leave_type` is replaced under the same name: `leave_type_event_quota_statutory_check` refuses the event cycle for Annual
+Leave only (role first, the code when the type has no role). Before, it refused Maternity and Paternity Leave as well. The other check of
+`9600` stays: an event cycle needs days per event, and every figure is above zero. The database knows no legal figure, before or after;
+HR enters the figures and the screen shows the legal one under them, as the owner approved (change 2 and D2). No row is written, so no
+leave type, balance or application changes by itself. No column, policy, grant, function, trigger or index changes. Every row that met
+the old check meets the new one. `lock_timeout` is 5 seconds. Rollback: put a Maternity or Paternity type that uses the event cycle on
+another cycle first, because the previous build refuses every other save of it; then restore the check of `9600`. Populated-table
+evidence: `test/leave-event-quota-11240-upgrade.test.ts`. Decision: `docs/adr/2027-01-02-leave-event-quota-maternity-paternity.md`. This
+record carries no deployment authority.
+
 # Approved Sick Leave takes its dates out of approved Annual Leave (board a57a182b), 2 January 2027
 
 Reserve `11220_leave_replaces_annual_leave`, journal index `14620`, timestamp `1795495011220`, SQL SHA-256

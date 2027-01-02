@@ -125,7 +125,9 @@ export function LeaveRequestForm({options,today,onSubmitted,notices={},cards=[]}
     if(!selected){putLeave({...draft,message:t('chooseLeaveTypeFirst')});return;}
     if(!/^\d{4}-\d{2}-\d{2}$/.test(draft.command.startDate)||!/^\d{4}-\d{2}-\d{2}$/.test(draft.command.endDate)||draft.command.startDate>draft.command.endDate){putLeave({...draft,message:t('invalidDates')});return;}
     flight.current=true;const owner=authGeneration();putLeave({...draft,phase:'previewing',message:undefined});
-    try{const preview=await apiPost('leave-preview',draft.command,{employmentId:options.employmentId});assertAuthGeneration(owner);putLeave({...draft,phase:'review',preview,message:undefined},draft.command.requestId);}
+    try{const preview=await apiPost('leave-preview',draft.command,{employmentId:options.employmentId});assertAuthGeneration(owner);
+      // 2bea4d8e: the server already knows that it would refuse this leave. Its sentence stands on the form, and there is nothing to send.
+      putLeave(preview.refused?{...draft,phase:'edit',preview:undefined,message:preview.refused}:{...draft,phase:'review',preview,message:undefined},draft.command.requestId);}
     catch(e){putLeave({...draft,phase:'edit',message:t('genericError')},draft.command.requestId);if(e instanceof SignInRequiredError)void signOut();}finally{flight.current=false;}
   }
   async function submit(){

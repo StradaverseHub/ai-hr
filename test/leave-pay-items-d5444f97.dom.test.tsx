@@ -3,12 +3,12 @@
  *   · Unpaid Leave: ONE box, "Allow Unpaid Leave" (revision 5), and the pay item while it is ticked, in one card. It is asked for when
  *     that card is saved. A leave type saved without one says so and holds no other setting back;
  *   · Negative Balance: allowed, the maximum and the optional pay item in one card;
- *   · "When an employee resigns" is on Annual Leave only, and asks for both of its pay items once one is chosen;
+ *   · "When an employee resigns" is on Annual Leave only; both of its pay items are optional, and a saved one can be taken away;
  *   · a No Balance leave type has Unpaid Leave alone: ticked every day is unpaid, not ticked every day is paid, and a change says so
  *     before it is saved. An older unpaid type with a balance says in one line that it stays unpaid;
  *   · a long list is searched by name and by code, with the keyboard, and each choice reads "Name (CODE)";
  *   · what belongs to a choice that is off is hidden, posts nothing, and is there again when the choice is switched back;
- *   · a pay item switched off since is named and has to be replaced;
+ *   · a pay item switched off since is named and has to be replaced, or taken away where it is optional;
  *   · nothing is sent while something is missing, and the message is at the field.
  * What the server accepts is pinned in test/leave-pay-items-d5444f97.test.ts. Six languages; fictional data only.
  */
@@ -102,7 +102,7 @@ describe('d5444f97 · where the pay items are', () => {
         for (const use of ['encashment', 'overtaken'] as const) {
           expect(within(section).getByRole('button', { name: words.use[use] }).textContent).toBe(words.choose);
           expect(section.textContent).toContain(words.hint[use]);
-          expect(within(section).getByTestId(`pay-item-${use}`).querySelector('label')?.textContent, 'needed').toBe(`${words.use[use]}*`);
+          expect(within(section).getByTestId(`pay-item-${use}`).querySelector('label')?.textContent, 'optional: no asterisk').toBe(words.use[use]);
         }
       }
       expect(errors, errors.join('\n')).toEqual([]);
@@ -258,24 +258,47 @@ describe('d5444f97 · Unpaid Leave and its pay item', () => {
 });
 
 describe('d5444f97 · When an employee resigns', () => {
-  it('one chosen: the one missing is named at its field and nothing is sent; both chosen, only the two are sent', async () => {
-    const { user, saveTab } = mount({ annual: true, negative: true });
-    await choose(user, 'encashment', 'LV_ENC');
-    await press(user);
-    await screen.findByText(forUse('overtaken'));
-    expect(screen.queryByText(forUse('encashment'))).toBeNull();
-    expect(screen.queryByText(forUse('negative')), 'the one for a negative balance is not asked for').toBeNull();
-    await waitFor(() => expect(document.activeElement).toBe(itemOf('overtaken')));
-    expect(itemOf('overtaken').getAttribute('aria-invalid')).toBe('true');
-    expect(saveTab).not.toHaveBeenCalled();
+  /** The first row of an open list takes the choice away. */
+  const takeAway = async (user: ReturnType<typeof userEvent.setup>, use: string) => {
+    await user.click(itemOf(use));
+    await screen.findByRole('combobox', { name: T.search });
+    await user.click(screen.getByRole('option', { name: T.choose }));
+    expect(itemOf(use).textContent).toBe(T.choose);
+  };
+  const both = () => payItems({ ...NOTHING_SAVED, encashment: { ...ENCASH, active: true }, overtaken: { ...OVERTAKEN, active: true } });
 
-    await choose(user, 'overtaken', 'OVR_LV');
+  it.each([['encashment', 'LV_ENC', ENCASH.id, ''], ['overtaken', 'OVR_LV', '', OVERTAKEN.id]] as const)('%s alone is saved: the other is sent empty and is not asked for', async (use, code, encashment, overtaken) => {
+    const { user, saveTab } = mount({ annual: true, negative: true });
+    await choose(user, use, code);
     expect(itemOf('negative').textContent, 'nothing is filled in from it').toBe(T.choose);
     await press(user);
-    await waitFor(() => expect(sent(saveTab)).toEqual([{ kind: 'resignationPayItems', encashmentPayItemId: ENCASH.id, overtakenPayItemId: OVERTAKEN.id }]));
+    await waitFor(() => expect(sent(saveTab)).toEqual([{ kind: 'resignationPayItems', encashmentPayItemId: encashment, overtakenPayItemId: overtaken }]));
+    for (const each of ['encashment', 'overtaken', 'negative'] as const) expect(screen.queryByText(forUse(each)), each).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('a pay item switched off since is named and marked, stops no other card, and is replaced when the section is next saved', async () => {
+  it('both are saved, and a saved one is taken away again with the first row of its list', async () => {
+    const first = mount({ annual: true });
+    await choose(first.user, 'encashment', 'LV_ENC');
+    await choose(first.user, 'overtaken', 'OVR_LV');
+    await press(first.user);
+    await waitFor(() => expect(sent(first.saveTab)).toEqual([{ kind: 'resignationPayItems', encashmentPayItemId: ENCASH.id, overtakenPayItemId: OVERTAKEN.id }]));
+    cleanup();
+
+    const one = mount({ annual: true, items: both() });
+    await takeAway(one.user, 'overtaken');
+    await press(one.user);
+    await waitFor(() => expect(sent(one.saveTab)).toEqual([{ kind: 'resignationPayItems', encashmentPayItemId: ENCASH.id, overtakenPayItemId: '' }]));
+    cleanup();
+
+    const { user, saveTab } = mount({ annual: true, items: both() });
+    await takeAway(user, 'encashment');
+    await takeAway(user, 'overtaken');
+    await press(user);
+    await waitFor(() => expect(sent(saveTab)).toEqual([{ kind: 'resignationPayItems', encashmentPayItemId: '', overtakenPayItemId: '' }]));
+  });
+
+  it('a pay item switched off since is named and marked, stops no other card, and is replaced or taken away when the section is next saved', async () => {
     const saved = {
       ...NOTHING_SAVED, encashment: { ...ENCASH, active: true },
       overtaken: { id: '0fffffff-0000-4000-8000-0000d5444f97', code: 'OLD_OVR', name: 'Old overtaken leave', active: false },
@@ -298,6 +321,12 @@ describe('d5444f97 · When an employee resigns', () => {
     await choose(user, 'overtaken', 'OVR_LV');
     await press(user);
     await waitFor(() => expect(sent(saveTab)).toMatchObject([{ kind: 'resignationPayItems', overtakenPayItemId: OVERTAKEN.id }]));
+    cleanup();
+
+    const emptied = mount({ annual: true, items: payItems(saved) });
+    await takeAway(emptied.user, 'overtaken');
+    await press(emptied.user);
+    await waitFor(() => expect(sent(emptied.saveTab)).toEqual([{ kind: 'resignationPayItems', encashmentPayItemId: ENCASH.id, overtakenPayItemId: '' }]));
   });
 });
 

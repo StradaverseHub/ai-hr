@@ -940,6 +940,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14600,when:1795495011200,tag:'11200_replacement_holidays_always_on'},
  // 2 Jan 2027 (board a57a182b, 11220, PROVISIONAL) — approved Sick Leave takes its dates out of approved Annual Leave: leave_type.replaces_annual_leave (not null, default false; on for the sick, hospitalization and maternity roles, and for a type without a role whose code is SICK, HOSPITALIZATION, MATERNITY or MC, one system leave-type.updated event each), leave_request.replaced_by_request_id (null on every existing row) with a self key on the (tenant, employment, id) key of 10580, a CHECK and a partial index, and one new read-only definer for an approver outside the reporting line. No other row, policy, grant, trigger or function changes.
  {idx:14620,when:1795495011220,tag:'11220_leave_replaces_annual_leave'},
+ // 2 Jan 2027 (board 2bea4d8e, 11240, PROVISIONAL) — Event / Lifetime Quota may be chosen for Maternity and Paternity Leave: leave_type_event_quota_statutory_check is replaced under the same name and refuses the event cycle for Annual Leave only (role first, the code when unclassified). 11230 belongs to another item. No row is written; no column, policy, grant, function, trigger or index changes.
+ {idx:14640,when:1795495011240,tag:'11240_leave_event_quota_maternity_paternity'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -1140,6 +1142,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11190_payroll_history_effective_steady_plan':'83439aba85a63702d1767f71f006965f0e8f636f5b50ada78843a337f387cc99',
  '11200_replacement_holidays_always_on':'258c94c7164ac56a68a480bff80129fa5d2d0c95ff42ee06fe74059fc2dde022',
  '11220_leave_replaces_annual_leave':'05a7daf3c51aa1f39145cc796ddef7982c9cd45d6bc251bbdedc3aa8b06141a7',
+ '11240_leave_event_quota_maternity_paternity':'6234bb6c83c66e6b762c2bc6006deb37d7136d6f69a5c828ac261692e5fab2ef',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

@@ -45,6 +45,7 @@ describe('leave type description — multiline preservation (fbcadc71)', () => {
     const ctx = adminCtx(b);
     // Simulate the textarea value with surrounding whitespace the service .trim()s off.
     const { id } = await createLeaveType(ctx, {
+      counting: 'calendar_days',
       category: 'operational',
       code: uniqCode(),
       name: `Multiline ${randomUUID().slice(0, 8)}`,
@@ -57,6 +58,7 @@ describe('leave type description — multiline preservation (fbcadc71)', () => {
     const ctx = adminCtx(b);
     const name = `Edit me ${randomUUID().slice(0, 8)}`;
     const { id } = await createLeaveType(ctx, {
+      counting: 'calendar_days',
       category: 'operational',
       code: uniqCode(),
       name,

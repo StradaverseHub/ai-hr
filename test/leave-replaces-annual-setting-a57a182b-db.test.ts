@@ -114,7 +114,7 @@ describe('which leave types start with it', () => {
   });
   it('a leave type HR adds: by its code', async () => {
     for (const [code, on] of [['MC', true], ['SICK', true], ['HOSPITALIZATION', true], ['MATERNITY', true], ['MC_FAMILY', false], ['SICK_CHILD', false], ['PATERNITY', false]] as const) {
-      await createLeaveType(hr, { code, name: `Fictional ${code}` });
+      await createLeaveType(hr, { counting: 'calendar_days', code, name: `Fictional ${code}` });
       const [row] = await owner.db.select().from(schema.leaveType).where(and(eq(schema.leaveType.tenantId, b.tenantId), eq(schema.leaveType.code, code)));
       expect(row!.replacesAnnualLeave, code).toBe(on);
     }

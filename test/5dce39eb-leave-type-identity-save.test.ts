@@ -50,7 +50,7 @@ import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base 
 let b: Base;
 
 /** Run an action that ends in redirect(); return the address (an error redirect fails the test). */
-const run = async (fn: () => Promise<void>): Promise<string> => {
+const run = async (fn: () => Promise<unknown>): Promise<string> => {
   try {
     await fn();
   } catch (e) {
@@ -133,7 +133,7 @@ beforeEach(async () => {
 describe('5dce39eb · the identity save after Reason and Leave Unit were removed', () => {
   it('an Hour type saved through the identity form stays Hour, and the save still records ONE event with no reason', async () => {
     const c = code();
-    const { id } = await createLeaveType(adminCtx(b), { category: 'extended', code: c, name: 'Study Release (fictional)', paid: true, leaveUnit: 'hour' });
+    const { id } = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'extended', code: c, name: 'Study Release (fictional)', paid: true, leaveUnit: 'hour' });
     expect((await row(id)).leaveUnit, 'fixture is an Hour type').toBe('hour');
     await owner.db.update(schema.leaveType).set({ description: 'Hourly study release (fictional).' }).where(eq(schema.leaveType.id, id));
     const before = await updatedEvents(id);
@@ -156,7 +156,7 @@ describe('5dce39eb · the identity save after Reason and Leave Unit were removed
   it('the identity save leaves the AI mark exactly as stored, protected or not', async () => {
     for (const stored of [false, true]) {
       const c = code();
-      const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: `Volunteer Leave ${c} (fictional)`, paid: true });
+      const { id } = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'operational', code: c, name: `Volunteer Leave ${c} (fictional)`, paid: true });
       await owner.db.update(schema.leaveType).set({ aiSensitive: stored }).where(eq(schema.leaveType.id, id));
       await run(() => updateLeaveTypeAction(identityPost(id, c, `Community Leave ${c} (fictional)`)));
       const r = await row(id);
@@ -169,7 +169,7 @@ describe('5dce39eb · the identity save after Reason and Leave Unit were removed
 describe('e0a606e2 · the AI name mark without its box; bcf3c0ce retired the other two forms', () => {
   it('a new type is stored protected, and a stale AI post from an old tab changes no mark', async () => {
     const c = code();
-    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: 'Wellness Leave (fictional)', paid: true, leaveUnit: 'hour' });
+    const { id } = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'operational', code: c, name: 'Wellness Leave (fictional)', paid: true, leaveUnit: 'hour' });
     expect((await row(id)).aiSensitive, 'new types start protected').toBe(true);
     // The old AI card posted its marker with the box unticked: that used to clear the mark. It is ignored now.
     await run(() =>
@@ -192,7 +192,7 @@ describe('e0a606e2 · the AI name mark without its box; bcf3c0ce retired the oth
 
   it('renaming an unprotected type to "Medical Leave" protects it and records it; a protected type keeps its mark', async () => {
     const c = code();
-    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: c, name: 'Study Leave (fictional)', paid: true });
+    const { id } = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'operational', code: c, name: 'Study Leave (fictional)', paid: true });
     await owner.db.update(schema.leaveType).set({ aiSensitive: false }).where(eq(schema.leaveType.id, id));
     await run(() => updateLeaveTypeAction(identityPost(id, c, 'Medical Leave (fictional)')));
     expect((await row(id)).aiSensitive).toBe(true);
@@ -208,7 +208,7 @@ describe('e0a606e2 · the AI name mark without its box; bcf3c0ce retired the oth
   // and the action no longer reads their `placement=1` / `essView=1` / `formula=1` markers. A stale post that still
   // carries them changes nothing: the stored columns are kept as they were (unused, so the removal can be reversed).
   it('bcf3c0ce — a stale placement post no longer hides the type or writes the placement', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: code(), name: 'Sabbatical (fictional)', paid: false });
+    const { id } = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'operational', code: code(), name: 'Sabbatical (fictional)', paid: false });
     const before = await row(id);
     await run(() =>
       updateLeaveTypeAction(
@@ -222,7 +222,7 @@ describe('e0a606e2 · the AI name mark without its box; bcf3c0ce retired the oth
   });
 
   it('bcf3c0ce — a stale view configuration post no longer writes the summary lines or their explanations', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { category: 'special_event', code: code(), name: 'Exam Leave (fictional)', paid: true });
+    const { id } = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'special_event', code: code(), name: 'Exam Leave (fictional)', paid: true });
     const before = await row(id);
     await run(() =>
       updateLeaveTypeAction(
@@ -254,6 +254,8 @@ describe('5dce39eb · the Add Leave Type dialog without its Leave Unit field', (
           ['name', 'Graduation Leave (fictional)'],
           ['active', 'active'],
           ['paid', 'on'],
+          // 2bea4d8e: how the days are counted is asked there, and never assumed.
+          ['counting', 'calendar_days'],
         ]),
       ),
     );

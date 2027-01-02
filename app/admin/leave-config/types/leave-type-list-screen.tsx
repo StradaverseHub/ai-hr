@@ -8,13 +8,11 @@ import { isModuleEnabled } from '@/core/entitlements';
 import { leaveConfigHealthAll, tablesReachNobody } from '@/lib/leave-config-health';
 import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
 import { todayInKualaLumpur } from '@/lib/hr-date';
-import { Card, ErrorBanner, Field, PageHeader, SectionHeader, btnPrimary, inputCls } from '@/components/ui';
-import { ActionButton } from '@/components/ui/action-button';
+import { Card, ErrorBanner, PageHeader, SectionHeader } from '@/components/ui';
 import { LeaveSettingsBackLink, leaveConfigPageHeader } from '@/components/leave-config-map';
-import { AddLeaveTypeCancel } from '@/components/leave-type-add-dialog';
 import { CompactBanner } from '@/components/leave/compact-banner';
 import { LeaveFollowUpJobs } from '@/components/leave/leave-follow-up-jobs';
-import { createLeaveTypeAction } from '../../actions';
+import { LeaveTypeAddForm } from './leave-type-add-form';
 import { LeaveTypeAddButton, LeaveTypeList } from './leave-type-list';
 
 /**
@@ -80,45 +78,7 @@ export async function LeaveTypeListScreen({
         title={header.title}
         description={tList('subtitle')}
         actions={
-          <LeaveTypeAddButton
-            form={
-              /* The create form of 8cc268c4, unchanged: `createLeaveTypeAction` goes on to the new type's set-up steps. */
-              <form action={createLeaveTypeAction} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2">
-                {/* a32e894e Stage 1 — Paid is not asked here (it is "This leave type is unpaid" on Leave Policy); a new type starts
-                    paid. No category, description or leave unit either: the database and the action fill them. */}
-                <input type="hidden" name="paid" value="on" />
-                {/* A refused save comes back with ?error= while the dialog is still open, so the message is shown here as
-                    well: the banner of the page would be behind it. */}
-                {error && (
-                  <div className="col-span-full">
-                    <ErrorBanner message={error} />
-                  </div>
-                )}
-                <Field label={t('codeLabel')}>
-                  <input
-                    name="code"
-                    required
-                    placeholder={t('codePlaceholder')}
-                    title={t('codeHint')}
-                    className={`${inputCls} uppercase`}
-                  />
-                </Field>
-                <Field label={t('nameLabel')}>
-                  <input name="name" required placeholder={t('namePlaceholder')} className={inputCls} />
-                </Field>
-                <Field label={t('statusLabel')}>
-                  <select name="active" defaultValue="active" className={inputCls}>
-                    <option value="active">{t('statusActive')}</option>
-                    <option value="inactive">{t('statusInactive')}</option>
-                  </select>
-                </Field>
-                <div className="col-span-full mt-1 flex justify-end gap-2">
-                  <AddLeaveTypeCancel>{t('cancel')}</AddLeaveTypeCancel>
-                  <ActionButton actionKind="saving" className={btnPrimary}>{t('save')}</ActionButton>
-                </div>
-              </form>
-            }
-          />
+          <LeaveTypeAddButton form={<LeaveTypeAddForm />} />
         }
       />
       <ErrorBanner message={notFound || (duplicateNow && !nameOf.has(duplicateNow)) ? tList('notFound') : error} />

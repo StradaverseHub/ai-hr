@@ -5,7 +5,7 @@
  * absent `leaveUnit` as 'day', the column default, so every new type starts in days exactly as the select's
  * default did. The cases below that ordered Leave Unit before Paid now pin its ABSENCE and keep Paid last.
  *
- * Reported defect: in the create-leave-type row (app/admin/leave-config/types/leave-type-list-screen.tsx) the Paid tick-box sat
+ * Reported defect: in the create-leave-type row (the list screen's, then) the Paid tick-box sat
  * wedged between the Status and Leave Unit dropdowns, and it was the only control in the row without the small
  * grey caption above it (it used a bare inline <label>).
  *
@@ -27,19 +27,16 @@ import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-list-screen.tsx'), 'utf8');
+const formSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-add-form.tsx'), 'utf8');
 
-/** Isolate the create-leave-type <form> (keyed by its action). The page contains other forms (and the string
- *  "leaveUnit" appears elsewhere, e.g. as a LeaveTypePanel prop), so a whole-file indexOf would pass whether
- *  or not the change was made — form isolation is mandatory. */
+/** The create-leave-type <form>. 2bea4d8e: it is the one form of a file of its own, and its Save calls the action itself. */
 function createForm(): string {
-  const marker = pageSrc.indexOf('action={createLeaveTypeAction}');
-  expect(marker).toBeGreaterThan(-1);
-  const formStart = pageSrc.lastIndexOf('<form', marker);
-  const formEnd = pageSrc.indexOf('</form>', marker);
-  expect(formStart).toBeGreaterThan(-1);
+  expect(formSrc).toContain('await createLeaveTypeAction(posted)');
+  expect(formSrc.split('<form ')).toHaveLength(2);
+  const formStart = formSrc.indexOf('<form ');
+  const formEnd = formSrc.indexOf('</form>', formStart);
   expect(formEnd).toBeGreaterThan(formStart);
-  return pageSrc.slice(formStart, formEnd + '</form>'.length);
+  return formSrc.slice(formStart, formEnd + '</form>'.length);
 }
 
 describe('dc3ec3c6 · Add Leave Type form field order (Leave Unit → Paid) + captioned Paid', () => {
@@ -64,9 +61,10 @@ describe('dc3ec3c6 · Add Leave Type form field order (Leave Unit → Paid) + ca
   // a32e894e Stage 1 (owner-approved plan) — Description and Paid left the Add dialog. Paid is "This leave type is unpaid"
   // on Leave Policy; a new type still starts PAID, which the dialog now posts as a hidden "on" (the checkbox's
   // old default), so createLeaveTypeAction reads exactly what it read before.
-  it('asks for Code, Name and Status only, in that order, and posts Paid as a hidden "on"', () => {
+  // 2bea4d8e (owner-approved plan, D6) — how the days are counted is asked last; both of its choices post one name.
+  it('asks for Code, Name, Status and how days are counted, in that order, and posts Paid as a hidden "on"', () => {
     const names = [...form.matchAll(/\bname="([^"]+)"/g)].map((m) => m[1]);
-    expect(names).toEqual(['paid', 'code', 'name', 'active']);
+    expect(names).toEqual(['paid', 'code', 'name', 'active', 'counting']);
     expect(form).toContain('<input type="hidden" name="paid" value="on" />');
     expect(form).not.toContain("t('paidLabel')");
     expect(form).not.toMatch(/type="checkbox"/);

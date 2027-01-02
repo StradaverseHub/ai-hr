@@ -15,6 +15,7 @@ import 'server-only';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { leaveConfigScreenHref } from '@/components/leave-config-map';
+import { countryPacks } from '@/localization/registry';
 // r288, r299, 54667f1a — what the Earning Method card is decided on: the earned-method family, the ONE predicate for
 // "is this the Annual Leave", and the owner of "may this type earn over the year" (lib/leave-earning.ts). Asked on the
 // SERVER and handed across as plain data — the editor is a client island and the engine module pulls the
@@ -43,6 +44,16 @@ import { replacementSetupOf } from './leave-type-identity';
 import { noBalanceRefusalText } from './leave-type-refusals';
 import type { SettingsDraw } from './leave-type-screen';
 import type { LeaveTypeTabsData } from './leave-type-tabs';
+
+/** 2bea4d8e — what the law gives for each event, for Maternity and Paternity Leave: the country pack's figures, for information. */
+function eventLegalFigure(type: { role?: string | null; code: string }): LeaveTypeTabsData['eventLegal'] {
+  const use = (['maternity', 'paternity'] as const).find((role) => leaveTypeIs(type, role));
+  if (!use) return null;
+  const given = countryPacks().map((pack) => pack.leave.entitlementPerEvent(use.toUpperCase())).find((figure) => figure !== null);
+  if (!given) return null;
+  if (use === 'maternity') return { use, days: given.days };
+  return given.maxEvents === null ? null : { use, days: given.days, times: given.maxEvents };
+}
 
 /** Null when the leave type is gone by the time it is read. */
 export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeScreenIdentity): Promise<SettingsDraw | null> {
@@ -142,10 +153,11 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
     eventDaysPerEvent: lt.eventDaysPerEvent == null ? null : Number(lt.eventDaysPerEvent),
     eventMaxEvents: lt.eventMaxEvents ?? null,
     eventMaxTotalDays: lt.eventMaxTotalDays == null ? null : Number(lt.eventMaxTotalDays),
-    // The statutory refusal is the engine's own predicate (role first, then the seeded code).
+    // The refusal is the engine's own predicate (role first, then the seeded code).
     eventCycleRefused: eventCycleRefusedFor(lt),
+    eventLegal: eventLegalFigure(lt),
     role: lt.role ?? null,
-    counting: lt.counting ?? 'working_days',
+    counting: lt.counting,
     // 0a9934e0 stage 1 — the minimum, and the lock on the counting choice once applications exist.
     minDaysPerApplication: rule.minDaysPerApplication == null ? null : Number(rule.minDaysPerApplication),
     // 54667f1a: the durations of a type its minimum does not stand for.

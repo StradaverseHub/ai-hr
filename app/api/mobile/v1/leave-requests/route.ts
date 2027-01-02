@@ -6,6 +6,7 @@ import { mobileRoute,MobileBadRequest } from '@/lib/mobile-api/handler';
 import { mobileEmployment,mobileLocale } from '@/lib/mobile-api/request';
 import { mobileTranslator } from '@/lib/mobile-api/server-text';
 import { mobileForm } from '@/lib/mobile-api/body';
+import { perEventOnWebText } from '@/lib/mobile-api/leave-routes';
 import { replacementRefusalText } from '@/lib/leave-annual-replacement-words';
 import { publicErrorMessage } from '@/lib/public-error';
 export const GET = mobileRoute(LeaveRequestsResponse,async(s,req)=>{
@@ -36,6 +37,12 @@ export const POST = mobileRoute(LeaveResult,async(s,req)=>{
     // 559b2b0e — likewise: short notice is submitted as Emergency Leave here, and no active Emergency Leave is there to use.
     if(e instanceof leave.LeaveNoticeConversionUnavailableError)return {outcome:'refused' as const,code:'leave_refused' as const,
       message:(await mobileTranslator(mobileLocale(req),'leave.errors'))('convertUnavailable',{typeName:chosen?.name??e.typeName??''})??e.message};
+    // 2bea4d8e — leave given per event, as itself or as what short notice made of the application: it is applied for on the web.
+    if(e instanceof leave.EventDateRequiredError){
+      const filedAs=leave.leaveTypeOfRefusal(e);
+      return {outcome:'refused' as const,code:'leave_refused' as const,
+        message:await perEventOnWebText(req,filedAs?pickName(filedAs.name,filedAs.i18n,mobileLocale(req)):chosen?.name??e.leaveTypeName,filedAs!=null)??e.message};
+    }
     // a57a182b — half a day on a date with a full day of approved Annual Leave: which date, and what to apply for.
     const replacement=leave.annualReplacementRefusal(e,true);
     if(replacement){

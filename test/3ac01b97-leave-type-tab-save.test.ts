@@ -124,7 +124,7 @@ async function row(id: string) {
   return r;
 }
 async function newType(name: string) {
-  return (await createLeaveType(ctx(), { category: 'operational', code: code(), name, paid: true })).id;
+  return (await createLeaveType(ctx(), { counting: 'calendar_days', category: 'operational', code: code(), name, paid: true })).id;
 }
 
 beforeAll(migrateTestDb);
@@ -225,7 +225,7 @@ describe('3ac01b97 · saving every changed card on a tab together', () => {
 describe('3ac01b97 · one name per save', () => {
   it('a rename and another card in one save keep the new name; a carried copy never renames the type back', async () => {
     const c = code();
-    const { id } = await createLeaveType(ctx(), { category: 'operational', code: c, name: 'Sabbatical (fictional)', paid: true });
+    const { id } = await createLeaveType(ctx(), { counting: 'calendar_days', category: 'operational', code: c, name: 'Sabbatical (fictional)', paid: true });
     const identity = typeCard([
       ['id', id], ['identity', '1'], ['visual', '1'], ['code', c], ['icon', ''], ['color', ''],
       ['name', 'Career Break (fictional)'],
@@ -247,7 +247,7 @@ describe('3ac01b97 · one name per save', () => {
 describe('a32e894e · Basic Information: three sections, one save, no section wipes its neighbour', () => {
   it('the identity and Approval cards save together; each leaves the other section, Paid and Description alone', async () => {
     const c = code();
-    const { id } = await createLeaveType(ctx(), { category: 'operational', code: c, name: 'Volunteer Leave (fictional)', paid: false });
+    const { id } = await createLeaveType(ctx(), { counting: 'calendar_days', category: 'operational', code: c, name: 'Volunteer Leave (fictional)', paid: false });
     await owner.db.update(schema.leaveType).set({ description: 'Kept (fictional).', backdatingLimitDays: 5 }).where(eq(schema.leaveType.id, id));
     const identity = typeCard([
       ['id', id], ['identity', '1'], ['visual', '1'], ['code', c], ['icon', ''], ['color', ''], ['name', 'Community Leave (fictional)'],

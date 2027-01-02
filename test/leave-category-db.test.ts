@@ -84,7 +84,7 @@ beforeEach(async () => {
 describe('§A 030d6d8d · createLeaveType stores the category it was added to', () => {
   it.each(LEAVE_CATEGORIES)('%s: the button decides, not the name', async (category) => {
     // A name the rule would place elsewhere for three of the four, so the stored value can only be the button's.
-    const { id } = await createLeaveType(ctx(), { category, code: code(), name: `Sick Leave Plus ${category}`, paid: true });
+    const { id } = await createLeaveType(ctx(), { counting: 'calendar_days', category, code: code(), name: `Sick Leave Plus ${category}`, paid: true });
     expect((await row(id)).category).toBe(category);
     expect(await latestEventPayload(b.tenantId, id, 'leave-type.created')).toMatchObject({ category });
   });
@@ -94,7 +94,7 @@ describe('§A 030d6d8d · createLeaveType stores the category it was added to', 
   // IS passed is still checked before anything is written.
   it('a32e894e: an omitted category is filled by the database rule', async () => {
     for (const name of ['Sick Leave Plus', 'Study Leave', 'Fictional Wellness Day']) {
-      const { id } = await createLeaveType(ctx(), { code: code(), name, paid: true });
+      const { id } = await createLeaveType(ctx(), { counting: 'calendar_days', code: code(), name, paid: true });
       const [{ role }] = await owner.db.select({ role: schema.leaveType.role }).from(schema.leaveType).where(eq(schema.leaveType.id, id));
       expect((await row(id)).category, name).toBe(leaveCategoryFor({ role, name }));
     }
@@ -105,7 +105,7 @@ describe('§A 030d6d8d · createLeaveType stores the category it was added to', 
     for (const category of forged) {
       const c = code();
       await expect(
-        createLeaveType(ctx(), { category: category as LeaveCategory, code: c, name: `Forged ${c}` }),
+        createLeaveType(ctx(), { counting: 'calendar_days', category: category as LeaveCategory, code: c, name: `Forged ${c}` }),
         JSON.stringify(category) ?? 'undefined',
       ).rejects.toThrow(/Choose the category to add the leave type to/);
       expect(await owner.db.select({ id: schema.leaveType.id }).from(schema.leaveType).where(eq(schema.leaveType.code, c))).toEqual([]);
@@ -115,7 +115,7 @@ describe('§A 030d6d8d · createLeaveType stores the category it was added to', 
 
 describe('§B 030d6d8d · nothing after creation moves it', () => {
   it('updateLeaveType ignores a posted category, and archive / unarchive keep it', async () => {
-    const { id } = await createLeaveType(ctx(), { category: 'extended', code: code(), name: 'Caregiver Leave' });
+    const { id } = await createLeaveType(ctx(), { counting: 'calendar_days', category: 'extended', code: code(), name: 'Caregiver Leave' });
     await updateLeaveType(ctx(), { id, name: 'Annual Caregiver Leave', category: 'statutory' } as never);
     expect(await row(id)).toMatchObject({ name: 'Annual Caregiver Leave', category: 'extended' });
     await archiveLeaveType(ctx(), { id, archived: true });
@@ -165,7 +165,7 @@ describe('§C 030d6d8d · the database keeps it valid', () => {
   });
 
   it('a category-only change keeps the rule version; any other edit still moves it', async () => {
-    const { id } = await createLeaveType(ctx(), { category: 'operational', code: code(), name: 'Unpaid Leave' });
+    const { id } = await createLeaveType(ctx(), { counting: 'calendar_days', category: 'operational', code: code(), name: 'Unpaid Leave' });
     const before = (await row(id)).ruleVersion;
     await owner.client`update public.leave_type set category='extended' where id=${id}`;
     expect(await row(id)).toMatchObject({ category: 'extended', ruleVersion: before });
@@ -245,8 +245,8 @@ describe("§E 030d6d8d · the product's other writers name the rule's answer", (
 
 describe('§F 030d6d8d · the rail reader', () => {
   it("reads every one of the tenant's types, archived included, and no other tenant's", async () => {
-    const active = await createLeaveType(ctx(), { category: 'extended', code: code(), name: 'Study Leave' });
-    const archived = await createLeaveType(ctx(), { category: 'special_event', code: code(), name: 'Exam Leave', active: false });
+    const active = await createLeaveType(ctx(), { counting: 'calendar_days', category: 'extended', code: code(), name: 'Study Leave' });
+    const archived = await createLeaveType(ctx(), { counting: 'calendar_days', category: 'special_event', code: code(), name: 'Exam Leave', active: false });
     const [other] = await owner.db
       .insert(schema.tenant)
       .values({ workosOrgId: `org_${randomUUID()}`, name: 'Fictional Other Group' })
@@ -266,7 +266,7 @@ describe('§F 030d6d8d · the rail reader', () => {
 
 describe('§G 030d6d8d · entitlement, eligibility and approval outputs do not depend on the category', () => {
   it('one employee, one leave type: every output is identical under all four categories', async () => {
-    const { id: leaveTypeId } = await createLeaveType(ctx(), { category: 'statutory', code: code(), name: 'Medical Leave Plus' });
+    const { id: leaveTypeId } = await createLeaveType(ctx(), { counting: 'calendar_days', category: 'statutory', code: code(), name: 'Medical Leave Plus' });
     const tpl = await createEntitlementTemplate(ctx(), {
       leaveTypeId,
       name: 'Fictional category snapshot table',

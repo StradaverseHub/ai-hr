@@ -65,7 +65,7 @@ describe('S6b: the sensitive mark on each leave, claim and pay item type',()=>{
  const refs=()=>[{kind:'leave_type',id:ids.leave},{kind:'claim_type',id:ids.claim},{kind:'claim_item',id:ids.item},{kind:'pay_component',id:ids.pay}] as const;
  beforeEach(async()=>{
   await resetDb();b=await seedBase();admin=adminCtx(b);
-  const leave=await createLeaveType(admin,{category:'operational',code:'FIC_S6B',name:'Fictional S6b leave'});
+  const leave=await createLeaveType(admin,{counting:'calendar_days',category:'operational',code:'FIC_S6B',name:'Fictional S6b leave'});
   const claim=await createClaimType(admin,{code:'FIC_S6B',...claimTypeInput});
   const item=await createClaimItem(admin,{claimTypeId:claim.id,code:'FIC_S6B_ITEM',name:'Fictional S6b item'});
   // A create that asks for the name to be shown is ignored: every new type starts sensitive.
@@ -146,7 +146,7 @@ describe('S6b: the sensitive mark on each leave, claim and pay item type',()=>{
  it('reads the caller\'s tenant only and fails closed for anything it cannot see',async()=>{
   // Another tenant's types, marked not sensitive there, are unknown and sensitive to this tenant.
   const other=await seedBase();const otherAdmin=adminCtx(other);
-  const otherLeave=await createLeaveType(otherAdmin,{category:'operational',code:'FIC_S6B',name:'Fictional other leave'}) as {id:string};
+  const otherLeave=await createLeaveType(otherAdmin,{counting:'calendar_days',category:'operational',code:'FIC_S6B',name:'Fictional other leave'}) as {id:string};
   const otherPay=await createPayComponent(otherAdmin,payItem('FIC_S6B_OTHER'));
   await unprotectLeave(otherLeave.id);
   await updatePayComponent(otherAdmin,payItem('FIC_S6B_OTHER',{aiSensitive:false}));

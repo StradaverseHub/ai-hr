@@ -234,7 +234,7 @@ describe('§4 030d6d8d · the category is set at creation, and only there', () =
   // leave_type_category_fill gives the rule's answer; passed, it is still checked before anything is written.
   it('createLeaveType takes an optional category, checks a passed one before it writes, and omits an absent one', () => {
     const create = sliceFrom(admin, 'export async function createLeaveType(');
-    expect(create).toMatch(/p: \{ code: string; name: string; category\?: LeaveCategory;/);
+    expect(create).toMatch(/p: \{ code: string; name: string; counting: 'calendar_days' \| 'working_days'; category\?: LeaveCategory;/);
     const check = create.indexOf('if (category !== undefined && !isLeaveCategory(category))');
     expect(check).toBeGreaterThan(-1);
     expect(create.indexOf('.insert(leaveType)')).toBeGreaterThan(check);
@@ -246,9 +246,9 @@ describe('§4 030d6d8d · the category is set at creation, and only there', () =
     expect(action).toContain(
       "category: formData.has('category') ? (String(formData.get('category') ?? '') as LeaveCategory) : undefined,",
     );
-    const page = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
-    const marker = page.indexOf('action={createLeaveTypeAction}');
-    const form = page.slice(page.lastIndexOf('<form', marker), page.indexOf('</form>', marker));
+    const page = read('app/admin/leave-config/types/leave-type-add-form.tsx');
+    expect(page).toContain('await createLeaveTypeAction(posted)');
+    const form = page.slice(page.indexOf('<form '), page.indexOf('</form>'));
     expect(form.length).toBeGreaterThan(300);
     expect(form).not.toContain('AddLeaveTypeCategoryField');
     expect(form).not.toContain('name="category"');

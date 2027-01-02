@@ -9479,6 +9479,13 @@
       "when": 1795495011220,
       "tag": "11220_leave_replaces_annual_leave",
       "breakpoints": true
+    },
+    {
+      "idx": 14640,
+      "version": "7",
+      "when": 1795495011240,
+      "tag": "11240_leave_event_quota_maternity_paternity",
+      "breakpoints": true
     }
   ]
 }

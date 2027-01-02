@@ -76,6 +76,7 @@ const TAB_CONTENT_COMPONENTS = [
   // 030d6d8d — the Add New Leave pop-up moved out of the workspace into its own file; scanned so the convention
   // follows it.
   'components/leave-type-add-dialog.tsx',
+  'app/admin/leave-config/types/leave-type-add-form.tsx',
   // a6fe37fc ROUND 5 (cutover) — `components/leave-type-panel.tsx` STOOD HERE and is DELETED with the
   // page that mounted it. Its width cap cannot reappear in a file that no longer exists; the two files
   // that replaced it are scanned instead, so the convention follows the screen rather than lapsing.

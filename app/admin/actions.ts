@@ -755,13 +755,17 @@ export async function createCostCenterAction(formData: FormData) {
   ok(ORG);
 }
 
-export async function createLeaveTypeAction(formData: FormData) {
+/** "+ Add Leave". Created, it goes to the new leave type's first step. Refused, it answers with the reason, as Duplicate does
+ *  (2bea4d8e): the window stays open with what was typed. */
+export async function createLeaveTypeAction(formData: FormData): Promise<LeaveTypeActionResult> {
   const s = await getSession();
   let created: { id: string };
   try {
     created = await createLeaveType(s, {
       code: String(formData.get('code') ?? '').trim().toUpperCase(),
       name: String(formData.get('name') ?? '').trim(),
+      // 2bea4d8e: as posted. The service refuses an empty or unknown one; nothing is filled in for HR.
+      counting: String(formData.get('counting') ?? '') as 'calendar_days' | 'working_days',
       paid: formData.get('paid') === 'on',
       // Leave Type master page (feedback 097de541): the add-type form now carries an optional Description and
       // a Status select (active|inactive, default active). The service trims the description (empty ⇒ null).
@@ -776,10 +780,7 @@ export async function createLeaveTypeAction(formData: FormData) {
       category: formData.has('category') ? (String(formData.get('category') ?? '') as LeaveCategory) : undefined,
     });
   } catch (e) {
-    // 8cc268c4: the add form lives in the Entitlements workspace's "Add Leave Type" dialog now, so both
-    // outcomes land back on the Entitlements tab (the old ok/fail(LEAVE) pointed at the read-only Types tab).
-    // The ?error= banner is mirrored inside the still-open dialog by the page.
-    fail(ENTITLEMENTS, e);
+    return { ok: false, error: await leaveTypeRefusalText(e) };
   }
   // ef42c78b — success opens the new leave type on the first of its steps, the same screens every leave type has.
   // The type is on the list from this moment, and each step saves on its own.
@@ -2283,7 +2284,8 @@ function leaveTypeUpdateFromForm(fd: FormData): { touchIdentity: boolean; params
           }
         : {}),
       ...(fd.get('counting') === '1'
-        ? { counting: (fd.get('countingValue') === 'working_days' ? 'working_days' : 'calendar_days') as 'calendar_days' | 'working_days' }
+        // 2bea4d8e: as posted; the service refuses an empty or unknown one.
+        ? { counting: String(fd.get('countingValue') ?? '') as 'calendar_days' | 'working_days' }
         : {}),
       ...emergencyOfferFields,
       ...visualFields,
@@ -2450,14 +2452,11 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
       ...onPage('negativePayItemId'),
     };
   }
+  // 2bea4d8e — an empty choice takes the saved pay item away, so a request that lacks one of the two fields is not read as that.
   if (card.kind === 'resignationPayItems') {
-    return {
-      kind: 'resignationPayItems',
-      payItemIds: {
-        encashment: payItem('encashmentPayItemId'),
-        overtaken: payItem('overtakenPayItemId'),
-      },
-    };
+    return form.has('encashmentPayItemId') && form.has('overtakenPayItemId')
+      ? { kind: 'resignationPayItems', payItemIds: { encashment: payItem('encashmentPayItemId'), overtaken: payItem('overtakenPayItemId') } }
+      : null;
   }
   if (card.kind === 'negativePayItem') return { kind: 'negativePayItem', payItemId: payItem('negativePayItemId') };
   const on = (name: string) => form.get(name) === '1';

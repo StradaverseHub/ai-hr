@@ -19,9 +19,11 @@ import { cn } from '@/lib/utils';
  * holds it. `required` is enforced by a visually hidden proxy input (a hidden input never takes part in constraint
  * validation), which hands the browser's focus to the trigger, as components/ui/combobox.tsx does.
  *
- * DISABLED OPTIONS are listed greyed out and can never be chosen, with NO reason text: the reporter asked for exactly
- * that. A disabled option may still be the current value (a setting saved before the rule that greys it), and then it
- * shows as chosen, as a native <select> shows a selected disabled option.
+ * DISABLED OPTIONS are listed greyed out and can never be chosen. One with a `disabledReason` shows it in place of its
+ * description (2bea4d8e), and the keyboard and the pointer reach it, so a screen reader reads the reason too; Enter, Space
+ * and a click still do nothing on it. One without a reason is passed over. A disabled option may still be the current
+ * value (a setting saved before the rule that greys it), and then it shows as chosen, as a native <select> shows a
+ * selected disabled option.
  *
  * NOT WRAPPED IN A <label>. A click inside a <label> is forwarded to its first labelable descendant, so a label round
  * the list would re-click the trigger after every pick. The field draws its own caption and names the trigger with
@@ -40,6 +42,8 @@ export type DescribedSelectOption = {
   label: string;
   description?: string;
   disabled?: boolean;
+  /** Why a disabled option cannot be chosen, in one line. */
+  disabledReason?: string;
   /** The heading this option stands under. Options of one group are given next to each other. */
   group?: string | null;
 };
@@ -127,8 +131,9 @@ export function DescribedSelect({
     optionRefs.current[activeIdx]?.scrollIntoView?.({ block: 'nearest' });
   }, [activeIdx, open]);
 
-  const enabledFrom = (from: number, step: 1 | -1): number => {
-    for (let i = from; i >= 0 && i < options.length; i += step) if (!options[i]!.disabled) return i;
+  const passedOver = (o: DescribedSelectOption) => o.disabled === true && !o.disabledReason;
+  const nextFrom = (from: number, step: 1 | -1): number => {
+    for (let i = from; i >= 0 && i < options.length; i += step) if (!passedOver(options[i]!)) return i;
     return -1;
   };
   // A pointer that moves highlights the row it is on. One that only rests on the list does not when the rows move under it: the
@@ -140,11 +145,12 @@ export function DescribedSelect({
     pointerAt.current = { x: e.clientX, y: e.clientY };
     if (!last || (last.x === e.clientX && last.y === e.clientY)) return;
     const index = optionRefs.current.findIndex((row) => row?.contains(e.target as Node));
-    if (index >= 0 && !options[index]?.disabled) setActiveIdx(index);
+    const row = options[index];
+    if (row && !passedOver(row)) setActiveIdx(index);
   };
   const openList = () => {
     pointerAt.current = null;
-    setActiveIdx(selectedIndex >= 0 ? selectedIndex : Math.max(0, enabledFrom(0, 1)));
+    setActiveIdx(selectedIndex >= 0 ? selectedIndex : Math.max(0, nextFrom(0, 1)));
     setOpen(true);
   };
   const commit = (index: number) => {
@@ -160,12 +166,12 @@ export function DescribedSelect({
       e.preventDefault();
       if (!open) return openList();
       const step = e.key === 'ArrowDown' ? 1 : -1;
-      const next = enabledFrom(activeIdx + step, step);
+      const next = nextFrom(activeIdx + step, step);
       if (next >= 0) setActiveIdx(next);
     } else if (e.key === 'Home' || e.key === 'End') {
       if (!open) return;
       e.preventDefault();
-      const next = e.key === 'Home' ? enabledFrom(0, 1) : enabledFrom(options.length - 1, -1);
+      const next = e.key === 'Home' ? nextFrom(0, 1) : nextFrom(options.length - 1, -1);
       if (next >= 0) setActiveIdx(next);
     } else if (e.key === 'Enter' || e.key === ' ') {
       // A button would click itself on Enter or Space; the list decides instead.
@@ -207,6 +213,8 @@ export function DescribedSelect({
   const renderOption = (i: number) => {
     const o = options[i]!;
     const isSelected = o.value === value;
+    const isActive = i === activeIdx;
+    const text = o.disabled && o.disabledReason ? o.disabledReason : o.description;
     return (
       <li
         key={o.value}
@@ -224,8 +232,9 @@ export function DescribedSelect({
         className={cn(
           'flex items-start gap-2 rounded px-2 py-2 pointer-coarse:min-h-11',
           o.group != null && 'pl-4',
-          o.disabled ? 'cursor-not-allowed text-muted-foreground opacity-60' : 'cursor-pointer',
-          i === activeIdx && !o.disabled && 'bg-accent text-accent-foreground',
+          // Grey, and still readable: a faded row would take its reason below the contrast of ordinary small text.
+          o.disabled ? 'cursor-not-allowed bg-muted text-muted-foreground' : 'cursor-pointer',
+          isActive && (o.disabled ? 'ring-2 ring-inset ring-ring' : 'bg-accent text-accent-foreground'),
         )}
       >
         <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center" aria-hidden="true">
@@ -235,9 +244,9 @@ export function DescribedSelect({
           <span data-option-label="" className={cn('block font-medium', isSelected && !o.disabled && 'text-primary')}>
             {o.label}
           </span>
-          {o.description && (
+          {text && (
             <span data-option-description="" className="block whitespace-normal break-words text-xs text-muted-foreground">
-              {o.description}
+              {text}
             </span>
           )}
         </span>

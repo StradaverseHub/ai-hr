@@ -9,11 +9,13 @@
  *   - mobile: grid-cols-1 stacks everything full-width, unchanged
  *   - sm+: two equal columns — Code/Name share a row, Description spans the full modal width
  *     (sm:col-span-2), Status/Leave Unit shared a row, then Paid — 5dce39eb removed Leave Unit, so Status and
- *     Paid now share the last row
+ *     Paid now share the last row (a32e894e: Status stands alone there)
+ *   - 2bea4d8e: under Status, over the full width, "Leave Duration Calculation" with its two choices side by side from
+ *     sm on, and one line for what keeps the Save back
  *   - the footer is the standard bottom-right modal pair: Cancel (AddLeaveTypeCancel → Dialog.Close) then
  *     Save (btnPrimary submit) in a col-span-full flex justify-end row.
  *
- * No field, name attr, server action or substrate changed — so this guards the layout invariants statically
+ * This guards the layout invariants statically
  * (the repo convention for UI-only changes in this feature area; see test/leave-type-edit-layout.test.ts,
  * whose form-slicing helper this file mirrors).
  */
@@ -23,19 +25,16 @@ import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pageSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-list-screen.tsx'), 'utf8');
+const formSrc = readFileSync(resolve(here, '../app/admin/leave-config/types/leave-type-add-form.tsx'), 'utf8');
 
-/** Isolate the create-leave-type <form> with an ANCHORED slice (keyed by its action). The page contains other
- *  forms — an unanchored lastIndexOf('<form') would grab the later setCompanyLeaveCycleAction form — so the
- *  slice anchors on the action marker first, exactly like leave-type-edit-layout.test.ts. */
+/** The create-leave-type <form>. 2bea4d8e: it is the one form of a file of its own, and its Save calls the action itself. */
 function createForm(): string {
-  const marker = pageSrc.indexOf('action={createLeaveTypeAction}');
-  expect(marker).toBeGreaterThan(-1);
-  const formStart = pageSrc.lastIndexOf('<form', marker);
-  const formEnd = pageSrc.indexOf('</form>', marker);
-  expect(formStart).toBeGreaterThan(-1);
+  expect(formSrc).toContain('await createLeaveTypeAction(posted)');
+  expect(formSrc.split('<form ')).toHaveLength(2);
+  const formStart = formSrc.indexOf('<form ');
+  const formEnd = formSrc.indexOf('</form>', formStart);
   expect(formEnd).toBeGreaterThan(formStart);
-  return pageSrc.slice(formStart, formEnd + '</form>'.length);
+  return formSrc.slice(formStart, formEnd + '</form>'.length);
 }
 
 describe('8cc268c4 · Add Leave Type form layout — modal two-column grid with Cancel/Save footer', () => {
@@ -67,27 +66,28 @@ describe('8cc268c4 · Add Leave Type form layout — modal two-column grid with 
     expect(form).not.toContain('name="description"');
   });
 
-  it('keeps the field order: Code, Name, then Status', () => {
+  it('keeps the field order: Code, Name, Status, then how the days are counted (2bea4d8e)', () => {
     const codeIdx = form.indexOf('name="code"');
     const nameIdx = form.indexOf('name="name"');
     const statusIdx = form.indexOf('name="active"');
     expect(codeIdx).toBeGreaterThan(-1);
     expect(nameIdx).toBeGreaterThan(codeIdx);
     expect(statusIdx).toBeGreaterThan(nameIdx);
+    expect(form.indexOf('name="counting"')).toBeGreaterThan(statusIdx);
     const statusBlock = form.slice(form.lastIndexOf('<select', statusIdx), form.indexOf('</select>', statusIdx));
     expect(statusBlock).toContain('name="active"');
   });
 
-  it('follows Status with the bottom-right Cancel/Save footer (8cc268c4; 5dce39eb removed Leave Unit, a32e894e Paid)', () => {
-    const statusIdx = form.indexOf('name="active"');
+  it('ends with the bottom-right Cancel/Save footer (8cc268c4; 5dce39eb removed Leave Unit, a32e894e Paid)', () => {
+    const lastFieldIdx = form.indexOf('name="counting"');
     expect(form).not.toContain('name="leaveUnit"');
-    expect(statusIdx).toBeGreaterThan(-1);
-    const footerIdx = form.indexOf('col-span-full mt-1', statusIdx);
-    expect(footerIdx).toBeGreaterThan(statusIdx);
+    expect(lastFieldIdx).toBeGreaterThan(-1);
+    const footerIdx = form.indexOf('col-span-full mt-1', lastFieldIdx);
+    expect(footerIdx).toBeGreaterThan(lastFieldIdx);
     const footer = form.slice(footerIdx, form.indexOf('</div>', footerIdx));
     expect(footer).toMatch(/flex justify-end gap-2/);
     const cancelIdx = form.indexOf('<AddLeaveTypeCancel>', footerIdx);
-    const saveIdx = form.indexOf('<ActionButton', footerIdx);
+    const saveIdx = form.indexOf('<SteadySubmit', footerIdx);
     expect(cancelIdx).toBeGreaterThan(footerIdx);
     expect(saveIdx).toBeGreaterThan(cancelIdx);
     const buttonTag = form.slice(saveIdx, form.indexOf('>', saveIdx));
@@ -95,8 +95,8 @@ describe('8cc268c4 · Add Leave Type form layout — modal two-column grid with 
     expect(form.slice(saveIdx)).toContain("{t('save')}");
   });
 
-  it('keeps every posted field name — validations and data-saving behaviour unchanged', () => {
-    for (const name of ['code', 'name', 'active', 'paid']) {
+  it('posts every field under its name', () => {
+    for (const name of ['code', 'name', 'active', 'paid', 'counting']) {
       expect(form).toContain(`name="${name}"`);
     }
     expect(form).toContain('<input type="hidden" name="paid" value="on" />');

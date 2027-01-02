@@ -67,6 +67,8 @@ const frameSrc = read('app/admin/leave-config/types/leave-type-frame.tsx');
 const screenSrc = read('app/admin/leave-config/types/leave-type-screen.tsx');
 /** a32e894e revision 4 — the list the page opens on, and the controls the list and the leave type's header share. */
 const listSrc = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
+// 2bea4d8e — the form of "+ Add Leave", which the list screen hands to its button.
+const addFormSrc = read('app/admin/leave-config/types/leave-type-add-form.tsx');
 const controlsSrc = read('app/admin/leave-config/types/leave-type-controls.tsx');
 const newScreen = `${tabsSrc}\n${formsSrc}`;
 /** The screens that keep their copy of a moved setting for exactly one round. */
@@ -518,10 +520,10 @@ describe('a6fe37fc R2 · rule 2 — no new server action, no changed signature',
       // own readers and services, whose signatures are unchanged; they stay for their other callers.
       'saveLeaveTypeTabAction',
     ]) {
-      expect([pageSrc, settingsSrc, listSrc, controlsSrc].join('\n')).toContain(action);
+      expect([pageSrc, settingsSrc, listSrc, addFormSrc, controlsSrc].join('\n')).toContain(action);
     }
     // Nothing under the new route defines a server action of its own.
-    for (const src of [pageSrc, settingsSrc, listSrc]) expect(src.includes("'use server'"), 'the page must not declare server actions').toBe(false);
+    for (const src of [pageSrc, settingsSrc, listSrc, addFormSrc]) expect(src.includes("'use server'"), 'the page must not declare server actions').toBe(false);
     expect(tabsSrc.includes("'use server'")).toBe(false);
   });
 });
@@ -534,9 +536,8 @@ describe('a6fe37fc R2 · rule 3 — every leave type stays reachable from this p
     expect(pageSrc).toContain('<LeaveTypeScreen\n');
     expect(screenSrc).toContain('<LeaveTypeStep {...step.draw.props} view={view} />');
     expect(listSrc).toContain('<LeaveTypeList');
-    const addFormIdx = listSrc.indexOf('<LeaveTypeAddButton');
-    expect(addFormIdx).toBeGreaterThan(-1);
-    expect(listSrc.indexOf('action={createLeaveTypeAction}', addFormIdx)).toBeGreaterThan(addFormIdx);
+    expect(listSrc).toContain('<LeaveTypeAddButton form={<LeaveTypeAddForm />} />');
+    expect(addFormSrc).toContain('await createLeaveTypeAction(posted)');
   });
 
   it('does not import the old panel — the file Round 5 deletes', () => {
@@ -903,8 +904,8 @@ describe('5dce39eb → 808b50ea → e0a606e2 · tab 1 — no Reason, no Leave Un
   });
 
   it('the Add Leave Type dialog has no Leave Unit field, so the column default (day) applies', () => {
-    const marker = listSrc.indexOf('action={createLeaveTypeAction}');
-    const form = listSrc.slice(listSrc.lastIndexOf('<form', marker), listSrc.indexOf('</form>', marker));
+    const form = addFormSrc.slice(addFormSrc.indexOf('<form '), addFormSrc.indexOf('</form>'));
+    expect(form).toContain('name="code"');
     expect(form).not.toContain('name="leaveUnit"');
     expect(actionsSrc).toContain("leaveUnit: formData.get('leaveUnit') === 'hour' ? 'hour' : 'day'");
   });

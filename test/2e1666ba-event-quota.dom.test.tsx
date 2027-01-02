@@ -4,9 +4,10 @@
  * onError collected so a missing key or a broken placeholder fails here.
  *
  *   - The fifth Leave Cycle value posts 'event' and asks for its three numbers; any other value hides them.
- *   - Annual, Maternity and Paternity show the value disabled (the service and the DB CHECK refuse it too).
+ *   - Annual Leave shows the value disabled (the service and the DB CHECK refuse it too), and 2bea4d8e: the list says why.
+ *     What the law gives, and the line about days given earlier, are in test/leave-event-maternity-2bea4d8e.dom.test.tsx.
  *   - 2e1666ba rev 4: the Leave Cycle is the shared DescribedSelect (a listbox with each option's description), so the
- *     option is read from the open list and picked by clicking its row; the disabled row carries no reason.
+ *     option is read from the open list and picked by clicking its row.
  *   - The Apply form asks an event-cycle type for its event date, states the quota, sends the date to the summary
  *     action, and shows what the event and the employee's service have used. No other type changes.
  */
@@ -157,15 +158,13 @@ describe('Part 3 · Leave Cycle settings — Event / Lifetime Quota', () => {
 
   // The refusal itself is the server's (core/leave.ts eventCycleRefusedFor, passed by page.tsx); its role/code cases
   // are pinned in test/2e1666ba-event-cycle-refusal.test.ts. The screen only draws the answer.
-  it('refused by the server: the value is shown disabled, not hidden, and with no reason (rev 4)', async () => {
+  it('refused by the server: the value is shown disabled, not hidden, with the reason in place of its description (2bea4d8e)', async () => {
     const user = userEvent.setup();
-    mountTabs('en', typeData({ role: 'maternity', code: 'ML', name: 'Statutory', eventCycleRefused: true }));
+    mountTabs('en', typeData({ role: 'annual', code: 'AL', name: 'Annual Leave', eventCycleRefused: true }));
     const row = await eventOption(user, 'en');
     expect(row.querySelector('[data-option-label]')?.textContent).toBe('Event / Lifetime Quota');
     expect(isDisabled(row)).toBe(true);
-    // Its description is the option's own, without the "Not available for …" sentence.
-    expect(row.querySelector('[data-option-description]')?.textContent).toBe(sub('en').yearTypeEventOptionHelp);
-    expect(row.textContent).not.toContain('Not available');
+    expect(row.querySelector('[data-option-description]')?.textContent).toBe('Not for Annual Leave: its days are given each leave year.');
     // A greyed-out row cannot be picked.
     await user.click(row);
     expect(posted(cycleForm('en'))).toContain('yearCycleValue=');

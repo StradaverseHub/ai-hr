@@ -95,6 +95,20 @@ export function sickEntitlement(serviceYears: number): number {
   return 22; // 5+ years
 }
 
+/** 2bea4d8e — the days the Act gives for each event, and for how many events; null for leave it does not give per event.
+ *  Maternity: 98 days for each confinement (EA 1955 s.37). Paternity: 7 days for each confinement, up to 5 confinements
+ *  (s.60FA; docs/adr/0038-leave-2.0.md). Shown to HR beside the figures they enter; nothing is refused by it. */
+export function entitlementPerEvent(code: string): { days: number; maxEvents: number | null } | null {
+  switch (code) {
+    case 'MATERNITY':
+      return { days: entitlement(code, 0), maxEvents: null };
+    case 'PATERNITY':
+      return { days: entitlement(code, 0), maxEvents: 5 };
+    default:
+      return null;
+  }
+}
+
 /** Entitled days per leave type. 0 for unpaid / unknown.
  *
  *  Sources (verified 2026-06-10, see STATUTORY-SOURCES.md §5):

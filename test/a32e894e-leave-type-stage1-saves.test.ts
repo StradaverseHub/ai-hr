@@ -56,7 +56,7 @@ import { adminCtx, closeAll, createAppUser, migrateTestDb, owner, resetDb, seedB
 let b: Base;
 
 /** Run an action that ends in redirect(); return the address. */
-const redirectOf = async (fn: () => Promise<void>): Promise<string> => {
+const redirectOf = async (fn: () => Promise<unknown>): Promise<string> => {
   try {
     await fn();
   } catch (e) {
@@ -65,7 +65,7 @@ const redirectOf = async (fn: () => Promise<void>): Promise<string> => {
   }
   throw new Error('the action did not redirect');
 };
-const run = async (fn: () => Promise<void>): Promise<string> => {
+const run = async (fn: () => Promise<unknown>): Promise<string> => {
   const to = await redirectOf(fn);
   expect(to, 'the save was refused').not.toContain('error=');
   return to;
@@ -189,7 +189,7 @@ describe('§2 a32e894e · "+ Add Leave" asks for no category', () => {
   it('creates the type with the category the database rule gives it, and keeps it paid', async () => {
     const c = uniq('FIC');
     const to = await run(() =>
-      createLeaveTypeAction(fd([['code', c], ['name', 'Study Leave (fictional)'], ['active', 'active'], ['paid', 'on']])),
+      createLeaveTypeAction(fd([['code', c], ['name', 'Study Leave (fictional)'], ['active', 'active'], ['paid', 'on'], ['counting', 'calendar_days']])),
     );
     const [created] = await owner.db
       .select({ id: schema.leaveType.id, paid: schema.leaveType.paid, category: schema.leaveType.category })

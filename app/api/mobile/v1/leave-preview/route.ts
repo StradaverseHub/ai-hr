@@ -6,6 +6,7 @@ import { mobileEmployment,mobileLocale } from '@/lib/mobile-api/request';
 import { mobileTranslator } from '@/lib/mobile-api/server-text';
 import { annualReplacementPlain } from '@/lib/leave-annual-replacement-words';
 import { mobileInput } from '@/lib/mobile-api/body';
+import { perEventOnWebText } from '@/lib/mobile-api/leave-routes';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 export const POST = mobileRoute(LeavePreviewResponse,async(s,req)=>{
   const employmentId=await mobileEmployment(s,req);
@@ -24,5 +25,10 @@ export const POST = mobileRoute(LeavePreviewResponse,async(s,req)=>{
   catch(e){if(hourly&&e instanceof HourlyLeaveTimeRangeError)return NO_FIGURE;throw e;}
   // a57a182b: which approved Annual Leave the approval would replace, in the web form's own sentences.
   const annualReplacement=result.annualReplacement?annualReplacementPlain(result.annualReplacement,await mobileTranslator(locale,'leave.annualReplacement'),{typeName:chosen.name,audience:'own',last:false,locale}):null;
-  return {annualReplacement,days:result.days,unpaidDays:result.unpaidDays??null,emergencySplit:result.isEmergencySplit,overrides:(result.overrides??[]).map(o=>({consentToken:o.consentToken,needsConsent:o.needsConsent,action:o.action,fromTypeName:o.fromTypeName,toTypeName:o.toTypeName,daysInAdvance:o.daysInAdvance,minAdvanceDays:o.minAdvanceDays,minAdvanceDayType:o.minAdvanceDayType,paidDays:o.paidDays,unpaidDays:o.unpaidDays}))};
+  // 2bea4d8e: leave given per event is refused when it is sent (leave-requests), so it is said before. Not while there is no leave type
+  // to convert the application to: that stops it first, and the app says so from the override. Emergency Leave that is split has no event.
+  const conversion=result.overrides?.find(o=>o.action==='convert_to_emergency');
+  const refused=result.eventQuota&&!result.isEmergencySplit&&!(conversion&&!conversion.toTypeName)
+    ?await perEventOnWebText(req,conversion?.toTypeName??chosen.name,!!conversion):null;
+  return {annualReplacement,refused,days:result.days,unpaidDays:result.unpaidDays??null,emergencySplit:result.isEmergencySplit,overrides:(result.overrides??[]).map(o=>({consentToken:o.consentToken,needsConsent:o.needsConsent,action:o.action,fromTypeName:o.fromTypeName,toTypeName:o.toTypeName,daysInAdvance:o.daysInAdvance,minAdvanceDays:o.minAdvanceDays,minAdvanceDayType:o.minAdvanceDayType,paidDays:o.paidDays,unpaidDays:o.unpaidDays}))};
 });

@@ -322,7 +322,7 @@ describe('§C the pages', () => {
     }
   });
   it('no part of the leave type\'s own screen names or edits a category', () => {
-    for (const file of ['page.tsx', 'leave-type-tabs.tsx', 'leave-type-sub-forms.tsx', 'leave-type-screen-header.tsx', 'leave-type-list-screen.tsx']) {
+    for (const file of ['page.tsx', 'leave-type-tabs.tsx', 'leave-type-sub-forms.tsx', 'leave-type-screen-header.tsx', 'leave-type-list-screen.tsx', 'leave-type-add-form.tsx']) {
       expect(read(`app/admin/leave-config/types/${file}`), file).not.toMatch(/name="category"|LEAVE_CATEGOR|leaveCategory|lib\/leave-category/);
     }
   });

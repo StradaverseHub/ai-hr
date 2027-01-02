@@ -145,7 +145,7 @@ describe('§3 ACCEPT A CHOICE, NEVER REWRITE OR START A STORED ONE — the write
   };
 
   it('54667f1a — an earned method chosen for a type that is not Annual Leave is stored, and is in use', async () => {
-    const created = await createLeaveType(adminCtx(b), { category: 'statutory', code: 'AL', name: '*Annual Leave' });
+    const created = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'statutory', code: 'AL', name: '*Annual Leave' });
     await setLeaveTypeRules(adminCtx(b), { id: created.id, accrualMethod: 'earned_monthly', accrualDay: 5 });
     expect(await rulesOf(created.id)).toMatchObject({ code: 'AL', role: null, accrualMethod: 'earned_monthly', accrualDay: 5, earningChangedAt: expect.any(Date) });
   });
@@ -156,13 +156,13 @@ describe('§3 ACCEPT A CHOICE, NEVER REWRITE OR START A STORED ONE — the write
     expect(await rulesOf(b.annualLeaveTypeId)).toMatchObject({ accrualMethod: 'earned_monthly', accrualDay: 5 });
     // …and on a custom code that support marks as Annual Leave in the same save, once the seeded one is archived.
     await owner.db.update(schema.leaveType).set({ archivedAt: new Date() }).where(eq(schema.leaveType.id, b.annualLeaveTypeId));
-    const al = await createLeaveType(adminCtx(b), { category: 'statutory', code: 'AL', name: '*Annual Leave' });
+    const al = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'statutory', code: 'AL', name: '*Annual Leave' });
     await setLeaveTypeRules(adminCtx(b), { id: al.id, isAnnualLeave: true, accrualMethod: 'earned_monthly', accrualDay: 5 });
     expect(await rulesOf(al.id)).toMatchObject({ role: 'annual', accrualMethod: 'earned_monthly', accrualDay: 5 });
   });
 
   it('a method stored BEFORE the rule is kept byte-for-byte when the form re-posts it', async () => {
-    const created = await createLeaveType(adminCtx(b), { category: 'operational', code: 'MC', name: 'MC' });
+    const created = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'operational', code: 'MC', name: 'MC' });
     await owner.db.update(schema.leaveType).set({ accrualMethod: 'earned_quarterly' }).where(eq(schema.leaveType.id, created.id));
     await setLeaveTypeRules(adminCtx(b), { id: created.id, accrualMethod: 'earned_quarterly', roundingMethod: null });
     expect(await rulesOf(created.id)).toMatchObject({ accrualMethod: 'earned_quarterly', earningChangedAt: null });

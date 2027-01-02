@@ -163,7 +163,7 @@ const methodSentence = () => {
 const posted = (form: HTMLFormElement) => [...new FormData(form).entries()].map(([k, v]) => `${k}=${String(v)}`);
 
 describe('Leave Cycle — four cycles, each described in the list, no Company default', () => {
-  it('English: the plan’s own names and descriptions, the Event row greyed on a refused type with no reason', async () => {
+  it('English: the plan’s own names and descriptions, the Event row greyed on a refused type with the reason (2bea4d8e)', async () => {
     const user = userEvent.setup();
     const { view, errors } = mountTabs('en', typeData({ yearCycleOverride: 'c2c', eventCycleRefused: true }));
     expect(screen.getByText('Leave Cycle')).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe('Leave Cycle — four cycles, each described in the list, no Company de
       [
         'event',
         'Event / Lifetime Quota',
-        "No leave year. Days are given per event (a marriage, a bereavement): up to the days per event, and optionally up to a number of events and a number of days over the employee's service. The employee enters the event date when applying.",
+        'Not for Annual Leave: its days are given each leave year.',
         true,
       ],
     ]);
@@ -201,6 +201,10 @@ describe('Leave Cycle — four cycles, each described in the list, no Company de
       ['a2c', 'Ulang Tahun ke Kalendar', 'Dari tarikh pekerja menyertai hingga 31 Disember tahun yang sama.'],
       ['event', 'Kuota Peristiwa / Sepanjang Perkhidmatan', S.yearTypeEventOptionHelp],
     ]);
+    // Open to this type, so its own description stands there, as in English for a type that is not refused.
+    expect(en.admin.leave.subStep.yearTypeEventOptionHelp).toBe(
+      "No leave year. Days are given per event (a marriage, a bereavement): up to the days per event, and optionally up to a number of events and a number of days over the employee's service. The employee enters the event date when applying.",
+    );
     for (const [, label, help] of rows) {
       expect(label).not.toMatch(/MISSING_MESSAGE|admin\.leave|\[\[/);
       expect(help).not.toMatch(/MISSING_MESSAGE|admin\.leave|\[\[/);

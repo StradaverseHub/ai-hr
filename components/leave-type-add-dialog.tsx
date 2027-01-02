@@ -8,9 +8,9 @@ import { Button } from './ui';
 /**
  * The Add Leave pop-up of the leave types list (8cc268c4).
  *
- * A controlled dialog: the host owns `open`. `form` is the host's SERVER-rendered create form (a self-contained
- * <form> with its server action); it places <AddLeaveTypeCancel> for its Cancel button, which resolves the dialog at
- * runtime because the form mounts inside this dialog's content.
+ * A controlled dialog: the host owns `open`. `form` is the create form (app/admin/leave-config/types/leave-type-add-form.tsx);
+ * it places <AddLeaveTypeCancel> for its Cancel button, which resolves the dialog at runtime because the form mounts
+ * inside this dialog's content.
  *
  * a32e894e Stage 1 (owner-approved plan) — the list is one A–Z list with ONE "+ Add Leave", so the dialog no
  * longer asks for, or carries, a category (030d6d8d's chooser and hidden `category` field are gone). The database

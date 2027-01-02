@@ -52,8 +52,11 @@ const header = listPage.slice(listPage.indexOf('<PageHeader'), listPage.indexOf(
 
 describe('962077a8 → 5ca446db: the PageHeader carries no tool, and the way in is a submenu row', () => {
   it('its one action is + Add Leave, and neither screen carries a link to /leave/employee-balances', () => {
-    expect(header.length).toBeGreaterThan(500);
-    expect(header).toContain('<LeaveTypeAddButton');
+    expect(header.length).toBeGreaterThan(150);
+    expect(header).toContain('title={header.title}');
+    // 2bea4d8e — the form the button opens is a file of its own, and has no link either.
+    expect(header).toContain('<LeaveTypeAddButton form={<LeaveTypeAddForm />} />');
+    expect(read('/app/admin/leave-config/types/leave-type-add-form.tsx')).not.toMatch(/<(?:Link|a) |href/);
     expect(header.match(/<(?:Link|a) /g), 'no link in the header').toBeNull();
     expect(entitlementsPage, 'one leave type has its own header').not.toContain('<PageHeader');
     expect(header).not.toContain('href="/leave/employee-balances"');

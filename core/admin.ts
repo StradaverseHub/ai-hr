@@ -838,7 +838,9 @@ export async function createLeaveType(
   // leave_type_category_fill gives the rule's answer for the type's role and name (the column stays NOT NULL and
   // filled). A category that IS passed is still checked and a forged value refused. It is set only here;
   // updateLeaveType never reads or writes it (docs/adr/2026-12-17-leave-type-category.md, reversal noted there).
-  p: { code: string; name: string; category?: LeaveCategory; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
+  // 2bea4d8e — how the days of an application are counted is asked when the type is created and is never assumed: nothing in the
+  // window is chosen beforehand, and a value that is missing or unknown is refused here.
+  p: { code: string; name: string; counting: 'calendar_days' | 'working_days'; category?: LeaveCategory; paid?: boolean; description?: string | null; active?: boolean; leaveUnit?: 'day' | 'hour' },
 ) {
   // The code is the semantic key the statutory floor / standing grants / carry-forward match on
   // (exact, uppercase). Normalize hard so 'annual' can never silently miss the EA floor.
@@ -852,6 +854,9 @@ export async function createLeaveType(
   if (leaveUnit !== 'day' && leaveUnit !== 'hour') {
     throw new Error('Leave unit must be day or hour.');
   }
+  // Untrusted text from a form field, like the category below.
+  const counting: unknown = p.counting;
+  if (counting !== 'calendar_days' && counting !== 'working_days') throw new LeaveTypeRuleError('Choose how leave days are counted.');
   // 030d6d8d — the category arrives from a form field, so it is checked as untrusted text against the four values.
   // a32e894e — absent (undefined) means "let the trigger decide"; anything else must be one of the four.
   const category: unknown = p.category;
@@ -913,6 +918,7 @@ export async function createLeaveType(
         description,
         paid: p.paid ?? true,
         leaveUnit,
+        counting,
         // a32e894e — omitted when not given, so Drizzle sends DEFAULT and leave_type_category_fill fills it.
         ...(category === undefined ? {} : { category }),
         // r301 (83511d3b, migration 0471) — a type created from now on starts with employee cancellation of
@@ -937,7 +943,7 @@ export async function createLeaveType(
       aggregateId: row.id,
       eventType: 'leave-type.created',
       actor: actorOf(ctx),
-      payload: { code, name, paid: p.paid ?? true, description, active, leaveUnit, category },
+      payload: { code, name, paid: p.paid ?? true, description, active, leaveUnit, category, counting },
     });
     return row;
   });
@@ -4660,16 +4666,16 @@ export async function updateLeaveType(
       }
     }
     // 2e1666ba Part 3 — EVENT / LIFETIME QUOTA, judged on the row as it will be after this save. Refused, with the
-    // reason, for the types whose days the law decides (Annual Leave, Maternity, Paternity — role first, the seeded
-    // code when unclassified; migration 9600's CHECK asks the same question), and for a type that borrows another
-    // type's balance or lends its own: the quota is counted per event, so there is no balance to share.
+    // reason, for Annual Leave, whose days are given each leave year (role first, the seeded code when unclassified;
+    // migration 11240's CHECK asks the same question), and for a type that borrows another type's balance or lends its
+    // own: the quota is counted per event, so there is no balance to share.
     if (before) {
       const cycleAfter = touchYearCycle ? (p.yearCycleOverride ?? null) : before.yearCycleOverride;
       if (cycleAfter === EVENT_CYCLE_OVERRIDE) {
         const roleAfter = roleSet.role !== undefined ? roleSet.role : before.role;
         if (eventCycleRefusedFor({ role: roleAfter, code: before.code })) {
           throw new LeaveTypeRuleError(
-            `${before.name}: Event / Lifetime Quota is not available for Annual Leave, Maternity Leave or Paternity Leave — their statutory rules decide their days. Choose another Leave Cycle.`,
+            `${before.name}: Event / Lifetime Quota is not available for Annual Leave, because its days are given each leave year. Choose another Leave Cycle.`,
           );
         }
         const sourceAfter = touchBalanceSource ? (p.balanceSourceTypeId ?? null) : before.balanceSourceTypeId;

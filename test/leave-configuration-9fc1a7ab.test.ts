@@ -92,7 +92,7 @@ beforeAll(async()=>{
  // A leave type with two tables: a criteria rule sends the one-company administrator's company to Table A; nobody is
  // sent to Table B and there is no default, so everyone else is reached by no table.
  const ctx=fixture.personas.group;
- const created=await createLeaveType(ctx,{code:'FICT_POLICY_9FC',name:'Fictional Policy Leave 9fc',category:'operational',active:true}) as {id:string};
+ const created=await createLeaveType(ctx,{counting:'calendar_days',code:'FICT_POLICY_9FC',name:'Fictional Policy Leave 9fc',category:'operational',active:true}) as {id:string};
  typeId=created.id;
  const tA=await createEntitlementTemplate(ctx,{leaveTypeId:typeId,name:'Fictional Table A',serviceBands:[{fromYears:0,toYears:null,days:12}],validFrom:'2020-01-01'});
  await createEntitlementTemplate(ctx,{leaveTypeId:typeId,name:'Fictional Table B',serviceBands:[{fromYears:0,toYears:null,days:7}],validFrom:'2020-01-01'});
@@ -240,7 +240,7 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
 
  it('activation is refused while a blocking check is open, and goes through once fixed',async()=>{
   const ctx=personaCtx('group');
-  const created=await createLeaveType(ctx,{code:'FICT_ROUND_9FC',name:'Fictional Rounding Leave 9fc',category:'operational',active:false}) as {id:string};
+  const created=await createLeaveType(ctx,{counting:'calendar_days',code:'FICT_ROUND_9FC',name:'Fictional Rounding Leave 9fc',category:'operational',active:false}) as {id:string};
   // A custom entitlement rounding table the editor's own validator rejects (an event cycle with no days per event is
   // the other blocking check, but leave_type_event_quota_check already makes it unstorable).
   await owner.db.update(schema.leaveType).set({entitlementRoundingMethod:'custom',entitlementRoundingBands:[{from:'0.50',to:'0.20',roundTo:'up'}]}).where(eq(schema.leaveType.id,created.id));
@@ -255,7 +255,7 @@ describe('9fc1a7ab: Leave Configuration at group scale',()=>{
 
  it('activation is refused while Maximum consecutive leave is below the Minimum days per application (0a9934e0)',async()=>{
   const ctx=personaCtx('group');
-  const created=await createLeaveType(ctx,{code:'FICT_MIN_9FC',name:'Fictional Minimum Leave 9fc',category:'operational',active:false}) as {id:string};
+  const created=await createLeaveType(ctx,{counting:'calendar_days',code:'FICT_MIN_9FC',name:'Fictional Minimum Leave 9fc',category:'operational',active:false}) as {id:string};
   // updateLeaveType refuses to save this pair; written directly, as a row could have reached it before the rule.
   await owner.db.update(schema.leaveType).set({minDaysPerApplication:'3.00',maxConsecutiveDays:'2.00',maxConsecutiveUnit:'calendar_days'}).where(eq(schema.leaveType.id,created.id));
   await expect(archiveLeaveType(ctx,{id:created.id,archived:false})).rejects.toThrow(/cannot be less than “Minimum days per application”/);
@@ -382,7 +382,7 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
 
  it('copies the table version in force today and the scheduled one, with their dates; not the ended one',async()=>{
   const ctx=personaCtx('group');
-  const src=await createLeaveType(ctx,{code:'FICT_VERS_9FC',name:'Fictional Versions Leave 9fc',category:'operational',active:true}) as {id:string};
+  const src=await createLeaveType(ctx,{counting:'calendar_days',code:'FICT_VERS_9FC',name:'Fictional Versions Leave 9fc',category:'operational',active:true}) as {id:string};
   const [v1,v2,old]=[randomUUID(),randomUUID(),randomUUID()];
   await owner.db.insert(schema.entitlementTemplate).values([
    {id:v1,tenantId:b.tenantId,lineageId:v1,leaveTypeId:src.id,name:'Fictional Versioned Table',serviceBands:bands,validFrom:'2020-01-01',validTo:'2099-01-01'},
@@ -413,8 +413,8 @@ describe('9fc1a7ab review fixes: the copy never holds what the writers refuse',(
 
  it('a copy that would deduct from an archived leave type is refused; an active shared balance is named in the confirmation',async()=>{
   const ctx=personaCtx('group');
-  const lender=await createLeaveType(ctx,{code:'FICT_LEND_9FC',name:'Fictional Lender Leave 9fc',category:'operational',active:true}) as {id:string};
-  const borrower=await createLeaveType(ctx,{code:'FICT_BORR_9FC',name:'Fictional Borrower Leave 9fc',category:'operational',active:true}) as {id:string};
+  const lender=await createLeaveType(ctx,{counting:'calendar_days',code:'FICT_LEND_9FC',name:'Fictional Lender Leave 9fc',category:'operational',active:true}) as {id:string};
+  const borrower=await createLeaveType(ctx,{counting:'calendar_days',code:'FICT_BORR_9FC',name:'Fictional Borrower Leave 9fc',category:'operational',active:true}) as {id:string};
   await owner.db.update(schema.leaveType).set({balanceSourceTypeId:lender.id}).where(eq(schema.leaveType.id,borrower.id));
   expect(await duplicatePrompt(ctx,borrower.id)).toMatchObject({balanceSourceName:'Fictional Lender Leave 9fc',earnedNotCopied:false});
   await owner.db.update(schema.leaveType).set({archivedAt:new Date()}).where(eq(schema.leaveType.id,lender.id));

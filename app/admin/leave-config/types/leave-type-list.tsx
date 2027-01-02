@@ -43,7 +43,7 @@ export type LeaveTypeListRow = LeaveTypeControlData & {
 
 const isFilter = (value: string): value is LeaveTypeStatusFilter => value === 'all' || value === 'active' || value === 'inactive';
 
-/** "+ Add Leave" and its form, over the list (8cc268c4). The form is the server's; Save goes on to the set-up steps. */
+/** "+ Add Leave" and its form (leave-type-add-form.tsx), over the list (8cc268c4). Save goes on to the set-up steps. */
 export function LeaveTypeAddButton({ form }: { form: ReactNode }) {
   const t = useTranslations('admin.leave');
   const [open, setOpen] = useState(false);

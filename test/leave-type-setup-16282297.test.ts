@@ -118,8 +118,8 @@ async function hire(name: string, departmentId: string) {
 /** "+ Add New Leave", as the category's dialog posts it; returns the new type's id from the address it lands on. */
 async function addNewLeave(name: string): Promise<{ id: string; code: string; landed: URL }> {
   const code = `FIC_${tag().toUpperCase()}`;
-  // a32e894e Stage 1 — what the one Add dialog posts: no category, no Description, Paid as a hidden "on".
-  const landed = await landing(() => createLeaveTypeAction(fd({ code, name, paid: 'on' })));
+  // a32e894e Stage 1 — what the one Add dialog posts: no category, no Description, Paid as a hidden "on"; 2bea4d8e: how days are counted.
+  const landed = await landing(() => createLeaveTypeAction(fd({ code, name, paid: 'on', counting: 'working_days' })));
   expect(landed.searchParams.get('error'), 'the add was refused').toBeNull();
   return { id: landed.searchParams.get('leaveType') ?? '', code, landed };
 }
@@ -156,9 +156,9 @@ describe('A · a new leave type opens on its own screen', () => {
   it('a code another leave type holds is refused, with the reason, and creates nothing', async () => {
     const first = await addNewLeave('Fictional Exam Leave');
     const before = (await listLeaveTypes(ctx())).length;
-    const refused = await landing(() => createLeaveTypeAction(fd({ code: first.code, name: 'Fictional Exam Leave Two', paid: 'on' })));
-    expect(refused.searchParams.get('error')).toBeTruthy();
-    expect(refused.searchParams.get('leaveType')).toBeNull();
+    // 2bea4d8e — the reason comes back to the open window, which keeps what was typed; it goes nowhere.
+    const refused = await createLeaveTypeAction(fd({ code: first.code, name: 'Fictional Exam Leave Two', paid: 'on', counting: 'working_days' }));
+    expect(refused).toEqual({ ok: false, error: expect.stringMatching(/\S/) });
     expect((await listLeaveTypes(ctx())).length).toBe(before);
   });
 });

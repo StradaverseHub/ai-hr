@@ -17,7 +17,8 @@
  * not applied to any of these amounts.
  *
  * WHAT IS REQUIRED. A leave type that is unpaid, or allows unpaid leave, needs its pay item: asked for when that setting is
- * saved, never by a save of something else. The two for a resignation are chosen together. Negative Leave is optional. The same item may be chosen for two uses; the system never does that by itself.
+ * saved, never by a save of something else. Every other one is optional: Leave Encashment, Overtaken Leave (2bea4d8e: both, one or
+ * none) and Negative Leave. The same item may be chosen for two uses; the system never does that by itself.
  *
  * WHO. The Leave Configuration actions' `requireAdmin()`, the same gate as every other leave type setting, plus the tables'
  * own row security: leave_type and pay_component are tenant-scoped, so an id from another tenant is simply not found.
@@ -213,8 +214,9 @@ async function namedPayItems(tx: Tx, ctx: SessionContext, ids: (string | null)[]
 }
 
 /**
- * Name the two pay items for leave when an employee resigns, together, on Annual Leave only: the leave type the leaver list
- * counts, by the same answer (`annualLeaveTypeIdTx`). One event, with the names before and after.
+ * Name the two pay items for leave when an employee resigns, on Annual Leave only: the leave type the leaver list counts, by the
+ * same answer (`annualLeaveTypeIdTx`). Each is optional (2bea4d8e): an empty choice takes the saved one away, and the leaver list
+ * then says "Not set". One that is chosen is checked, and any problem keeps both as they were. One event, with both names before and after.
  */
 export async function setLeaveTypeResignationPayItems(
   ctx: SessionContext,
@@ -231,13 +233,16 @@ export async function setLeaveTypeResignationPayItems(
       .limit(1);
     if (!before) throw new Error('Leave type not found.');
     if ((await annualLeaveTypeIdTx(tx, ctx.tenantId)) !== p.leaveTypeId.toLowerCase()) throw new NotAnnualLeaveError();
-    const { encashment, overtaken } = p.payItemIds;
-    const after = await checkedPayItems(tx, ctx, { encashment, overtaken });
-    if (RESIGNATION_PAY_ITEMS.every((use) => before[use] === after[use].id)) return { changed: false };
+    const given = RESIGNATION_PAY_ITEMS.filter((use) => p.payItemIds[use]?.trim());
+    const checked: Partial<Record<ResignationPayItem, LeavePayItemChoice>> = await checkedPayItems(
+      tx, ctx, Object.fromEntries(given.map((use) => [use, p.payItemIds[use]])) as Record<ResignationPayItem, string | null>,
+    );
+    const after = { encashment: checked.encashment ?? null, overtaken: checked.overtaken ?? null };
+    if (RESIGNATION_PAY_ITEMS.every((use) => before[use] === (after[use]?.id ?? null))) return { changed: false };
     const named = await namedPayItems(tx, ctx, RESIGNATION_PAY_ITEMS.map((use) => before[use]));
     await tx
       .update(leaveType)
-      .set({ encashmentPayItemId: after.encashment.id, overtakenPayItemId: after.overtaken.id })
+      .set({ encashmentPayItemId: after.encashment?.id ?? null, overtakenPayItemId: after.overtaken?.id ?? null })
       .where(thisType);
     await appendEvent(tx, {
       tenantId: ctx.tenantId,

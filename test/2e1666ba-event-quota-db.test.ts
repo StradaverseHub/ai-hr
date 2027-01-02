@@ -5,6 +5,8 @@
  * number of events and a maximum number of days over the employee's service. The employee gives the event date
  * when applying. Maternity and Paternity keep their statutory rules." Proved on a Marriage Leave type (the
  * `marriage` role, so its own one-pending-application rule still runs) and a Compassionate Leave type.
+ * 2bea4d8e changed the last sentence: Maternity and Paternity Leave may use it since, and Annual Leave alone may not.
+ * How they behave on it is test/leave-event-maternity-2bea4d8e-db.test.ts.
  *
  * Every figure is worked by hand in the test, not read back from the kernel. Days are calendar days, so a span of
  * N dates is N days. The kernel's arithmetic is pinned without a database in 2e1666ba-event-quota-kernel.test.ts.
@@ -218,17 +220,15 @@ describe('2e1666ba Part 3 · HR saves the cycle under the leave-type settings wr
   });
 });
 
-describe('2e1666ba Part 3 · Annual, Maternity and Paternity keep their statutory rules', () => {
+describe('2e1666ba Part 3 · Annual Leave is given by the year', () => {
   it.each([
-    ['Annual Leave by its seeded code', async () => ({ id: b.annualLeaveTypeId, name: 'Annual Leave' })],
-    ['Maternity Leave by its role', async () => ({ id: await leaveType(b, { code: 'MTL', name: 'Maternity Leave', role: 'maternity' }), name: 'Maternity Leave' })],
-    ['Paternity Leave by its role', async () => ({ id: await leaveType(b, { code: 'PTL', name: 'Paternity Leave', role: 'paternity' }), name: 'Paternity Leave' })],
-    ['Maternity Leave by its seeded code', async () => ({ id: await leaveType(b, { code: 'MATERNITY', name: 'Maternity (unclassified)' }), name: 'Maternity (unclassified)' })],
+    ['by its seeded code', async () => ({ id: b.annualLeaveTypeId, name: 'Annual Leave' })],
+    ['by its role', async () => ({ id: await leaveType(b, { code: 'AL2', name: 'Fictional Yearly Leave', role: 'annual', archivedAt: new Date() }), name: 'Fictional Yearly Leave' })],
   ])('%s: the service refuses the cycle with the reason, and nothing is stored', async (_label, make) => {
     const { id, name } = await make();
     const error = await refusal(setEventCycle(b, id, name, 3));
     expect(error).toBeInstanceOf(LeaveTypeRuleError);
-    expect(String((error as Error).message)).toMatch(/not available for Annual Leave, Maternity Leave or Paternity Leave/);
+    expect(String((error as Error).message)).toBe(`${name}: Event / Lifetime Quota is not available for Annual Leave, because its days are given each leave year. Choose another Leave Cycle.`);
     expect(await storedType(id)).toMatchObject({ cycle: null, perEvent: null });
   });
 

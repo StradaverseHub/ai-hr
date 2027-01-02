@@ -1721,7 +1721,7 @@ export const leaveType = pgTable('leave_type', {
   // (leave_request.event_date). No engine grants it by year: the quota is counted from the employee's own
   // pending and approved requests (eventQuotaStatus, core/leave-compute.ts), and approval credits exactly the
   // days it debits (EVENT_QUOTA_REASON), so the ledger never shows an event type below zero. Refused for Annual
-  // Leave, Maternity and Paternity, whose statutory rules are untouched. All three columns are NULL for every
+  // Leave, whose days are given each leave year (migration 11240, board 2bea4d8e). All three columns are NULL for every
   // other type; event_days_per_event is required (DB CHECK) when the cycle is 'event'.
   eventDaysPerEvent: numeric('event_days_per_event', { precision: 6, scale: 2 }),
   eventMaxEvents: integer('event_max_events'),

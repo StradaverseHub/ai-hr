@@ -282,7 +282,7 @@ describe('54667f1a · no refusal sends HR to a setting that is gone', () => {
 
 describe('54667f1a · D4 and D8: a new leave type', () => {
   it('starts with a minimum of 1 day and no duplicate check, whoever creates it', async () => {
-    const byHr = (await createLeaveType(f.hr, { category: 'operational', code: 'FIC_NEW', name: 'Fictional New Leave', paid: true })).id;
+    const byHr = (await createLeaveType(f.hr, { counting: 'calendar_days', category: 'operational', code: 'FIC_NEW', name: 'Fictional New Leave', paid: true })).id;
     await owner.db.delete(schema.leaveType).where(eq(schema.leaveType.code, 'REPLACEMENT'));
     const byCredit = await withTenant(adminCtx(f.b), (tx) => ensureReplacementLeaveTypeForSweepTx(tx, adminCtx(f.b)));
     const [tenant] = await owner.db.insert(schema.tenant).values({ workosOrgId: `org_${randomUUID()}`, name: 'Fictional New Group' }).returning({ id: schema.tenant.id });
@@ -296,7 +296,7 @@ describe('54667f1a · D4 and D8: a new leave type', () => {
   });
 
   it('takes full days only, and two applications on the same dates', async () => {
-    const id = (await createLeaveType(f.hr, { category: 'operational', code: 'FIC_NEW', name: 'Fictional New Leave', paid: true })).id;
+    const id = (await createLeaveType(f.hr, { counting: 'calendar_days', category: 'operational', code: 'FIC_NEW', name: 'Fictional New Leave', paid: true })).id;
     await updateLeaveType(f.hr, { id, name: 'Fictional New Leave', allowNegativeBalance: true, maxNegativeBalance: 20 });
     const applications = () => owner.db.select({ days: schema.leaveRequest.days, duration: schema.leaveRequest.durationType }).from(schema.leaveRequest).where(eq(schema.leaveRequest.leaveTypeId, id));
     for (const part of [{ durationType: 'half_day_am' }, { durationType: 'half_day_pm' }, { durationType: 'hourly', fromTime: '09:00', toTime: '11:00' }] as const) {

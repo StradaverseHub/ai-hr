@@ -171,7 +171,7 @@ async function row(id: string) {
   return r;
 }
 async function newType(name: string) {
-  return (await createLeaveType(ctx(), { category: 'operational', code: code(), name, paid: true })).id;
+  return (await createLeaveType(ctx(), { counting: 'calendar_days', category: 'operational', code: code(), name, paid: true })).id;
 }
 
 beforeAll(migrateTestDb);

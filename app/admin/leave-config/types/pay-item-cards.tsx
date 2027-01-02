@@ -5,8 +5,7 @@
  *   · Unpaid Leave: "Allow Unpaid Leave", with the deduction pay item payslips show those days under. It is needed while the box is
  *     ticked, and asked for when the card is saved. A leave type that has none yet says so and holds no other setting back.
  *   · Negative Balance: whether a balance may drop below zero, how far, and the Negative Leave pay item, which is optional.
- *   · When an employee resigns, on Annual Leave only: Leave Encashment and Overtaken Leave. Once one of them is changed both
- *     are needed.
+ *   · When an employee resigns, on Annual Leave only: Leave Encashment and Overtaken Leave. Each is optional (2bea4d8e).
  *
  * What belongs to a choice that is off is not on the page (`DependentSettings`), posts nothing and stays as saved.
  *
@@ -352,10 +351,11 @@ export function ResignationPayItemsCard({ payItems, action }: { payItems: LeaveT
       action={action}
       check={(changed) => {
         if (!changed) return null;
-        const missing = fields.filter(({ use }) => problemOf(chosen[use], payItems.saved[use]) !== null).map(({ use }) => use);
-        if (missing.length === 0) return null;
-        setAsked((before) => new Set([...before, ...missing]));
-        return missing.map((use) => `${id}-${use}`);
+        // Neither has to be chosen. One that was switched off since is replaced or taken away.
+        const refused = fields.filter(({ use }) => chosen[use] !== '' && problemOf(chosen[use], payItems.saved[use]) !== null).map(({ use }) => use);
+        if (refused.length === 0) return null;
+        setAsked((before) => new Set([...before, ...refused]));
+        return refused.map((use) => `${id}-${use}`);
       }}
       className="grid items-start gap-x-8 gap-y-4 rounded-lg lg:grid-cols-2"
     >
@@ -373,6 +373,7 @@ export function ResignationPayItemsCard({ payItems, action }: { payItems: LeaveT
           value={chosen[use]}
           onChange={(next) => setChosen((before) => ({ ...before, [use]: next }))}
           asked={asked.has(use)}
+          optional
         />
       ))}
     </TabCardForm>

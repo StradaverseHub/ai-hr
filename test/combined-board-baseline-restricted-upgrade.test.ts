@@ -447,6 +447,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:14600,version:'7',when:1795495011200,tag:'11200_replacement_holidays_always_on',breakpoints:true},
  // 2 Jan 2027 (board a57a182b, 11220, PROVISIONAL) — approved Sick Leave takes its dates out of approved Annual Leave: leave_type.replaces_annual_leave (not null, default false; on for the sick, hospitalization and maternity roles, and for a type without a role whose code is SICK, HOSPITALIZATION, MATERNITY or MC, one system leave-type.updated event each), leave_request.replaced_by_request_id (null on every existing row) with a self key on the (tenant, employment, id) key of 10580, a CHECK and a partial index, and one new read-only definer for an approver outside the reporting line. No other row, policy, grant, trigger or function changes.
  {idx:14620,version:'7',when:1795495011220,tag:'11220_leave_replaces_annual_leave',breakpoints:true},
+ // 2 Jan 2027 (board 2bea4d8e, 11240, PROVISIONAL) — Event / Lifetime Quota may be chosen for Maternity and Paternity Leave: leave_type_event_quota_statutory_check is replaced under the same name and refuses the event cycle for Annual Leave only (role first, the code when unclassified). 11230 belongs to another item. No row is written; no column, policy, grant, function, trigger or index changes.
+ {idx:14640,version:'7',when:1795495011240,tag:'11240_leave_event_quota_maternity_paternity',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

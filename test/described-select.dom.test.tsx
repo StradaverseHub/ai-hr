@@ -2,7 +2,8 @@
  * 2e1666ba rev 4 — components/ui/described-select.tsx, the ONE dropdown whose options carry their own descriptions
  * (Leave Cycle, Earning Method and both Credit on fields). What the reporter approved, as behaviour:
  *   · every option's description is inside the list, under its name, never cut off;
- *   · options that cannot be chosen are greyed out, with no reason, and cannot be picked by mouse or keyboard;
+ *   · options that cannot be chosen are greyed out, and cannot be picked by mouse or keyboard. 2bea4d8e: one that says why shows
+ *     the reason in place of its description, and is reached by the keyboard and the pointer, so the reason is read out;
  *   · the chosen option is ticked, and its description shows under the closed field;
  *   · it posts like a native select (a hidden input under `name`), and `required` refuses a blank form.
  */
@@ -201,6 +202,77 @@ describe('keyboard', () => {
     await user.tab();
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(posted()).toBe('a2a');
+  });
+});
+
+describe('a disabled option that says why (2bea4d8e)', () => {
+  const REASON = 'Not for Annual Leave: its days are given each leave year.';
+  const WITH_REASON: DescribedSelectOption[] = [
+    ...OPTIONS.slice(0, 3),
+    { value: 'event', label: 'Event / Lifetime Quota', description: 'Days per event.', disabled: true, disabledReason: REASON },
+  ];
+  function Reasoned({ initial = 'c2c', onChange }: { initial?: string; onChange?: (v: string) => void }) {
+    const [value, setValue] = useState(initial);
+    return (
+      <form data-testid="form">
+        <DescribedSelect label="Leave cycle" name="cycle" value={value} options={WITH_REASON} onValueChange={(v) => { onChange?.(v); setValue(v); }} />
+      </form>
+    );
+  }
+
+  it('shows the reason in place of its description, and only there', async () => {
+    const user = userEvent.setup();
+    render(<Reasoned />);
+    await user.click(trigger());
+    expect(rows().map((o) => o.querySelector('[data-option-description]')?.textContent)).toEqual([
+      '1 January to 31 December.',
+      'From the joining date to the day before the next anniversary.',
+      'From the joining date to 31 December.',
+      REASON,
+    ]);
+    expect(rows().map((o) => o.getAttribute('aria-disabled'))).toEqual([null, null, 'true', 'true']);
+  });
+
+  it.each(['{Enter}', ' '])('the arrows and End reach it, a screen reader is told of it with its reason, and %j does not pick it', async (key) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Reasoned initial="a2a" onChange={onChange} />);
+    trigger().focus();
+    await user.keyboard('{ArrowDown}{ArrowDown}'); // opens; then past the disabled a2c, which has no reason
+    expect(active()).toBe('event');
+    const named = document.getElementById(trigger().getAttribute('aria-activedescendant')!)!;
+    expect([named.getAttribute('role'), named.getAttribute('aria-disabled'), named.textContent]).toEqual(['option', 'true', `Event / Lifetime Quota${REASON}`]);
+    await user.keyboard(key);
+    expect(screen.getByRole('listbox'), 'the list stays open').toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(posted()).toBe('a2a');
+    await user.keyboard('{Home}');
+    expect(active()).toBe('c2c');
+    await user.keyboard('{End}');
+    expect(active()).toBe('event');
+    await user.keyboard('{ArrowUp}');
+    expect(active()).toBe('a2a');
+  });
+
+  it('a click does not pick it', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Reasoned onChange={onChange} />);
+    await user.click(trigger());
+    await user.click(rows()[3]!);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(posted()).toBe('c2c');
+  });
+
+  it('while it is the saved value it is ticked, posts it, and another can be chosen', async () => {
+    const user = userEvent.setup();
+    render(<Reasoned initial="event" />);
+    expect(trigger()).toHaveTextContent('Event / Lifetime Quota');
+    expect(posted()).toBe('event');
+    await user.click(trigger());
+    expect(rows().map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'false', 'false', 'true']);
+    await user.click(rows()[0]!);
+    expect(posted()).toBe('c2c');
   });
 });
 

@@ -2104,10 +2104,11 @@ export async function availableLeaveBalance(
 
 // ── 2e1666ba Part 3: Event / Lifetime Quota — the request-side half (the arithmetic is core/leave-compute.ts) ──
 
-/** The roles whose statutory rules the Event / Lifetime Quota may not replace: Annual Leave (EA s.60E, and the
- *  earning methods), Maternity (s.37) and Paternity (s.60FA). Role first, the seeded code when unclassified —
- *  the same question the DB CHECK of migration 9600 asks. */
-export const EVENT_CYCLE_REFUSED_ROLES = ['annual', 'maternity', 'paternity'] as const satisfies readonly LeaveTypeRole[];
+/** The role the Event / Lifetime Quota is refused for: Annual Leave, whose days are given each leave year (EA s.60E, and the
+ *  earning methods). Role first, the seeded code when unclassified — the same question the DB CHECK of migration 11240 asks.
+ *  2bea4d8e (owner, 2 January 2027): Maternity (s.37) and Paternity Leave (s.60FA) are given per event and may use it. HR enters
+ *  the figures; the legal ones are shown beside them and nothing is refused for being lower. */
+export const EVENT_CYCLE_REFUSED_ROLES = ['annual'] as const satisfies readonly LeaveTypeRole[];
 
 /** Is the Event / Lifetime Quota refused for this type? */
 export function eventCycleRefusedFor(lt: { role?: string | null; code?: string | null } | null | undefined): boolean {

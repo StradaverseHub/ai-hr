@@ -581,6 +581,9 @@ export interface CountryPack {
     entitlement: (code: string, serviceYears: number) => number;
     /** Annual-leave entitlement in days (the EA s.60E ladder for MY). */
     annualEntitlement: (serviceYears: number) => number;
+    /** 2bea4d8e — what the law gives for each event (a birth), and for how many events (null: no limit); null for a leave type it
+     *  does not give per event. Shown beside the figures HR enters for an Event / Lifetime Quota. */
+    entitlementPerEvent: (code: string) => { days: number; maxEvents: number | null } | null;
   };
 
   /** Seed holiday calendar (pack-provided defaults; tenants own their calendars after provisioning). */

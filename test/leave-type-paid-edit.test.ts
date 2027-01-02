@@ -58,6 +58,7 @@ beforeEach(async () => {
 describe('Edit Paid/Unpaid on rename (75953777)', () => {
   it('rename save that sends `paid: false` flips the column and audits before/after', async () => {
     const { id } = await createLeaveType(adminCtx(b), {
+      counting: 'calendar_days',
       category: 'operational',
       code: uniqCode(),
       name: 'Prolonged Illness No Pay',
@@ -82,14 +83,14 @@ describe('Edit Paid/Unpaid on rename (75953777)', () => {
   });
 
   it('can flip the other direction too (unpaid → paid)', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Fix Me', paid: false });
+    const { id } = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'operational', code: uniqCode(), name: 'Fix Me', paid: false });
     expect(await paidOf(id)).toBe(false);
     await updateLeaveType(adminCtx(b), { id, name: 'Fix Me', paid: true });
     expect(await paidOf(id)).toBe(true);
   });
 
   it('tri-state regression: a save that omits `paid` leaves the column untouched', async () => {
-    const { id } = await createLeaveType(adminCtx(b), { category: 'operational', code: uniqCode(), name: 'Keep Paid', paid: false });
+    const { id } = await createLeaveType(adminCtx(b), { counting: 'calendar_days', category: 'operational', code: uniqCode(), name: 'Keep Paid', paid: false });
     // Simulate another sub-form's save (no Unpaid leave marker ⇒ paid undefined).
     await updateLeaveType(adminCtx(b), { id, name: 'Keep Paid', perDateApproval: true });
     expect(await paidOf(id)).toBe(false); // unchanged

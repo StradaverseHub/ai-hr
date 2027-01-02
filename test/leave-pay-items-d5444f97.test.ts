@@ -4,8 +4,8 @@
  *  - a leave type whose days may be unpaid needs a pay item: asked when Allow Unpaid Leave is changed, and by no save of anything else;
  *  - the setting and its pay item are one card and one save: Unpaid Leave, and Negative Balance (its pay item is optional, and
  *    kept as saved while a negative balance is not allowed); any refusal keeps nothing of the tab;
- *  - the two pay items for a resignation are saved together or not at all, on Annual Leave only, and a section never filled in
- *    stops no other setting;
+ *  - the two pay items for a resignation are optional, on Annual Leave only: both, one or none is saved, a saved one is taken away
+ *    again, and one chosen that may not be used keeps the other back too;
  *  - a page opened before the pay items moved to Leave Policy is told that it changed, or saves as it did;
  *  - a payslip names the days a balance did not cover under the pay item, and its amounts are the same with and without it;
  *  - "Leavers this period" names the pay item by the sign of the balance, and no figure moves;
@@ -81,7 +81,7 @@ async function payItem(code: string, kind: Kind, tenantId = b.tenantId): Promise
 }
 const switchOff = (id: string) => owner.db.update(schema.payComponent).set({ archivedAt: new Date('2026-06-01T00:00:00Z') }).where(eq(schema.payComponent.id, id));
 async function newType(name: string, paid = true) {
-  return (await createLeaveType(hr, { category: 'operational', code: `FIC_${randomUUID().slice(0, 6).toUpperCase()}`, name, paid })).id;
+  return (await createLeaveType(hr, { counting: 'calendar_days', category: 'operational', code: `FIC_${randomUUID().slice(0, 6).toUpperCase()}`, name, paid })).id;
 }
 const typeRow = async (id: string) => (await owner.db.select().from(schema.leaveType).where(eq(schema.leaveType.id, id)))[0];
 const chosenOn = async (id: string) => {
@@ -193,16 +193,23 @@ describe('d5444f97 · each choice takes only its own kind of pay item', () => {
     expect(later.deductions.map((x) => x.code)).toEqual(['DED2']);
   });
 
-  it.each(['encashment', 'overtaken'] as const)('%s: refused with the reason, and neither of the two is saved', async (use) => {
+  it.each(['encashment', 'overtaken'] as const)('%s: one that may not be used is refused with the reason, beside a good one or an empty one, and neither of the two is saved', async (use) => {
     const c = await catalogue();
     const good = { encashment: c.earning, overtaken: c.deduction };
     const bad = c.bad[use === 'encashment' ? 'allowance' : 'deduction'];
-    for (const [reason, payItemId] of [...Object.entries(bad), ['notFound', randomUUID()], ['notFound', 'not-an-id'], ['required', '']]) {
-      const refused = await setLeaveTypeResignationPayItems(hr, { leaveTypeId: b.annualLeaveTypeId, payItemIds: { ...good, [use]: payItemId } })
-        .then(() => null, (e: unknown) => e);
-      expect(refused, `${use} ${reason}`).toBeInstanceOf(LeavePayItemError);
-      expect((refused as LeavePayItemError).problems).toMatchObject([{ use, reason }]);
+    for (const [reason, payItemId] of [...Object.entries(bad), ['notFound', randomUUID()], ['notFound', 'not-an-id']]) {
+      for (const other of [good, { encashment: null, overtaken: null }]) {
+        const refused = await setLeaveTypeResignationPayItems(hr, { leaveTypeId: b.annualLeaveTypeId, payItemIds: { ...other, [use]: payItemId } })
+          .then(() => null, (e: unknown) => e);
+        expect(refused, `${use} ${reason}`).toBeInstanceOf(LeavePayItemError);
+        expect((refused as LeavePayItemError).problems).toMatchObject([{ use, reason }]);
+      }
     }
+    // Both wrong: HR reads both at once.
+    const both = await setLeaveTypeResignationPayItems(hr, {
+      leaveTypeId: b.annualLeaveTypeId, payItemIds: { encashment: c.bad.allowance.inactive, overtaken: c.bad.deduction.wrongKind },
+    }).then(() => null, (e: unknown) => e);
+    expect((both as LeavePayItemError).problems).toMatchObject([{ use: 'encashment', reason: 'inactive' }, { use: 'overtaken', reason: 'wrongKind' }]);
     expect(await chosenOn(b.annualLeaveTypeId)).toEqual(NOTHING);
     expect(await events(b.annualLeaveTypeId, 'leave-type.resignation-pay-items-set')).toHaveLength(0);
   });
@@ -343,37 +350,49 @@ describe('d5444f97 · Leave Policy saves them', () => {
     }
   });
 
-  it('resignation: one of the two is refused, naming the one missing; a section never filled in stops nothing else', async () => {
+  it('resignation: both, one or none is saved, and a saved one is taken away again; each change is one event with both values', async () => {
+    const [enc, ded, over, neg] = [await payItem('ENC', 'allowance'), await payItem('DED', 'deduction'), await payItem('OVR', 'deduction'), await payItem('NEG', 'deduction')];
+    const id = b.annualLeaveTypeId;
+    expect(await save(id, [negativeCard(id, '5', neg)]), 'nothing chosen for a resignation yet').toEqual({ ok: true, saved: 1 });
+    const kept = { ...NOTHING, negativePayItemId: neg };
+
+    for (const [encashment, overtaken] of [['', ''], [enc, ''], ['', ded], [enc, ded], [enc, over], ['', over], ['', '']]) {
+      expect(await save(id, [resignationCard(encashment, overtaken)]), `${encashment ? 'one' : 'none'}, ${overtaken ? 'one' : 'none'}`).toEqual({ ok: true, saved: 1 });
+      expect(await chosenOn(id), 'and the pay item for a negative balance is not touched').toEqual({ ...kept, encashmentPayItemId: encashment || null, overtakenPayItemId: overtaken || null });
+      // Saved again as it is: no second event.
+      expect(await setLeaveTypeResignationPayItems(hr, { leaveTypeId: id, payItemIds: { encashment, overtaken } })).toEqual({ changed: false });
+    }
+    const [E, D, O] = [item(enc, 'ENC'), item(ded, 'DED'), item(over, 'OVR')];
+    expect((await events(id, 'leave-type.resignation-pay-items-set')).map((e) => e.payload), 'none chosen on a section with none is no change').toEqual([
+      { before: { encashment: null, overtaken: null }, after: { encashment: E, overtaken: null } },
+      { before: { encashment: E, overtaken: null }, after: { encashment: null, overtaken: D } },
+      { before: { encashment: null, overtaken: D }, after: { encashment: E, overtaken: D } },
+      { before: { encashment: E, overtaken: D }, after: { encashment: E, overtaken: O } },
+      { before: { encashment: E, overtaken: O }, after: { encashment: null, overtaken: O } },
+      { before: { encashment: null, overtaken: O }, after: { encashment: null, overtaken: null } },
+    ]);
+  });
+
+  it('resignation: a saved one switched off since is replaced or taken away before the section saves again', async () => {
+    const [enc, over] = [await payItem('ENC', 'allowance'), await payItem('OVR', 'deduction')];
+    const id = b.annualLeaveTypeId;
+    expect(await save(id, [resignationCard('', over)])).toEqual({ ok: true, saved: 1 });
+    await switchOff(over);
+    const stale = await save(id, [resignationCard(enc, over)]);
+    expect(stale.ok === false && stale.errors[0].error).toContain(`${ITEMS}.inactive`);
+    expect(await chosenOn(id)).toEqual({ ...NOTHING, overtakenPayItemId: over });
+    expect(await save(id, [resignationCard(enc, '')])).toEqual({ ok: true, saved: 1 });
+    expect(await chosenOn(id)).toEqual({ ...NOTHING, encashmentPayItemId: enc });
+  });
+
+  it('resignation: a posted card that lacks one of the two fields is not read as "take it away"', async () => {
     const [enc, ded] = [await payItem('ENC', 'allowance'), await payItem('DED', 'deduction')];
     const id = b.annualLeaveTypeId;
-    expect(await save(id, [negativeCard(id, '5', ded)]), 'nothing chosen for a resignation yet').toEqual({ ok: true, saved: 1 });
-    const kept = { ...NOTHING, negativePayItemId: ded };
-
-    for (const [card, missing, named] of [[resignationCard(enc, ''), 'overtaken', 'encashment'], [resignationCard('', ded), 'encashment', 'overtaken']] as const) {
-      const refused = await save(id, [card]);
-      expect(refused).toMatchObject({ ok: false, errors: [{ index: 0, code: 'payItem' }] });
-      const words = refused.ok ? '' : refused.errors[0].error;
-      expect(words).toContain(`${ITEMS}.use.${missing}`);
-      expect(words).not.toContain(`${ITEMS}.use.${named}`);
-      expect(words).not.toContain(`${ITEMS}.use.negative`);
-    }
-    expect(await chosenOn(id)).toEqual(kept);
-
-    // Both: saved, and the pay item for a negative balance is not touched.
     expect(await save(id, [resignationCard(enc, ded)])).toEqual({ ok: true, saved: 1 });
-    expect(await chosenOn(id)).toEqual({ ...kept, encashmentPayItemId: enc, overtakenPayItemId: ded });
-    // Saved again as it is: no second event. Replaced: the names before and after.
-    expect(await setLeaveTypeResignationPayItems(hr, { leaveTypeId: id, payItemIds: { encashment: enc, overtaken: ded } })).toEqual({ changed: false });
-    const over = await payItem('OVR', 'deduction');
-    expect(await save(id, [resignationCard(enc, over)])).toEqual({ ok: true, saved: 1 });
-    expect((await events(id, 'leave-type.resignation-pay-items-set')).map((e) => e.payload)).toEqual([
-      { before: { encashment: null, overtaken: null }, after: { encashment: item(enc, 'ENC'), overtaken: item(ded, 'DED') } },
-      { before: { encashment: item(enc, 'ENC'), overtaken: item(ded, 'DED') }, after: { encashment: item(enc, 'ENC'), overtaken: item(over, 'OVR') } },
-    ]);
-    // One of the saved ones switched off since: the section has to be given another before it saves again.
-    await switchOff(over);
-    const stale = await save(id, [resignationCard(await payItem('ENC2', 'allowance'), over)]);
-    expect(stale.ok === false && stale.errors[0].error).toContain(`${ITEMS}.inactive`);
+    for (const [field, value] of [['encashmentPayItemId', enc], ['overtakenPayItemId', ded]]) {
+      expect(await save(id, [{ kind: 'resignationPayItems', entries: [[field, value]] }])).toEqual({ ok: false, errors: [{ index: -1, error: 'admin.leaveConfigTypes.saveBar.invalid' }] });
+    }
+    expect(await chosenOn(id)).toEqual({ ...NOTHING, encashmentPayItemId: enc, overtakenPayItemId: ded });
   });
 
   it('negative balance: allowed, the maximum and the pay item in one save; replaced and cleared, each on its own event', async () => {
@@ -550,14 +569,21 @@ describe('d5444f97 · "Leavers this period" and the run itself', () => {
     await setLeaveTypeNegativePayItem(hr, { leaveTypeId, payItemId: neg });
     expect(await read()).toEqual(before);
 
-    await setLeaveTypeResignationPayItems(hr, { leaveTypeId, payItemIds: { encashment: enc, overtaken: over } });
-    const chosen = await read();
-    expect(chosen.items).toEqual(expected({ code: 'ENC', name: 'Fictional ENC', active: true }, { code: 'OVR', name: 'Fictional OVR', active: true }));
-    expect(chosen.figures).toEqual(before.figures);
+    const [E, O] = [{ code: 'ENC', name: 'Fictional ENC', active: true }, { code: 'OVR', name: 'Fictional OVR', active: true }];
+    // One of the two: the other reads "Not set", and no figure moves.
+    for (const [encashment, overtaken] of [[enc, null], [null, over], [enc, over]]) {
+      await setLeaveTypeResignationPayItems(hr, { leaveTypeId, payItemIds: { encashment, overtaken } });
+      const chosen = await read();
+      expect(chosen.items).toEqual(expected(encashment ? E : null, overtaken ? O : null));
+      expect(chosen.figures).toEqual(before.figures);
+    }
     await switchOff(over);
     const after = await read();
-    expect(after.items).toEqual(expected({ code: 'ENC', name: 'Fictional ENC', active: true }, { code: 'OVR', name: 'Fictional OVR', active: false }));
+    expect(after.items).toEqual(expected(E, { ...O, active: false }));
     expect(after.figures).toEqual(before.figures);
+    // Both taken away again: the list as it was before any was chosen.
+    await setLeaveTypeResignationPayItems(hr, { leaveTypeId, payItemIds: { encashment: null, overtaken: null } });
+    expect(await read()).toEqual(before);
   });
 
   it('Allow Unpaid Leave: the payslip shows the days the balance did not cover under the pay item, and every amount is the same without it', async () => {

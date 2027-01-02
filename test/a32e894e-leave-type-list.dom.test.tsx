@@ -12,7 +12,7 @@
  *     back on saves at once; a switched row stays where it is;
  *  §D Delete: the server's verdict first, "This can't be undone." or the reason; focus after it;
  *  §E Duplicate: its own name and code, a refusal shown in the dialog, then the new leave type's screen;
- *  §F "+ Add Leave" opens the create form, which asks for no category;
+ *  §F "+ Add Leave" opens the create form, which asks for no category (its own rules: test/leave-type-add-2bea4d8e.dom.test.tsx);
  *  §G an older `#type-<id>` link opens the leave type's own address, and an older `?duplicate=` one that row's prompt (10581fd1);
  *  §H a page the Back button restores is drawn again;
  *  §I all six languages.
@@ -390,9 +390,8 @@ describe('§F + Add Leave', () => {
   });
 
   it('the create form asks for no category and no description, and starts a new leave type as paid', () => {
-    const page = read('app/admin/leave-config/types/leave-type-list-screen.tsx');
-    const start = page.indexOf('action={createLeaveTypeAction}');
-    const createForm = page.slice(start, page.indexOf('</form>', start));
+    const page = read('app/admin/leave-config/types/leave-type-add-form.tsx');
+    const createForm = page.slice(page.indexOf('<form '), page.indexOf('</form>'));
     expect(createForm).toContain('name="code"');
     expect(createForm).toContain('<input type="hidden" name="paid" value="on" />');
     expect(createForm).not.toContain('name="category"');

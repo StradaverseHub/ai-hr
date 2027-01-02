@@ -208,7 +208,9 @@ export const AnnualReplacementText=z.object({stop:z.boolean(),heading:z.string()
 export type AnnualReplacementText=z.infer<typeof AnnualReplacementText>;
 export const LeavePreviewResponse=z.object({days:z.number().nullable(),unpaidDays:z.number().nullable(),emergencySplit:z.boolean(),overrides:z.array(z.object({consentToken:z.string(),needsConsent:z.boolean(),action:z.string(),fromTypeName:z.string().nullable(),toTypeName:z.string().nullable().optional(),daysInAdvance:z.number().optional(),minAdvanceDays:z.number().nullable().optional(),minAdvanceDayType:z.string().optional(),paidDays:z.number().optional(),unpaidDays:z.number().optional()})),
  /** Absent from an older server, null when no approved Annual Leave is on the same dates. */
- annualReplacement:AnnualReplacementText.nullable().optional()});
+ annualReplacement:AnnualReplacementText.nullable().optional(),
+ /** 2bea4d8e — why this leave cannot be sent from the phone, in the reader's language. Absent from an older server, null when it can. */
+ refused:z.string().max(4000).nullable().optional()});
 export type LeavePreviewResponse=z.infer<typeof LeavePreviewResponse>;
 export const LeaveResult=z.discriminatedUnion('outcome',[
  z.object({outcome:z.literal('accepted'),id:z.string().uuid(),days:z.number(),maternityAllowanceWarning:z.boolean(),holidayWarning:z.boolean()}),
