@@ -19,9 +19,17 @@ import { GRADEH_FORM, GRADEH_FORM_KEYS, GRADEH_FORM_VERSION } from '../packs/per
 import { ackGradehInPerson, gradehDraft, gradehTeam, saveGradehDraft, submitGradehAppraisal } from '../packs/performance/onehr/gradeh-appraisal-service';
 import { gradehHodReview } from '../packs/performance/onehr/gradeh-hod-service';
 import { GRADEH_ATTRIBUTES, GRADEH_STATEMENTS } from '../packs/performance/onehr/gradeh-model';
+import { findPeople } from '../packs/performance/onehr/people-find-service';
+import { competencyTeam } from '../packs/performance/onehr/competency-team-service';
+import { exportF360 } from '../packs/performance/onehr/f360-export-service';
+import { loadAccess } from '../packs/performance/onehr/access-store';
+import { AREAS_OFF } from '../packs/performance/onehr/access-admin-items';
+import { listPersonConversations } from '../packs/performance/onehr/person-conversations';
+import { getAssessmentPersonalRecord } from '../packs/performance/onehr/personal-record-service';
+import { teamChatStart } from '../packs/performance/onehr/team-chat-service';
 import { gradehReopenForm, reopenGradeh } from '../packs/performance/onehr/gradeh-reopen-service';
 import { endLatePass, giveLatePass } from '../packs/performance/onehr/late-pass-service';
-import { updateOnehrWindows } from '../packs/performance/onehr/service';
+import { getOnehrReview, updateOnehrWindows } from '../packs/performance/onehr/service';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
@@ -349,7 +357,7 @@ describe('beside the other leaders and other places', () => {
 
   it("another business group's manager follows the same dates and sees only their own", async () => {
     const [company] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Example Other Sdn Bhd', countryCode: 'MY', baseCurrency: 'MYR' }).returning();
-    await owner.db.update(schema.employment).set({ companyId: company!.id, departmentId: null }).where(eq(schema.employment.id, other.employmentId));
+    await owner.db.update(schema.employment).set({ companyId: company!.id }).where(eq(schema.employment.id, other.employmentId));
     await dates(SHUT);
     await refused(other, staff[2]!, CLOSED);
     await dates(OPEN);
@@ -366,5 +374,205 @@ describe('beside the other leaders and other places', () => {
     await expect(partDateList(there, cycleId)).rejects.toThrow();
     await expect(saveGradehDraft(there, { cycleId, employmentId: staff[0]!.employmentId, version: 0, step: STEPS[0]! })).rejects.toThrow('Not found.');
     expect(await held()).toEqual(before);
+  });
+});
+
+describe('an appraiser set from outside the reporting line', () => {
+  const setTo = (p: Person, appraiser: Person | null) => owner.db.update(onehrGradehPerson).set({ appraiserEmploymentId: appraiser?.employmentId ?? null })
+    .where(eq(onehrGradehPerson.employmentId, p.employmentId));
+  const subject = () => staff[0]!;
+  const names = async (who: Person) => (await gradehTeam(who.ctx)).people.map((p) => p.name);
+  const fromDatabase = async (who: Person, cycle = cycleId) => [...await withTenant(who.ctx, (tx) => tx.execute<{ full_name: string }>(
+    sql`select full_name from app.onehr_gradeh_appraisee_names(${cycle}::uuid) order by 1`))].map((r) => r.full_name);
+  const ack = (who: Person) => ackGradehInPerson(who.ctx, { cycleId, employmentId: subject().employmentId, talkedOn: today });
+  /** Not listed, not opened, and every write refused: the appraisal is not theirs. */
+  const notTheirs = async (who: Person) => {
+    expect(await gradehTeam(who.ctx).then((t) => t.people.map((p) => p.employmentId), (e: Error) => [e.message])).not.toContain(subject().employmentId);
+    expect(await fromDatabase(who)).not.toContain('Example Subject');
+    await expect(gradehDraft(who.ctx, subject().employmentId)).rejects.toThrow('Not found.');
+    await refused(who, subject(), 'Not found.');
+    await expect(ack(who)).rejects.toThrow('Not found.');
+  };
+  // The appraiser works in another department, with one person of their own there.
+  beforeEach(async () => {
+    await dates(OPEN); await setTo(subject(), other);
+    await owner.db.execute(sql`update assignment set department_id = ${b.deptB} where employment_id in (${other.employmentId}, ${staff[2]!.employmentId})`);
+  });
+
+  it('lists, opens, saves, submits and records the talk, with the name and department only', async () => {
+    const row = (await gradehTeam(other.ctx)).people.find((p) => p.employmentId === subject().employmentId)!;
+    expect(row).toMatchObject({ name: 'Example Subject', department: 'Finance' });
+    expect(Object.keys((await gradehDraft(other.ctx, subject().employmentId)).person).sort()).toEqual(['department', 'employmentId', 'name']);
+    expect(await names(other)).toEqual(['Example Subject', 'Invented Person']);
+    expect(await appraise(other, subject())).toEqual({ submitted: true });
+    expect(await ack(other)).toEqual({ talkedOn: today });
+  });
+
+  it('works the same for an appraiser in another company', async () => {
+    const [company] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Example Other Sdn Bhd', countryCode: 'MY', baseCurrency: 'MYR' }).returning();
+    await owner.db.update(schema.employment).set({ companyId: company!.id }).where(eq(schema.employment.id, other.employmentId));
+    expect(await names(other)).toContain('Example Subject');
+    expect(await appraise(other, subject())).toEqual({ submitted: true });
+  });
+
+  it('is theirs and not the line manager\'s while one is set, and the line manager\'s once none is', async () => {
+    await notTheirs(manager);
+    await setTo(subject(), null);
+    await notTheirs(other);
+    expect(await names(manager)).toContain('Example Subject');
+    await save(manager, subject());
+  });
+
+  /** A change made without the checks that guard it. */
+  const past = (change: SQL) => owner.db.transaction(async (tx) => { await tx.execute(sql`set local session_replication_role = replica`); await tx.execute(change); });
+  const ends: [string, () => Promise<unknown>][] = [
+    ['the appraiser is changed', () => setTo(subject(), staff[1]!)],
+    ['the appraiser leaves', () => owner.db.update(schema.employment).set({ terminatedOn: addDays(today, -1) }).where(eq(schema.employment.id, other.employmentId))],
+    ['the appraiser is blocked from signing in', () => owner.db.execute(sql`update app_user set archived_at = now() where id = ${other.userId}`)],
+    ['their Grade H right goes', () => asStarter(sql`insert into onehr_leader_ability(tenant_id,ability,allowed) values (${b.tenantId},'lm.gradeh',false)`)],
+    ['they become an admin', () => owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: other.userId, companyId: null, role: 'hr_admin' })],
+    ['the person is held out of the part', () => asStarter(sql`insert into onehr_gradeh_held(tenant_id,cycle_id,employment_id,held_by)
+      values (${b.tenantId},${cycleId},${subject().employmentId},${starter.userId})`)],
+    ['the person is taken off the part', () => past(sql`delete from onehr_gradeh_person where employment_id = ${subject().employmentId}`)],
+    ['the person leaves', () => owner.db.update(schema.employment).set({ terminatedOn: addDays(today, -1) }).where(eq(schema.employment.id, subject().employmentId))],
+    ['the module goes off', () => setModule(b.tenantId, 'performance', 'disabled')],
+  ];
+  it.each(ends)('ends when %s, also with the page already open', async (_why, change) => {
+    await save(other, subject());
+    expect(await fromDatabase(other)).toContain('Example Subject');
+    const open = await version(subject());
+    await change();
+    expect(await fromDatabase(other)).not.toContain('Example Subject');
+    // The page either leaves them out or is not there at all.
+    expect(await gradehTeam(other.ctx).then((t) => t.people.map((p) => p.name), () => [])).not.toContain('Example Subject');
+    // Stopped for not being theirs, before the version or what is still missing is looked at.
+    const ended = (work: Promise<unknown>) => expect(work).rejects.toThrow(/^Not found\.$|not enabled/);
+    await ended(saveGradehDraft(other.ctx, { cycleId, employmentId: subject().employmentId, version: open, step: STEPS[0]! }));
+    await ended(submitGradehAppraisal(other.ctx, { cycleId, employmentId: subject().employmentId, version: open }));
+    await ended(ack(other));
+    await ended(gradehDraft(other.ctx, subject().employmentId));
+  });
+
+  it('ends with the employment it was set to, though another of theirs goes on', async () => {
+    await past(sql`update employment set person_id = ${other.personId} where id = ${staff[1]!.employmentId}`);
+    expect(await fromDatabase(other)).toContain('Example Subject');
+    await owner.db.update(schema.employment).set({ terminatedOn: addDays(today, -1) }).where(eq(schema.employment.id, other.employmentId));
+    await notTheirs(other);
+  });
+
+  it('never lists them to themself, under another employment of their own either', async () => {
+    await expect(setTo(subject(), subject())).rejects.toThrow();
+    await past(sql`update employment set person_id = ${other.personId} where id = ${subject().employmentId}`);
+    expect(await fromDatabase(other)).toEqual(['Invented Person']);
+    await notTheirs(other);
+  });
+
+  it('is for the cycle that is open, and for this tenant', async () => {
+    expect(await fromDatabase(other, randomUUID())).toEqual([]);
+    const away = await seedBase(); await setModule(away.tenantId, 'performance', 'active');
+    expect(await fromDatabase({ ...other, ctx: { ...other.ctx, tenantId: away.tenantId } })).toEqual([]);
+    await past(sql`update review_cycle set status = 'closed' where id = ${cycleId}`);
+    expect(await fromDatabase(other)).toEqual([]);
+  });
+
+  it('follows the dates, and a pass opens the one person it names', async () => {
+    await dates(LATER); await refused(other, subject(), NOT_OPEN);
+    await dates(SHUT); await refused(other, subject(), CLOSED);
+    await pass(other, subject());
+    expect(await shutOf(other, subject())).toBeNull();
+    await refused(other, staff[2]!, CLOSED);
+    await save(other, subject());
+  });
+
+  /** Every row of every table the signed-in login may read that names one of these ids, by table. */
+  const readable = async (who: Person, ids: string[]) => withTenant(who.ctx, async (tx) => {
+    const found: Record<string, number> = {};
+    const tables = await tx.execute<{ name: string }>(sql`select quote_ident(c.relname) as name from pg_class c where c.relnamespace = 'public'::regnamespace
+      and c.relkind in ('r','p') and has_table_privilege(c.oid, 'SELECT') order by 1`);
+    for (const { name } of tables) {
+      const [row] = await tx.execute<{ n: number }>(sql`select count(*)::int as n from ${sql.raw(name)} t where to_jsonb(t)::text ~ ${ids.join('|')}`);
+      if (row!.n) found[name] = row!.n;
+    }
+    return found;
+  });
+
+  let reviewId: string;
+  const reviewOf = async (p: Person) => {
+    const [native] = await owner.db.insert(schema.performanceReview).values({ tenantId: b.tenantId, cycleId, employmentId: p.employmentId, reviewerEmploymentId: manager.employmentId, status: 'self_review' }).returning();
+    reviewId = native!.id;
+    await owner.db.insert(schema.onehrReview).values({ tenantId: b.tenantId, cycleId, reviewId, employmentId: p.employmentId, companyId: b.companyId, grade: '12',
+      competencies: [{ id: 'skill-1', principle: 'Technical', text: 'Current skill', future: false, self: 'yes', manager: null, managerRemark: '' }], competencyStatus: 'submitted' });
+  };
+
+  it('adds the Grade H rows of that one person to what the login can read, and no other row', async () => {
+    const ids = [subject().employmentId, subject().personId, subject().userId];
+    await setTo(subject(), manager); await appraise(manager, subject()); await reviewOf(subject());
+    const without = await readable(other, ids);
+    await setTo(subject(), other);
+    const given = await readable(other, ids);
+    expect(Object.keys(given).filter((t) => given[t] !== without[t]).sort()).toEqual(['onehr_gradeh_lp_answer', 'onehr_gradeh_person', 'onehr_gradeh_rating', 'onehr_gradeh_record']);
+    for (const t of ['employment', 'person', 'assignment', 'performance_review', 'performance_onehr_review']) expect(given, t).not.toHaveProperty(t);
+    // The line manager's login does read them, so the empty answers above are the rule's.
+    expect(await readable(manager, ids)).toMatchObject({ employment: expect.any(Number), person: expect.any(Number), performance_onehr_review: expect.any(Number) });
+  });
+
+  it('works for a database owner that row security binds', async () => {
+    const role = `gradeh_owner_${randomUUID().replaceAll('-', '')}`, client = owner.client;
+    const tables = await client<{ name: string; was: string }[]>`select format('%I.%I', n.nspname, c.relname) as name, quote_ident(pg_get_userbyid(c.relowner)) as was
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('public', 'app') and c.relkind in ('r','p')
+      and c.relowner = (select relowner from pg_class where oid = 'onehr_gradeh_person'::regclass)`;
+    const fns = await client<{ name: string; was: string }[]>`select p.oid::regprocedure::text as name, quote_ident(pg_get_userbyid(p.proowner)) as was
+      from pg_proc p where p.pronamespace = 'app'::regnamespace and p.prokind = 'f'
+      and p.proowner = (select proowner from pg_proc where oid = 'app.onehr_gradeh_appraisee_names(uuid)'::regprocedure)`;
+    const hand = (to: (x: { was: string }) => string) => client.unsafe([...tables.map((t) => `ALTER TABLE ${t.name} OWNER TO ${to(t)}`),
+      ...fns.map((f) => `ALTER FUNCTION ${f.name} OWNER TO ${to(f)}`)].join(';'));
+    await client.unsafe(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`);
+    try {
+      await client.unsafe(`GRANT ai_hr_app TO ${role} WITH INHERIT FALSE; GRANT USAGE, CREATE ON SCHEMA public, app TO ${role}`);
+      await hand(() => role);
+      const [flags] = await client`select r.rolsuper, r.rolbypassrls, p.prosecdef, (select bool_and(c.relforcerowsecurity) from pg_class c
+        where c.oid in ('onehr_gradeh_person'::regclass, 'onehr_gradeh_held'::regclass)) as forced
+        from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = 'app.onehr_gradeh_appraisee_names(uuid)'::regprocedure and r.rolname = ${role}`;
+      expect(flags).toEqual({ rolsuper: false, rolbypassrls: false, prosecdef: true, forced: true });
+      expect(await names(other)).toEqual(['Example Subject', 'Invented Person']);
+      expect(await appraise(other, subject())).toEqual({ submitted: true });
+      await notTheirs(manager);
+      await asStarter(sql`insert into onehr_gradeh_held(tenant_id,cycle_id,employment_id,held_by) values (${b.tenantId},${cycleId},${staff[2]!.employmentId},${starter.userId})`);
+      expect(await fromDatabase(other)).toEqual(['Example Subject']);
+    } finally {
+      await hand((x) => x.was);
+      await client.unsafe(`DROP OWNED BY ${role}`); await client.unsafe(`DROP ROLE ${role}`);
+    }
+  });
+
+  it("a head of department from another company sees their Grade H person by name on that part's page", async () => {
+    const [company] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Example Other Sdn Bhd', countryCode: 'MY', baseCurrency: 'MYR' }).returning();
+    await owner.db.update(schema.employment).set({ companyId: company!.id }).where(eq(schema.employment.id, other.employmentId));
+    await dates(OPEN, 'gradeh_hod_pot');
+    await owner.db.update(onehrGradehPerson).set({ hodEmploymentId: other.employmentId }).where(eq(onehrGradehPerson.employmentId, staff[1]!.employmentId));
+    expect(JSON.stringify(await gradehHodReview(other.ctx))).toContain('Sample Colleague');
+  });
+
+  it("opens nothing else of that person: no record, review, search, team page, chat or download", async () => {
+    await setTo(subject(), manager); await reviewOf(subject());
+    await setTo(subject(), other);
+    const link = (who: Person) => withTenant(who.ctx, async (tx) => (await loadAccess(tx, who.ctx, AREAS_OFF)).link.person(subject().employmentId));
+    const words = (f: Promise<unknown>) => f.then((v) => JSON.stringify(v) ?? 'undefined', (e: Error) => e.message);
+    // Each place, with somebody who does get an answer there.
+    const places: [string, Person, (who: Person) => Promise<unknown>, string][] = [
+      ['their record', manager, link, 'Example Subject'],
+      ['their review', manager, (w) => getOnehrReview(w.ctx, reviewId), 'Example Subject'],
+      ['their own results page', subject(), (w) => getAssessmentPersonalRecord(w.ctx, reviewId), 'Example annual assessment'],
+      ['the competency page', manager, (w) => competencyTeam(w.ctx, cycleId), 'Example Subject'],
+      ['the team chat', manager, (w) => teamChatStart(w.ctx), 'say'],
+      ['people search', { ...manager, ctx: starter }, (w) => findPeople(w.ctx, { q: 'Example' } as never), 'Example Subject'],
+      ['their chats', { ...manager, ctx: starter }, (w) => listPersonConversations(w.ctx, subject().employmentId), '[]'],
+      ['the 360 download', { ...manager, ctx: starter }, (w) => exportF360(w.ctx, cycleId, 'results'), 'Example annual assessment'],
+    ];
+    for (const [place, reader, read, seen] of places) {
+      expect.soft(await words(read(reader)), place).toContain(seen);
+      expect.soft(await words(read(other)), place).not.toContain(seen);
+    }
+    expect((await gradehDraft(other.ctx, subject().employmentId)).person.name).toBe('Example Subject');
   });
 });

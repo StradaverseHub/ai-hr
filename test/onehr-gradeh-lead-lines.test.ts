@@ -16,6 +16,7 @@ import { setEmailSwitch } from '../packs/performance/onehr/email-service';
 import { skipEmail } from '../packs/performance/onehr/email-skip';
 import { recheckReminderMail, reminderMailSweep } from '../packs/performance/onehr/reminder-email';
 import { everyoneReminderPick, reminderCounts } from '../packs/performance/onehr/reminder-pick';
+import { gradehTeam } from '../packs/performance/onehr/gradeh-appraisal-service';
 import { GH_PROG_KIND, GH_READY_KIND } from '../packs/performance/onehr/midyear-outbox-model';
 import { addDays, reminderGoes } from '../packs/performance/onehr/email-days';
 import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
@@ -266,6 +267,17 @@ describe("The line manager's Grade H line in Everyone's reminder", () => {
     await person(staff[0]!, sql`appraiser_employment_id = null`);
     expect(await count(manager)).toBe(1);
     expect(await count()).toBe(2);
+  });
+
+  it("says the number that person's own page has ready, whoever set or manages them", async () => {
+    const who = await newAppraiser(), manager = await hire('Pretend Manager', 'manager');
+    for (const p of staff) await managedBy(p, manager);
+    const page = async (p: Person) => (await gradehTeam({ ...adminCtx(b), userId: p.userId, personId: p.personId, roles: ['manager'], grants: [{ role: 'manager', companyId: null }] }))
+      .people.filter((x) => x.status === 'Ready for you').length;
+    await person(staff[0]!, sql`appraiser_employment_id = null`);
+    await record(staff[1]!, 'lm_submitted_at');
+    expect([await page(who), await page(manager)]).toEqual([1, 1]);
+    expect([await count(who), await count(manager)]).toEqual([1, 1]);
   });
 
   it("keeps to the part's three days", async () => {
