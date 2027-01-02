@@ -64,9 +64,12 @@ async function mount(locale: Locale, width: Width) {
     render(
       <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
         <ActionFeedbackProvider><main style={{ boxSizing: 'border-box', width, padding: width === 375 ? '0 16px' : '0 32px' }}>
-          <GenerateForm action={server.action} selectEmployees={server.select} searchEmployees={server.search} readPasted={server.readPasted}
-            years={[2025, 2026, 2027]} defaultYear={2026} today={TODAY} criteriaSections={criteriaSections}
-            leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave', usesMonthlyAccrual: true }, { value: 'lt-medical', label: 'Medical Leave', usesMonthlyAccrual: false }]} />
+          {/* The form has no box of its own (598a34e2): the page around it is a column, as here. */}
+          <div data-testid="form-place" className="flex flex-col gap-3">
+            <GenerateForm action={server.action} selectEmployees={server.select} searchEmployees={server.search} readPasted={server.readPasted}
+              years={[2025, 2026, 2027]} defaultYear={2026} today={TODAY} criteriaSections={criteriaSections}
+              leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave', usesMonthlyAccrual: true }, { value: 'lt-medical', label: 'Medical Leave', usesMonthlyAccrual: false }]} />
+          </div>
           <GenerateRecords rows={[record('7f4a1c2e-0000-4000-8000-000000000001', {}), record('3b9d22e1-0000-4000-8000-000000000002', { createdAt: '2026-01-02T01:10:00.000Z', untilMonth: null, leaveTypes: null, employeesSelected: 41, employeesPassed: 41, employeesFailed: 0 })]}
             size={10} from={1} total={{ count: 2, capped: false }} previousHref={null} nextHref={null} narrowed={{}} leaveType={null} {...noReads} />
         </main></ActionFeedbackProvider>
@@ -89,7 +92,7 @@ const toggleType = async (locale: Locale, name: string) => {
 /** Everything on step 1 that is not a tag of a chosen leave type, from the form's own corner. The count of leave types is by its
  * row: its own words change with the number, and take one line or two. */
 const places = () => {
-  const from = form().getBoundingClientRect();
+  const from = form().querySelector('[data-action-region]')!.getBoundingClientRect();
   return [...form().querySelectorAll<HTMLElement>('select, button, h2, h3, dt, dd, [role="status"], [data-testid="generate-until-month"]')]
     .map((el) => (el.matches('span[role="status"]') ? el.parentElement! : el))
     .filter((el) => el.getClientRects().length > 0 && !el.closest('li'))
@@ -104,7 +107,7 @@ describe('the month field', () => {
     expect(before.length).toBeGreaterThan(10);
     const check = (what: string) => {
       for (const { el, at } of before.filter((b) => b.el.isConnected)) {
-        const from = form().getBoundingClientRect(), r = el.getBoundingClientRect();
+        const from = form().querySelector('[data-action-region]')!.getBoundingClientRect(), r = el.getBoundingClientRect();
         [r.left - from.left, r.top - from.top, r.height].forEach((v, i) => expect(Math.abs(v - at[i]), `${what}: ${el.tagName} ${(el.textContent ?? '').slice(0, 30)}`).toBeLessThanOrEqual(0.5));
       }
     };
@@ -145,9 +148,9 @@ describe('the pictures', () => {
     await toggleType(locale, 'Annual Leave');
     await toggleType(locale, 'Medical Leave');
     await answered();
-    await shot(`step1-${width}-${locale}`, form());
+    await shot(`step1-${width}-${locale}`, screen.getByTestId('form-place'));
     await open('process');
-    await shot(`process-${width}-${locale}`, form());
+    await shot(`process-${width}-${locale}`, screen.getByTestId('form-place'));
     await shot(`records-${width}-${locale}`, screen.getByTestId('generate-records'));
   });
 });
