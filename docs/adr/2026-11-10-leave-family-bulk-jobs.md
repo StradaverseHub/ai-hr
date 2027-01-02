@@ -303,3 +303,10 @@ leave type's tables or on their joining date. HR saves a selection from today. S
 none on that day, and the next run gives nothing again. The run then says `table_later`, with the table, and the way there is Leave
 Adjustments. Generate Again leaves out those reasons and a corrected record, and says for how many it does not help. Whether adding
 somebody to a table should reach back to the start of the year is a question for the owner, not decided here.
+
+## Amendment, 2 January 2027 (board ea0042b0): the Run Earned Accrual screen is removed
+
+Where this record says Run Earned Accrual it means the screen that started a `leave_accrual` job and its preview. The screen is gone:
+Generate Entitlement adds the same days. The job kind, its handler and its tests stay as described, so a run that was queued before the
+release still finishes, and its notice opens Generate Entitlement. No screen starts a new one. The monthly accrual and carry-expiry
+timers (`core/leave-cohort-run.ts`) are not touched.

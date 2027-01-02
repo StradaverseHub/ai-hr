@@ -39,7 +39,8 @@ Duration, Override, notice, Application Limits, D3 to D8) is a second pull reque
      has caught up, and a recalculation corrects only what is above one year's entitlement or dated after the last day of service.
    - Annual Leave keeps the rules it had: a year that is open stays open when it moves to Full Entitlement, and a recalculation after
      a profile change can take back days given ahead.
-6. **Saving starts no run.** The next Generate Entitlement, Run Earned Accrual or recalculation uses the method.
+6. **Saving starts no run.** The next Generate Entitlement, scheduled run or recalculation uses the method. (Run Earned Accrual, which stood
+   here too, left the product on 2 January 2027: see the amendment.)
 7. **The card.** The four methods of the mock-up are offered on every leave type. Full Entitlement and Yearly Accrual on the 1st day
    of the leave year are the same thing and store the same value, which opens as Full Entitlement (until 31 December 2026, see the amendment). The Annual Leave switch no longer
    decides which methods are offered, and switching it off keeps an earned method where D1 and D2 allow it. The switch left the screen on
@@ -97,3 +98,19 @@ Accrual, in that order. Leave given up front opens as Yearly Accrual with Credit
 stored value verbatim (NULL, `none` or `grant_on_hire_prorated`), so no stored value, calculation or balance changes and there is no
 migration. Where days are not earned over a year, Yearly Accrual on the 1st day is the one choice left. The generation lists and the
 run log say "Yearly Accrual on the 1st day of the year". "Full Entitlement" on Employee Balances is a figure, not a method, and stays.
+
+## Amendment, 2 January 2027 (board ea0042b0): Run Earned Accrual is removed
+
+Leave Settings > Run Earned Accrual is gone; its address opens Generate Entitlement after the same administrator check. Earned days are
+added by Generate Entitlement (by hand, or by the Automatic Entitlement Scheduler), by the monthly run `scripts/accrue-earned.ts` where
+an installation has it switched on, and by an application that needs days already earned. All of them call `accrueEarnedLeave`, which
+did not change.
+
+What the page did and no screen does now: a preview with its file, days ahead for a whole future year, and days for a past year after
+the next one has started.
+
+An employee who joined and left in the same leave year is in neither of the two dated selections of a run, so until now Generate
+Entitlement left them out. A run whose employees HR picks by name includes them, and asks the earned accrual for each of them as at
+their own last day of service, which is the date their entitlement table is read on. Runs by filters, by entitlement tables and by the
+scheduler select as before. Proven in `test/ea0042b0-generate-covers-run-accrual-db.test.ts` (the same rows as the removed run) and
+`test/ea0042b0-joined-and-left-db.test.ts`.
