@@ -28,8 +28,10 @@ export const FULL=result({
 /** Nothing that can be worked out: unclear leave and refused overtime, with what attendance recorded. */
 export const REFUSED=result({employmentId:'e2',recordedDays:[{date:'2026-05-11',lateIn:45,earlyOut:0,absent:false}],overtimeDays:[{date:'2026-05-12',kind:'pattern',minutes:null,state:'refused',posting:{state:'not_sent'}}],
  refusals:[{reason:'leaveUnknown',date:'2026-05-11'},{reason:'overtimeRefused',date:'2026-05-12'}],notes:[{kind:'allowanceNotCalculated'},{kind:'leaverAfterPeriod',date:'2026-05-16'}]});
-/** Recorded and not deducted: 20 minutes late, an absence nobody deducts, and one that the payroll of April deducted already. */
-export const UNDEDUCTED=result({employmentId:'e4',recordedDays:[{date:'2026-05-11',lateIn:20,earlyOut:0,absent:false},{date:'2026-05-12',lateIn:0,earlyOut:0,absent:true},{date:'2026-05-13',lateIn:0,earlyOut:0,absent:true}],
+/** Recorded and not deducted: 20 minutes late, an absence nobody deducts, one that the payroll of April deducted already, 25 minutes early,
+ * and a date with both 10 minutes late and 30 minutes early. */
+export const UNDEDUCTED=result({employmentId:'e4',recordedDays:[{date:'2026-05-11',lateIn:20,earlyOut:0,absent:false},{date:'2026-05-12',lateIn:0,earlyOut:0,absent:true},{date:'2026-05-13',lateIn:0,earlyOut:0,absent:true},
+  {date:'2026-05-14',lateIn:0,earlyOut:25,absent:false},{date:'2026-05-15',lateIn:10,earlyOut:30,absent:false}],
  notes:[{kind:'chargedEarlier',date:'2026-05-13',payMonth:'2026-04'}]});
 /** Older overtime, two cut-off periods, and no payroll rights for the company. */
 export const HIDDEN=result({employmentId:'e3',companyId:COMPANY_B,amountsVisible:false,periods:{overtime:{start:'2026-04-16',end:'2026-05-15'},attendance:{start:'2026-04-21',end:'2026-05-20'},leave:null},
