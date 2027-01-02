@@ -19,7 +19,7 @@ import {applicationDatabaseBudget,databaseAdmissionShares,databaseConnectionLife
 import {applicationDatabaseUrl} from './pooling';
 import {executePrepared} from './prepared-read';
 import {processConnectionOptions} from './worker-connection';
-import { readAheadOn } from './onehr-read-ahead-switch';
+import { readAheadKindOn } from './onehr-read-ahead-switch';
 import {markDatabaseCapacityFailure,retryAdmissionRefusal,retryIdempotentRead} from './read-retry';
 import {SharedReadSession,currentSharedRead,defaultRequestReadScope,independentTransactionsRequired,markSharedCarrierTransaction,runInSharedRead,scopePreamble,sharedReadDriver,type SharedReadCarrierControl,type SharedReadPreambleRead,type SharedReadStats} from './shared-read';
 export {declareSharedReadWindow,declareSharedReadPreamble,requestReadJoinEnabled,withOwnerPreambleReads,withoutDefaultRequestJoin} from './shared-read';
@@ -555,8 +555,9 @@ export async function bootstrapTenantTx(tx: Tx, ctx: SessionContext, grants: Gra
     // 18.8 s against 101 ms. Owners that set `jit` themselves still do, and a read that is faster compiled may set
     // it back on for its own transaction (test/with-tenant-jit-off.test.ts).
     const columns = extra ?? sql``;
-    // Marks this transaction's saves for OneHR's read-ahead (migration 15400). Off adds nothing to the statement.
-    const readAhead = readAheadOn() ? sql`, set_config('app.onehr_read_ahead', '1', true)` : sql``;
+    // Marks this transaction's saves for OneHR's read-ahead (migrations 15400, 15401), one mark per kind of reading.
+    // A kind that is off adds nothing to the statement.
+    const readAhead = sql`${readAheadKindOn('pm_lm') ? sql`, set_config('app.onehr_read_ahead', '1', true)` : sql``}${readAheadKindOn('comp_lm') ? sql`, set_config('app.onehr_read_ahead_comp_lm', '1', true)` : sql``}`;
     const identity = sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.userId ?? ''}, true), set_config('app.roles', ${roleNames.join(',')}, true), set_config('app.grants', ${JSON.stringify(grants)}, true), set_config('app.agent_principal_id', ${ctx.agent?.principalId ?? ''}, true), set_config('app.payroll_tax_basis_reader', '1', true), set_config('app.payroll_import_tax_basis_reader', '1', true), set_config('jit', 'off', true)${auditBootstrap}${readAhead}${columns}`;
     // With a request preamble the statement carries a dozen owner statements and planned in about 32 ms on staging on
     // every call: it is sent as a named prepared statement (db/prepared-read.ts), so a server connection's later calls

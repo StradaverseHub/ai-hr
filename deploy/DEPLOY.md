@@ -397,14 +397,16 @@ the notification (it stays in the inbox). Logs carry counts only — no token, k
 
 ### OneHR read-ahead sweep — NOT installed; an owner activation step
 
-`scripts/onehr-read-ahead-sweep.ts` works out a line manager's AI performance reading of a team member after a save, so their
-page finds it ready. It is in no crontab and does nothing unless `ONEHR_READ_AHEAD=1` is set for the application as well as the
-timer, the provider data review `performance_narrative_selection_v1` is approved, and the separate record for preparing that
-reading ahead (`onehr_read_ahead_pm_lm_v1` in `lib/ai/provider-data-approvals.ts`, pending) is approved. It needs `DATABASE_URL`,
+`scripts/onehr-read-ahead-sweep.ts` works out a line manager's AI reading of a team member ahead of their visit: the
+performance reading after a save, and the competency reading once the person submits their answers or the answers sent in
+change. It is in no crontab and does nothing unless `ONEHR_READ_AHEAD=1` is set for the application as well as the timer, the
+provider data review `performance_narrative_selection_v1` is approved, and that kind's own record in
+`lib/ai/provider-data-approvals.ts` (`onehr_read_ahead_pm_lm_v1` for performance, `onehr_read_ahead_comp_lm_v1` for
+competency; both pending) is approved. Approving one kind does not switch on the other. It needs `DATABASE_URL`,
 `MIGRATION_DATABASE_URL` and the application's AI and sign-in settings (with the built-in login, `AUTH_PROVIDER`,
 `AUTH_PUBLIC_ORIGIN` and `AUTH_SESSION_KEY`); under Keycloak it makes no reading. Run it once on a server-like login before
 installing it. Run it with `node --import tsx`, without the `react-server` condition. One pass runs at a time; `ONEHR_READ_AHEAD_RUN_CAP` (20) caps a pass and `ONEHR_READ_AHEAD_DAY_CAP`
-(200) caps a tenant's day. A job is tried three times, then waits for a new save.
+(200) caps a tenant's day; both caps count the two kinds together. A job is tried three times, then waits for a new save.
 A job not finished leaves the page to work the reading out itself.
 
 ### OneHR email sweep — NOT installed; an owner activation step

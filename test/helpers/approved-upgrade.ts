@@ -1236,6 +1236,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:23436,when:1795495020036,tag:'20036_onehr_chair_talent_last'},
  {idx:23437,when:1795495020037,tag:'20037_onehr_submitted_counts'},
  {idx:23438,when:1795495020038,tag:'20038_onehr_led_cycle_lines'},
+ {idx:23439,when:1795495021038,tag:'15400_onehr_read_ahead'},
+ {idx:23440,when:1795495022038,tag:'15401_onehr_read_ahead_competency'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -2155,6 +2157,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '20036_onehr_chair_talent_last':'b0c8c830a8a3038117dbfd75bec9af524c7ad0e4600f02231729eb1bef970351',
  '20037_onehr_submitted_counts':'a8e8f90afe8a650d574b76d75649969a8c9c2554dda8579fec6b843a88c72b6b',
  '20038_onehr_led_cycle_lines':'d10692490f939ac245d21f50451a4ea9823f41690552d19c4668cfd0a41b1505',
+ '15400_onehr_read_ahead':'4be3fcb0c9c022c8d4993f7bbf27fa35e25e50acf082cf902a39be0addd79336',
+ '15401_onehr_read_ahead_competency':'ae77b0ab40c0ae192730ae511124391024aa059a04bfafa3568c56f2680a8dc2',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

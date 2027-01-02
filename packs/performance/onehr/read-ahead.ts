@@ -1,13 +1,14 @@
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import postgres from 'postgres';
 import type { Db, SessionContext, Tx } from '../../../db/client';
-import { readAheadOn } from '../../../db/onehr-read-ahead-switch';
+import { readAheadKindOn, readAheadOn } from '../../../db/onehr-read-ahead-switch';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AiAllowanceError } from '../../../lib/ai/types';
 import { readerSession } from '../../../lib/session';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { assessmentAiConfigTx } from './ai-settings';
 import { partWindow } from './cycle-window-model';
+import { readAheadCompetencyInsight } from './competency-insight-service';
 import { readAheadPerformanceInsight } from './insight-service';
 import type { Policy } from './model';
 
@@ -31,35 +32,67 @@ const inTenant = <T>(timer: Db, tenantId: string, run: (tx: Tx) => Promise<T>) =
   return run(tx as unknown as Tx);
 });
 
-/** Whether the person read about and the manager's part are still live: asked just before the call. */
-async function stillDue(timer: Db, tenantId: string, job: Job, now: Date) {
+type Ahead = { asking: () => Promise<void>; failed: (error: unknown) => void };
+
+/** Whether the person read about, the cycle and the manager's part are still live: asked just before the call.
+ * `answers` is the kind's own test of what the person has sent in. */
+async function livePolicy(timer: Db, tenantId: string, job: Job, now: Date, answers: SQL) {
   const [row] = await inTenant(timer, tenantId, (tx) => tx.execute<{ policy: Policy }>(sql`
     select c.policy from performance_onehr_review r
       join review_cycle rc on rc.id = r.cycle_id and rc.tenant_id = r.tenant_id and rc.status in ('open','calibration')
       join performance_onehr_cycle c on c.cycle_id = r.cycle_id and c.tenant_id = r.tenant_id
       join employment s on s.id = r.employment_id and s.tenant_id = r.tenant_id
         and (s.terminated_on is null or s.terminated_on > ${todayInKualaLumpur(now)}::date)
-     where r.tenant_id = ${tenantId} and r.review_id = ${job.review_id} and r.results_submitted_at is not null`));
-  return !!row && row.policy.modules.pm && partWindow(row.policy, 'pm_approve', now).state !== 'closed';
+     where r.tenant_id = ${tenantId} and r.review_id = ${job.review_id} and ${answers}`));
+  return row?.policy;
 }
 
+/** One entry for each kind of reading: its AI switch, its own "still due", and the page's own function. */
+const KINDS = {
+  pm_lm: {
+    feature: 'pm',
+    refusal: 'This assessment insight is not assigned to you.',
+    due: async (timer: Db, tenantId: string, job: Job, now: Date) => {
+      const policy = await livePolicy(timer, tenantId, job, now, sql`r.results_submitted_at is not null`);
+      return !!policy && policy.modules.pm && partWindow(policy, 'pm_approve', now).state !== 'closed';
+    },
+    read: async (ctx: SessionContext, job: Job, ahead: Ahead) =>
+      (await readAheadPerformanceInsight(ctx, job.review_id, job.context_id, ahead)).status !== 'none',
+  },
+  comp_lm: {
+    feature: 'tc',
+    refusal: 'This competency assessment is not assigned to you.',
+    due: async (timer: Db, tenantId: string, job: Job, now: Date) => {
+      // An answer saved on a competency added after submitting is not sent in until the person confirms it.
+      const policy = await livePolicy(timer, tenantId, job, now, sql`r.competency_status in ('submitted','reviewed')
+        and not exists (select 1 from jsonb_array_elements(r.competencies) a
+          where a->>'addedOpen' = 'true' and (a->>'self' is not null or coalesce(a->>'selfRemark', '') <> ''))`);
+      return !!policy && policy.modules.tm && partWindow(policy, 'tc_approve', now).state !== 'closed';
+    },
+    read: async (ctx: SessionContext, job: Job, ahead: Ahead) =>
+      (await readAheadCompetencyInsight(ctx, job.review_id, ahead)).data !== null,
+  },
+} as const;
+
 /** The reader as signed in now, or null where the account can no longer sign in or the AI switch is off for them. */
-async function reader(tenantId: string, job: Job): Promise<SessionContext | null> {
+async function reader(tenantId: string, job: Job, feature: 'pm' | 'tc'): Promise<SessionContext | null> {
   let ctx: SessionContext;
   try { ctx = await readerSession(job.reader_user_id); } catch { return null; }
   if (ctx.tenantId !== tenantId) return null;
-  try { return await withPerformanceTenant(ctx, (tx) => assessmentAiConfigTx(tx, ctx, 'pm')) ? ctx : null; } catch { return null; }
+  try { return await withPerformanceTenant(ctx, (tx) => assessmentAiConfigTx(tx, ctx, feature)) ? ctx : null; } catch { return null; }
 }
 
 type Outcome = { state: 'done' | 'skipped' | 'failed' } | { state: 'held' };
 
 async function work(timer: Db, tenantId: string, job: Job, now: Date): Promise<Outcome> {
-  if (job.kind !== 'pm_lm') return { state: 'skipped' };
-  const ctx = await reader(tenantId, job);
-  if (!ctx || !await stillDue(timer, tenantId, job, now)) return { state: 'skipped' };
+  if (job.kind !== 'pm_lm' && job.kind !== 'comp_lm') return { state: 'skipped' };
+  if (!readAheadKindOn(job.kind)) return { state: 'skipped' };
+  const kind = KINDS[job.kind];
+  const ctx = await reader(tenantId, job, kind.feature);
+  if (!ctx || !await kind.due(timer, tenantId, job, now)) return { state: 'skipped' };
   const heard: unknown[] = [];
   try {
-    const view = await readAheadPerformanceInsight(ctx, job.review_id, job.context_id, {
+    const read = await kind.read(ctx, job, {
       asking: async () => {
         const day = todayInKualaLumpur(now);
         await inTenant(timer, tenantId, (tx) => tx.execute(sql`update onehr_read_ahead_job
@@ -68,11 +101,11 @@ async function work(timer: Db, tenantId: string, job: Job, now: Date): Promise<O
       },
       failed: (error) => { heard.push(error); },
     });
-    if (view.status === 'none') return { state: 'skipped' };
+    if (!read) return { state: 'skipped' };
   } catch (error) {
     // The reading's own refusal to a reader who is no longer assigned is final; anything else is tried again.
     heard.push(error);
-    if (error instanceof Error && error.message === 'This assessment insight is not assigned to you.') return { state: 'skipped' };
+    if (error instanceof Error && error.message === kind.refusal) return { state: 'skipped' };
   }
   if (heard.some((error) => error instanceof AiAllowanceError)) return { state: 'held' };
   return { state: heard.length ? 'failed' : 'done' };

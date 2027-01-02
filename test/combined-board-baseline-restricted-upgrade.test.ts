@@ -743,6 +743,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:23436,version:'7',when:1795495020036,tag:'20036_onehr_chair_talent_last',breakpoints:true},
  {idx:23437,version:'7',when:1795495020037,tag:'20037_onehr_submitted_counts',breakpoints:true},
  {idx:23438,version:'7',when:1795495020038,tag:'20038_onehr_led_cycle_lines',breakpoints:true},
+ {idx:23439,version:'7',when:1795495021038,tag:'15400_onehr_read_ahead',breakpoints:true},
+ {idx:23440,version:'7',when:1795495022038,tag:'15401_onehr_read_ahead_competency',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
