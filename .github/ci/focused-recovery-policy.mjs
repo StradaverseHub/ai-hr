@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict';
 import {isDeepStrictEqual} from 'node:util';
 import {relative} from 'node:path';
-import {hash,requiredEvidence} from './manifest.mjs';
+import {hash,requiredEvidence,unitJob} from './manifest.mjs';
 import {verifyUnitReport} from './verify-shards.mjs';
 import {REPOSITORY,REPOSITORY_ID,WORKFLOW_ID,WORKFLOW_PATH} from './release-policy.mjs';
 export const RECOVERY_POLICY='aihr-focused-recovery/v1';
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const positive=x=>Number.isSafeInteger(x)&&x>0;
 const same=(a,b,message)=>assert(isDeepStrictEqual(a,b),message);
-const jobName=u=>u.kind==='browser'?`browser (${u.engine})`:`test (${u.id})`;
+const jobName=unitJob;
 const focusedJobs=['resolve','selected-tests','typecheck','linux-build','native-typecheck','native-swift-models','native-bundle'];
 export function validateRecoveryControllerDiagnostic({run,jobs,controller,now=Date.now()}){
  assert(sha(controller)&&run.repository?.id===REPOSITORY_ID&&run.repository.full_name===REPOSITORY&&run.head_repository?.id===REPOSITORY_ID&&positive(run.id),'Foreign verification-controller diagnostic');

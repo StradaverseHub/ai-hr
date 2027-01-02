@@ -171,7 +171,13 @@ jobs:
         env: {HOME: /root}
       - name: Complete original browser unit in pinned image
         if: ${{ (inputs.probe_scope == 'browser-image-suite' || inputs.probe_scope == 'browser-image-suite-firefox') }}
-        run: node ../automation/.github/ci/run-unit.mjs "browser-$ENGINE" "$RUNNER_TEMP/aihr-ci"
+        run: |
+          # Chromium and WebKit are two units of half the files each (BROWSER_PARTS in manifest.mjs); Firefox is one.
+          status=0
+          for unit in $(node --input-type=module -e 'import {BROWSER_PARTS} from "../automation/.github/ci/manifest.mjs";const engine=process.env.ENGINE,parts=BROWSER_PARTS[engine];console.log(parts===1?`browser-${engine}`:Array.from({length:parts},(_,i)=>`browser-${engine}-${i+1}`).join(" "))'); do
+            node ../automation/.github/ci/run-unit.mjs "$unit" "$RUNNER_TEMP/aihr-ci" || status=1
+          done
+          exit $status
         env: {HOME: /root}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ always() && (inputs.probe_scope == 'browser-image-suite' || inputs.probe_scope == 'browser-image-suite-firefox') }}

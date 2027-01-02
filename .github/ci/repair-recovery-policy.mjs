@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {isDeepStrictEqual} from 'node:util';
 import {relative} from 'node:path';
-import {hash,requiredEvidence} from './manifest.mjs';
+import {hash,requiredEvidence,unitJob} from './manifest.mjs';
 import {verifyUnitReport} from './verify-shards.mjs';
 import {validatePostgresEvidence} from './postgres-evidence.mjs';
 import {REPOSITORY,REPOSITORY_ID,WORKFLOW_ID,WORKFLOW_PATH} from './release-policy.mjs';
@@ -10,7 +10,6 @@ export const REPAIR_RECOVERY_POLICY='aihr-cross-source-recovery/v2';
 const same=(a,b,message)=>assert(isDeepStrictEqual(a,b),message);
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const id=x=>Number.isSafeInteger(x)&&x>0;
-const unitJob=u=>u.kind==='browser'?`browser (${u.engine})`:`test (${u.id})`;
 const fullJobs=['resolve','typecheck','migrations','test','controller-tests','plan','runner-diagnostics','build','browser','verify','deployment-hold'];
 const focusedJobs=['resolve','selected-tests','typecheck','linux-build','native-typecheck','native-swift-models','native-bundle'];
 function runIdentity(run,{runId,controller,after,now=Date.now()}){

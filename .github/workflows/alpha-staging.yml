@@ -331,6 +331,7 @@ jobs:
   plan:
     outputs:
       test_matrix: ${{ steps.matrix.outputs.test_matrix }}
+      browser_matrix: ${{ steps.matrix.outputs.browser_matrix }}
     if: ${{ !inputs.diagnostics_only && !inputs.build_only }}
     needs: resolve
     runs-on: ubuntu-24.04
@@ -367,7 +368,10 @@ jobs:
             const p=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/ci-plan.json","utf8"));
             const unit=p.units.filter(u=>u.kind!=="browser").map(u=>u.id);
             if(!unit.length || unit.length>256 || new Set(unit).size!==unit.length)throw Error("Invalid test matrix");
-            fs.appendFileSync(process.env.GITHUB_OUTPUT,"test_matrix="+JSON.stringify({unit})+"\n");'
+            fs.appendFileSync(process.env.GITHUB_OUTPUT,"test_matrix="+JSON.stringify({unit})+"\n");
+            const part=p.units.filter(u=>u.kind==="browser").map(u=>u.id.slice("browser-".length));
+            if(!part.length || new Set(part).size!==part.length)throw Error("Invalid browser matrix");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT,"browser_matrix="+JSON.stringify({part})+"\n");'
       - name: Publish complete partition counts
         run: |
           node --input-type=module -e '
@@ -613,7 +617,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
-      matrix: {engine: [chromium, firefox, webkit]}
+      matrix: ${{ fromJSON(needs.plan.outputs.browser_matrix) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -627,12 +631,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: ./automation/.github/actions/setup-browser-image
-      - run: node ../automation/.github/ci/run-unit.mjs "browser-$ENGINE" "$RUNNER_TEMP/aihr-ci"
-        env: {ENGINE: '${{ matrix.engine }}', HOME: /root}
+      - run: node ../automation/.github/ci/run-unit.mjs "browser-$PART" "$RUNNER_TEMP/aihr-ci"
+        env: {PART: '${{ matrix.part }}', HOME: /root}
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: unit-browser-${{ matrix.engine }}
+          name: unit-browser-${{ matrix.part }}
           path: ${{ runner.temp }}/aihr-ci/
           if-no-files-found: error
           retention-days: 14
