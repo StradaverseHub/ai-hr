@@ -230,6 +230,20 @@ describe('Employee Coverage', () => {
     expect(clear).toBeDisabled();
   });
 
+  // 1deea391: that the lists stand on top of the table is measured in test/coverage-filter-list-1deea391-rendered.test.ts.
+  it('gives every filter list a scrollbar that is always drawn', async () => {
+    const user = userEvent.setup();
+    show(coverage());
+    const triggers = within(screen.getByTestId('coverage-filters')).getAllByRole('button');
+    expect(triggers).toHaveLength(5);
+    for (const trigger of triggers) {
+      await user.click(trigger);
+      const options = screen.getAllByRole('checkbox')[0].closest('label')!.parentElement!;
+      expect([...options.classList]).toEqual(['max-h-56', 'min-h-0', 'overflow-y-auto', 'report-scroll']);
+      await user.click(trigger);
+    }
+  });
+
   it('searches as somebody types, once they pause, and adds no step to Back', async () => {
     const user = userEvent.setup();
     show(coverage());
