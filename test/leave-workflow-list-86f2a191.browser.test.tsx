@@ -13,7 +13,7 @@
  */
 import * as React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 vi.mock('next/navigation', () => ({
@@ -225,16 +225,22 @@ async function hold(moved: string, over: string) {
   return { handle, x: x + 20, y: y + way };
 }
 
+/** Takes the row with a real mouse, and lets go once the page shows each row's number as it is to be. */
+async function dragTo(moved: string, over: string, numbers: string[]) {
+  await commands.heldMouse({ do: 'take', from: page.elementLocator(handleOf(moved)).selector, over: page.elementLocator(handleOf(over)).selector });
+  try { await waitFor(() => expect(places(), 'while the row is held').toEqual(numbers)); } finally { await commands.heldMouse({ do: 'letGo' }); }
+}
+
 describe('2. dragging', () => {
   it.each(['phone', 'tablet', 'desktop'] as const)('%s: with a mouse', async (size) => {
     const { actions } = await list(size, { height: TALL });
-    await userEvent.dragAndDrop(handleOf(STANDARD), handleOf(RETAIL), { steps: 20 });
+    await dragTo(STANDARD, RETAIL, ['2', '3', '1', '4']);
     await waitFor(() => expect(orderShown()).toEqual([STANDARD, RETAIL, MANAGEMENT, BRANCH]));
     await waitFor(() => expect(places()).toEqual(['1', '2', '3', '4']));
     expect(barShown()).toBe(true);
     expect(actions.saveOrder, 'nothing is saved by itself').not.toHaveBeenCalled();
     await settled();
-    await userEvent.dragAndDrop(handleOf(STANDARD), handleOf(BRANCH), { steps: 20 });
+    await dragTo(STANDARD, BRANCH, ['4', '1', '2', '3']);
     await waitFor(() => expect(orderShown()).toEqual([RETAIL, MANAGEMENT, BRANCH, STANDARD]));
     // dnd-kit drops every click in the 50 ms after a drag, so that letting go of a row presses nothing. Nobody is that fast.
     await new Promise((done) => setTimeout(done, 100));
