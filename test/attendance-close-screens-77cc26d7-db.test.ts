@@ -75,7 +75,10 @@ beforeAll(async()=>{
   if(key==='aina')await clocked(f,id[key],may(4),'09:10','18:00');if(key==='badrul')await clocked(f,id[key],may(7),'09:00');await present(f,id[key],{except:late});
  }
  expect(await closeNow(f.ctx,{companyIds:[f.b.companyId],employmentIds:[id.aina,id.citra],...MAY})).toMatchObject({employees:2,days:62,open:0});
- expect(await unlockAttendance(f.ctx,{employmentIds:[id.citra],from:may(5),to:may(5),reason:'Fictional correction'})).toMatchObject({employees:1,days:1});
+ // Whoever may close may not unlock for that reason: it takes a Super Admin.
+ const unlock={employmentIds:[id.citra],from:may(5),to:may(5),reason:'Fictional correction'};
+ await expect(unlockAttendance(f.ctx,unlock)).rejects.toMatchObject({name:'AttendanceCloseRefused',reason:'permission'});
+ expect(await unlockAttendance(await personWith(f,'super_admin'),unlock)).toMatchObject({employees:1,days:1});
 },240_000);
 afterAll(closeAll);
 
