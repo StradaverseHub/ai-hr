@@ -28,12 +28,16 @@ vi.mock('next-intl/server', async () => {
 
 import { createTranslator } from 'next-intl';
 import { GET } from '../app/admin/leave-config/leave-management/export/route';
+import { leaveEntitlementOverviewTx } from '../app/admin/leave-config/leave-management/overview-data';
 import { employeeBalanceRows, type EmployeeBalanceRow } from '../app/leave/balance-rows/rows';
+import { leaveInquirySnapshot } from '../core/leave-inquiry';
 import { withTenant } from '../db/client';
 import { messagesForLocale } from '../i18n/catalogs';
 import { locales } from '../i18n/config';
 import { parseCsv } from '../lib/csv';
 import { ENTITLEMENT_STATUS_LABEL_KEY } from '../lib/entitlement-status';
+import { applicableOverview } from '../lib/leave-entitlement-overview';
+import { parseInquiryQuery } from '../lib/leave-inquiry-query';
 import { closeAll, migrateTestDb, resetDb, seedBase, type Base } from './harness';
 import { buildLeaveFigures, EVERYBODY, ONLY, type Figures, type Member } from './helpers/leave-figures-fixture';
 import { observeStatements } from './helpers/statement-observer';
@@ -71,7 +75,7 @@ const days = (v: number | null) => (v == null ? '' : v.toFixed(2));
 async function cells(who: Member, r: EmployeeBalanceRow, asOf: string, locale: string) {
   const t = createTranslator({ locale, messages: (await messagesForLocale(locale as never)) as never, namespace: 'me.leaveBalanceTable' as never, onError: (e: Error) => { throw e; } }) as unknown as (key: string, values?: Record<string, string>) => string;
   const pool = r.sharedBalance, borrows = pool !== null && pool.sourceLeaveTypeId !== r.leaveTypeId;
-  const from = (which: 'share' | 'pendingShare') => (pool === null ? '' : borrows ? pool.sourceLeaveTypeName : pool.contributions.filter((c) => c[which] !== 0).map((c) => `${c.code} ${days(c[which])}`).join('; '));
+  const from = (which: 'share' | 'pendingShare') => (pool === null ? '' : borrows ? pool.sourceLeaveTypeName : (pool.contributions ?? []).filter((c) => c[which] !== 0).map((c) => `${c.code} ${days(c[which])}`).join('; '));
   return [who.code, who.name, COMPANY, who.department, r.code, r.leaveType, r.cycleStart?.slice(0, 4) ?? '', days(r.fullEntitlement), days(r.ytdEntitled), days(r.broughtForward), days(r.taken), days(r.pending), days(r.adjustment),
     days(r.share), from('share'), days(r.pendingShare), from('pendingShare'), days(r.overutilized), days(r.forfeitedBf), days(r.balance), days(r.available),
     r.entitlementFromPool !== null ? t('statusPooledEntitlement', { pool: r.entitlementFromPool }) : t(ENTITLEMENT_STATUS_LABEL_KEY[r.entitlementStatus]), asOf];
@@ -111,12 +115,32 @@ describe('every cell is the figure the Leave Entitlement tab reads for that one 
   it('at the end of a year, for everybody, as CSV and as Excel', async () => {
     const want = await expected(w.people, END);
     expect(want).toHaveLength(44 * EVERYBODY.length + 4 * 3);
+    // HR took three of these four out of Chosen Leave from June on, and its days stay recorded.
+    expect(want.filter((row) => row[4] === 'TAKEN' && row[21] === 'No entitlement table applies').map((row) => row[0])).toEqual([0, 1, 3].map((copy) => w.of('rules', copy).code));
     expect(await file(`asOf=${END}`)).toEqual(inCsv(want));
     expect(cellsOf(await ask(`asOf=${END}&format=xlsx`))).toEqual(want);
     // Worked out by hand from the rows of the fixture: 12 - 4 - 2 brought 6 forward, of which 1 was over the limit and 2 expired; 14 and 1.25
     // were added, 3 + 1 + 2 taken, and half a day and one day wait for a decision.
     const annual = want.find((row) => row[0] === w.of('pool').code && row[4] === 'ANNUAL')!;
     expect([annual[19], annual[20]]).toEqual(['12.25', '10.75']);
+  }, 300_000);
+
+  it('and has the leave types the tab reads, no more and no fewer, with the figures of the tab', async () => {
+    const some = copies(0, 2), rows = await file(`asOf=${END}`), folded = new Set<string>();
+    for (const who of some) {
+      const q = parseInquiryQuery({ emp: who.employmentId, asOf: END }, 'balances');
+      const tab = await leaveInquirySnapshot(w.hr, [b.companyId], q, (tx, scope) => leaveEntitlementOverviewTx(tx, w.hr, scope, q, { today: END, rawYear: undefined, locale: 'en' }));
+      const mine = rows.filter((row) => row[0] === who.code);
+      const want = await Promise.all(tab.rows.map((r) => cells(who, r, END, 'en')));
+      // The tab names a leave type this employee is not eligible for, with its balance, in a line under the table.
+      const named = mine.filter((row) => !want.some((line) => line[4] === row[4]));
+      expect(named.map((row) => [row[5], Number(row[19])]), who.code).toEqual(tab.ineligibleTypes.map((type) => [type.name, type.balance]));
+      expect(mine.filter((row) => !named.includes(row)), who.code).toEqual(inCsv(want));
+      // The page then leaves out the ones without a table and without a record. The file has them, as it always had.
+      const shown = applicableOverview(tab.rows).rows.map((r) => r.code);
+      for (const line of want) if (!shown.includes(line[4]!)) folded.add(line[4]!);
+    }
+    expect([...folded].sort()).toEqual(expect.arrayContaining(['AGED', 'REPLACEMENT']));
   }, 300_000);
 
   it.each([['the last day of the year before', PAST], ['the middle of a year', MIDDLE], ['a day far ahead', AHEAD]])('on %s', async (_, asOf) => {
