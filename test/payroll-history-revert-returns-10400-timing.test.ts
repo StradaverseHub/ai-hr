@@ -72,14 +72,16 @@ const STATEMENTS=(old:boolean)=>({
  'effective, payslip / employment / person':`select count(*)::int as n from ${old?'app.t10400_old_effective_ids':'app.payroll_history_effective_ids'}(${list(all)}) x join payslip p on p.id=x join employment e on e.id=p.employment_id join person pe on pe.id=e.person_id`,
  'compute, every payslip':`select count(*)::int as n from ${old?'app.t10400_old_compute':'app.payroll_history_ineffective_compute'}('${f.b.tenantId}'::uuid,${list(all)})`,
 });
-async function executionMs(statement:string):Promise<number>{
+/** The median of five runs of each text, taken in turns: what slows the runner for a while slows both, not only the one measured last. */
+async function executionMs(texts:{old:string;now:string}):Promise<{old:number;now:number}>{
  return inTenant(async tx=>{
-  await tx.unsafe(statement);const runs:number[]=[];
-  for(let i=0;i<5;i++){
-   const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${statement}`) as unknown as Record<string,unknown>[];
-   runs.push((rows[0]['QUERY PLAN'] as [{'Execution Time':number}])[0]['Execution Time']);
+  const runs={old:[] as number[],now:[] as number[]},names=['old','now'] as const;
+  for(const name of names)await tx.unsafe(texts[name]);
+  for(let i=0;i<5;i++)for(const name of i%2?[...names].reverse():names){
+   const rows=await tx.unsafe(`explain (analyze, buffers, format json) ${texts[name]}`) as unknown as Record<string,unknown>[];
+   runs[name].push((rows[0]['QUERY PLAN'] as [{'Execution Time':number}])[0]['Execution Time']);
   }
-  return median(runs);
+  return{old:median(runs.old),now:median(runs.now)};
  });
 }
 const hidden=(statement:string)=>inTenant(async tx=>(await tx.unsafe(statement) as unknown as {id:string}[]).map(row=>row.id));
@@ -112,7 +114,7 @@ describe('10400 old and new history text at group scale (70 companies, 1,000 emp
  it('costs no more than a small margin over the old text',async()=>{
   const {judgement}=await measureWithTimingRetake('10400',async()=>{
    const out:Record<string,{old:number;now:number}>={};
-   for(const name of Object.keys(STATEMENTS(true)) as (keyof ReturnType<typeof STATEMENTS>)[])out[name]={old:await executionMs(STATEMENTS(true)[name]),now:await executionMs(STATEMENTS(false)[name])};
+   for(const name of Object.keys(STATEMENTS(true)) as (keyof ReturnType<typeof STATEMENTS>)[])out[name]=await executionMs({old:STATEMENTS(true)[name],now:STATEMENTS(false)[name]});
    console.info('HISTORY_RETURN_TIMING_10400',JSON.stringify(out));return out;
   },out=>{const slow=Object.entries(out).map(([name,ms])=>ceilingBreach(name,ms.old,ms.now,1.25,10)).filter((line):line is string=>line!==null);return{deterministic:null,timing:slow.length?slow.join('; '):null};});
   expect(judgement.timing).toBeNull();
