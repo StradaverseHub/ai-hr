@@ -270,9 +270,10 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
   it('re-runs BOTH reads when the as-at date changes (nothing is cached against another date)', () => {
     // The date HR asks for is in the file of balances (Export Balances); the screen shows a leave year at its own date.
     expect(read('app/admin/leave-config/leave-management/export-balances.tsx')).toContain('asOf');
-    expect(balancesFile).toContain('inquiryBalancePage(session, inquiry, query, locale, window, tx)');
+    expect(balancesFile).toContain('inquiryBalanceFile(session, inquiry, query, locale, tx)');
     expect(overviewData).toContain('employeeBalanceRows(ctx, employmentId, asOf, locale, {}, { tx,');
-    expect(read('app/leave/balance-rows/inquiry-data.ts')).toContain('employeeBalanceRows(hydrationContext, employmentId, query.asOf, locale');
+    expect(read('app/leave/balance-rows/inquiry-data.ts')).toContain('employeeBalanceRowsOfManyTx(tx, hydrationContext, typesOf, query.asOf, locale)');
+    expect(rowsHelper).toContain('leaveTypeIds: [...new Set([...typesOf.values()].flat())], asOf });');
     // 3ddae357 — the title of this case was true of the BREAKDOWN and false of the balances, which is how
     // the defect passed review for four releases. The claim is only worth making if both reads take the
     // date, so the second half is pinned here too. Point-in-time behaviour itself is proven against real

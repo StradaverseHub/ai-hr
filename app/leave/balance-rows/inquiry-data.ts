@@ -1,29 +1,22 @@
 import type { SessionContext, Tx } from '@/db/client';
 import { leaveInquirySnapshotForContext, leaveInquiryBalancePairsTx, type LeaveInquiryContext } from '@/packs/leave/service';
 import type { InquiryQuery } from '@/lib/leave-inquiry-query';
-import { employeeBalanceRows, type EmployeeBalanceRow } from './rows';
+import { employeeBalanceRowsOfManyTx, type EmployeeBalanceRow } from './rows';
 
-/** Screen and export share the exact page membership and canonical row presentation. */
-type InquiryBalancePage={rows:(EmployeeBalanceRow&{employee:LeaveInquiryContext['employees'][number]})[];total:number};
-export async function inquiryBalancePage(ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery, locale: string, window: { limit: number; offset: number } = query.pq, tx?: Tx):Promise<InquiryBalancePage> {
-  query=structuredClone(query);window={...window};
+/** One row of the file of leave balances: the canonical row, and whose it is. */
+export type InquiryBalanceRow = EmployeeBalanceRow & { employee: LeaveInquiryContext['employees'][number] };
+/** The whole file, one row for each employee and leave type, in its order. */
+export async function inquiryBalanceFile(ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery, locale: string, tx?: Tx): Promise<InquiryBalanceRow[]> {
+  query=structuredClone(query);
   const hydrationContext=structuredClone(ctx);
-  if(!tx)return leaveInquirySnapshotForContext(ctx,scope,query,(owned,current)=>inquiryBalancePage(ctx,current,query,locale,window,owned));
-  const page = await leaveInquiryBalancePairsTx(tx, ctx, scope, query, locale, window);
-  const byEmployee = new Map<string, string[]>();
-  for (const pair of page.rows) {
-    const ids = byEmployee.get(pair.employee.employmentId) ?? [];
-    ids.push(pair.leaveTypeId); byEmployee.set(pair.employee.employmentId, ids);
-  }
-  const hydrated = new Map<string, EmployeeBalanceRow>();
-  // Sequential employees bound connection pressure; each read retains the Leave owner's pool context.
-  for (const [employmentId, requestedTypeIds] of byEmployee) {
-    for (const row of await employeeBalanceRows(hydrationContext, employmentId, query.asOf, locale, {}, { requestedTypeIds, tx })) hydrated.set(`${employmentId}|${row.leaveTypeId}`, row);
-  }
-  const rows = page.rows.map(pair => {
-    const row = hydrated.get(`${pair.employee.employmentId}|${pair.leaveTypeId}`);
+  if(!tx)return leaveInquirySnapshotForContext(ctx,scope,query,(owned,current)=>inquiryBalanceFile(ctx,current,query,locale,owned));
+  const pairs = await leaveInquiryBalancePairsTx(tx, ctx, scope, query, locale);
+  const typesOf = new Map<string, string[]>();
+  for (const pair of pairs) typesOf.set(pair.employee.employmentId, [...typesOf.get(pair.employee.employmentId) ?? [], pair.leaveTypeId]);
+  const rows = await employeeBalanceRowsOfManyTx(tx, hydrationContext, typesOf, query.asOf, locale);
+  return pairs.map(({ employee, leaveTypeId }) => {
+    const row = rows.get(employee.employmentId)?.find((r) => r.leaveTypeId === leaveTypeId);
     if (!row) throw new Error('Leave inquiry membership changed. Retry the request.');
-    return { ...row, employee: pair.employee };
+    return { ...row, employee };
   });
-  return { rows, total: page.total };
 }

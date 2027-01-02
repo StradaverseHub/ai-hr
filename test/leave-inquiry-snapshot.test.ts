@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as s from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { collectInquiryExport, leaveInquirySnapshot, leaveInquiryContext, leaveInquiryBalancePairs, leaveInquiryRecordsPage, leaveInquiryRecordsPageTx } from '../core/leave-inquiry';
-import { inquiryBalancePage } from '../app/leave/balance-rows/inquiry-data';
+import { inquiryBalanceFile } from '../app/leave/balance-rows/inquiry-data';
 import { parseInquiryQuery } from '../lib/leave-inquiry-query';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
@@ -20,17 +20,15 @@ beforeEach(async () => {
   await owner.db.insert(s.leaveLedger).values({ tenantId: b.tenantId, employmentId: workers[0].employmentId, leaveTypeId: b.annualLeaveTypeId, entryType: 'accrual', days: '5', effectiveOn: `${today.slice(0, 4)}-01-01` });
 });
 
-describe('23e87eef: global Leave Code ordering before paging', () => {
-  it.each(['asc', 'desc'] as const)('sorts the whole filtered set by Leave Code %s, with stable employee ties across page boundaries', async dir => {
+describe('23e87eef: global Leave Code ordering', () => {
+  it.each(['asc', 'desc'] as const)('sorts the whole filtered set by Leave Code %s, with stable employee ties', async dir => {
     const ctx = adminCtx(b), q = query({ sort: 'type', dir, type: [b.annualLeaveTypeId, typeId] }), scope = await leaveInquiryContext(ctx, [b.companyId], q);
-    const all = await leaveInquiryBalancePairs(ctx, scope, q, 'en', { limit: 20, offset: 0 });
-    expect(all.total).toBe(4);
-    expect(all.rows.map(r => r.code)).toEqual(dir === 'asc' ? ['ANNUAL', 'ANNUAL', 'ZZZ', 'ZZZ'] : ['ZZZ', 'ZZZ', 'ANNUAL', 'ANNUAL']);
-    expect(all.rows.map(r => r.employee.employeeCode)).toEqual(['E-A', 'E-Z', 'E-A', 'E-Z']);
-    const pages = [];
-    for (let offset = 0; offset < 4; offset++) pages.push(...(await leaveInquiryBalancePairs(ctx, scope, q, 'en', { limit: 1, offset })).rows);
-    expect(pages).toEqual(all.rows);
-    expect(new Set(pages.map(r => `${r.employee.employmentId}|${r.leaveTypeId}`)).size).toBe(4);
+    const all = await leaveInquiryBalancePairs(ctx, scope, q, 'en');
+    expect(all).toHaveLength(4);
+    expect(all.map(r => r.code)).toEqual(dir === 'asc' ? ['ANNUAL', 'ANNUAL', 'ZZZ', 'ZZZ'] : ['ZZZ', 'ZZZ', 'ANNUAL', 'ANNUAL']);
+    expect(all.map(r => r.employee.employeeCode)).toEqual(['E-A', 'E-Z', 'E-A', 'E-Z']);
+    expect(await leaveInquiryBalancePairs(ctx, scope, q, 'en')).toEqual(all);
+    expect(new Set(all.map(r => `${r.employee.employmentId}|${r.leaveTypeId}`)).size).toBe(4);
   });
   it('threads the Department filter through the records count and rows', async () => {
     const ctx = adminCtx(b);
@@ -68,17 +66,17 @@ describe('23e87eef: one explicit authorized export snapshot', () => {
   it('keeps authorized membership, type labels and canonical balance hydration in the same source snapshot', async () => {
     const ctx = adminCtx(b), q = query({ sort: 'type', type: [b.annualLeaveTypeId, typeId] });
     const result = await leaveInquirySnapshot(ctx, [b.companyId], q, async (tx, scope) => {
-      const before = await inquiryBalancePage(ctx, scope, q, 'en', { limit: 200, offset: 0 }, tx);
+      const before = await inquiryBalanceFile(ctx, scope, q, 'en', tx);
       await owner.db.update(s.leaveType).set({ code: 'AAA', name: 'Changed concurrently' }).where(eq(s.leaveType.id, typeId));
       await owner.db.insert(s.leaveLedger).values({ tenantId: b.tenantId, employmentId: workers[0].employmentId, leaveTypeId: b.annualLeaveTypeId, entryType: 'adjustment', days: '3', effectiveOn: today });
-      const after = await inquiryBalancePage(ctx, scope, q, 'en', { limit: 200, offset: 0 }, tx);
+      const after = await inquiryBalanceFile(ctx, scope, q, 'en', tx);
       return { before, after };
     });
-    const facts = (page: typeof result.before) => page.rows.map(r => ({ employee: r.employee.employmentId, type: r.leaveTypeId, code: r.code, name: r.leaveType, available: r.available, balance: r.balance }));
-    expect(facts(result.after)).toEqual(facts(result.before)); expect(result.after.rows.map(r => r.code)).toEqual(['ANNUAL', 'ANNUAL', 'ZZZ', 'ZZZ']);
-    const scope = await leaveInquiryContext(ctx, [b.companyId], q), fresh = await inquiryBalancePage(ctx, scope, q, 'en', { limit: 200, offset: 0 });
-    expect(fresh.rows.map(r => r.code)).toEqual(['AAA', 'AAA', 'ANNUAL', 'ANNUAL']);
-    const value = (page: typeof fresh) => page.rows.find(r => r.employee.employmentId === workers[0].employmentId && r.leaveTypeId === b.annualLeaveTypeId)!.available;
+    const facts = (file: typeof result.before) => file.map(r => ({ employee: r.employee.employmentId, type: r.leaveTypeId, code: r.code, name: r.leaveType, available: r.available, balance: r.balance }));
+    expect(facts(result.after)).toEqual(facts(result.before)); expect(result.after.map(r => r.code)).toEqual(['ANNUAL', 'ANNUAL', 'ZZZ', 'ZZZ']);
+    const scope = await leaveInquiryContext(ctx, [b.companyId], q), fresh = await inquiryBalanceFile(ctx, scope, q, 'en');
+    expect(fresh.map(r => r.code)).toEqual(['AAA', 'AAA', 'ANNUAL', 'ANNUAL']);
+    const value = (file: typeof fresh) => file.find(r => r.employee.employmentId === workers[0].employmentId && r.leaveTypeId === b.annualLeaveTypeId)!.available;
     expect(value(fresh)).toBe(value(result.before) + 3);
   });
   it('retains role/company fences and refuses an actual write inside the snapshot', async () => {
@@ -104,10 +102,12 @@ it('both export routes pass the same explicit snapshot through membership and ca
     expect(route).toContain('leaveInquirySnapshot(session, scopeIds, query, async (tx, inquiry)');
     expect(route).not.toContain('await leaveInquiryContext(');
   }
-  expect(balances).toContain('inquiryBalancePage(session, inquiry, query, locale, window, tx)');
+  expect(balances).toContain('inquiryBalanceFile(session, inquiry, query, locale, tx)');
   expect(records).toContain('leaveInquiryRecordsPageTx(tx, session, inquiry, query, window)');
-  expect(hydration).toContain('leaveInquiryBalancePairsTx(tx, ctx, scope, query, locale, window)');
-  expect(hydration).toContain('{ requestedTypeIds, tx }');
+  expect(hydration).toContain('leaveInquiryBalancePairsTx(tx, ctx, scope, query, locale)');
+  expect(hydration).toContain('employeeBalanceRowsOfManyTx(tx, hydrationContext, typesOf, query.asOf, locale)');
+  expect(rows).toContain('readManyOwnLeaveInputsTx(tx, {');
+  expect(rows).toContain('leaveBalancesOfManyTx(tx, ctx, employmentIds, locale, { includeHidden: true, includeArchived: true, includeIneligible: true }, inputs)');
   expect(rows).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs)');
   expect(rows).toContain('leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true })');
 });

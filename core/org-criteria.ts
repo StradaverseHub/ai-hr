@@ -361,6 +361,74 @@ export async function resolveOrgCriteriaTargetsBatch(tx: Tx, ps: readonly OrgCri
   return row.targets;
 }
 
+/** Selection field → its column on `assignment`. */
+export const PLACEMENT_COLUMNS: ReadonlyMap<string, SQL> = new Map<string, SQL>([
+  ['departmentIds', sql`${assignment.departmentId}`],
+  ['employmentTypes', sql`${assignment.employmentType}`],
+  ...ORG_DATED_ASSIGNMENT_CRITERIA.map((c): [string, SQL] => [c.key, sql`${assignment[c.column]}`]),
+]);
+
+/** A personal detail as `emp` carries it, beside the employment's own columns. */
+export const carriedAs = (c: (typeof ORG_PERSON_CRITERIA)[number]) => sql.identifier(`coverage_${c.key}`);
+
+// ── One employee's own rows, for predicates written over `assignment` and `person` ───────────────────────────────────────
+
+/** Does any of these selection fields need the employee's assignments? */
+export const readsPlacement = (fields: ReadonlySet<string>): boolean => [...PLACEMENT_COLUMNS.keys()].some((field) => fields.has(field));
+
+/** The assignments in force at any time from `from` to `to`, carried in `emp`; the predicate asks its own day again. */
+export const carriedPlacements = (from: string, to: string = from): SQL =>
+  sql`array(select ea from assignment ea where ea.employment_id = employment.id and ea.superseded_at is null
+        and ea.valid_from <= ${to}::date and (ea.valid_to is null or ea.valid_to >= ${from}::date)) as coverage_placements`;
+
+/** The personal details these fields read, carried in `emp` from `person ep`. */
+export const carriedPersonal = (fields: ReadonlySet<string>): SQL[] =>
+  ORG_PERSON_CRITERIA.filter((c) => fields.has(c.key)).map((c) => sql`ep.${sql.identifier(person[c.column].name)} as ${carriedAs(c)}`);
+
+/**
+ * `with …` giving the names `assignment` and `person` to ONE employee's own few rows, carried in `emp as employment`: what a
+ * predicate asks of them is then asked of nobody else's. `name`: `person` also has the name, for a search.
+ */
+export function ownRows(fields: ReadonlySet<string>, options: { name?: boolean } = {}): SQL {
+  const personal = [
+    ...ORG_PERSON_CRITERIA.filter((c) => fields.has(c.key)).map((c) => sql`employment.${carriedAs(c)} as ${sql.identifier(person[c.column].name)}`),
+    ...(options.name ? [sql`employment.coverage_name as full_name`] : []),
+  ];
+  const own = [
+    ...(readsPlacement(fields) ? [sql`assignment as (select * from unnest(employment.coverage_placements))`] : []),
+    ...(personal.length ? [sql`person as (select employment.person_id as id, ${sql.join(personal, sql`, `)})`] : []),
+  ];
+  return own.length ? sql`with ${sql.join(own, sql`, `)} ` : sql``;
+}
+
+/**
+ * 0c66303a — THE SAME ANSWERS FOR MANY EMPLOYMENTS, where asking each question by itself would look every one of them up once for each
+ * question (the entitlement resolver of the file of leave balances: every eligibility rule, up to 10,000 employees). Each employee is
+ * read once, with the assignments in force on `asOf` and the personal details the questions need, and is asked every question there.
+ * Element `i` is `resolveOrgCriteriaTargets`' answer for `asks[i]`: its own predicate, over the same rows. Here an empty list of
+ * employments is nobody.
+ */
+export async function orgCriteriaReachedTx(tx: Tx, asks: readonly { criteria: OrgCriteria; employmentIds: readonly string[] }[], asOf: string): Promise<string[][]> {
+  // The same list is asked of most rules; it is turned into a set once.
+  const sets = new Map<readonly string[], Set<string>>();
+  for (const { employmentIds } of asks) if (!sets.has(employmentIds)) sets.set(employmentIds, new Set(employmentIds));
+  const everybody = [...new Set([...sets.keys()].flat())];
+  const reached: string[][] = asks.map(() => []);
+  if (everybody.length === 0) return reached;
+  const fields = new Set(asks.flatMap((ask) => narrowedOrgCriteriaAxes(ask.criteria)));
+  const personal = carriedPersonal(fields);
+  const carried = sql.join([sql`employment.*`, ...personal, ...(readsPlacement(fields) ? [carriedPlacements(asOf)] : [])], sql`, `);
+  const answers = asks.map((ask, index) => sql`case when ${orgCriteriaPredicate({ criteria: ask.criteria, asOf })} then ${sql.raw(String(index))} end`);
+  // `left join`: an employment whose person this login may not read still answers the questions that ask nothing about the person.
+  const rows = await tx.execute<{ id: string; asked: number[] }>(sql`with emp as materialized (select ${carried}
+      from employment ${personal.length ? sql`left join person ep on ep.id = employment.person_id` : sql``} where ${anyUuid(sql`employment.id`, everybody)})
+    select employment.id, h.asked from emp as employment
+     cross join lateral (${ownRows(fields)}select to_jsonb(array_remove(array[${sql.join(answers, sql`, `)}]::int[], null)) as asked) h
+     order by employment.id`);
+  for (const { id, asked } of rows) for (const index of asked) if (sets.get(asks[index].employmentIds)!.has(id)) reached[index].push(id);
+  return reached;
+}
+
 /** One resolution's question: which employments match `criteria` as at `asOf`, optionally within `employmentIds`. */
 export type OrgCriteriaResolution = {
     criteria: OrgCriteria;

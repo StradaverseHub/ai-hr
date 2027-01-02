@@ -35,15 +35,11 @@ import {
   type SelectionOp,
 } from './employee-selection';
 import {
-  carriedPersonal,
-  carriedPlacements,
   coverageConfigOf,
   eligibilityRuleColumns,
   eligibilityRuleOf,
   isSelecting,
   keptGradeJoin,
-  ownRows,
-  readsPlacement,
   selectedByGrade,
   type CoverageConfig,
   type CoverageTypeRow,
@@ -51,7 +47,15 @@ import {
 import { heldByRule, takenOutOf } from './entitlement-rule-people';
 import { listEntitlementTemplatesTx, seedCarryColumns, type EligibilityRuleRow, type EntitlementTemplateRow } from './entitlement-template';
 import { tableCarryFromRules, type TableCarry } from './leave-table-carry';
-import { narrowedOrgCriteriaAxes, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
+import {
+  carriedPersonal,
+  carriedPlacements,
+  narrowedOrgCriteriaAxes,
+  orgCriteriaPredicate,
+  ownRows,
+  readsPlacement,
+  type OrgCriteria,
+} from './org-criteria';
 
 // ── The answer ───────────────────────────────────────────────────────────────────────────────────────────────────────
 

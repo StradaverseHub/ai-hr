@@ -115,6 +115,7 @@ import {
 } from './leave-table-carry';
 import {
   narrowedOrgCriteriaAxes,
+  orgCriteriaReachedTx,
   orgCriteriaSpecificity,
   resolveOrgCriteriaTargets,
   resolveOrgCriteriaTargetsBatch,
@@ -2309,13 +2310,18 @@ export const emptyTemplateEntitlementResolver = (): TemplateEntitlementResolver 
  * `leaveTypeIdsWithEligibilityRulesAt`, `defaultLineages` the leave types' default table select and `rulesAt` the rules
  * in force ordered by (created_at, id). Which employments each rule reaches is still asked in SQL, by
  * `resolveOrgCriteriaTargets`' own predicate: every candidate rule of one resolver in one statement
- * (`resolveOrgCriteriaTargetsBatch`). Everything else, ranking included, is the one code path below.
+ * (`resolveOrgCriteriaTargetsBatch`; for many employments `orgCriteriaReachedTx`, which reads each of them once for all the
+ * rules). Everything else, ranking included, is the one code path below.
  */
-export type TemplateResolverInputs = {
+export type TemplateCatalogueInputs = {
   templatesAt(asOf: string, leaveTypeIds: readonly string[]): TemplateSelect[];
   leaveTypeIdsWithRulesAt(asOf: string, leaveTypeIds: readonly string[]): Set<string>;
   defaultLineages(leaveTypeIds: readonly string[]): { id: string; lineageId: string | null; entitlementType: string }[];
   rulesAt(asOf: string): RuleSelect[];
+};
+/** The two reads that are about the employments themselves, for the one employment whose rows are known; a caller with many leaves them
+ *  to the resolver, which asks each once for all of them. */
+export type TemplateResolverInputs = TemplateCatalogueInputs & {
   /** 1472380d — `takenOutIn`'s rows of these employments on that day, for every rule version. */
   takenOut(employmentIds: readonly string[], asOf: string): TakenOutRow[];
   /** 7ee0135e revision 3 — `countingLeaveBenefitDatesTx`'s rows among these employments. */
@@ -2325,7 +2331,7 @@ export type TemplateResolverInputs = {
 export async function buildTemplateEntitlementResolver(
   tx: Tx,
   p: { employmentIds: string[]; leaveTypeIds: string[]; asOf: string; benefitDates?: ResolverBenefitDates },
-  pre?: TemplateResolverInputs,
+  pre?: TemplateCatalogueInputs & Partial<TemplateResolverInputs>,
 ): Promise<TemplateEntitlementResolver> {
   const empty = emptyTemplateEntitlementResolver();
   const empIds = [...new Set(p.employmentIds.filter(Boolean))];
@@ -2452,7 +2458,7 @@ export async function buildTemplateEntitlementResolver(
   const membersByRule = await namedRuleMembersIn(tx, ruleRows, empIds);
   // 1472380d — AND NO RULE IS ASKED ABOUT AN EMPLOYEE HR TOOK OUT OF IT by `asOf`, for the grade they have and for the one they came
   // from alike. Read only when a rule in play has any; every other rule keeps the very list it had.
-  const outOfRule = takenOutByRule(pre ? pre.takenOut(empIds, p.asOf) : await takenOutIn(tx, ruleRows, empIds, p.asOf));
+  const outOfRule = takenOutByRule(pre?.takenOut ? pre.takenOut(empIds, p.asOf) : await takenOutIn(tx, ruleRows, empIds, p.asOf));
   const candidates = new Map<string, string[]>();
   for (const rule of ruleRows) {
     const all = rule.selectionMode === 'named' ? (membersByRule.get(rule.id) ?? []) : empIds;
@@ -2465,9 +2471,10 @@ export async function buildTemplateEntitlementResolver(
   // the same query of every rule as one statement, each answer in its rule's place.
   const matchedByEmp = new Map<string, EligibilityRuleRow[]>();
   const askable = ruleRows.filter((rule) => candidateIds(rule).length > 0);
-  const batchedAnswers = pre
-    ? await resolveOrgCriteriaTargetsBatch(tx, askable.map((rule) => ({ criteria: rule.criteria, asOf: p.asOf, employmentIds: candidateIds(rule) })))
-    : null;
+  const many = pre !== undefined && empIds.length > 1;
+  const answersTo = (asks: { criteria: OrgCriteria; employmentIds: string[] }[]) =>
+    many ? orgCriteriaReachedTx(tx, asks, p.asOf) : resolveOrgCriteriaTargetsBatch(tx, asks.map((ask) => ({ ...ask, asOf: p.asOf })));
+  const batchedAnswers = pre ? await answersTo(askable.map((rule) => ({ criteria: rule.criteria, employmentIds: candidateIds(rule) }))) : null;
   const batched = batchedAnswers ? new Map(askable.map((rule, i) => [rule.id, batchedAnswers[i]])) : null;
   for (const rule of ruleRows) {
     const ids = candidateIds(rule);
@@ -2491,7 +2498,7 @@ export async function buildTemplateEntitlementResolver(
   // row is pretended to say something it does not, and nobody without a benefit date costs a rule query.
   const benefitDates = new Map<string, ResolverBenefitDate>();
   if (p.benefitDates === undefined || p.benefitDates === 'live') {
-    const rows = pre ? pre.countingBenefitDates(empIds) : await countingLeaveBenefitDatesTx(tx, empIds);
+    const rows = pre?.countingBenefitDates ? pre.countingBenefitDates(empIds) : await countingLeaveBenefitDatesTx(tx, empIds);
     for (const row of rows) benefitDates.set(row.employmentId, row);
   } else if (p.benefitDates !== 'none') {
     for (const id of empIds) {
@@ -2508,10 +2515,7 @@ export async function buildTemplateEntitlementResolver(
       const ids = candidateIds(rule).filter((id) => gradeIds.includes(benefitDates.get(id)?.keptGradeId ?? ''));
       if (ids.length > 0) asks.push({ rule, employmentIds: ids });
     }
-    const answers = await resolveOrgCriteriaTargetsBatch(
-      tx,
-      asks.map((ask) => ({ criteria: { ...ask.rule.criteria, gradeIds: [] }, asOf: p.asOf, employmentIds: ask.employmentIds })),
-    );
+    const answers = await answersTo(asks.map((ask) => ({ criteria: { ...ask.rule.criteria, gradeIds: [] }, employmentIds: ask.employmentIds })));
     const keptHits = new Map(asks.map((ask, i) => [ask.rule.id, new Set(answers[i])]));
     for (const id of benefitDates.keys()) {
       const matched = new Set((matchedByEmp.get(id) ?? []).map((rule) => rule.id));

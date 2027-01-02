@@ -253,11 +253,11 @@ describe('3ddae357: the four columns the ticket is about now move with the date'
     const route = read('app/admin/leave-config/leave-management/export/route.ts');
     const overview = read('app/admin/leave-config/leave-management/overview-data.ts');
     expect(route).toContain("parseInquiryQuery(inquirySearchParams(sp), 'balances')");
-    expect(overview, 'the screen reads the same builder').toMatch(/employeeBalanceRows\(|inquiryBalancePage\(/);
+    expect(overview, 'the screen reads the same builder').toMatch(/employeeBalanceRows\(/);
     expect(read('lib/leave-inquiry-query.ts')).toContain('inquiryDate(v)');
     // Every export page must keep the same dated membership and balances snapshot.
     expect(route).toContain('leaveInquirySnapshot(session, scopeIds, query, async (tx, inquiry)');
-    expect(route).toContain('inquiryBalancePage(session, inquiry, query, locale, window, tx)');
+    expect(route).toContain('inquiryBalanceFile(session, inquiry, query, locale, tx)');
     // 31e39d74 UPDATED THIS ASSERTION, IT DID NOT RETIRE IT. The claim — "the Date column is fed the same
     // `asOf` the rows were read at" — is unchanged and still worth pinning. What changed is that the Date
     // column is no longer immediately after Balance: an Entitlement Status column now sits between them

@@ -20,6 +20,7 @@ import {Column,is,sql,type SQL,type Table} from 'drizzle-orm';
 import type {Tx} from '../db/client';
 import {company,employment,employmentLeaveBenefitDate,entitlementEligibilityExclusion,entitlementEligibilityRule,entitlementTemplate,leaveLedger,leaveRequest,leaveSharedGroup,leaveSharedGroupMember,leaveType,person} from '../db/schema';
 import {columnRefSql,decodeJsonColumns,decodeJsonRow,jsonColumnsSql,jsonRowSql,projectFields} from '../db/json-row';
+import {amongMany,anyUuid,uuidArrayParam} from '../db/sql-arrays';
 import {sharedSnapshotValue} from '../db/shared-read';
 import {stagedHomeReads} from './calendar-window-inputs';
 import type {LeaveBenefitDate} from './leave-benefit-date-row';
@@ -28,7 +29,7 @@ import {approvedDaysSql,paidWithoutBalanceSql} from './leave-recorded-days';
 import type {LeaveProrationRule} from '../lib/leave-proration';
 import {payrollLeavingDate} from '../lib/payroll-leaving-date';
 import {leaveRecordedPaidWithoutBalance} from '../lib/leave-recorded-days';
-import type {EligibilityExplanationInputs,RuleSelect,TakenOutRow,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
+import type {EligibilityExplanationInputs,RuleSelect,TakenOutRow,TemplateCatalogueInputs,TemplateResolverInputs,TemplateSelect} from '../packs/leave/service';
 import {coalescedNegatedSumText,coalescedSumText,compareNumeric,NUMERIC_ZERO,numericText,parseNumeric,sqlLike,subtractNumeric,
  sumNumeric,type PgNumeric} from '../lib/pg-numeric';
 import {A2C_RECALC_REASON_PREFIX,AGED_FORFEIT_REASON,POLICY_RECALC_REASON_PREFIX,PROFILE_RECALC_REASON_PREFIX,
@@ -59,6 +60,12 @@ type Raw={types:Record<string,unknown>[];prorationRules:Record<string,LeaveProra
  company:Record<string,unknown>|null;ledger:Record<string,unknown>[];requests:Record<string,unknown>[];
  groupMembers:{leaveTypeId:string;placement:string}[];templates:Record<string,unknown>[];rules:Record<string,unknown>[];
  takenOutOf:{ruleId:string;validFrom:string}[];benefitDates:Record<string,unknown>[];nextApproved:{requestId:string;date:string;duration:'full_day'|'part_day'}|null};
+/** The part that is the same for every employee, and the part that is decoded before an employee's answers are built. */
+type RawCatalogue=Pick<Raw,'types'|'prorationRules'|'groupMembers'|'templates'|'rules'>;
+type RawRows=Pick<Raw,'types'|'templates'|'rules'|'ledger'|'requests'>;
+type OwnRows={catalogue:LeaveCatalogueInputs;ledger:readonly OwnLeaveLedgerRow[];requests:readonly OwnLeaveRequestRow[];
+ /** Only for rows read for one day (readManyOwnLeaveInputsTx): none is later, and a debit's request can be of a leave type that was not read. */
+ dated?:{through:string;filedElsewhere:ReadonlyMap<string,string>}};
 
 const a=(alias:string,column:Column)=>columnRefSql(alias,column);
 const dec=(text:string)=>parseNumeric(text);
@@ -86,36 +93,75 @@ function selectedRow(fields:Record<string,Column|SQL>,sources:Parameters<typeof 
  return row&&{...row,...worked};
 }
 
-export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplanationInputs{
- readonly types:LeaveTypeRow[];
- /** Every entitlement table version and eligibility rule this login may read; rules in (created_at, id) order. */
- private readonly templates:TemplateSelect[];
- private readonly rules:RuleSelect[];
- readonly ledger:OwnLeaveLedgerRow[];
- readonly requests:OwnLeaveRequestRow[];
+/** What is the same for every employee: every leave type, entitlement table version and eligibility rule this login may read, the rules in
+ *  (created_at, id) order, and the answers of buildTemplateEntitlementResolver's statements that ask for nobody in particular. */
+export class LeaveCatalogueInputs implements TemplateCatalogueInputs{
+ protected readonly typeById:ReadonlyMap<string,LeaveTypeRow>;
+ constructor(readonly types:LeaveTypeRow[],protected readonly templates:TemplateSelect[],protected readonly rules:RuleSelect[],
+  typeById:ReadonlyMap<string,LeaveTypeRow>=new Map(types.map(type=>[type.id,type]))){this.typeById=typeById;}
+ /** The same rows for another object of this class, without working anything out again. */
+ parts(){return [this.types,this.templates,this.rules,this.typeById] as const;}
+ /** These leave types alone, with their tables. A rule without one of those tables is no answer to anything asked here. */
+ only(ids:ReadonlySet<string>){
+  return new LeaveCatalogueInputs(this.types.filter(type=>ids.has(type.id)),this.templates.filter(row=>ids.has(row.leaveTypeId)),this.rules);
+ }
+ /** buildTemplateEntitlementResolver's first read: is any entitlement table version in force on `asOf`? */
+ templatesInForce(asOf:string,leaveTypeIds:readonly string[]){return this.templatesAt(asOf,leaveTypeIds).length>0;}
+ /** activeTemplatesAt: `select * from entitlement_template where leave_type_id in (…) and valid_from <= asOf and
+  *  (valid_to is null or valid_to > asOf)`. Unordered there; its lineage map does not depend on the order. */
+ templatesAt(asOf:string,leaveTypeIds:readonly string[]):TemplateSelect[]{
+  const ids=new Set(leaveTypeIds);
+  return this.templates.filter(row=>ids.has(row.leaveTypeId)&&row.validFrom<=asOf&&(row.validTo===null||row.validTo>asOf)).map(row=>structuredClone(row));
+ }
+ /** leaveTypeIdsWithEligibilityRulesAt: the distinct leave types of every table version (any date) whose lineage a rule
+  *  in force on `asOf` names, among `leaveTypeIds`. */
+ leaveTypeIdsWithRulesAt(asOf:string,leaveTypeIds:readonly string[]):Set<string>{
+  const ids=new Set(leaveTypeIds),lineages=new Set(this.rulesAt(asOf).map(rule=>rule.templateLineageId));
+  return new Set(this.templates.filter(row=>ids.has(row.leaveTypeId)&&lineages.has(row.lineageId)).map(row=>row.leaveTypeId));
+ }
+ /** The resolver's default-table select: `select id, default_entitlement_template_lineage_id from leave_type where id in (…)`. */
+ defaultLineages(leaveTypeIds:readonly string[]){
+  const ids=new Set(leaveTypeIds);
+  return this.types.filter(type=>ids.has(type.id)).map(type=>({id:type.id,lineageId:type.defaultEntitlementTemplateLineageId,entitlementType:type.entitlementType}));
+ }
+ /** The rules in force on `asOf`, `order by created_at, id`: the statement's order is the rows' order here. */
+ rulesAt(asOf:string):RuleSelect[]{
+  return this.rules.filter(rule=>rule.validFrom<=asOf&&(rule.validTo===null||rule.validTo>asOf)).map(rule=>structuredClone(rule));
+ }
+}
+const decodedCatalogue=(raw:Pick<Raw,'types'|'templates'|'rules'>)=>new LeaveCatalogueInputs(raw.types.map(row=>decodeJsonRow(leaveType,row)),
+ raw.templates.map(row=>decodeJsonRow(entitlementTemplate,row)),raw.rules.map(row=>decodeJsonRow(entitlementEligibilityRule,row)));
+/** One employee's rows, as the single statement below brought them. */
+const decodedRows=(raw:RawRows):OwnRows=>({catalogue:decodedCatalogue(raw),ledger:raw.ledger.map(row=>decodeJsonColumns(LEDGER_COLUMNS,row) as OwnLeaveLedgerRow),
+ requests:raw.requests.map(row=>({...decodeJsonColumns(REQUEST_COLUMNS,row),approvedWithoutBalance:(row.approvedWithoutBalance as string|null|undefined)??null}) as OwnLeaveRequestRow)});
+
+export class OwnLeaveInputs extends LeaveCatalogueInputs implements TemplateResolverInputs,EligibilityExplanationInputs{
+ readonly ledger:readonly OwnLeaveLedgerRow[];
+ readonly requests:readonly OwnLeaveRequestRow[];
  readonly nextApproved:Raw['nextApproved'];
- private readonly typeById:Map<string,LeaveTypeRow>;
- private readonly requestById:Map<string,OwnLeaveRequestRow>;
+ private readonly requestById:ReadonlyMap<string,OwnLeaveRequestRow>;
+ private readonly dated:OwnRows['dated'];
  private readonly sources:Map<Table,Record<string,unknown>|null>;
- constructor(private readonly tx:Tx,readonly employmentId:string,private readonly raw:Raw){
-  this.types=raw.types.map(row=>decodeJsonRow(leaveType,row));
-  this.templates=raw.templates.map(row=>decodeJsonRow(entitlementTemplate,row));
-  this.rules=raw.rules.map(row=>decodeJsonRow(entitlementEligibilityRule,row));
-  this.ledger=raw.ledger.map(row=>decodeJsonColumns(LEDGER_COLUMNS,row) as OwnLeaveLedgerRow);
-  this.requests=raw.requests.map(row=>({...decodeJsonColumns(REQUEST_COLUMNS,row),approvedWithoutBalance:(row.approvedWithoutBalance as string|null|undefined)??null}) as OwnLeaveRequestRow);
+ constructor(private readonly tx:Tx,readonly employmentId:string,private readonly raw:Omit<Raw,keyof RawRows>,rows:OwnRows){
+  super(...rows.catalogue.parts());
+  this.ledger=rows.ledger;
+  this.requests=rows.requests;
   // jsonb orders object keys by length; the statement's own row is (requestId, date, duration).
   const next=raw.nextApproved;
   this.nextApproved=next?{requestId:next.requestId,date:next.date,duration:next.duration}:null;
-  this.typeById=new Map(this.types.map(type=>[type.id,type]));
   this.requestById=new Map(this.requests.map(request=>[request.id,request]));
+  this.dated=rows.dated;
   const decoded=(columns:Column[],row:Record<string,unknown>|null)=>row?decodeJsonColumns(columns,row):null;
   this.sources=new Map<Table,Record<string,unknown>|null>([[employment,decoded(EMPLOYMENT_COLUMNS,raw.employment)],
    [person,decoded(PERSON_COLUMNS,raw.person)],[company,decoded(COMPANY_COLUMNS,raw.company)]]);
  }
  /** Only the transaction and employment these inputs were read for. */
  answers(tx:Tx,employmentId:string):boolean{return tx===this.tx&&employmentId===this.employmentId;}
- private ownLedger(asOf?:string){return this.ledger.filter(row=>row.employmentId===this.employmentId&&(asOf===undefined||row.effectiveOn<=asOf));}
+ /** Inputs read for one day answer for that day and earlier ones, and for nothing that has no day. */
+ private covers(asOf?:string){if(this.dated&&(asOf===undefined||asOf>this.dated.through))throw new Error('These leave inputs were read for one day.');}
+ private ownLedger(asOf?:string){this.covers(asOf);return this.ledger.filter(row=>row.employmentId===this.employmentId&&(asOf===undefined||row.effectiveOn<=asOf));}
  private ownRequests(status:OwnLeaveRequestRow['status'],startOnOrBefore?:string){
+  this.covers(startOnOrBefore);
   return this.requests.filter(row=>row.employmentId===this.employmentId&&row.status===status&&(startOnOrBefore===undefined||row.startDate<=startOnOrBefore));
  }
 
@@ -149,7 +195,7 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
  }
  /** leaveBalancesTx `takenFiled`: negated debits per coalesce(filed request's type, ledger type). */
  debitsByFiledType(asOf?:string){
-  const groups=groupBy(this.ownLedger(asOf),row=>(row.sourceRequestId?this.requestById.get(row.sourceRequestId)?.leaveTypeId:undefined)??row.leaveTypeId);
+  const groups=groupBy(this.ownLedger(asOf),row=>(row.sourceRequestId?(this.requestById.get(row.sourceRequestId)?.leaveTypeId??this.dated?.filedElsewhere.get(row.sourceRequestId)):undefined)??row.leaveTypeId);
   return [...groups].map(([filedTypeId,group])=>({filedTypeId,taken:negatedSumText(group.filter(row=>row.entryType==='debit'))}));
  }
  /** leaveBalancesTx `unpaidFiled`: the approved days no balance paid for (daysOutsideBalanceSql), per filed type. */
@@ -164,29 +210,6 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
    ({employmentId,leaveTypeId,entryType,days,effectiveOn,reason}));
  }
 
- /** buildTemplateEntitlementResolver's first read: is any entitlement table version in force on `asOf`? */
- templatesInForce(asOf:string,leaveTypeIds:readonly string[]){return this.templatesAt(asOf,leaveTypeIds).length>0;}
- /** activeTemplatesAt: `select * from entitlement_template where leave_type_id in (…) and valid_from <= asOf and
-  *  (valid_to is null or valid_to > asOf)`. Unordered there; its lineage map does not depend on the order. */
- templatesAt(asOf:string,leaveTypeIds:readonly string[]):TemplateSelect[]{
-  const ids=new Set(leaveTypeIds);
-  return this.templates.filter(row=>ids.has(row.leaveTypeId)&&row.validFrom<=asOf&&(row.validTo===null||row.validTo>asOf)).map(row=>structuredClone(row));
- }
- /** leaveTypeIdsWithEligibilityRulesAt: the distinct leave types of every table version (any date) whose lineage a rule
-  *  in force on `asOf` names, among `leaveTypeIds`. */
- leaveTypeIdsWithRulesAt(asOf:string,leaveTypeIds:readonly string[]):Set<string>{
-  const ids=new Set(leaveTypeIds),lineages=new Set(this.rulesAt(asOf).map(rule=>rule.templateLineageId));
-  return new Set(this.templates.filter(row=>ids.has(row.leaveTypeId)&&lineages.has(row.lineageId)).map(row=>row.leaveTypeId));
- }
- /** The resolver's default-table select: `select id, default_entitlement_template_lineage_id from leave_type where id in (…)`. */
- defaultLineages(leaveTypeIds:readonly string[]){
-  const ids=new Set(leaveTypeIds);
-  return this.types.filter(type=>ids.has(type.id)).map(type=>({id:type.id,lineageId:type.defaultEntitlementTemplateLineageId,entitlementType:type.entitlementType}));
- }
- /** The rules in force on `asOf`, `order by created_at, id`: the statement's order is the rows' order here. */
- rulesAt(asOf:string):RuleSelect[]{
-  return this.rules.filter(rule=>rule.validFrom<=asOf&&(rule.validTo===null||rule.validTo>asOf)).map(rule=>structuredClone(rule));
- }
  /** explainEntitlementEligibility: `select * from entitlement_template where leave_type_id = $1`, any date. */
  templateVersions(leaveTypeId:string):TemplateSelect[]{
   return this.templates.filter(row=>row.leaveTypeId===leaveTypeId).map(row=>structuredClone(row));
@@ -198,6 +221,7 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
  }
  /** takenOutIn (core/entitlement-rule-people.ts): the rule versions HR took this employment out of by `asOf`. */
  takenOut(employmentIds:readonly string[],asOf:string):TakenOutRow[]{
+  this.covers();
   if(!employmentIds.includes(this.employmentId))return [];
   return this.raw.takenOutOf.filter(row=>row.validFrom<=asOf).map(({ruleId})=>({ruleId,employmentId:this.employmentId}));
  }
@@ -205,6 +229,7 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
   *  earlier grade's tables are kept for it (7ee0135e revision 3, 52307561), so My Leave and HR's screens work the leave out from
   *  the same row. */
  countingBenefitDates(employmentIds:readonly string[]):LeaveBenefitDate[]{
+  this.covers();
   return employmentIds.includes(this.employmentId)?this.raw.benefitDates.map(row=>decodeJsonColumns(BENEFIT_DATE_COLUMNS,row) as LeaveBenefitDate):[];
  }
  /** leaveEntitlementBreakdownTx `agg`: one type's ledger to `asOf`, split at the cycle start. */
@@ -219,7 +244,7 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
  }
  /** leaveEntitlementBreakdownTx `debitAgg`: negated debits of one type in [from, to]. */
  breakdownDebits(leaveTypeId:string,from:string,to:string){
-  return {taken:negatedSumText(this.ownLedger().filter(row=>row.leaveTypeId===leaveTypeId&&row.entryType==='debit'&&row.effectiveOn>=from&&row.effectiveOn<=to))};
+  return {taken:negatedSumText(this.ownLedger(to).filter(row=>row.leaveTypeId===leaveTypeId&&row.entryType==='debit'&&row.effectiveOn>=from))};
  }
  /** leaveEntitlementBreakdownTx `pendingRows`: `order by start_date, id`. */
  breakdownPending(leaveTypeId:string,asOf:string){
@@ -229,7 +254,7 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
  }
  /** leaveEntitlementBreakdownTx `rows`: one type's ledger in [from, to], `order by effective_on, id`. */
  breakdownLedger(leaveTypeId:string,from:string,to:string){
-  return this.ownLedger().filter(row=>row.leaveTypeId===leaveTypeId&&row.effectiveOn>=from&&row.effectiveOn<=to)
+  return this.ownLedger(to).filter(row=>row.leaveTypeId===leaveTypeId&&row.effectiveOn>=from)
    .sort((x,y)=>byText(x.effectiveOn,y.effectiveOn)||byText(x.id,y.id))
    .map(({id,effectiveOn,entryType,days,sourceRequestId,reason})=>({id,effectiveOn,entryType,days,sourceRequestId,reason}));
  }
@@ -275,7 +300,8 @@ export class OwnLeaveInputs implements TemplateResolverInputs,EligibilityExplana
 
 /** The single statement. Every subselect is the owner's own predicate; RLS applies to each table it reads. */
 export async function readOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):Promise<OwnLeaveInputs>{
- return new OwnLeaveInputs(tx,employmentId,await readRawOwnLeaveInputsTx(tx,employmentId,today));
+ const raw=await readRawOwnLeaveInputsTx(tx,employmentId,today);
+ return new OwnLeaveInputs(tx,employmentId,raw,decodedRows(raw));
 }
 /** One response's own leave inputs, shared by its cards (Employee Home) or by the figures of My Leave and Request on
  *  Behalf: inside a shared read carrier (db/shared-read.ts) the statement is read once per employment and date and each
@@ -284,16 +310,25 @@ export async function readOwnLeaveInputsTx(tx:Tx,employmentId:string,today:strin
 export async function sharedOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):Promise<OwnLeaveInputs>{
  if(stagedHomeReads())return readOwnLeaveInputsTx(tx,employmentId,today);
  const raw=await sharedSnapshotValue(tx,'ownLeaveInputs|'+employmentId+'|'+today,()=>readRawOwnLeaveInputsTx(tx,employmentId,today));
- return new OwnLeaveInputs(tx,employmentId,structuredClone(raw));
+ const copy=structuredClone(raw);
+ return new OwnLeaveInputs(tx,employmentId,copy,decodedRows(copy));
 }
 /** Only on a request that recorded 0 unpaid days, so no other row costs a read of its dates. A number as text, like the columns. */
 const approvedWithoutBalanceJson=sql`case when ${paidWithoutBalanceSql(a('r',leaveRequest.unpaidDays))}
   then jsonb_build_object('approvedWithoutBalance',(${approvedDaysSql(a('r',leaveRequest.id),a('r',leaveRequest.days))})::text) else '{}'::jsonb end`;
+/** The pairs of `jsonb_build_object` that are the same for every employee (RawCatalogue). */
+const catalogueSql=()=>sql`'types',(select coalesce(jsonb_agg(${jsonRowSql(leaveType,'t')} order by t.ctid),'[]'::jsonb) from ${leaveType} t),
+  'prorationRules',(select coalesce(jsonb_object_agg(${leaveType.id},${leaveProrationRulesSql}),'{}'::jsonb) from ${leaveType}),
+  'groupMembers',(select coalesce(jsonb_agg(jsonb_build_object('leaveTypeId',${a('m',leaveSharedGroupMember.leaveTypeId)},
+   'placement',${a('g',leaveSharedGroup.essPlacement)}) order by m.ctid),'[]'::jsonb)
+   from ${leaveSharedGroupMember} m join ${leaveSharedGroup} g on ${a('g',leaveSharedGroup.id)}=${a('m',leaveSharedGroupMember.groupId)}),
+  'templates',(select coalesce(jsonb_agg(${jsonRowSql(entitlementTemplate,'x')} order by x.ctid),'[]'::jsonb) from ${entitlementTemplate} x),
+  'rules',(select coalesce(jsonb_agg(${jsonRowSql(entitlementEligibilityRule,'y')} order by ${a('y',entitlementEligibilityRule.createdAt)},${a('y',entitlementEligibilityRule.id)}),'[]'::jsonb)
+   from ${entitlementEligibilityRule} y)`;
 async function readRawOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):Promise<Raw>{
  const id=sql`${employmentId}::uuid`;
  const [row]=await tx.execute<{inputs:Raw}>(sql`select jsonb_build_object(
-  'types',(select coalesce(jsonb_agg(${jsonRowSql(leaveType,'t')} order by t.ctid),'[]'::jsonb) from ${leaveType} t),
-  'prorationRules',(select coalesce(jsonb_object_agg(${leaveType.id},${leaveProrationRulesSql}),'{}'::jsonb) from ${leaveType}),
+  ${catalogueSql()},
   'employment',(select ${jsonColumnsSql('e',EMPLOYMENT_COLUMNS)} from ${employment} e where ${a('e',employment.id)}=${id}),
   'person',(select ${jsonColumnsSql('p',PERSON_COLUMNS)} from ${employment} e join ${person} p on ${a('p',person.id)}=${a('e',employment.personId)}
    where ${a('e',employment.id)}=${id}),
@@ -304,12 +339,6 @@ async function readRawOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):P
   'requests',(select coalesce(jsonb_agg(${jsonColumnsSql('r',REQUEST_COLUMNS)}||${approvedWithoutBalanceJson} order by r.ctid),'[]'::jsonb) from ${leaveRequest} r
    where ${a('r',leaveRequest.employmentId)}=${id} or ${a('r',leaveRequest.id)} in (select ${a('s',leaveLedger.sourceRequestId)} from ${leaveLedger} s
     where ${a('s',leaveLedger.employmentId)}=${id} and ${a('s',leaveLedger.sourceRequestId)} is not null)),
-  'groupMembers',(select coalesce(jsonb_agg(jsonb_build_object('leaveTypeId',${a('m',leaveSharedGroupMember.leaveTypeId)},
-   'placement',${a('g',leaveSharedGroup.essPlacement)}) order by m.ctid),'[]'::jsonb)
-   from ${leaveSharedGroupMember} m join ${leaveSharedGroup} g on ${a('g',leaveSharedGroup.id)}=${a('m',leaveSharedGroupMember.groupId)}),
-  'templates',(select coalesce(jsonb_agg(${jsonRowSql(entitlementTemplate,'x')} order by x.ctid),'[]'::jsonb) from ${entitlementTemplate} x),
-  'rules',(select coalesce(jsonb_agg(${jsonRowSql(entitlementEligibilityRule,'y')} order by ${a('y',entitlementEligibilityRule.createdAt)},${a('y',entitlementEligibilityRule.id)}),'[]'::jsonb)
-   from ${entitlementEligibilityRule} y),
   'takenOutOf',(select coalesce(jsonb_agg(jsonb_build_object('ruleId',${a('o',entitlementEligibilityExclusion.ruleId)},
    'validFrom',${a('o',entitlementEligibilityExclusion.validFrom)})),'[]'::jsonb) from ${entitlementEligibilityExclusion} o
    where ${a('o',entitlementEligibilityExclusion.employmentId)}=${id}),
@@ -323,4 +352,62 @@ async function readRawOwnLeaveInputsTx(tx:Tx,employmentId:string,today:string):P
  ) as inputs`);
  if(!row?.inputs)throw new Error('Own leave inputs are unavailable.');
  return row.inputs;
+}
+
+/** 0c66303a — THE SAME INPUTS OF MANY EMPLOYEES AS AT ONE DAY, for the file of leave balances (Leave Management › Export Balances, up to
+ *  10,000 rows). `of` answers leaveBalancesTx and leaveEntitlementBreakdownTx for one of them, exactly as the single statement above would
+ *  for the leave types asked; `catalogue` is what buildTemplateEntitlementResolver takes for all of them at once. */
+export type ManyOwnLeaveInputs={through:string;catalogue:LeaveCatalogueInputs;of(employmentId:string):OwnLeaveInputs};
+
+/** The leave types, and every one they share a balance with by the links as they are set now. */
+function withSharers(types:readonly LeaveTypeRow[],leaveTypeIds:readonly string[]):Set<string>{
+ const out=new Set(leaveTypeIds);
+ for(let size=-1;size!==out.size;){
+  size=out.size;
+  for(const {id,balanceSourceTypeId:source} of types)if(source!==null&&(out.has(id)||out.has(source)))out.add(id).add(source);
+ }
+ return out;
+}
+
+/** The number of statements does not grow with the employees: the catalogue, the employees, their requests and their ledger rows of the leave
+ *  types asked (and of the ones sharing a balance with them), and two reads for what a changed link leaves behind: a debit of one of these
+ *  requests on another leave type's ledger, and the leave type of a request behind a debit on one of these ledgers. */
+export async function readManyOwnLeaveInputsTx(tx:Tx,p:{employmentIds:readonly string[];leaveTypeIds:readonly string[];asOf:string}):Promise<ManyOwnLeaveInputs>{
+ const [shared]=await tx.execute<{inputs:RawCatalogue}>(sql`select jsonb_build_object(${catalogueSql()}) as inputs`);
+ if(!shared?.inputs)throw new Error('Own leave inputs are unavailable.');
+ const {prorationRules,groupMembers}=shared.inputs,every=decodedCatalogue(shared.inputs);
+ const sharing=withSharers(every.types,p.leaveTypeIds),catalogue=every.only(sharing),typeIds=uuidArrayParam([...sharing]);
+ const people=await tx.execute<Pick<Raw,'employment'|'person'|'company'>&{employmentId:string}>(sql`select ${a('e',employment.id)} as "employmentId",
+   ${jsonColumnsSql('e',EMPLOYMENT_COLUMNS)} as employment,
+   case when ${a('p',person.id)} is not null then ${jsonColumnsSql('p',PERSON_COLUMNS)} end as person,
+   case when ${a('c',company.id)} is not null then ${jsonColumnsSql('c',COMPANY_COLUMNS)} end as company
+  from ${employment} e left join ${person} p on ${a('p',person.id)}=${a('e',employment.personId)}
+   left join ${company} c on ${a('c',company.id)}=${a('e',employment.companyId)}
+  where ${anyUuid(a('e',employment.id),p.employmentIds)}`);
+ const requests=await tx.execute<OwnLeaveRequestRow>(sql`select ${a('r',leaveRequest.id)},${a('r',leaveRequest.employmentId)} as "employmentId",
+   ${a('r',leaveRequest.leaveTypeId)} as "leaveTypeId",${a('r',leaveRequest.status)},${a('r',leaveRequest.startDate)}::text as "startDate",
+   ${a('r',leaveRequest.endDate)}::text as "endDate",${a('r',leaveRequest.days)}::text as days,${a('r',leaveRequest.unpaidDays)}::text as "unpaidDays",
+   ${a('r',leaveRequest.durationType)} as "durationType",case when ${paidWithoutBalanceSql(a('r',leaveRequest.unpaidDays))}
+    then (${approvedDaysSql(a('r',leaveRequest.id),a('r',leaveRequest.days))})::text end as "approvedWithoutBalance"
+  from ${leaveRequest} r where ${anyUuid(a('r',leaveRequest.employmentId),p.employmentIds)} and ${a('r',leaveRequest.leaveTypeId)}=any(${typeIds})
+   and ${a('r',leaveRequest.startDate)}<=${p.asOf}::date order by r.ctid`);
+ const ledgerOf=(employmentIds:readonly string[],which:SQL)=>tx.execute<OwnLeaveLedgerRow>(sql`select ${a('l',leaveLedger.id)},
+   ${a('l',leaveLedger.employmentId)} as "employmentId",${a('l',leaveLedger.leaveTypeId)} as "leaveTypeId",${a('l',leaveLedger.entryType)} as "entryType",
+   ${a('l',leaveLedger.days)}::text as days,${a('l',leaveLedger.sourceRequestId)} as "sourceRequestId",${a('l',leaveLedger.effectiveOn)}::text as "effectiveOn",
+   ${a('l',leaveLedger.reason)}
+  from ${leaveLedger} l where ${amongMany(a('l',leaveLedger.employmentId),employmentIds)} and ${which}
+   and ${a('l',leaveLedger.effectiveOn)}<=${p.asOf}::date order by ${a('l',leaveLedger.effectiveOn)},l.ctid`);
+ const here=await ledgerOf(p.employmentIds,sql`${a('l',leaveLedger.leaveTypeId)}=any(${typeIds})`);
+ const sources=new Set(here.flatMap(row=>row.sourceRequestId??[])),filed=new Set(requests.map(request=>request.id));
+ const undebited=requests.filter(request=>!sources.has(request.id)),unread=[...sources].filter(id=>!filed.has(id));
+ const elsewhere=undebited.length?await ledgerOf([...new Set(undebited.map(request=>request.employmentId))],
+  sql`${anyUuid(a('l',leaveLedger.sourceRequestId),undebited.map(request=>request.id))} and not (${a('l',leaveLedger.leaveTypeId)}=any(${typeIds}))`):[];
+ const others=unread.length?await tx.select({id:leaveRequest.id,leaveTypeId:leaveRequest.leaveTypeId}).from(leaveRequest).where(anyUuid(leaveRequest.id,unread)):[];
+ const who=new Map([...people].map(row=>[row.employmentId,row] as const)),dated={through:p.asOf,filedElsewhere:new Map(others.map(row=>[row.id,row.leaveTypeId]))};
+ const ledgers=groupBy([...here,...elsewhere],row=>row.employmentId),filedBy=groupBy([...requests],row=>row.employmentId);
+ return {through:p.asOf,catalogue,of:employmentId=>{
+  const {employment=null,person=null,company=null}=who.get(employmentId)??{};
+  return new OwnLeaveInputs(tx,employmentId,{prorationRules,groupMembers,employment,person,company,takenOutOf:[],benefitDates:[],nextApproved:null},
+   {catalogue,ledger:ledgers.get(employmentId)??[],requests:filedBy.get(employmentId)??[],dated});
+ }};
 }

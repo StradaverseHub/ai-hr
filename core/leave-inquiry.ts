@@ -9,7 +9,7 @@ import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { isAdmin } from '../lib/authz-model';
 import { InquiryQueryError, type InquiryQuery } from '../lib/leave-inquiry-query';
 import type { KeysetPageQuery } from '../lib/pagination';
-import { adminCompanies, adminCompaniesTx, listLeaveInquiryEmployeesTx, createLeaveInquiryMembershipReaderTx, listLeaveRequestsPageTx, listLeaveRequestsKeysetPageTx, type LeaveInquiryEmployee, listLeaveInquiryPickerIdentitiesTx,leaveInquiryPickerFacetsTx,leaveInquiryPickerDisplayRowsTx,leaveInquiryPickerOrgFacetsTx } from './read';
+import { adminCompanies, adminCompaniesTx, listLeaveInquiryEmployeesTx, leaveBalanceInquiryMembershipTx, listLeaveRequestsPageTx, listLeaveRequestsKeysetPageTx, type LeaveInquiryEmployee, listLeaveInquiryPickerIdentitiesTx,leaveInquiryPickerFacetsTx,leaveInquiryPickerDisplayRowsTx,leaveInquiryPickerOrgFacetsTx } from './read';
 import {isAiPresentationPrincipalCurrentTx,isAiPrincipalCurrentTx} from './ai-principal';
 import {boundPersonnelStatementTx} from './personnel-read-bounds';
 
@@ -122,58 +122,42 @@ export async function leaveInquiryRecordsKeysetPageTx(tx: Tx, ctx: SessionContex
 function checkWindow(window: { limit: number; offset: number }) {
   if (!Number.isSafeInteger(window.limit) || window.limit < 1 || window.limit > 2000 || !Number.isSafeInteger(window.offset) || window.offset < 0 || !Number.isSafeInteger(window.offset + window.limit)) throw new InquiryQueryError('Invalid page');
 }
-export async function leaveInquiryBalancePairs(ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery, locale: string, window: { limit: number; offset: number } = query.pq) {
-  const captured=structuredClone(query),page={...window};
-  return leaveInquirySnapshotForContext(ctx,scope,captured,(tx,current)=>leaveInquiryBalancePairsTx(tx,ctx,current,captured,locale,page));
+export async function leaveInquiryBalancePairs(ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery, locale: string) {
+  const captured=structuredClone(query);
+  return leaveInquirySnapshotForContext(ctx,scope,captured,(tx,current)=>leaveInquiryBalancePairsTx(tx,ctx,current,captured,locale));
 }
-/** Globally order lightweight pairs before slicing, retaining only the requested ordered prefix. */
-export async function leaveInquiryBalancePairsTx(tx: Tx, ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery, locale: string, window: { limit: number; offset: number } = query.pq) {
-  query=structuredClone(query);window={...window};
+/** Every line of the file of leave balances, an employee and a leave type, in the file's order. Worked out once for the file, with a number of
+ *  statements that does not grow with the employees (0c66303a), and refused when it is too long for one. No balance is read here. */
+export async function leaveInquiryBalancePairsTx(tx: Tx, ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery, locale: string) {
+  query=structuredClone(query);
   const verified=authorizedContexts.get(scope);
   scope = authorizedScope(ctx, scope, query);
   if(verified!.tx!==tx)throw new InquiryQueryError('Forbidden');
   await assertInquiryPrincipalTx(tx,verified!.session);
-  checkWindow(window);
-  let compare:((a:string,b:string)=>number)|undefined;
-  const cmp = (a: string, b: string) => (compare??=new Intl.Collator(locale,{sensitivity:'base'}).compare)(a,b);
-  const direction = query.dir === 'desc' ? -1 : 1;
   const employees = (scope.selected ? [scope.selected] : scope.employees).filter(e => !query.departmentIds.length || (e.departmentId != null && query.departmentIds.includes(e.departmentId)));
-  type Pair = { employee: typeof employees[number]; leaveTypeId: string; code: string; leaveType: string };
-  const rank = (a: Pair, b: Pair) => {
-    const primary = query.sort === 'type' ? cmp(a.code || a.leaveType, b.code || b.leaveType) : query.sort === 'name' ? cmp(a.employee.name, b.employee.name) : cmp(a.employee.employeeCode ?? '', b.employee.employeeCode ?? '');
-    return direction * primary || cmp(a.employee.employeeCode ?? '', b.employee.employeeCode ?? '') || cmp(a.employee.name, b.employee.name) || a.employee.employmentId.localeCompare(b.employee.employmentId) || cmp(a.code || a.leaveType, b.code || b.leaveType) || a.leaveTypeId.localeCompare(b.leaveTypeId);
-  };
-  // Max heap: the least useful retained pair is at the root. No balances are hydrated here.
-  const prefix: Pair[] = [], keep = window.offset + window.limit;
-  const retain = (pair: Pair) => {
-    if (prefix.length < keep) {
-      prefix.push(pair); let i = prefix.length - 1;
-      while (i > 0) { const parent = Math.floor((i - 1) / 2); if (rank(prefix[i], prefix[parent]) <= 0) break; [prefix[i], prefix[parent]] = [prefix[parent], prefix[i]]; i = parent; }
-    } else if (rank(pair, prefix[0]) < 0) {
-      prefix[0] = pair; let i = 0;
-      for (;;) { const left = 2 * i + 1, right = left + 1; if (left >= prefix.length) break; const child = right < prefix.length && rank(prefix[right], prefix[left]) > 0 ? right : left; if (rank(prefix[child], prefix[i]) <= 0) break; [prefix[i], prefix[child]] = [prefix[child], prefix[i]]; i = child; }
-    }
-  };
-  let total = 0;
+  const byId = new Map(employees.map(e => [e.employmentId, e]));
   const needle = query.q?.toLocaleLowerCase(locale);
-  const membershipRead=employees.length?await createLeaveInquiryMembershipReaderTx(verified!.session,tx,query.asOf,locale):null;
-  for (let start = 0; start < employees.length; start += 100) {
-    const chunk = employees.slice(start, start + 100);
-    const membership = await membershipRead!(chunk.map(e => e.employmentId));
-    const byId = new Map(chunk.map(e => [e.employmentId, e]));
-    for (const pair of membership) {
-      const employee = byId.get(pair.employmentId);
-      if (!employee || query.typeIds.length && !query.typeIds.includes(pair.leaveTypeId) || needle && ![employee.name, employee.employeeCode ?? '', pair.code, pair.leaveType].some(v => v.toLocaleLowerCase(locale).includes(needle))) continue;
-      total++; retain({ employee, ...pair });
-    }
-  }
-  return { rows: prefix.sort(rank).slice(window.offset).map(pair=>({...pair,employee:{...pair.employee}})), total };
+  const matches = (values: readonly string[]) => !needle || values.some(v => v.toLocaleLowerCase(locale).includes(needle));
+  const lines = await leaveBalanceInquiryMembershipTx(tx, verified!.session, employees.map(e => e.employmentId), query.asOf, locale, {
+    leaveTypeIds: query.typeIds, found: refuseLongLeaveFile,
+    keep: line => { const e = byId.get(line.employmentId)!; return matches([e.name, e.employeeCode ?? '', line.code, line.leaveType]); },
+  });
+  const pairs = lines.map(line => ({ ...line, employee: { ...byId.get(line.employmentId)! } }));
+  const { compare } = new Intl.Collator(locale, { sensitivity: 'base' });
+  const direction = query.dir === 'desc' ? -1 : 1;
+  type Pair = typeof pairs[number];
+  const byCode = (a: Pair, b: Pair) => compare(a.employee.employeeCode ?? '', b.employee.employeeCode ?? '');
+  const byName = (a: Pair, b: Pair) => compare(a.employee.name, b.employee.name);
+  const byType = (a: Pair, b: Pair) => compare(a.code || a.leaveType, b.code || b.leaveType);
+  const primary = query.sort === 'type' ? byType : query.sort === 'name' ? byName : byCode;
+  return pairs.sort((a, b) => direction * primary(a, b) || byCode(a, b) || byName(a, b) || a.employee.employmentId.localeCompare(b.employee.employmentId) || byType(a, b) || a.leaveTypeId.localeCompare(b.leaveTypeId));
 }
-/** Collect a complete filtered file inside the caller's explicit read-only snapshot. */
+/** The rows of one file of leave, whichever it is. */
 export const LEAVE_INQUIRY_EXPORT_LIMIT = 10_000;
 export function refuseLongLeaveFile(rows: number) {
   if (rows > LEAVE_INQUIRY_EXPORT_LIMIT) throw new InquiryQueryError('Export exceeds 10,000 rows. Narrow the filters and try again.');
 }
+/** Collect a complete filtered file, page by page, inside the caller's explicit read-only snapshot. */
 export async function collectInquiryExport<T>(read: (window: { limit: number; offset: number }) => Promise<{ rows: T[]; total: number }>): Promise<T[]> {
   const first = await read({ limit: 200, offset: 0 });
   refuseLongLeaveFile(first.total);
