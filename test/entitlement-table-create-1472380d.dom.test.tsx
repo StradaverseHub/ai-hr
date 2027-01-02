@@ -31,10 +31,10 @@ vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => overl
 const selection = vi.hoisted(() => ({ searchEntitlementSelectionAction: vi.fn(), saveEntitlementSelectionAction: vi.fn(), listEntitlementSelectionSourcesAction: vi.fn(), listEntitlementTableEmployeesAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => selection);
 
-import { CreateTable } from '../app/admin/leave-config/entitlement-tables/create-table';
+import { TableDrawer } from '../app/admin/leave-config/entitlement-tables/table-drawer';
 import { NEW_TABLE_ID } from '../lib/entitlement-table-draft';
 import type { EntitlementSelectionPage, SelectionCheckRow } from '../packs/leave/service';
-import { CREATE_TODAY, GROUP, TYPE_CARRY, createProps, createServer, type CreateAsk } from './helpers/entitlement-create-screens';
+import { CREATE_TODAY, GROUP, TYPE_CARRY, drawerProps, createServer, type CreateAsk } from './helpers/entitlement-create-screens';
 import { ALL_STAFF, LEAVE_TYPE, NAMES } from './helpers/entitlement-overlap-screens';
 
 const words = en.admin.entitlementSelection.create;
@@ -60,7 +60,7 @@ const row = (n: number): SelectionCheckRow => ({
 });
 /** What the selection panel reads for a table that does not exist yet: 28 employees, five of them in another table too. */
 const selectionPage = (): EntitlementSelectionPage => ({
-  rows: [0, 1, 2].map(row), more: false, matching: 28,
+  rows: [0, 1, 2].map(row), more: false, matching: 28, ticks: { selected: 28, selectable: 28 },
   check: {
     asOf: CREATE_TODAY, startsLater: false, basis: 'panel-basis', chosen: 28, inOther: { employees: 5, tables: [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, employees: 5 }] },
     joining: 28, leaving: { employees: 0, to: [] }, withoutTable: { before: 0, after: 0, joining: 0, leaving: 0 }, tables: [], later: null, refusal: null, someCompaniesOnly: false,
@@ -69,9 +69,9 @@ const selectionPage = (): EntitlementSelectionPage => ({
 
 const RAW = { en, ms, zh, ta, th, vi: vietnamese } as const;
 const faults = vi.fn();
-const page = (over: Parameters<typeof createProps>[0] = {}, locale: keyof typeof RAW = 'en') => (
+const page = (over: Parameters<typeof drawerProps>[0] = {}, locale: keyof typeof RAW = 'en') => (
   <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never} onError={faults}>
-    <CreateTable {...createProps(over)} />
+    <TableDrawer {...drawerProps(over)} />
   </NextIntlClientProvider>
 );
 const draw = (...how: Parameters<typeof page>) => render(page(...how));
@@ -387,7 +387,7 @@ describe('the employees', () => {
   });
 
   it('without employees the page says what such a table does, and the table can still be created', async () => {
-    draw({ reach: { kind: 'default', table: ALL_STAFF.name, full: 'This table reaches nobody yet.' } });
+    draw({ create: { reach: { kind: 'default', table: ALL_STAFF.name, full: 'This table reaches nobody yet.' } } });
     expect(text('entitlement-create-notice')).toBe(`Until you choose employees, nobody is in this table. Everyone stays in ${ALL_STAFF.name}.`);
     await fill();
     expect(reviewButton().disabled).toBe(false);
@@ -403,7 +403,7 @@ describe('the employees', () => {
 });
 
 describe('the review and the creation', () => {
-  async function toReview(over: Parameters<typeof createProps>[0] = {}) {
+  async function toReview(over: Parameters<typeof drawerProps>[0] = {}) {
     draw(over);
     await fill();
     await choose();

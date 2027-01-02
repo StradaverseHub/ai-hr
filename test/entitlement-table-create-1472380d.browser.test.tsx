@@ -50,11 +50,11 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import { CreateTable } from '../app/admin/leave-config/entitlement-tables/create-table';
+import { TableDrawer } from '../app/admin/leave-config/entitlement-tables/table-drawer';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { UI_THEMES, type UiTheme } from '../lib/ui-theme';
 import { brokenWords } from './helpers/broken-words';
-import { createProps, createServer, type CreateAsk } from './helpers/entitlement-create-screens';
+import { drawerProps, createServer, type CreateAsk } from './helpers/entitlement-create-screens';
 import { ALL_STAFF, LEAVE_TYPE } from './helpers/entitlement-overlap-screens';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
@@ -86,7 +86,7 @@ async function mount(width: Width, locale: Locale, look: UiTheme) {
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never}>
       <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 390 ? 390 : width - 248, padding: width === 390 ? '0 16px' : '0 32px', overflowX: 'clip' }}>
-        <CreateTable {...createProps({ tables: [{ lineageId: LONG.lineageId, validFrom: '2026-01-01', until: null, eligibility: 'Company: Fictional Integrated Manufacturing and Logistics' }], reach })} />
+        <TableDrawer {...drawerProps({ listed: [{ lineageId: LONG.lineageId, validFrom: '2026-01-01', until: null, eligibility: 'Company: Fictional Integrated Manufacturing and Logistics' }], create: { reach } })} />
       </main>
     </NextIntlClientProvider>,
   );
