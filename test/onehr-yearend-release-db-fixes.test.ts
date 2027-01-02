@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
@@ -36,11 +37,25 @@ const cycle = (id: number, over: WorldRow = {}): WorldRow => ({ id, name: `C${id
 const person = (id: number, over: WorldRow = {}): WorldRow => ({ id, full_name: `P${String(id).padStart(4, '0')}`, business_group: 'BG1', company: 'Co1', department: 'D1', job_grade: '14', confirmation_date: '2020-01-01', ...over });
 const put = (name: string, rows: readonly WorldRow[], tenant = ctx.tenantId): Promise<void> => load(tenant, name, rows);
 const count = async (name: string, tenant = ctx.tenantId): Promise<number> => (await rowsOf(tenant, name)).length;
+/** Personnel's record holds the confirmation date (18151): one employment for each person whose row gives a date, kept for the next test. */
+const hired = new Map<string, string>();
+const employed = async (people: readonly WorldRow[], tenantId: string): Promise<WorldRow[]> => {
+  const key = (p: WorldRow): string => `${tenantId}/${String(p.id)}/${String(p.confirmation_date)}`;
+  const fresh = people.filter((p) => p.confirmation_date && !hired.has(key(p)));
+  if (fresh.length) {
+    const [home] = await owner.db.select({ id: schema.company.id }).from(schema.company).where(eq(schema.company.tenantId, tenantId)).limit(1);
+    const made = await owner.db.insert(schema.person).values(fresh.map((p) => ({ tenantId, fullName: String(p.full_name), primaryEmail: `${randomUUID()}@example.invalid` }))).returning({ id: schema.person.id });
+    const jobs = await owner.db.insert(schema.employment).values(fresh.map((p, i) => ({ tenantId, personId: made[i]!.id, companyId: home!.id, hiredOn: '2020-01-01',
+      confirmationDate: String(p.confirmation_date) }))).returning({ id: schema.employment.id });
+    fresh.forEach((p, i) => hired.set(key(p), jobs[i]!.id));
+  }
+  return people.map((p) => (p.confirmation_date ? { ...p, employment_id: hired.get(key(p)) } : p));
+};
 const world = async (people: WorldRow[] = [person(1)], cycles: WorldRow[] = [cycle(1, { is_active: 1, name: 'Year' })], tenant = ctx.tenantId): Promise<void> => {
   await put('user_roles', [{ id: 1, builtin: 'full' }], tenant);
   await put('user_role_modules', [{ role_id: 1, module: 'pm' }], tenant);
   await put('cycles', cycles, tenant);
-  await put('users', people, tenant);
+  await put('users', await employed(people, tenant), tenant);
 };
 
 const SUPER = { id: 99, role: 'admin', admin_bg: null };
@@ -406,6 +421,11 @@ describe('the wiring of the route', () => {
     expect(await count('report_releases')).toBe(released);
   });
 
+  it('lists a person once the confirmation date of their employment record has come', async () => {
+    await world([person(1), person(2, { confirmation_date: '2999-01-01' }), person(3, { confirmation_date: null })]);
+    expect((await board()).context.rows.map((r) => r.u.id)).toEqual([1]);
+  });
+
   it("lists a chair-locked person outside the population only when the Chairman's view is on", async () => {
     await world([person(1), person(2, { job_grade: '8' })], [cycle(1, { is_active: 1, name: 'Year', min_job_grade: 12 })]);
     await put('chair_locks', [{ cycle_id: 1, subject_id: 2, axis: 'pm' }]);
@@ -500,19 +520,42 @@ describe('the tables are admin-gated', () => {
     return out;
   });
 
-  it('enables RLS on every table, each policy naming the tenant and the admin predicate', async () => {
-    const SUPER_ONLY = sql.raw(['result_pin', 'rating_record', 'tb_round', 'talent_history', 'response', 'cycle_statement', 'tc_assessment', 'tc_assignment', 'tc_score', 'tc_band_weight',
-      'kpi_approval', 'kpi_result', 'calib_session', 'calib_adjustment', 'late_band_pin']
-      .map((n) => `'onehr_ye_${n}'`).join(', '));
-    // Policies of the calculation's login: checked whole in onehr-yearend-repin-queue.test.ts.
-    const OTHERS = sql.raw(`'ai_hr_ye_calc'::regrole = any(p.polroles)`);
-    const got = await owner.db.execute(sql`select c.relname as name, c.relrowsecurity as enabled,
-      (select count(*)::int from pg_policy p where p.polrelid = c.oid and not (${OTHERS})) as policies,
-      (select bool_and(pg_get_expr(p.polqual, c.oid) like '%current_tenant_id%' and pg_get_expr(p.polqual, c.oid) like case when c.relname in (${SUPER_ONLY}) then '%onehr_ye_super%' else '%onehr_admin%' end) from pg_policy p where p.polrelid = c.oid and p.polqual is not null and not (${OTHERS})) as reads
-      from pg_class c where c.relkind = 'r' and c.relname like 'onehr\_ye\_%'`) as unknown as { name: string; enabled: boolean; policies: number; reads: boolean }[];
-    expect(got.length).toBe(57); // 21 of 12010, 35 of 12020 and the re-pin queue of 12030
-    // The queue has none for the application: it holds no privilege there.
-    expect(got.filter((t) => !t.enabled || t.policies !== (t.name === 'onehr_ye_repin_queue' ? 0 : 1) || t.reads === false)).toEqual([]);
+  it('enables RLS on every table: one admin policy each, leaders only read their own reach, and the rest only narrow', async () => {
+    const SUPER_ONLY = ['result_pin', 'rating_record', 'tb_round', 'talent_history', 'response', 'cycle_statement', 'tc_assessment', 'tc_assignment', 'tc_score', 'tc_band_weight',
+      'kpi_approval', 'kpi_result', 'calib_session', 'calib_adjustment', 'late_band_pin', 'curve_pass', 'tbox_person', 'tbox_saved', 'tb_round1_mark', 'release_facts'];
+    // No policy, and no privilege for the application: reached through functions only.
+    const SHUT = ['chair_call', 'offline_band', 'profile_follow', 'repin_queue'];
+    // 12820 and 12770: what a leader's pages read, for the people, units or groups they reach.
+    const LED = ['app_setting', 'bu_lock', 'buceo_seat', 'calib_bu_group', 'calib_bu_group_left', 'calib_bu_group_out', 'calib_bu_group_person', 'calib_bu_group_unit', 'calib_bu_panel',
+      'calib_session', 'calib_unit_join', 'cycle', 'cycle_exclusion', 'cycle_module', 'cycle_participant', 'group_lock', 'kpi_target', 'offline_result', 'pbt_achievement', 'person', 'pm_group',
+      'pm_group_member', 'result_release', 'talent_release', 'user_role', 'user_role_module'];
+    type Policy = { name: string; cmd: string; permissive: boolean; uses: string | null; checks: string | null };
+    // Policies of the calculation's login are left out: checked whole in onehr-yearend-repin-queue.test.ts.
+    const got = await owner.db.execute(sql`select substr(c.relname, 10) as name, c.relrowsecurity as enabled,
+      has_table_privilege('ai_hr_app', c.oid, 'select, insert, update, delete, truncate, references, trigger') or has_any_column_privilege('ai_hr_app', c.oid, 'select, insert, update, references') as granted,
+      coalesce((select json_agg(json_build_object('name', p.polname, 'cmd', p.polcmd::text, 'permissive', p.polpermissive, 'uses', pg_get_expr(p.polqual, c.oid), 'checks', pg_get_expr(p.polwithcheck, c.oid)))
+        from pg_policy p where p.polrelid = c.oid and not 'ai_hr_ye_calc'::regrole = any(p.polroles)), '[]') as policies
+      from pg_class c where c.relkind = 'r' and c.relname like 'onehr\_ye\_%'`) as unknown as { name: string; enabled: boolean; granted: boolean; policies: Policy[] }[];
+    expect(got.length).toBe(69); // 21 of 12010, 35 of 12020, the re-pin queue of 12030 and 12 of later steps
+    expect(got.filter((t) => !t.enabled).map((t) => t.name)).toEqual([]);
+    expect(got.filter((t) => !t.policies.length).map((t) => t.name).sort()).toEqual(SHUT);
+    expect(got.filter((t) => !t.granted).map((t) => t.name).sort()).toEqual(SHUT);
+    const led = (p: Policy): boolean => p.permissive && p.name.endsWith('_leader');
+    expect(got.filter((t) => t.policies.some(led)).map((t) => t.name).sort()).toEqual(LED);
+    for (const t of got.filter((g) => g.policies.length)) {
+      const main = t.policies.filter((p) => p.permissive && !led(p));
+      expect(main, t.name).toHaveLength(1);
+      for (const rule of [main[0]!.uses, main[0]!.checks]) if (rule !== null) {
+        expect(rule, t.name).toContain('current_tenant_id');
+        expect(rule, t.name).toContain(SUPER_ONLY.includes(t.name) ? 'onehr_ye_super' : 'onehr_admin');
+      }
+      for (const p of t.policies.filter(led)) {
+        expect([p.cmd, p.checks], p.name).toEqual(['r', null]);
+        expect(p.uses, p.name).toContain('current_tenant_id');
+        expect(p.uses, p.name).toMatch(/onehr_ye_(reach|me)/);
+      }
+      for (const p of t.policies.filter((q) => !q.permissive)) for (const rule of [p.uses, p.checks]) if (rule !== null) expect(rule, p.name).toContain('onehr_ye_super');
+    }
   });
 
   it('shows the super admin the rows, an hr_admin all but the pins and rating records, and an employee or another tenant nothing', async () => {
