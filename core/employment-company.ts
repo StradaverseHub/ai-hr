@@ -225,15 +225,16 @@ export async function companySegmentsForPeriodBulk(
   from: string,
   to: string,
   currentCompanyById: Map<string, string>,
+  /** The tenure of these employments where the caller has just read it, so that it is not read again. */
+  known?: ReadonlyMap<string, { hiredOn: string | null; terminatedOn: string | null }>,
 ): Promise<Map<string, CompanySegment[]>> {
   const ids = [...new Set(employmentIds)];
   if (ids.length === 0) return new Map();
   const rowsByEmp = await entityRowsFor(tx, ids, from, to);
-  const tenureRows = await tx
+  const tenureById = known ?? new Map((await tx
     .select({ id: employment.id, hiredOn: employment.hiredOn, terminatedOn: employment.terminatedOn })
     .from(employment)
-    .where(inArray(employment.id, ids));
-  const tenureById = new Map(tenureRows.map((r) => [r.id, r] as const));
+    .where(inArray(employment.id, ids))).map((r) => [r.id, r] as const));
   const out = new Map<string, CompanySegment[]>();
   for (const id of ids) {
     const current = currentCompanyById.get(id);

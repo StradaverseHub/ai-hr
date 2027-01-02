@@ -373,7 +373,8 @@
       "closedPayroll": "Gaji bagi tempoh ini sudah ditutup, jadi rekod yang telah dibayar tidak boleh diubah. Tiada apa-apa disimpan. Gunakan tarikh selepas bulan gaji terakhir yang ditutup, atau minta pihak gaji membukanya semula. Rujukan {ref}.",
       "locked": "Rekod ini dikunci dan tidak boleh diubah lagi, jadi tiada apa-apa disimpan. Cipta entri baharu dan bukannya menyunting entri ini. Rujukan {ref}.",
       "changedMeanwhile": "Rekod ini telah diubah oleh orang lain semasa anda mengusahakannya, jadi tiada apa-apa disimpan. Muat semula halaman dan buat perubahan anda sekali lagi. Rujukan {ref}.",
-      "outsideScope": "Rekod ini milik [[legalEntity.oneLower]] atau bahagian yang anda tidak dibenarkan ubah, jadi tiada apa-apa disimpan. Minta akses daripada pentadbir anda jika perlu. Rujukan {ref}."
+      "outsideScope": "Rekod ini milik [[legalEntity.oneLower]] atau bahagian yang anda tidak dibenarkan ubah, jadi tiada apa-apa disimpan. Minta akses daripada pentadbir anda jika perlu. Rujukan {ref}.",
+      "attendanceClosed": "Kehadiran bagi salah satu tarikh ini telah ditutup, jadi tiada apa-apa disimpan. Pentadbir perlu membuka kuncinya terlebih dahulu. Rujukan {ref}."
     },
     "degraded": {
       "title": "Ini mengambil masa lebih lama daripada biasa",
@@ -6342,7 +6343,9 @@
         "notSent": "Belum dihantar ke Gaji",
         "atProcessing": "Gaji membacanya semasa diproses",
         "sent": "Dalam gaji {month}, belum ditutup",
-        "final": "Dalam gaji {month} yang telah ditutup"
+        "final": "Dalam gaji {month} yang telah ditutup",
+        "sentUnseen": "Dihantar ke Gaji",
+        "noAccess": "Tiada akses gaji"
       },
       "source": {
         "requestApproved": "Kerja lebih masa diluluskan pada {date}",
@@ -6406,7 +6409,8 @@
         "company": "{company}: {employees, plural, other {# pekerja}}, {days, plural, other {# tarikh}}.",
         "open": "Buka senarai",
         "failed": "Tidak dapat disemak sama ada kerja lebih masa yang diluluskan tertinggal daripada Gaji. Anda boleh teruskan."
-      }
+      },
+      "downloadHint": "Fail Excel hanya mengandungi pekerja yang sepadan dengan penapis di atas, pada semua halaman senarai ini."
     },
     "breakdownReview": {
       "sheetDaily": "Harian",
@@ -6487,8 +6491,10 @@
       },
       "posting": {
         "notSent": "Belum dihantar",
+        "sent": "Sudah dihantar",
         "provisional": "Sementara",
-        "final": "Muktamad"
+        "final": "Muktamad",
+        "noAccess": "Tiada akses gaji"
       },
       "pricedAtPayroll": "Dinilai semasa gaji diproses",
       "workedOutAtPayroll": "Dikira semasa gaji diproses",
@@ -6580,6 +6586,230 @@
       "ruleUpTo": "{minutes} minit, sehingga {limit} minit sehari",
       "ruleAlways": "{minutes} minit sehari",
       "ruleAfterApproval": "Hasilnya dikira selepas kelulusan."
+    },
+    "closing": {
+      "title": "Status Kehadiran",
+      "all": "Semua",
+      "status": {
+        "open": "Terbuka",
+        "pending": "Menunggu Ditutup",
+        "closed": "Ditutup",
+        "unlocked": "Kunci Dibuka"
+      },
+      "line": {
+        "notOver": "Belum ada tarikh yang berlalu",
+        "until": "Tarikh hingga {date}",
+        "closing": "Sedang ditutup",
+        "dates": "{count, plural, other {# tarikh}}",
+        "overtimeRequests": "{count, plural, other {# permohonan kerja lebih masa}} menunggu",
+        "otherRequests": "{count, plural, other {# permohonan kehadiran}} menunggu",
+        "offline": "{count, plural, other {# tarikh}} ada rekod masa luar talian untuk disemak",
+        "offlineHere": "Rekod masa luar talian menunggu semakan",
+        "missingClock": "{count, plural, other {# tarikh}} tanpa waktu masuk atau waktu keluar",
+        "missingClockHere": "Waktu masuk atau waktu keluar tiada",
+        "partly": "{closed} daripada {days} tarikh ditutup",
+        "leaveChanged": "Cuti berubah selepas ditutup pada {count, plural, other {# tarikh}}",
+        "leaveChangedHere": "Cuti berubah selepas ditutup"
+      },
+      "counts": {
+        "title": "Bilangan pekerja bagi setiap Status Kehadiran",
+        "loading": "Mengira pekerja bagi setiap Status Kehadiran.",
+        "slow": "Pengiraan pekerja bagi setiap Status Kehadiran mengambil masa terlalu lama. Pilih jabatan atau cari pekerja, kemudian pilih Guna.",
+        "many": "Pekerja dikira bagi setiap Status Kehadiran sehingga {max, number} pekerja sahaja. Pilih [[legalEntity.oneLower]] atau jabatan, kemudian pilih Guna.",
+        "failed": "Pekerja bagi setiap Status Kehadiran tidak dapat dikira. Muat semula halaman untuk mencuba lagi."
+      },
+      "listSlow": "Carian pekerja dengan Status Kehadiran ini mengambil masa terlalu lama. Pilih jabatan atau cari pekerja, kemudian pilih Guna.",
+      "listMany": "Penapis Status Kehadiran berfungsi untuk sehingga {max, number} pekerja sahaja. Pilih [[legalEntity.oneLower]] atau jabatan, kemudian pilih Guna.",
+      "button": {
+        "close": "Tutup Kehadiran",
+        "unlock": "Buka Kunci Kehadiran",
+        "historyUnlock": "Sejarah dan buka kunci"
+      },
+      "ticks": {
+        "hint": "Tandakan pekerja untuk menutup atau membuka kunci kehadiran bagi mereka sahaja.",
+        "hintClose": "Tandakan pekerja untuk menutup kehadiran bagi mereka sahaja.",
+        "hintUnlock": "Tandakan pekerja untuk membuka kunci kehadiran mereka.",
+        "count": "{count, plural, other {# pekerja}} dipilih",
+        "clear": "Kosongkan",
+        "one": "Pilih {name}",
+        "page": "Pilih semua pekerja pada halaman ini"
+      },
+      "window": {
+        "title": "Tutup Kehadiran",
+        "titleCheck": "Tutup kehadiran untuk {period}?",
+        "titleClosing": "Menutup kehadiran untuk {period}",
+        "titleEnded": "Tutup Kehadiran: {period}",
+        "people": {
+          "ticked": "Untuk {count, plural, other {# pekerja yang dipilih}}.",
+          "list": "Untuk semua orang dalam senarai ini: {count}.",
+          "notIncluded": "Tidak termasuk, kerana anda tidak boleh menutup kehadiran di sana: {companies}."
+        },
+        "problem": {
+          "companies_differ": "[[legalEntity.otherLower]] dalam senarai ini mempunyai tempoh potongan yang berbeza. Pilih satu [[legalEntity.oneLower]], atau pilih kedua-dua tarikh kehadiran, kemudian pilih Guna.",
+          "not_over": "Sesuatu tarikh boleh ditutup setelah ia berlalu. Tarikh pertama tempoh ini ialah {from}.",
+          "too_long": "Tempoh ini mempunyai {days} tarikh, dari {from} hingga {to}. Paling banyak {max} boleh ditutup pada satu masa. Pilih tarikh kehadiran, kemudian pilih Guna."
+        },
+        "result": "Keputusan semakan",
+        "employees": "Pekerja",
+        "details": "Butiran",
+        "line": {
+          "ready": "Sedia untuk ditutup",
+          "waiting": "Permohonan masih menunggu kelulusan",
+          "clock": "Waktu masuk atau waktu keluar tiada",
+          "other": "Perkara lain perlu dibetulkan dahulu",
+          "closed": "Sudah ditutup"
+        },
+        "show": {
+          "waiting": "Papar permohonan",
+          "clock": "Papar tarikh",
+          "other": "Papar butiran"
+        },
+        "starting": "Menunggu untuk bermula.",
+        "checking": "{done, number} daripada {total, number} pekerja disemak.",
+        "checked": "{employees, plural, other {# pekerja}} disemak, dengan {days, plural, other {# tarikh}} untuk ditutup.",
+        "checkStopped": "Semakan telah dihentikan. Tiada apa-apa yang ditutup.",
+        "lost": "Tiada jawapan daripada pelayan. Mencuba semula.",
+        "noWorker": "Perkhidmatan latar belakang tidak berjalan. Ini akan bermula apabila ia kembali.",
+        "note": "Selepas ditutup, tiada sesiapa boleh mengubah tarikh ini atau membuat keputusan tentang permohonan untuknya.",
+        "allClosed": "Semua tarikh pekerja ini sudah ditutup.",
+        "nobody": "Belum ada sesiapa yang boleh ditutup.",
+        "stayOpen": "{count, plural, other {# pekerja yang masih ada perkara tertunda kekal terbuka.}}",
+        "accepted": "Waktu masuk atau waktu keluar yang tiada diterima dengan catatan untuk {count, plural, other {# pekerja}}.",
+        "canAccept": "HR boleh menerima waktu masuk atau waktu keluar yang tiada dengan catatan: pilih Papar tarikh.",
+        "close": "Tutup {count, plural, other {# pekerja}}",
+        "cancel": "Batal",
+        "leave": "Kembali ke senarai",
+        "stop": "Henti",
+        "rest": "Tutup yang selebihnya",
+        "again": "Semak semula",
+        "back": "Kembali ke keputusan",
+        "more": "Papar lagi",
+        "retry": "Cuba lagi",
+        "loading": "Memuatkan pekerja.",
+        "loadFailed": "Pekerja tidak dapat dimuatkan.",
+        "remark": {
+          "hint": "Tulis catatan untuk setiap tarikh bagi menerimanya. Pekerja boleh ditutup apabila setiap tarikh mempunyai catatan.",
+          "forAll": "Satu catatan untuk semua tarikh yang dipaparkan",
+          "useForAll": "Guna untuk semua",
+          "label": "Catatan untuk {name}, {date}",
+          "placeholder": "Catatan"
+        },
+        "stopping": "Sedang dihentikan.",
+        "behind": "Orang lain sedang menutup kehadiran. Ini akan bermula selepas itu.",
+        "marking": "Mengunci tarikh.",
+        "waiting": "Menunggu kehadiran yang masih disimpan. Selepas 15 minit, ini berhenti sendiri dan tarikh dibuka semula.",
+        "storing": "Menyimpan keputusan: {done, number} daripada {total, number} pekerja.",
+        "mayLeave": "Anda boleh tinggalkan tetingkap ini. Anda akan menerima pemberitahuan apabila ia selesai.",
+        "stopped": "Penutupan telah dihentikan.",
+        "closedUntilThen": "{count, plural, =0 {Tiada sesiapa ditutup, dan semua tarikh dibuka semula.} other {# pekerja yang ditutup sehingga itu kekal ditutup. Yang lain dibuka semula.}}",
+        "done": "{employees, plural, =0 {Tiada sesiapa ditutup.} other {# pekerja ditutup, dengan {days, plural, other {# tarikh}}.}}",
+        "left": {
+          "open": "{count, plural, other {# pekerja}} kekal terbuka, kerana ada perkara yang perlu dibuat dahulu.",
+          "attendance": "{count, plural, other {# pekerja}} kekal terbuka, kerana kehadiran berubah selepas semakan.",
+          "setting": "{count, plural, other {# pekerja}} kekal terbuka, kerana tetapan berubah, atau penggajian ditutup dalam tempoh itu.",
+          "allowances": "{count, plural, other {# elaun}} belum disimpan, kerana tarikh lain dalam tempohnya masih terbuka.",
+          "failed": "Sesetengah pekerja tidak dapat disimpan kerana ralat. Mereka kekal terbuka. Semak semula, kemudian tutup mereka."
+        },
+        "discard": {
+          "title": "Buang catatan anda?",
+          "body": "Belum ada apa-apa yang ditutup. Jika anda keluar sekarang, catatan yang anda tulis akan hilang.",
+          "keep": "Teruskan mengedit",
+          "leave": "Buang"
+        },
+        "already": "{count, plural, other {# pekerja sudah ditutup.}}"
+      },
+      "item": {
+        "overtimeRequest": "Permohonan kerja lebih masa menunggu",
+        "otherRequest": "Permohonan kehadiran menunggu",
+        "offline": "Rekod masa luar talian menunggu semakan",
+        "overtimeWaiting": "Kerja lebih masa menunggu kelulusan",
+        "noClockIn": "Tiada waktu masuk",
+        "noClockOut": "Tiada waktu keluar",
+        "notOver": "Syif belum tamat",
+        "noPayrollMonth": "Tiada bulan gaji yang merangkumi tarikh ini",
+        "closingElsewhere": "Sedang ditutup oleh orang lain",
+        "allowance": "Elaun bagi tempoh ini tidak dapat dikira. Semak polisi elaunnya",
+        "leaveUnknown": "Cuti yang diluluskan tidak menyatakan berapa bahagian hari yang diliputi",
+        "overtimeUnsettled": "Kerja lebih masa belum diselesaikan, jadi minit lewat tidak pasti",
+        "leaveHidden": "Akses anda tidak termasuk cuti dan jadual pekerja ini",
+        "overtimeRefused": "Kerja lebih masa tidak dapat dikira",
+        "payHidden": "Anda tidak mempunyai akses penggajian untuk pekerja ini"
+      },
+      "failure": {
+        "permission": "Anda tidak boleh melakukan ini untuk salah satu [[legalEntity.oneLower]] ini. Minta pentadbir menyemak kebenaran anda.",
+        "moved": "Salah seorang pekerja ini kini bekerja di [[legalEntity.oneLower]] di mana anda bukan pentadbir HR. Pentadbir [[legalEntity.oneLower]] itu perlu membuka kunci kehadiran.",
+        "range": "Pilih 1 hingga 31 tarikh yang telah berlalu, dengan tarikh pertama sebelum tarikh terakhir.",
+        "selection": "Pilih sekurang-kurangnya seorang pekerja. Paling banyak 200 boleh dibuka kunci pada satu masa.",
+        "reason": "Tulis sebab atau catatan tidak melebihi 500 aksara.",
+        "check_expired": "Semakan ini tidak boleh digunakan lagi. Semak semula sebelum menutup.",
+        "check_unfinished": "Semakan belum selesai. Semak semula sebelum menutup.",
+        "payroll_closed": "Penggajian telah ditutup untuk {dates}. Buka kunci penggajian itu dahulu.",
+        "nothing": "Tiada tarikh ini yang ditutup.",
+        "wait_ended": "Kehadiran lain masih disimpan selepas 15 minit, jadi penutupan dihentikan. Anda boleh menutup yang selebihnya daripada semakan yang sama.",
+        "running": "Satu lagi semakan anda masih berjalan. Tunggu sebentar, kemudian semak semula.",
+        "installing": "Ciri ini masih dipasang. Tiada apa-apa yang dimulakan. Cuba lagi dalam beberapa minit.",
+        "too_many": "Senarai ini mempunyai lebih ramai pekerja daripada yang boleh ditutup sekali gus. Pilih [[legalEntity.oneLower]] atau jabatan, atau tandakan pekerja.",
+        "lost": "Tiada jawapan daripada pelayan. Muat semula halaman untuk melihat apa yang telah dibuat, kemudian cuba lagi.",
+        "unknown": "Ini tidak dapat dilakukan kerana ralat. Muat semula halaman untuk melihat apa yang telah dibuat, kemudian cuba lagi."
+      },
+      "unlock": {
+        "employee": "Pekerja",
+        "employees": "Pekerja",
+        "more": "dan {count} lagi",
+        "from": "Tarikh pertama",
+        "to": "Tarikh terakhir",
+        "reason": "Sebab (wajib)",
+        "note": "Permohonan dan pembetulan boleh dibuat semula pada tarikh ini. Jika penggajian telah diproses dengannya, proses semula.",
+        "submit": "Buka kunci {count, plural, other {# tarikh}}",
+        "oneDate": "Buka kunci {date}",
+        "done": "{days, plural, other {# tarikh}} dibuka kunci untuk {employees, plural, other {# pekerja}}.",
+        "allowances": "{count, plural, other {# elaun yang disimpan ditarik balik. Ia disimpan semula apabila tempohnya ditutup.}}",
+        "nothing": "{count, plural, other {# pekerja yang dipilih tidak mempunyai tarikh ditutup yang boleh anda buka kunci.}}"
+      },
+      "history": {
+        "title": "Sejarah tarikh",
+        "loading": "Memuatkan sejarah.",
+        "failed": "Sejarah tidak dapat dimuatkan.",
+        "empty": "[[legalEntity.one]] lain menutup tarikh ini, jadi sejarahnya tidak dipaparkan di sini.",
+        "somebody": "pentadbir",
+        "closed": "Ditutup oleh {name}",
+        "unlocked": "Kunci dibuka oleh {name}",
+        "reason": "Sebab: {reason}",
+        "leaveChanged": "Cuti berubah selepas ditutup, oleh {name}",
+        "leave": {
+          "approved": "{leave} telah diluluskan.",
+          "cancelled": "{leave} telah dibatalkan.",
+          "replaced": "{leave} telah digantikan dengan {by}.",
+          "taken": "{leave} tidak lagi meliputi tarikh ini.",
+          "hidden": "Akses anda tidak termasuk cuti ini."
+        },
+        "accepted": {
+          "in": "Waktu masuk yang tiada diterima: {remark}",
+          "out": "Waktu keluar yang tiada diterima: {remark}"
+        },
+        "changed": "Diubah: {what}",
+        "unchanged": "Tiada perubahan sejak ditutup sebelum ini.",
+        "none": "tiada",
+        "absentNow": "kini tidak hadir",
+        "absentNoLonger": "bukan lagi tidak hadir",
+        "change": {
+          "overtime": "kerja lebih masa daripada {from} kepada {to} jam",
+          "late_in": "Lewat Masuk daripada {from} kepada {to} minit",
+          "early_out": "Keluar Awal daripada {from} kepada {to} minit",
+          "line": "{item} daripada {from} kepada {to}"
+        },
+        "payroll": {
+          "included": "kini termasuk dalam penggajian",
+          "excluded": "kini dikecualikan daripada penggajian",
+          "left": "tiada bulan gaji yang merangkumi tarikh ini sekarang"
+        }
+      }
+    },
+    "closedDate": {
+      "own": "HR telah menutup kehadiran bagi tarikh ini. Hubungi HR jika ada yang perlu diubah.",
+      "ownDates": "HR telah menutup kehadiran bagi {dates}. Hubungi HR jika ada yang perlu diubah.",
+      "hr": "Kehadiran bagi tarikh ini telah ditutup. Pentadbir perlu membuka kuncinya terlebih dahulu.",
+      "hrDates": "Kehadiran bagi {dates} telah ditutup. Pentadbir perlu membuka kuncinya terlebih dahulu."
     }
   },
   "org": {
@@ -7247,6 +7477,7 @@
     "otRangeFollowsShift": "Masa mula mengikut syif hari ini.",
     "otRangeHasOvertime": "Anda sudah mempunyai permohonan kerja lebih masa bagi tarikh ini.",
     "otRangeHasRequest": "Permohonan kehadiran lain bagi tarikh ini sedang menunggu.",
+    "otRangeAttendanceClosed": "HR telah menutup kehadiran bagi tarikh ini.",
     "otRangeHasApproved": "Kerja lebih masa sudah diluluskan bagi tarikh ini.",
     "otRangeHasCounted": "Kerja lebih masa bagi tarikh ini sudah diluluskan dan dikira.",
     "otRangeHasCreditRequest": "Anda mempunyai permohonan Kredit Ganti yang masih terbuka bagi tarikh ini.",
@@ -16667,7 +16898,9 @@
       "tenantWide": "Seluruh penyewa",
       "allow": "Benarkan",
       "deny": "Nafikan",
-      "remove": "Buang"
+      "remove": "Buang",
+      "attendanceCloseHint": "Tutup Kehadiran (attendance.close) dan Buka Kunci Kehadiran (attendance.unlock) hanya berfungsi untuk orang yang juga HR Admin atau Super Admin bagi [[legalEntity.oneLower]] itu. Memberikannya kepada peranan lain tidak memberi kesan.",
+      "overridesRule": "Sebaik sahaja sesuatu kebenaran mempunyai pengatasan, pengatasan itu sahaja yang menentukan: pengatasan bagi [[legalEntity.oneLower]] untuk [[legalEntity.oneLower]] itu, dan pengatasan seluruh penyewa di tempat lain. Tambah satu baris bagi setiap peranan yang perlu mengekalkan kebenaran itu, termasuk peranan lalai."
     },
     "toilPolicy": {
       "pageTitle": "Cuti ganti",
@@ -42626,7 +42859,8 @@
         "timeInvalid": "Pilih masa dalam julat yang direkodkan.",
         "employmentInactive": "Pekerja tidak bekerja pada hari tersebut.",
         "photoReview": "Hanya HR yang mempunyai hak pembetulan kehadiran boleh menerima selagi foto masih disimpan.",
-        "failed": "Keputusan tidak dapat disimpan. Cuba lagi."
+        "failed": "Keputusan tidak dapat disimpan. Cuba lagi.",
+        "attendanceClosed": "Kehadiran bagi tarikh ini telah ditutup. Pentadbir perlu membuka kuncinya terlebih dahulu."
       }
     },
     "reasons": {
@@ -49693,6 +49927,34 @@
         "cancelled": {
           "title": "Cuti umum gantian sentiasa dihidupkan",
           "body": "Cuti umum yang jatuh pada hari rehat kini sentiasa dipindahkan ke hari bekerja berikutnya. Tiada apa-apa yang perlu dimulakan semula."
+        }
+      },
+      "attendanceCloseCheck": {
+        "completed": {
+          "title": "Semakan kehadiran selesai",
+          "body": "Belum ada yang ditutup. Buka Tutup Kehadiran untuk melihat siapa yang sedia."
+        },
+        "failed": {
+          "title": "Semakan kehadiran dihentikan",
+          "body": "Tiada yang ditutup. Buka Tutup Kehadiran untuk melihat sebabnya."
+        },
+        "cancelled": {
+          "title": "Semakan kehadiran dihentikan",
+          "body": "Tiada yang ditutup. Anda boleh menyemak semula pada bila-bila masa."
+        }
+      },
+      "attendanceClose": {
+        "completed": {
+          "title": "Penutupan kehadiran selesai",
+          "body": "Buka Tutup Kehadiran untuk melihat siapa yang ditutup dan siapa yang kekal terbuka."
+        },
+        "failed": {
+          "title": "Penutupan kehadiran dihentikan",
+          "body": "Sesetengah pekerja mungkin telah ditutup. Buka Tutup Kehadiran untuk melihat sebab ia dihentikan."
+        },
+        "cancelled": {
+          "title": "Penutupan kehadiran dihentikan",
+          "body": "Mereka yang ditutup sehingga itu kekal ditutup. Buka Tutup Kehadiran untuk menutup yang selebihnya."
         }
       }
     },

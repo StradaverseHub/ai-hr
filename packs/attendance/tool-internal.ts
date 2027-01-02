@@ -4,11 +4,11 @@ import type {ToolInternalRule} from '../../core/tool-contract';
 
 export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
  {reason:'A composition variant: it runs only inside a transaction its caller already holds, so no tool call can run it on its own.',names:[
-  'actionableAttendanceApplicationIdsTx','addClockingImportPunchesTx','addImportedPunchesBatchTx','allowanceScheduleFactsTx',
+  'actionableAttendanceApplicationIdsTx','attendanceCloseStatesTx','evaluateAllowancesTx','storedCloseDaysTx','addClockingImportPunchesTx','addImportedPunchesBatchTx','allowanceScheduleFactsTx',
   'appendClockingImportRunEventTx','assertCanDecideAttendanceApplicationTx','assertDayNotOwnedByCorrectionTx','assertDutyRosterWriteTx',
   'assertOvertimeSettlementAvailableTx','assertRotationPoolWriteTx','assertSchedulePoolExclusionsTx','assignedClockingSitesTx',
   'attendanceAnalysisSourceTx','attendanceApproverCodesForRequestsTx','attendanceClockDataAdminAllowedTx','attendanceCorrectionClockSourceTx',
-  'attendanceDateOverridesTx','attendanceDayCalculationTx','attendanceDayRecordsTx','attendanceDeductionDaysTx','attendanceDeductionEmployeeTx','attendanceDeductionRevisionsTx','attendanceDeductionSettingsTx','attendanceFormulaResultStateTx','attendanceGroupPolicyOnTx','attendancePayChunkTx','attendancePayResultsTx','attendancePayUnsentTx','attendanceOnBehalfSubjectTx',
+  'attendanceDateOverridesTx','attendanceDayCalculationTx','attendanceDayRecordsTx','attendanceDeductionDaysTx','attendanceDeductionEmployeeTx','attendanceDeductionRevisionsTx','attendanceDeductionSettingsTx','attendanceFormulaResultStateTx','attendanceGroupPolicyOnTx','attendancePayChunkTx','attendancePayFileEmployeesTx','attendancePayResultsTx','attendancePayUnsentTx','attendanceOnBehalfSubjectTx',
   'attendancePolicyCalendarTx','attendancePolicyCompleteApprovedPlanSetTx','attendancePolicyExecutionContextTx','attendancePolicyImportRoutesTx',
   'attendancePolicyPatternBindingTx',
   'attendancePolicyPlanProtectionDatesTx','attendancePolicyRawInputTx','attendanceWorkflowCatalogueTx','attendanceWorkflowForTx',
@@ -74,5 +74,8 @@ export const ATTENDANCE_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze(
  {reason:'What a Schedule Group deducts from pay for Late In, Early Out and Absent (9f9e4adb): an administrator reads and saves it on the group’s own screen after checking it against employment law, so the AI is never offered any step of it.',names:[
   'attendanceDeductionPayable','attendanceDeductionSettings','saveAttendanceDeductionSettingTx']},
  {reason:'The reads of Attendance Payroll Results (77cc26d7): the page works out which companies the administrator looks after before it calls them, and the assistant has no tool for that page yet.',names:[
-  'attendancePayEmployee','attendancePayFilters','attendancePayForDates','attendancePayListPage','attendancePayUnsentCompanies']},
+  'attendancePayCloseCounts','attendancePayDay','attendancePayEmployee','attendancePayForDates','attendancePayListIds','attendancePayListPage','attendancePayUnsentCompanies']},
+ {reason:'Closing attendance (77cc26d7): an administrator reads what stands open, closes, and unlocks with a reason on the page of Attendance Payroll Results. Closing locks the dates for everybody and decides what Payroll is given, so the AI is never offered any step of it.',names:[
+  'attendanceCloseAccess','attendanceCloseHistory','attendanceCloseStates','closedAttendanceRefusal','isAttendanceClosedRefusal','readAttendanceClose','readAttendanceCloseCheck',
+  'startAttendanceClose','startAttendanceCloseCheck','stopAttendanceClose','storedCloseDays','unlockAttendance']},
 ]);

@@ -139,6 +139,22 @@ An employee's decision to prevent an unaccepted pending submission from being re
 accepted request keeps its outcome and follows the normal attendance correction or leave cancellation process.
 _Avoid_: Delete attendance, cancel approved leave, erase history
 
+## Closing attendance
+
+**Closed attendance date**:
+One employee on one date whose attendance results HR has stored and whose records can no longer be changed. Other dates of the
+same employee can still be open.
+_Avoid_: Closed month, closed employee, closed payroll
+
+**Attendance check**:
+The reading HR makes before closing: what each date would store, and what still stands in the way. It changes nothing.
+_Avoid_: Draft close, preview close
+
+**Unlocked attendance date**:
+A date that was closed and that an administrator opened again, with a reason. What was stored before stays in the history;
+closing again stores the next revision.
+_Avoid_: Reopened month, deleted result
+
 ## Payroll transactions from outside HR
 
 **Transaction Submission**:

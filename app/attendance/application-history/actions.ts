@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { scopedAdmin } from '@/lib/scope';
 import { decideAttendanceHistorySelection, type AttendanceHistorySelection, attendanceApplicationDecision, attendanceApplicationDetail, decideAttendanceCorrection, cancelAttendanceApplication, reassignAttendanceWorkflowStageToHr } from '@/packs/attendance/service';
+import { attendanceClosedMessage, attendanceClosedSentence } from '@/lib/attendance-closed-message';
 import { publicErrorMessage } from '@/lib/public-error';
 export async function attendanceHistoryAction(form: FormData) {
     const { s, scopeIds } = await scopedAdmin(), id = String(form.get('id') ?? ''), action = String(form.get('action') ?? ''), reason = String(form.get('reason') ?? '').trim();
@@ -33,7 +34,7 @@ export async function attendanceHistoryAction(form: FormData) {
             throw new Error('Invalid attendance action.');
     }
     catch (e) {
-        error = publicErrorMessage(e);
+        error = (await attendanceClosedMessage(e, false)) ?? publicErrorMessage(e);
     }
     for (const path of ['/attendance/application-history', '/attendance/request-status', '/attendance/plan-ot', '/approvals', '/attendance'])
         revalidatePath(path);
@@ -47,5 +48,6 @@ export async function attendanceHistoryBulkAction(p:{items:AttendanceHistorySele
   const results=await decideAttendanceHistorySelection(s,scopeIds,p);
   for(const path of ['/attendance/application-history','/attendance/request-status','/attendance/requests','/attendance/plan-ot','/approvals','/attendance','/attendance/individual','/attendance/daily','/attendance/my-records'])revalidatePath(path);
   revalidatePath('/attendance/application-history/[id]','page');revalidatePath('/attendance/individual/[date]','page');
-  return results;
+  // 77cc26d7 — a date that is closed is said in the reader's language.
+  return Promise.all(results.map(async({closedDates,...result})=>closedDates?{...result,message:await attendanceClosedSentence(closedDates,false)}:result));
 }

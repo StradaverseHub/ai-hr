@@ -34,8 +34,10 @@ import type {DayUsed} from '../lib/day-type';
 
 /** A ringgit figure: shown, hidden from a caller without payroll rights, or decided by Payroll from a quantity. */
 export type BreakdownMoney = {state: 'shown'; amount: string} | {state: 'hidden'} | {state: 'priced_at_payroll'};
-/** Where a result stands with Payroll: not sent yet, or sent to a run of `payMonth` (Final once that run is closed). */
-export type BreakdownPosting = {state: 'not_sent'} | {state: 'sent'; payMonth: string; final: boolean};
+/** Where a result stands with Payroll: not sent yet, or sent to a run of `payMonth` (Final once that run is closed). Without payroll
+ * rights for the run's company (77cc26d7): `sent_unseen`, it was sent, and neither the month nor Final is said; `no_access`, only the
+ * payroll itself says whether it was sent. */
+export type BreakdownPosting = {state: 'not_sent'} | {state: 'sent'; payMonth: string; final: boolean} | {state: 'sent_unseen'} | {state: 'no_access'};
 /** The day type that counts on the date (lib/day-type.ts decides it; recorded days keep theirs). */
 export type BreakdownDayType = 'normal' | 'off' | 'rest' | 'holiday' | 'replacement';
 const BREAKDOWN_DAY = {workday: 'normal', off_day: 'off', rest_day: 'rest', public_holiday: 'holiday', replacement_holiday: 'replacement'} as const satisfies Record<DayUsed, BreakdownDayType>;
@@ -143,7 +145,7 @@ export async function readAttendanceBreakdownFactsTx(
   if (!employmentIds.length) return empty;
   const employments = ids(employmentIds);
   // 1. Each employment's company, and 2. payroll rights for each of those companies, resolved once per company.
-  const companies = await tx.execute<{id: string; company_id: string}>(sql`select id, company_id from employment where id in ${uuidList(employments)}`);
+  const companies = await tx.execute<{id: string; company_id: string}>(sql`select id, company_id from employment where id = any(${uuidArrayParam(employmentIds)})`);
   const companyOf = new Map(companies.map((row) => [row.id, row.company_id]));
   const companyIds = [...new Set([...companyOf.values(), ...earlierCompanies])];
   const rights = companyIds.length ? await tx.execute<{id: string; visible: boolean}>(sql`
@@ -330,7 +332,7 @@ export function assembleAttendanceBreakdown(days: ReadonlyMap<string, readonly A
       const monthFrom = month + '-01', monthTo = lastDayOf(month);
       const base = {employmentId, ...who(employmentId), kind: 'absence' as const, code: '', description: '', periodFrom: monthFrom, periodTo: monthTo,
         payItemCode: null, payItemName: null, qualified: null, reasons: []};
-      if (!visible(companyId)) periods.push({...base, quantity: null, amount: {state: 'hidden'}, posting: {state: 'not_sent'}});
+      if (!visible(companyId)) periods.push({...base, quantity: null, amount: {state: 'hidden'}, posting: {state: 'no_access'}});
       else if (!slip) periods.push({...base, quantity: null, amount: {state: 'at_payroll'}, posting: {state: 'not_sent'}});
       else periods.push({...base, quantity: {value: String(stamp?.days ?? 0), unit: 'days'}, amount: {state: 'shown', amount: stamp ? stamp.amount : '0.00'},
         posting: {state: 'sent', payMonth: month, final: slip.batchStatus === 'closed'}});
@@ -374,7 +376,8 @@ function overtimeOf(row: AttendanceRangeRow, fact: PatternFact | undefined, evid
       approved: ev ? minutes(ev.approved, ev.policy?.approved) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'}, payable, outcome: fact.outcome,
       approvalStatus: fact.approvalStatus ?? 'unknown', patternName: fact.patternName ?? ev?.policy?.patternName ?? null,
       patternVersion: fact.patternName !== null ? fact.patternVersion : ev?.policy?.patternVersion ?? null, minuteDeduction: row.formulaOvertime?.minuteDeduction ?? null, lines,
-      posting: fact.settlementMode === 'cash' ? posting(fact.batchPeriod, fact.batchStatus) : {state: 'not_sent'}, settlement: fact.settlementMode,
+      // The settlement says that it was sent. Its run may be another company's: the one the employee has left, or one where the reader only manages people.
+      posting: fact.settlementMode !== 'cash' ? {state: 'not_sent'} : fact.batchPeriod ? posting(fact.batchPeriod, fact.batchStatus) : {state: 'sent_unseen'}, settlement: fact.settlementMode,
     };
   }
   if (!row.attendanceId) return {kind: 'none'};

@@ -2,6 +2,7 @@ import {attendancePolicyStoredPartCount} from './policy-count-attribution';
 import type {PolicyFinancialContract,PolicyFinancialDurationContract} from './policy-financial-contract';
 /** Bind canonical input authority once. Public previews never mint actual recording handles. */
 import type {SessionContext, Tx} from '../../db/client';
+import {assertAttendanceOpenTx} from '../../core/attendance-close-guard';
 import {actorOf, appendEvent} from '../../db/events';
 import {withAttendanceTenant} from '../../core/module-gate';
 import {and, eq, gte, inArray, lte, sql} from 'drizzle-orm';
@@ -175,6 +176,7 @@ export function calculateOvertimePatternDay(ctx: SessionContext, p: {employmentI
     const [row] = await tx.select({id: attendance.id, allowed: sql<boolean>`app.can_admin_employment(${attendance.employmentId})`})
       .from(attendance).where(and(eq(attendance.tenantId, ctx.tenantId), eq(attendance.employmentId, p.employmentId), eq(attendance.attendanceDate, p.date))).limit(1);
     if (!row?.allowed) throw new OvertimeOwnerError('permission', 'The attendance day is outside your administrator scope.');
+    await assertAttendanceOpenTx(tx, p.employmentId, p.date);
     return reconcileOvertimePatternDayTx(tx, ctx, p);
   });
 }

@@ -373,7 +373,8 @@
       "closedPayroll": "Bảng lương của kỳ này đã đóng nên không thể thay đổi các bản ghi đã được trả. Không có gì được lưu. Hãy dùng ngày sau tháng lương đã đóng gần nhất, hoặc đề nghị bộ phận lương mở lại. Mã tham chiếu {ref}.",
       "locked": "Bản ghi này đã bị khóa và không thể thay đổi nữa nên không có gì được lưu. Hãy tạo mục mới thay vì sửa mục này. Mã tham chiếu {ref}.",
       "changedMeanwhile": "Bản ghi này đã được người khác thay đổi trong lúc bạn đang làm việc nên không có gì được lưu. Hãy tải lại trang và thực hiện lại thay đổi. Mã tham chiếu {ref}.",
-      "outsideScope": "Bản ghi này thuộc một [[legalEntity.oneLower]] hoặc phạm vi mà bạn không được phép thay đổi nên không có gì được lưu. Hãy liên hệ quản trị viên nếu bạn cần quyền truy cập. Mã tham chiếu {ref}."
+      "outsideScope": "Bản ghi này thuộc một [[legalEntity.oneLower]] hoặc phạm vi mà bạn không được phép thay đổi nên không có gì được lưu. Hãy liên hệ quản trị viên nếu bạn cần quyền truy cập. Mã tham chiếu {ref}.",
+      "attendanceClosed": "Chấm công của một trong các ngày này đã đóng nên không có gì được lưu. Quản trị viên phải mở khóa trước. Mã tham chiếu {ref}."
     },
     "degraded": {
       "title": "Quá trình này mất nhiều thời gian hơn bình thường",
@@ -6342,7 +6343,9 @@
         "notSent": "Chưa gửi sang Lương",
         "atProcessing": "Lương đọc khi xử lý",
         "sent": "Trong bảng lương {month}, chưa đóng",
-        "final": "Trong bảng lương {month} đã đóng"
+        "final": "Trong bảng lương {month} đã đóng",
+        "sentUnseen": "Đã gửi sang Lương",
+        "noAccess": "Không có quyền xem lương"
       },
       "source": {
         "requestApproved": "Tăng ca được duyệt ngày {date}",
@@ -6406,7 +6409,8 @@
         "company": "{company}: {employees, plural, other {# nhân viên}}, {days, plural, other {# ngày}}.",
         "open": "Mở danh sách",
         "failed": "Không thể kiểm tra xem Lương có thiếu giờ tăng ca đã duyệt không. Bạn có thể tiếp tục."
-      }
+      },
+      "downloadHint": "Tệp Excel chỉ chứa các nhân viên khớp với bộ lọc ở trên, trên mọi trang của danh sách này."
     },
     "breakdownReview": {
       "sheetDaily": "Hằng ngày",
@@ -6487,8 +6491,10 @@
       },
       "posting": {
         "notSent": "Chưa gửi",
+        "sent": "Đã gửi",
         "provisional": "Tạm tính",
-        "final": "Chính thức"
+        "final": "Chính thức",
+        "noAccess": "Không có quyền xem lương"
       },
       "pricedAtPayroll": "Được tính tiền khi chạy lương",
       "workedOutAtPayroll": "Được tính khi chạy lương",
@@ -6580,6 +6586,230 @@
       "ruleUpTo": "{minutes} phút, khi không quá {limit} phút một ngày",
       "ruleAlways": "{minutes} phút một ngày",
       "ruleAfterApproval": "Kết quả được tính sau khi duyệt."
+    },
+    "closing": {
+      "title": "Trạng thái chấm công",
+      "all": "Tất cả",
+      "status": {
+        "open": "Chưa đóng",
+        "pending": "Chờ đóng",
+        "closed": "Đã đóng",
+        "unlocked": "Đã mở khóa"
+      },
+      "line": {
+        "notOver": "Chưa có ngày nào kết thúc",
+        "until": "Các ngày đến {date}",
+        "closing": "Đang đóng",
+        "dates": "{count, plural, other {# ngày}}",
+        "overtimeRequests": "{count, plural, other {# yêu cầu tăng ca}} đang chờ",
+        "otherRequests": "{count, plural, other {# yêu cầu chấm công}} đang chờ",
+        "offline": "{count, plural, other {# ngày}} có lượt chấm công ngoại tuyến cần kiểm tra",
+        "offlineHere": "Có lượt chấm công ngoại tuyến cần kiểm tra",
+        "missingClock": "{count, plural, other {# ngày}} thiếu giờ vào hoặc giờ ra",
+        "missingClockHere": "Thiếu giờ vào hoặc giờ ra",
+        "partly": "Đã đóng {closed} trong {days} ngày",
+        "leaveChanged": "Nghỉ phép thay đổi sau khi đóng vào {count, plural, other {# ngày}}",
+        "leaveChangedHere": "Nghỉ phép thay đổi sau khi đóng"
+      },
+      "counts": {
+        "title": "Số nhân viên theo từng Trạng thái chấm công",
+        "loading": "Đang đếm nhân viên theo từng Trạng thái chấm công.",
+        "slow": "Việc đếm nhân viên theo từng Trạng thái chấm công mất quá nhiều thời gian. Chọn phòng ban hoặc tìm nhân viên, rồi chọn Áp dụng.",
+        "many": "Số nhân viên theo từng Trạng thái chấm công chỉ được đếm cho tối đa {max, number} nhân viên. Chọn [[legalEntity.oneLower]] hoặc phòng ban, rồi chọn Áp dụng.",
+        "failed": "Không thể đếm nhân viên theo từng Trạng thái chấm công. Tải lại trang để thử lại."
+      },
+      "listSlow": "Việc tìm nhân viên ở Trạng thái chấm công này mất quá nhiều thời gian. Chọn phòng ban hoặc tìm nhân viên, rồi chọn Áp dụng.",
+      "listMany": "Bộ lọc Trạng thái chấm công chỉ dùng được cho tối đa {max, number} nhân viên. Chọn [[legalEntity.oneLower]] hoặc phòng ban, rồi chọn Áp dụng.",
+      "button": {
+        "close": "Đóng chấm công",
+        "unlock": "Mở khóa chấm công",
+        "historyUnlock": "Lịch sử và mở khóa"
+      },
+      "ticks": {
+        "hint": "Đánh dấu nhân viên để chỉ đóng hoặc mở khóa chấm công cho họ.",
+        "hintClose": "Đánh dấu nhân viên để chỉ đóng chấm công cho họ.",
+        "hintUnlock": "Đánh dấu nhân viên để mở khóa chấm công của họ.",
+        "count": "Đã chọn {count, plural, other {# nhân viên}}",
+        "clear": "Bỏ chọn",
+        "one": "Chọn {name}",
+        "page": "Chọn mọi nhân viên trên trang này"
+      },
+      "window": {
+        "title": "Đóng chấm công",
+        "titleCheck": "Đóng chấm công cho {period}?",
+        "titleClosing": "Đang đóng chấm công cho {period}",
+        "titleEnded": "Đóng chấm công: {period}",
+        "people": {
+          "ticked": "Cho {count, plural, other {# nhân viên đã chọn}}.",
+          "list": "Cho mọi người trong danh sách này: {count}.",
+          "notIncluded": "Không bao gồm, vì bạn không được đóng chấm công tại đó: {companies}."
+        },
+        "problem": {
+          "companies_differ": "Các [[legalEntity.otherLower]] trong danh sách này có kỳ chốt khác nhau. Chọn một [[legalEntity.oneLower]], hoặc chọn cả hai ngày chấm công, rồi chọn Áp dụng.",
+          "not_over": "Có thể đóng một ngày khi ngày đó đã kết thúc. Ngày đầu tiên của kỳ này là {from}.",
+          "too_long": "Kỳ này có {days} ngày, từ {from} đến {to}. Mỗi lần chỉ đóng được tối đa {max} ngày. Chọn các ngày chấm công, rồi chọn Áp dụng."
+        },
+        "result": "Kết quả kiểm tra",
+        "employees": "Nhân viên",
+        "details": "Chi tiết",
+        "line": {
+          "ready": "Sẵn sàng đóng",
+          "waiting": "Yêu cầu còn chờ phê duyệt",
+          "clock": "Thiếu giờ vào hoặc giờ ra",
+          "other": "Cần sửa nội dung khác trước",
+          "closed": "Đã đóng trước đó"
+        },
+        "show": {
+          "waiting": "Xem yêu cầu",
+          "clock": "Xem các ngày",
+          "other": "Xem chi tiết"
+        },
+        "starting": "Đang chờ bắt đầu.",
+        "checking": "Đã kiểm tra {done, number} trong {total, number} nhân viên.",
+        "checked": "Đã kiểm tra {employees, plural, other {# nhân viên}}, có {days, plural, other {# ngày}} cần đóng.",
+        "checkStopped": "Đã dừng kiểm tra. Không có gì được đóng.",
+        "lost": "Máy chủ không phản hồi. Đang thử lại.",
+        "noWorker": "Dịch vụ nền không chạy. Việc này sẽ bắt đầu khi dịch vụ hoạt động lại.",
+        "note": "Sau khi đóng, không ai có thể thay đổi những ngày này hoặc quyết định yêu cầu cho những ngày đó.",
+        "allClosed": "Mọi ngày của những nhân viên này đã được đóng.",
+        "nobody": "Chưa có ai có thể đóng.",
+        "stayOpen": "{count, plural, other {# nhân viên}} còn việc chưa xong vẫn chưa đóng.",
+        "accepted": "Đã chấp nhận giờ vào hoặc giờ ra bị thiếu kèm ghi chú cho {count, plural, other {# nhân viên}}.",
+        "canAccept": "HR có thể chấp nhận giờ vào hoặc giờ ra bị thiếu kèm ghi chú: chọn Xem các ngày.",
+        "close": "Đóng {count, plural, other {# nhân viên}}",
+        "cancel": "Hủy",
+        "leave": "Quay lại danh sách",
+        "stop": "Dừng",
+        "rest": "Đóng phần còn lại",
+        "again": "Kiểm tra lại",
+        "back": "Quay lại kết quả",
+        "more": "Xem thêm",
+        "retry": "Thử lại",
+        "loading": "Đang tải nhân viên.",
+        "loadFailed": "Không thể tải nhân viên.",
+        "remark": {
+          "hint": "Viết ghi chú cho từng ngày để chấp nhận. Có thể đóng nhân viên khi mọi ngày đều có ghi chú.",
+          "forAll": "Một ghi chú cho mọi ngày đang hiển thị",
+          "useForAll": "Dùng cho tất cả",
+          "label": "Ghi chú cho {name}, {date}",
+          "placeholder": "Ghi chú"
+        },
+        "stopping": "Đang dừng.",
+        "behind": "Người khác đang đóng chấm công. Việc này sẽ bắt đầu sau đó.",
+        "marking": "Đang khóa các ngày.",
+        "waiting": "Đang chờ dữ liệu chấm công còn đang được lưu. Sau 15 phút, việc này tự dừng và các ngày được mở lại.",
+        "storing": "Đang lưu kết quả: {done, number} trong {total, number} nhân viên.",
+        "mayLeave": "Bạn có thể rời cửa sổ này. Bạn sẽ nhận được thông báo khi hoàn tất.",
+        "stopped": "Đã dừng việc đóng.",
+        "closedUntilThen": "{count, plural, =0 {Không có ai được đóng và mọi ngày đã mở lại.} other {# nhân viên đã đóng đến lúc đó vẫn được giữ đóng. Những người khác đã mở lại.}}",
+        "done": "{employees, plural, =0 {Không có ai được đóng.} other {Đã đóng # nhân viên, với {days, plural, other {# ngày}}.}}",
+        "left": {
+          "open": "{count, plural, other {# nhân viên}} vẫn chưa đóng vì cần xử lý việc khác trước.",
+          "attendance": "{count, plural, other {# nhân viên}} vẫn chưa đóng vì dữ liệu chấm công thay đổi sau khi kiểm tra.",
+          "setting": "{count, plural, other {# nhân viên}} vẫn chưa đóng vì một thiết lập đã thay đổi, hoặc bảng lương đã được đóng trong lúc đó.",
+          "allowances": "{count, plural, other {# khoản phụ cấp}} chưa được lưu vì còn ngày khác trong kỳ chưa đóng.",
+          "failed": "Không thể lưu một số nhân viên do lỗi. Họ vẫn chưa đóng. Hãy kiểm tra lại, rồi đóng."
+        },
+        "discard": {
+          "title": "Bỏ các ghi chú của bạn?",
+          "body": "Chưa có gì được đóng. Nếu rời đi bây giờ, các ghi chú bạn đã viết sẽ bị mất.",
+          "keep": "Tiếp tục chỉnh sửa",
+          "leave": "Bỏ"
+        },
+        "already": "{count, plural, other {# nhân viên đã đóng trước đó.}}"
+      },
+      "item": {
+        "overtimeRequest": "Yêu cầu tăng ca đang chờ",
+        "otherRequest": "Yêu cầu chấm công đang chờ",
+        "offline": "Lượt chấm công ngoại tuyến chờ kiểm tra",
+        "overtimeWaiting": "Giờ tăng ca chờ phê duyệt",
+        "noClockIn": "Thiếu giờ vào",
+        "noClockOut": "Thiếu giờ ra",
+        "notOver": "Ca làm chưa kết thúc",
+        "noPayrollMonth": "Không có tháng lương nào bao gồm ngày này",
+        "closingElsewhere": "Người khác đang đóng",
+        "allowance": "Không thể tính một khoản phụ cấp của kỳ này. Kiểm tra chính sách phụ cấp",
+        "leaveUnknown": "Nghỉ phép đã duyệt không nêu rõ chiếm bao nhiêu phần của ngày",
+        "overtimeUnsettled": "Giờ tăng ca chưa được xử lý xong nên số phút đi muộn chưa chắc chắn",
+        "leaveHidden": "Quyền truy cập của bạn không bao gồm nghỉ phép và lịch làm việc của nhân viên này",
+        "overtimeRefused": "Không thể tính giờ tăng ca",
+        "payHidden": "Bạn không có quyền truy cập bảng lương của nhân viên này"
+      },
+      "failure": {
+        "permission": "Bạn không được làm việc này cho một trong các [[legalEntity.otherLower]] này. Hãy nhờ quản trị viên kiểm tra quyền của bạn.",
+        "moved": "Một trong những nhân viên này hiện làm việc tại [[legalEntity.oneLower]] mà bạn không phải là quản trị viên HR. Quản trị viên của [[legalEntity.oneLower]] đó phải mở khóa chấm công.",
+        "range": "Chọn từ 1 đến 31 ngày đã kết thúc, ngày đầu phải trước ngày cuối.",
+        "selection": "Chọn ít nhất một nhân viên. Mỗi lần mở khóa được tối đa 200 người.",
+        "reason": "Viết lý do hoặc ghi chú, tối đa 500 ký tự.",
+        "check_expired": "Không thể dùng kết quả kiểm tra này nữa. Hãy kiểm tra lại trước khi đóng.",
+        "check_unfinished": "Việc kiểm tra chưa xong. Hãy kiểm tra lại trước khi đóng.",
+        "payroll_closed": "Bảng lương của {dates} đã đóng. Hãy mở khóa bảng lương đó trước.",
+        "nothing": "Không có ngày nào trong số này được đóng.",
+        "wait_ended": "Sau 15 phút vẫn còn dữ liệu chấm công khác đang được lưu nên việc đóng đã dừng. Bạn có thể đóng phần còn lại từ cùng lần kiểm tra.",
+        "running": "Một lần kiểm tra khác của bạn vẫn đang chạy. Hãy chờ một lát rồi kiểm tra lại.",
+        "installing": "Tính năng này vẫn đang được cài đặt. Chưa có gì được bắt đầu. Hãy thử lại sau vài phút.",
+        "too_many": "Danh sách này có nhiều nhân viên hơn số có thể đóng cùng lúc. Chọn một [[legalEntity.oneLower]] hoặc phòng ban, hoặc đánh dấu nhân viên.",
+        "lost": "Máy chủ không phản hồi. Tải lại trang để xem việc gì đã được thực hiện, rồi thử lại.",
+        "unknown": "Không thể thực hiện do lỗi. Tải lại trang để xem việc gì đã được thực hiện, rồi thử lại."
+      },
+      "unlock": {
+        "employee": "Nhân viên",
+        "employees": "Nhân viên",
+        "more": "và {count} người khác",
+        "from": "Ngày đầu",
+        "to": "Ngày cuối",
+        "reason": "Lý do (bắt buộc)",
+        "note": "Có thể gửi yêu cầu và chỉnh sửa lại cho những ngày này. Nếu bảng lương đã được xử lý với những ngày này, hãy xử lý lại.",
+        "submit": "Mở khóa {count, plural, other {# ngày}}",
+        "oneDate": "Mở khóa {date}",
+        "done": "Đã mở khóa {days, plural, other {# ngày}} cho {employees, plural, other {# nhân viên}}.",
+        "allowances": "{count, plural, other {Đã rút lại # khoản phụ cấp đã lưu. Khoản này được lưu lại khi kỳ của nó được đóng.}}",
+        "nothing": "{count, plural, other {# nhân viên đã chọn không có ngày đã đóng nào mà bạn có thể mở khóa.}}"
+      },
+      "history": {
+        "title": "Lịch sử của ngày",
+        "loading": "Đang tải lịch sử.",
+        "failed": "Không thể tải lịch sử.",
+        "empty": "Một [[legalEntity.oneLower]] khác đã đóng ngày này nên lịch sử không hiển thị ở đây.",
+        "somebody": "một quản trị viên",
+        "closed": "{name} đã đóng",
+        "unlocked": "{name} đã mở khóa",
+        "reason": "Lý do: {reason}",
+        "leaveChanged": "{name} đã thay đổi nghỉ phép sau khi đóng",
+        "leave": {
+          "approved": "{leave} đã được phê duyệt.",
+          "cancelled": "{leave} đã bị hủy.",
+          "replaced": "{leave} đã được thay bằng {by}.",
+          "taken": "{leave} không còn áp dụng cho ngày này.",
+          "hidden": "Quyền truy cập của bạn không bao gồm khoản nghỉ phép này."
+        },
+        "accepted": {
+          "in": "Đã chấp nhận thiếu giờ vào: {remark}",
+          "out": "Đã chấp nhận thiếu giờ ra: {remark}"
+        },
+        "changed": "Đã thay đổi: {what}",
+        "unchanged": "Không có gì thay đổi so với lần đóng trước.",
+        "none": "không có",
+        "absentNow": "hiện là vắng mặt",
+        "absentNoLonger": "không còn vắng mặt",
+        "change": {
+          "overtime": "giờ tăng ca từ {from} thành {to} giờ",
+          "late_in": "Đi muộn từ {from} thành {to} phút",
+          "early_out": "Về sớm từ {from} thành {to} phút",
+          "line": "{item} từ {from} thành {to}"
+        },
+        "payroll": {
+          "included": "hiện được tính vào bảng lương",
+          "excluded": "hiện không được tính vào bảng lương",
+          "left": "hiện không có tháng lương nào bao gồm ngày này"
+        }
+      }
+    },
+    "closedDate": {
+      "own": "HR đã đóng chấm công của ngày này. Hãy liên hệ HR nếu cần thay đổi.",
+      "ownDates": "HR đã đóng chấm công của {dates}. Hãy liên hệ HR nếu cần thay đổi.",
+      "hr": "Chấm công của ngày này đã đóng. Quản trị viên phải mở khóa trước.",
+      "hrDates": "Chấm công của {dates} đã đóng. Quản trị viên phải mở khóa trước."
     }
   },
   "org": {
@@ -7247,6 +7477,7 @@
     "otRangeFollowsShift": "Giờ bắt đầu theo ca của ngày này.",
     "otRangeHasOvertime": "Bạn đã có đơn tăng ca cho ngày này.",
     "otRangeHasRequest": "Một yêu cầu chấm công khác cho ngày này đang chờ.",
+    "otRangeAttendanceClosed": "HR đã đóng chấm công của ngày này.",
     "otRangeHasApproved": "Tăng ca đã được duyệt cho ngày này.",
     "otRangeHasCounted": "Tăng ca của ngày này đã được duyệt và tính.",
     "otRangeHasCreditRequest": "Bạn có yêu cầu tín dụng nghỉ bù đang mở cho ngày này.",
@@ -16667,7 +16898,9 @@
       "tenantWide": "Toàn bộ tổ chức",
       "allow": "Cho phép",
       "deny": "Từ chối",
-      "remove": "Xóa"
+      "remove": "Xóa",
+      "attendanceCloseHint": "Đóng chấm công (attendance.close) và Mở khóa chấm công (attendance.unlock) chỉ có tác dụng với người đồng thời là HR Admin hoặc Super Admin của [[legalEntity.oneLower]] đó. Cấp cho vai trò khác không có tác dụng.",
+      "overridesRule": "Khi một quyền đã có ghi đè thì chỉ các ghi đè quyết định: ghi đè của một [[legalEntity.oneLower]] áp dụng cho [[legalEntity.oneLower]] đó, và ghi đè toàn bộ tổ chức áp dụng cho mọi nơi khác. Thêm một dòng cho từng vai trò cần giữ quyền, kể cả các vai trò mặc định."
     },
     "toilPolicy": {
       "pageTitle": "Nghỉ bù",
@@ -42626,7 +42859,8 @@
         "timeInvalid": "Chọn thời gian trong khoảng đã ghi nhận.",
         "employmentInactive": "Nhân viên không làm việc vào ngày đó.",
         "photoReview": "Khi ảnh còn được lưu giữ, chỉ nhân sự có quyền điều chỉnh chấm công mới có thể chấp nhận.",
-        "failed": "Không thể lưu quyết định. Vui lòng thử lại."
+        "failed": "Không thể lưu quyết định. Vui lòng thử lại.",
+        "attendanceClosed": "Chấm công của ngày này đã đóng. Quản trị viên phải mở khóa trước."
       }
     },
     "reasons": {
@@ -49693,6 +49927,34 @@
         "cancelled": {
           "title": "Ngày nghỉ lễ bù luôn được áp dụng",
           "body": "Ngày lễ trùng ngày nghỉ hằng tuần nay luôn được chuyển sang ngày làm việc kế tiếp. Không có gì cần bắt đầu lại."
+        }
+      },
+      "attendanceCloseCheck": {
+        "completed": {
+          "title": "Đã kiểm tra xong chấm công",
+          "body": "Chưa đóng gì cả. Mở Đóng chấm công để xem ai đã sẵn sàng."
+        },
+        "failed": {
+          "title": "Việc kiểm tra chấm công đã dừng",
+          "body": "Không có gì được đóng. Mở Đóng chấm công để xem lý do."
+        },
+        "cancelled": {
+          "title": "Việc kiểm tra chấm công đã dừng",
+          "body": "Không có gì được đóng. Bạn có thể kiểm tra lại bất cứ lúc nào."
+        }
+      },
+      "attendanceClose": {
+        "completed": {
+          "title": "Đã đóng xong chấm công",
+          "body": "Mở Đóng chấm công để xem ai đã đóng và ai chưa đóng."
+        },
+        "failed": {
+          "title": "Việc đóng chấm công đã dừng",
+          "body": "Một số nhân viên có thể đã được đóng. Mở Đóng chấm công để xem vì sao dừng."
+        },
+        "cancelled": {
+          "title": "Việc đóng chấm công đã dừng",
+          "body": "Những người đã đóng đến lúc đó vẫn được giữ đóng. Mở Đóng chấm công để đóng phần còn lại."
         }
       }
     },

@@ -29,6 +29,7 @@
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
+import { closedAttendanceDaysTx } from './attendance-close-guard';
 import { isGroupAdmin, withEffectiveGrants } from '../lib/authz-model';
 import { AUTO_PREPLANNED_TRIGGERS, autoOvertimeOn, autoPlanAction, autoPreplannedCause, autoPreplannedReason, autoPreplannedWithdrawalReason, isAutoPreplannedRunResult, outdatedPlanLeft,
   type AutoPlanAction, type AutoPlanDay, type AutoPlanRow, type AutoPreplannedRunResult } from '../lib/auto-preplanned-overtime';
@@ -292,6 +293,8 @@ async function pastOutdatedTx(tx: Tx, ctx: SessionContext, plans: readonly PastP
   for (const companyId of new Set(found.map((plan) => plan.companyId)))
     for (const run of await closedBatchesCoveringAttendanceDates(tx, { companyId, cutOff: 'overtime', entries: found.filter((plan) => plan.companyId === companyId).map(({ employmentId, date }) => ({ employmentId, date })) }))
       for (const entry of run.entries) closed.add(key(entry.employmentId, entry.date));
+  // 77cc26d7 — a date whose attendance HR closed keeps its plan, as a date behind a closed payroll does.
+  if (found.length) for (const day of await closedAttendanceDaysTx(tx, { employmentIds: found.map((plan) => plan.employmentId), from: dates[0], to: dates[dates.length - 1] })) closed.add(key(day.employmentId, day.date));
   return found.filter((plan) => !closed.has(key(plan.employmentId, plan.date))).map(({ id, employmentId, code, date, cause, approved }) => ({ id, employmentId, code, date, cause, approved }));
 }
 

@@ -54,6 +54,7 @@ export const DATABASE_ERROR_REASONS = {
   LK: { reason: 'locked', kind: 'rule' },
   ST: { reason: 'changedMeanwhile', kind: 'rule' },
   SC: { reason: 'outsideScope', kind: 'permission' },
+  AC: { reason: 'attendanceClosed', kind: 'rule' },
 } as const satisfies Record<string, { reason: string; kind: DatabaseErrorKind }>;
 
 export type DatabaseErrorReasonCode = keyof typeof DATABASE_ERROR_REASONS;

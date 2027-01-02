@@ -21,7 +21,8 @@ vi.mock('../lib/authz',()=>({requireAdmin:async()=>m.session}));
 vi.mock('../packs/attendance/mobile-offline-claim-review',()=>({resolveOfflineClaim:m.resolve,OfflineClaimReviewError:m.OfflineClaimReviewError}));
 vi.mock('../packs/attendance/service',()=>({setOfflineClockingPolicy:m.setPolicy,OfflineClockingSettingsError:m.OfflineClockingSettingsError,
  AttendancePayrollClosedError:m.AttendancePayrollClosedError,ClockDataChangedError:m.ClockDataChangedError,AttendanceCorrectionPendingError:m.AttendanceCorrectionPendingError,
- AttendanceCorrectionFutureDateError:m.AttendanceCorrectionFutureDateError,AttendanceWorkflowError:m.AttendanceWorkflowError}));
+ AttendanceCorrectionFutureDateError:m.AttendanceCorrectionFutureDateError,AttendanceWorkflowError:m.AttendanceWorkflowError,isAttendanceClosedRefusal:(error:unknown)=>error instanceof AttendanceClosedError}));
+import {AttendanceClosedError} from '../core/attendance-close-guard';
 import {resolveOfflineClaimAction} from '../app/attendance/application-history/offline-actions';
 import {saveOfflineClockingAction} from '../app/admin/attendance-policy/offline-clocking-actions';
 
@@ -50,7 +51,7 @@ describe('resolveOfflineClaimAction',()=>{
   expect(m.resolve).not.toHaveBeenCalled();expect(m.revalidate).not.toHaveBeenCalled();
  });
  it('names every refusal in plain words and never passes driver text through',async()=>{
-  const cases:[unknown,string][]=[[new m.AttendancePayrollClosedError('closed'),'payrollClosed'],[new m.ClockDataChangedError('changed'),'dayChanged'],
+  const cases:[unknown,string][]=[[new m.AttendancePayrollClosedError('closed'),'payrollClosed'],[new AttendanceClosedError(['2026-05-04']),'attendanceClosed'],[new m.ClockDataChangedError('changed'),'dayChanged'],
    [new m.AttendanceCorrectionPendingError('pending'),'correctionPending'],[new m.AttendanceCorrectionFutureDateError('future'),'futureDate'],[new m.AttendanceWorkflowError('stale'),'workflow'],
    [new m.OfflineClaimReviewError('photo_review_required'),'photoReview'],[new m.OfflineClaimReviewError('effective_time_invalid'),'timeInvalid'],
    [new m.OfflineClaimReviewError('self_resolution'),'self'],[new m.OfflineClaimReviewError('resolution_conflict'),'conflict'],[new m.OfflineClaimReviewError('not_resolvable'),'notResolvable'],

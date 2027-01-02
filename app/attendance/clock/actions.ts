@@ -9,6 +9,7 @@ import { revalidatePath } from 'next/cache';
  * registered-device gate), so behaviour is identical everywhere. The employment is ALWAYS resolved from
  * the session, never a form field (ADR-0015).
  */
+import { attendanceClosedMessage } from '@/lib/attendance-closed-message';
 import { publicErrorMessage } from '@/lib/public-error';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -88,5 +89,5 @@ export async function clockOutAction(_formData: FormData) {
 export async function requestClockRemovalAction(input:{punchId:string;requestId:string;baseline:string;reason:string;clockContext:string;employmentId?:string}){
   const session=await getSession();
   try{const result=await requestOwnClockRemoval(session,input);revalidatePath('/attendance/clock');revalidatePath('/attendance/request-status');revalidatePath('/attendance/application-history');return {ok:true as const,...result};}
-  catch(error){return {ok:false as const,message:publicErrorMessage(error)};}
+  catch(error){return {ok:false as const,message:(await attendanceClosedMessage(error,true))??publicErrorMessage(error)};}
 }

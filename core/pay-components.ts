@@ -2211,9 +2211,12 @@ export async function deletePayComponent(ctx: SessionContext, id: string) {
     const [formulaHistory]=await tx.execute<{n:number}>(sql`select count(*)::int as n from pay_formula_event where tenant_id=${ctx.tenantId}::uuid and component_id=${id}::uuid`);
     // e51a0471 — an Overtime Setting pays the hours above its monthly limit under this item. The setting keeps only the id, so a
     // deleted item would leave every later payroll of that Schedule Group refusing without a name to show.
-    // 9f9e4adb — a Schedule Group deducts Late In, Early Out or Absent under this item, now or in its history.
+    // 9f9e4adb — a Schedule Group deducts Late In, Early Out or Absent under this item, now or in its history. 77cc26d7 — a closed
+    // date or a closed allowance is paid under it.
     const [limits]=await tx.execute<{n:number}>(sql`select ((select count(*) from attendance_group_policy_revision where tenant_id=${ctx.tenantId}::uuid and policy#>>'{overtime,monthlyLimit,excessPayItemId}'=${id.toLowerCase()})
-      +(select count(*) from attendance_deduction_revision where tenant_id=${ctx.tenantId}::uuid and (minutes_component_id=${id}::uuid or absent_component_id=${id}::uuid)))::int as n`);
+      +(select count(*) from attendance_deduction_revision where tenant_id=${ctx.tenantId}::uuid and (minutes_component_id=${id}::uuid or absent_component_id=${id}::uuid))
+      +(select count(*) from attendance_close_line where tenant_id=${ctx.tenantId}::uuid and pay_component_id=${id}::uuid)
+      +(select count(*) from attendance_close_allowance where tenant_id=${ctx.tenantId}::uuid and pay_component_id=${id}::uuid))::int as n`);
     const refs = (rec?.n ?? 0) + (bat?.n ?? 0) + (formulaHistory?.n??0) + (limits?.n??0);
     if (refs > 0) throw new PayComponentInUseError(refs);
     await tx.delete(payComponent).where(eq(payComponent.id, id));

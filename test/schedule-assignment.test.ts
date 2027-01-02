@@ -563,6 +563,33 @@ describe('a485afa1 — the two doors write ONE record, and the panel can take on
     expect(other).toBe(`${LIST_URL}?focus=${emp}&saved=1#row-${emp}`);
   });
 
+  it('attendance is closed and no date was given: both forms say up to when, and that the new shift needs a date after it', async () => {
+    // 77cc26d7 — both forms post an empty date when HR leaves it out, and then the newest entry is replaced from its own start.
+    // Unlocking the closed dates since is not what HR should do, so the sentence asks for a date. The same entry saved again is no change.
+    const emp = await hire('Hal Closed', 'E113');
+    await assignEmployeeShiftDated(ADMIN, { employmentId: emp, shiftType: 'fixed', shiftId: shiftA, effectiveFrom: PAST });
+    await owner.client.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      for (const date of ['2026-05-04', '2026-05-05'])
+        await tx`insert into attendance_close(tenant_id,employment_id,attendance_date,company_id,state,revision,job_id,closed_by,closed_at)
+          select tenant_id,id,${date}::date,company_id,'closed',1,${randomUUID()}::uuid,${randomUUID()}::uuid,now() from employment where id=${emp}::uuid`;
+    });
+    const before = shapeOf(await shiftArrangementHistory(ADMIN, emp));
+    const sentence = 'Attendance is closed up to 05-May-2026. Enter an effective date after it for the new shift.';
+    for (const action of [saveScheduleAssignmentAction, setDefaultShiftAction]) {
+      const post = (shiftId: string, effectiveFrom: string) =>
+        runAction(action, { employmentId: emp, shiftType: 'fixed', shiftId, effectiveFrom, returnTo: `${LIST_URL}/${emp}` });
+      const errorOf = (url: string) => new URL(url, 'https://fixture.invalid').searchParams.get('error');
+      expect(errorOf(await post(shiftB, '')), 'no date').toBe(sentence);
+      expect(errorOf(await post(shiftB, PAST)), 'a date that is closed').toMatch(/^Attendance is closed for 04-May-2026, 05-May-2026\. An administrator must unlock it/);
+      expect(errorOf(await post(shiftA, '')), 'the entry as it stands').toBeNull();
+      expect(shapeOf(await shiftArrangementHistory(ADMIN, emp)), 'nothing was written').toEqual(before);
+    }
+    // With a date after the closed ones, the second form saves it.
+    expect(new URL(await runAction(setDefaultShiftAction, { employmentId: emp, shiftType: 'fixed', shiftId: shiftB, effectiveFrom: '2026-05-06' }), 'https://fixture.invalid').searchParams.get('error')).toBeNull();
+    expect((await shiftArrangementHistory(ADMIN, emp)).map((h) => h.effectiveFrom)).toEqual(['2026-05-06', PAST]);
+  });
+
   it('a REFUSED save stays on the detail page, filters kept, with the reason — nothing typed is lost', async () => {
     // The reporter's sentence: "you stay on the page with the reason shown next to the fields, so nothing
     // you entered is lost". The shift library's shift-actions.ts idiom (errTarget): a refusal lands on

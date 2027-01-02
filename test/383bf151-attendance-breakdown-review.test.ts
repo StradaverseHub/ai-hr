@@ -113,6 +113,19 @@ describe('383bf151 · assembly from stored facts only', () => {
     expect(cells[headers.indexOf('col.otPayItemCode')]).toBe('amountHidden');
   });
 
+  it('overtime that was sent to a payroll run the reader may not see reads Sent, without its month; absence, which only the payroll tells, reads No payroll access', () => {
+    const r = row({formulaOvertime: {} as never, otMinutes: 600});
+    const pattern = (settlementMode: 'cash' | 'toil' | null) => ({employmentId: E1, date: '2026-03-02', companyId: 'former', sourceId: 's1', transferable: true, calculationId: 'k1', outcome: 'ready' as const, durationOutcome: 'ready' as const,
+      approvalStatus: 'approved', payableNumerator: '600', payableDenominator: '1', currency: 'MYR', minorScale: 2, patternName: 'Fictional ranges', patternVersion: 3, settlementMode, batchPeriod: null, batchStatus: null});
+    const read = (mode: 'cash' | 'toil' | null) => assembleAttendanceBreakdown(new Map([[E1, [r]]]), facts({amountVisible: new Map([[C1, false]]), deducting: new Set([E1]), patterns: [pattern(mode)]}), '2026-03-02', '2026-03-02');
+    const column = breakdownDailyHeaders(t).indexOf('col.otPosting'), cell = (mode: 'cash' | 'toil' | null) => breakdownDailyCells(read(mode).days[0], t, 's')[column];
+    expect(read('cash').days[0].overtime).toMatchObject({settlement: 'cash', posting: {state: 'sent_unseen'}});
+    expect([cell('cash'), cell('toil'), cell(null)]).toEqual(['posting.sent', 'toil', 'posting.notSent']);
+    const [absence] = read('cash').periods, headers = breakdownPeriodHeaders(t), cells = breakdownPeriodCells(absence, t);
+    expect(absence).toMatchObject({kind: 'absence', amount: {state: 'hidden'}, posting: {state: 'no_access'}});
+    expect([cells[headers.indexOf('col.posting')], cells[headers.indexOf('col.payMonth')]]).toEqual(['posting.noAccess', '-']);
+  });
+
   it('open month is Provisional, closed month is Final; a stored amount stays exactly as recorded', () => {
     const allowance = (batchStatus: string) => ({id: 'r1', payMonth: '2026-03', policyType: 'allowance', payItemId: 'p2', employmentId: E1, companyId: C1, code: 'FICT', name: 'Fictional allowance', periodFrom: '2026-03-02', periodTo: '2026-03-02',
       qualified: true, amount: '12.50', evidence: {period: {eligibleDates: ['2026-03-02']}}, payItemCode: 'ATT', payItemName: 'Attendance', batchPeriod: '2026-03', batchStatus});

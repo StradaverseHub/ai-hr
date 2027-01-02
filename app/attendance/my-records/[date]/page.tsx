@@ -25,6 +25,7 @@ const CORRECTION_MESSAGES: readonly string[] = [
   'correctionNothingToChange',
   'correctionRejected',
   'clockDataPayrollClosed',
+  'closedDate.own',
   'myDayWorkflowUnavailable',
   'myDayPending',
   'myDayFuture',

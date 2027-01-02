@@ -22,6 +22,8 @@ The mobile live experience can also offer clocking. A design preview demonstrate
 
 Use the withdrawal/cancellation action offered for a pending record instead of submitting a contradictory duplicate.
 
+When HR has closed attendance for a date, you can no longer send, change or withdraw a request for it. The page and the app then say so. Ask HR if something needs to change.
+
 ## Self Overtime and travel
 
 [Self Overtime](/attendance/plan-ot) opens on Overtime Records: one row for each date with overtime you worked, planned or applied for. Each row shows:

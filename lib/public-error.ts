@@ -62,6 +62,7 @@ export const DATABASE_ERROR_REASON_TEXT_EN: Record<DatabaseErrorReason, string> 
   locked: 'This record is locked and can no longer be changed, so nothing was saved. Create a new entry instead of editing this one. Reference {ref}.',
   changedMeanwhile: 'This record was changed by someone else while you were working on it, so nothing was saved. Reload the page and make your change again. Reference {ref}.',
   outsideScope: 'This record belongs to a company or area you are not allowed to change, so nothing was saved. Ask your administrator if you need access. Reference {ref}.',
+  attendanceClosed: 'Attendance is closed for one of these dates, so nothing was saved. An administrator must unlock it first. Reference {ref}.',
 };
 
 /** Which plain sentence a SQLSTATE gets. Unknown or absent codes (a dropped connection) are 'system'. */
@@ -116,6 +117,8 @@ export function databaseErrorReason(d: PgErrorDetail): DatabaseErrorReason | und
       if (/^insert or update on table/i.test(message)) return 'missingReference';
       return undefined;
     case '23514':
+      // 77cc26d7 — not a CHECK: the guards of migration 11230 raise with this name for a date whose attendance HR has closed.
+      if (d.constraint === 'attendance_closed') return 'attendanceClosed';
       if (d.constraint) {
         return CHECK_CONSTRAINT_REASONS[d.constraint] ?? (CHOICE_CONSTRAINT.test(d.constraint) ? 'choiceNotAllowed' : undefined);
       }

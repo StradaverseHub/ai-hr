@@ -1,7 +1,7 @@
 /** Board 77cc26d7 — what the results of attendance say in words, for the list, the daily table and the file. Pure and
  * client-safe: the caller gives `t` for `attendance.payResults` (a page, or the worker that writes the file), so one line can
  * never read differently in two places. */
-import {ATTENDANCE_PAY_CATEGORIES,type AttendancePayAmount,type AttendancePayLine,type AttendancePayNote,type AttendancePayOvertimeDay,type AttendancePayPosting,type AttendancePayRefusal,type AttendancePayResult} from './attendance-pay-results';
+import {ATTENDANCE_PAY_CATEGORIES,type AttendancePayAmount,type AttendancePayLine,type AttendancePayNote,type AttendancePayOvertimeDay,type AttendancePayPosting,type AttendancePayRefusal,type AttendancePayResult,type AttendancePayUndeducted} from './attendance-pay-results';
 import {formatDmy} from './date-display';
 import {formatPayPeriodMonth} from './hr-date';
 import {overtimeLimitHoursText,type OvertimeMinutesText} from './overtime-monthly-limit';
@@ -50,8 +50,9 @@ export function paySourceText(line:AttendancePayLine,{t}:Pick<AttendancePayWords
  if(source.kind==='formula')return [t('source.formula',{name:source.name||source.code})];
  return [t(source.kind==='absent'?'source.absent':'source.absentPolicy')];
 }
+const POSTING_TEXT={not_sent:'notSent',at_processing:'atProcessing',sent_unseen:'sentUnseen',no_access:'noAccess'} as const satisfies Record<Exclude<AttendancePayPosting['state'],'sent'>,string>;
 export const payPostingText=(posting:AttendancePayPosting,{t,locale}:AttendancePayWords)=>posting.state==='sent'?t(posting.final?'posting.final':'posting.sent',{month:formatPayPeriodMonth(posting.payMonth,locale)})
- :t(posting.state==='not_sent'?'posting.notSent':'posting.atProcessing');
+ :t(`posting.${POSTING_TEXT[posting.state]}`);
 /** Overtime of a date that is not (yet) counted for pay; null for overtime that is, which has its own line. */
 export const payOvertimeStateText=(day:AttendancePayOvertimeDay,t:AttendancePaySay)=>day.state==='counted'?null:day.state==='refused'?t('refusal.overtimeRefused',{date:formatDmy(day.date)})
  :day.minutes?t(`overtimeState.${day.state}`,{hours:payHours(day.minutes)}):t(`overtimeStateOnly.${day.state}`);
@@ -65,6 +66,8 @@ export function payNoteText(note:AttendancePayNote,result:Pick<AttendancePayResu
  if(note.kind==='absentDiffers')return t('note.absentDiffers',{count:note.days});
  return t(`note.${note.kind}`,{month:formatPayPeriodMonth(result.payMonth,locale)});
 }
+/** Why what was recorded on a date is not deducted: the remark of the month, beside the date it explains. */
+export const payUndeductedText=(why:AttendancePayUndeducted,words:AttendancePayWords)=>why.kind==='chargedEarlier'?payNoteText(why,why,words):words.t(`note.${why.kind}`);
 
 /** Every key read above by a computed name, so that a test can hold each of them to all six languages. */
 export const ATTENDANCE_PAY_TEXT_KEYS=[
@@ -73,6 +76,6 @@ export const ATTENDANCE_PAY_TEXT_KEYS=[
  ...['waiting','rejected','ineligible','time_off'].flatMap(state=>[`overtimeState.${state}`,`overtimeStateOnly.${state}`]),
  ...['leaveUnknown','overtimeUnsettled','leaveHidden','overtimeRefused','payHidden'].map(reason=>`refusal.${reason}`),
  ...['hourly','daily','noSalary','deductionsOff','attendanceOff','allowanceNotCalculated','monthlyLimit','excluded','imported','olderOvertimeNotPaid','olderOvertimeNoItem','leaverAfterPeriod','chargedEarlier','absentDiffers'].map(kind=>`note.${kind}`),
- ...['notSent','atProcessing','sent','final'].map(state=>`posting.${state}`),
+ ...['sent','final',...Object.values(POSTING_TEXT)].map(state=>`posting.${state}`),
  ...['requestApproved','noApproval','recordedOvertime','pattern','allowanceDays','shiftPremium','lateInClock','earlyOutClock','leave','overtimeOffset','exempted','absent','absentPolicy','formula'].map(key=>`source.${key}`),
  'period','amountHidden','pricedByPayroll','notPaidByPayroll','lateInMinutes','earlyOutMinutes'];

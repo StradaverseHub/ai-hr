@@ -518,7 +518,9 @@ export async function evaluateAllowancesForPeriod(
   return withTenant(ctx,tx=>evaluateAllowancesTx(tx,ctx,p));
 }
 export class StaleAllowancePreviewError extends Error { constructor(){super('Attendance or the policy changed. Preview the calculation again before transferring.');this.name='StaleAllowancePreviewError';} }
-async function evaluateAllowancesTx(tx:Tx,ctx:SessionContext,p:{policyId:string;month:string;today?:string;batchId?:string}) {
+/** `employmentIds`: only these employees (77cc26d7 — closing attendance works through a few at a time). The same evaluation, read on the
+ * caller's own transaction; nothing is written either way. */
+export async function evaluateAllowancesTx(tx:Tx,ctx:SessionContext,p:{policyId:string;month:string;today?:string;batchId?:string;employmentIds?:readonly string[]}) {
   const [policy]=await tx.select().from(attendanceAllowancePolicy).where(eq(attendanceAllowancePolicy.id,p.policyId));
   if(!policy)throw new Error('Attendance-allowance policy not found');
   await assertPolicyAdminTx(tx,policy.companyId);
@@ -526,7 +528,7 @@ async function evaluateAllowancesTx(tx:Tx,ctx:SessionContext,p:{policyId:string;
   const rows:AllowanceEvaluationRow[]=[];
   if(!policy.rules){
     // Null rules is the compatibility switch. Never re-interpret legacy monthly qualification.
-    const summary=await attendanceMonthSummary(ctx,{month:p.month,companyIds:[policy.companyId],today:p.today,measurement:'raw'});
+    const summary=await attendanceMonthSummary(ctx,{month:p.month,companyIds:[policy.companyId],today:p.today,measurement:'raw',...(p.employmentIds?{employmentIds:p.employmentIds}:{})},p.employmentIds?tx:undefined);
     const info=await scopeInfoFor(tx,summary.map(s=>s.employmentId));
     for(const row of summary){
       if(!inScope(policy.scope??{},info.get(row.employmentId)))continue;
@@ -540,7 +542,7 @@ async function evaluateAllowancesTx(tx:Tx,ctx:SessionContext,p:{policyId:string;
     if(rules.v===4)await validateEmployeeReferencesTx(tx,{companyId:policy.companyId,rules});
     const from=periods[0]?.from,to=periods[periods.length-1]?.to;
     const today=p.today??todayInKualaLumpur();
-    const inputs=from&&to?await allowanceInputsTx(tx,policy.companyId,from,to,today,rules.v===3||rules.v===4?3:2):[];
+    const inputs=from&&to?await allowanceInputsTx(tx,policy.companyId,from,to,today,rules.v===3||rules.v===4?3:2,p.employmentIds):[];
     for(const input of inputs){
       // Employee selection is resolved on each period's final owned employment date, independently
       // of the attendance predicate; no today's department is silently substituted for history.

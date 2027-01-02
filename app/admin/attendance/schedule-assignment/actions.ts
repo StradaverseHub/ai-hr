@@ -13,7 +13,9 @@ import {
   ShiftArrangementOnlyPeriodError,
   ShiftBackInsertError,
   ShiftEffectiveBeforeStartError,
+  ShiftNeedsEffectiveDateError,
 } from '@/core/shift-arrangement';
+import { AttendanceClosedError } from '@/core/attendance-close-guard';
 import {
   ArchivedShiftError,
   BackupShiftRequiredError,
@@ -163,7 +165,10 @@ async function messageFor(e: unknown): Promise<string> {
     e instanceof ShiftNotInScheduleGroupError ||
     e instanceof ScheduleGroupNotFoundError ||
     e instanceof ScheduleGroupBulkRefusedError ||
-    e instanceof NoEmploymentsSelectedError
+    e instanceof NoEmploymentsSelectedError ||
+    // 77cc26d7 — attendance of the dates is closed: which dates, and what to do instead.
+    e instanceof AttendanceClosedError ||
+    e instanceof ShiftNeedsEffectiveDateError
   ) {
     return e.message;
   }

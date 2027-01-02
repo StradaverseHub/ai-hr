@@ -32,6 +32,7 @@ import { lockLeaveDependenciesTx, LeaveDependencyUnavailable } from './leave-dep
  */
 import { createHash } from 'node:crypto';
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { closedAttendanceDaysTx } from './attendance-close-guard';
 import type { SessionContext, Tx } from '../db/client';
 import { actorOf, appendEvent } from '../db/events';
 import {
@@ -716,6 +717,11 @@ export async function decideClockingDaysTx(tx: Tx, matched: Decided[]): Promise<
   for (const [companyId, entries] of byCompany) {
     const runs = await closedBatchesCoveringAttendanceDates(tx, { companyId, entries: [...entries.values()] });
     for (const r of runs) for (const e of r.entries) closedDays.add(`${e.employmentId}|${e.date}`);
+  }
+  // 77cc26d7 — a day whose attendance HR closed is refused like one behind a closed payroll.
+  if (matched.length) {
+    const days = matched.map((d) => d.day!).sort();
+    for (const day of await closedAttendanceDaysTx(tx, { employmentIds: matched.map((d) => d.emp!.id), from: days[0], to: days[days.length - 1] })) closedDays.add(`${day.employmentId}|${day.date}`);
   }
 
   // 5 · Per (employee, business day), in real-time order: refuse whole days, then de-duplicate, then

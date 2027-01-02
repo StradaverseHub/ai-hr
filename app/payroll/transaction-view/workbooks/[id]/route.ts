@@ -1,6 +1,7 @@
+import { attendancePayCompanies } from '@/app/attendance/payroll-results/scope';
 import { recordPayrollExportReceiptAcross } from '@/core/payroll-audit/access-log';
 import {
-  readTransactionExportJob, readTransactionWorkbookPart, transactionWorkbookFile, transactionWorkbookReceipt,
+  isAttendanceWorkbook, readTransactionExportJob, readTransactionWorkbookPart, transactionWorkbookFile, transactionWorkbookReceipt,
 } from '@/core/payroll-transaction-export';
 import { BulkJobError } from '@/core/bulk-job';
 import { BulkJobAuthorityLost } from '@/core/bulk-job-worker';
@@ -13,7 +14,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   try {
     const job = await readTransactionExportJob(s, id);
-    if (job.state !== 'completed' || job.company_ids.some((companyId) => !scopeIds.includes(companyId))) {
+    const companies = isAttendanceWorkbook(job) ? (await attendancePayCompanies(s)).scopeIds : scopeIds;
+    if (job.state !== 'completed' || job.company_ids.some((companyId) => !companies.includes(companyId))) {
       return new Response(null, { status: 404 });
     }
     const receipt = transactionWorkbookReceipt(job.result);

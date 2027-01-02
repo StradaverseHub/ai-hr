@@ -141,6 +141,8 @@ import { lockLeaveDependenciesTx } from './leave-dependency-lock';
 import { IMPORT_REFUSED_FOLLOWS_CREDIT, followingLeaveTypeIdsTx } from './replacement-leave-link';
 import { appendEvent, actorOf } from '../db/events';
 import { markPayrollAfterLeaveApprovalTx } from '../packs/payroll/service';
+import { markClosedAttendanceLeaveTx } from './attendance-close-guard';
+import { datesBetween } from '../lib/roster-month';
 import {
   appUser,
   company,
@@ -881,6 +883,9 @@ export async function commitLeaveHistoryImport(
             effectiveOn: r.startDate,
           });
           await markPayrollAfterLeaveApprovalTx(tx, created.id, 'charged_import');
+        } else if (created) {
+          // 77cc26d7 - Payroll has nothing to do with it, but the day is a day of leave all the same: a closed date is marked for HR.
+          await markClosedAttendanceLeaveTx(tx, 'import', [{ requestId: created.id, dates: datesBetween(r.startDate, r.endDate) }]);
         }
       });
       imported += 1;

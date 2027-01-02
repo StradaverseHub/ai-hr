@@ -42,10 +42,10 @@ const salary=(employmentId:string,basicSalary:string)=>owner.db.update(s.compens
 const withoutPayItems=async()=>{await setModule(f.b.tenantId,'typed_pay_components',null);await setSetting(f.b.tenantId,'payroll.individual_txn_pay_enabled',false);f.ctx=await entitledCtx(f.b);};
 const olderNotes=(result:AttendancePayResult)=>result.notes.map(note=>note.kind).filter(kind=>kind.startsWith('older'));
 /** An HR Admin whose role was given for these companies only. */
-async function adminOf(companyIds:readonly string[],role:'hr_admin'|'payroll_partner'='hr_admin'):Promise<SessionContext>{
- const [user]=await owner.db.insert(s.appUser).values({tenantId:f.b.tenantId,workosUserId:`user_${crypto.randomUUID()}`} as never).returning({id:s.appUser.id}),grants=companyIds.map(companyId=>({role,companyId}));
+async function adminOf(companyIds:readonly string[],role:'hr_admin'|'payroll_partner'='hr_admin',personId:string|null=null):Promise<SessionContext>{
+ const [user]=await owner.db.insert(s.appUser).values({tenantId:f.b.tenantId,workosUserId:`user_${crypto.randomUUID()}`,personId} as never).returning({id:s.appUser.id}),grants=companyIds.map(companyId=>({role,companyId}));
  await owner.db.insert(s.roleAssignment).values(grants.map(grant=>({tenantId:f.b.tenantId,appUserId:user.id,...grant})) as never);
- return {tenantId:f.b.tenantId,userId:user.id,grants,roles:[role],entitlements:harnessSnapshot(f.b.tenantId)} as unknown as SessionContext;
+ return {tenantId:f.b.tenantId,userId:user.id,...(personId?{personId}:{}),grants,roles:[role],entitlements:harnessSnapshot(f.b.tenantId)} as unknown as SessionContext;
 }
 
 describe('77cc26d7 · Late In, Early Out and Absent equal the payroll lines',()=>{
@@ -193,6 +193,11 @@ describe('77cc26d7 · amounts that HR sends, and overtime that Payroll prices',(
   expect(held.amount).toBe('19.79');expect(postings(await one(id))).toEqual([PERIOD]);
   // Another amount in the payroll is not this one.
   await owner.db.update(s.payrollBatchComponent).set({amount:'19.80'}).where(eq(s.payrollBatchComponent.batchId,run));expect(postings(await one(id))).toEqual(['not_sent']);
+  // The employee's manager, who is HR in another company only, sees the shifts and not the payroll: nothing says whether it was sent.
+  const manager=await worker(f,{ruleId:null,name:'Fictional manager'}),elsewhere=await secondCompany(f);
+  await owner.db.insert(s.reportingLine).values({tenantId:f.b.tenantId,subordinateEmploymentId:id,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:'2026-01-01',reason:'Fictional line'});
+  const seen=await one(id,{ctx:await adminOf([elsewhere.companyId],'hr_admin',manager.personId)});
+  expect(seen.lines.map(line=>[line.category,line.date,line.payItem,line.amount,line.posting])).toEqual([may(4),may(5)].map(date=>['shift_premium',date,null,{state:'hidden'},{state:'no_access'}]));
  },180_000);
 
  it('an allowance: not calculated yet before the transfer, then 0.10 for each of two days, the 0.20 Payroll holds',async()=>{

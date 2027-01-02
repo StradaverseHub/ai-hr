@@ -27,12 +27,13 @@ async function cutOffConfigsTx(tx:Tx,companyIds:readonly string[]):Promise<Map<s
    claimCutOffDay:companyPayrollConfig.claimCutOffDay,unpaidLeaveCutOffDay:companyPayrollConfig.unpaidLeaveCutOffDay,attendanceCutOffDay:companyPayrollConfig.attendanceCutOffDay})
   .from(companyPayrollConfig).where(anyUuid(companyPayrollConfig.companyId,[...new Set(companyIds)]))).map(({companyId,...days})=>[companyId,days satisfies CompanyCutOffConfig] as const));
 }
-/** The companies' own cut-off period of each month, before any Payroll Policy of an employee: null for a month in which these
- * companies differ. One statement; the choices of a filter, never the dates of a pay line. */
-export async function companyCutOffPeriodsTx(tx:Tx,p:{companyIds:readonly string[];payPeriods:readonly string[];type:CutOffType}):Promise<Map<string,PaidPeriod|null>>{
- const companies=[...new Set(p.companyIds)],configs=companies.length?await cutOffConfigsTx(tx,companies):new Map<string,CompanyCutOffConfig>();
- return new Map(p.payPeriods.map(payPeriod=>{const own=companies.map(id=>cutOffWindowFor(p.type,null,configs.get(id)??null,payPeriod));
-  return [payPeriod,own.length&&own.every(period=>period.start===own[0].start&&period.end===own[0].end)?own[0]:null] as const;}));
+/** The companies' own cut-off period of a month, before any Payroll Policy of an employee: null where these companies differ. One
+ * statement for every month and type that is asked afterwards; the choices of a filter and the dates a close starts from, never the
+ * dates of a pay line. */
+export async function companyCutOffPeriodsTx(tx:Tx,companyIds:readonly string[]):Promise<(type:CutOffType,payPeriod:string,among?:readonly string[])=>PaidPeriod|null>{
+ const all=[...new Set(companyIds)],configs=all.length?await cutOffConfigsTx(tx,all):new Map<string,CompanyCutOffConfig>();
+ return (type,payPeriod,among=all)=>{const own=among.map(id=>cutOffWindowFor(type,null,configs.get(id)??null,payPeriod));
+  return own.length&&own.every(period=>period.start===own[0].start&&period.end===own[0].end)?own[0]:null;};
 }
 
 /** Each pair's own cut-off period of `payPeriod`, for each type asked, by payrollPairKey. */
@@ -47,8 +48,9 @@ export async function employmentCutOffPeriodsTx<T extends CutOffType>(tx:Tx,p:{p
  return out;
 }
 
-/** An employee with the facts that bound their payroll days: `terminatedOn` is the last day of payroll (payrollEmploymentEnd). */
-export type PaidDaysEmployee={employmentId:string;currentCompanyId:string;hiredOn:string;terminatedOn:string|null};
+/** An employee with the facts that bound their payroll days: `terminatedOn` is the last day of payroll (payrollEmploymentEnd).
+ * `employedUntil`: the recorded end of the employment itself, where the caller has read it; it is read here for those who have not. */
+export type PaidDaysEmployee={employmentId:string;currentCompanyId:string;hiredOn:string;terminatedOn:string|null;employedUntil?:string|null};
 export type CompanyPaidDays=PayrollPair&{
  /** The last day of the calendar month that this company employed and paid them: the day their price is read on. */
  lastDay:string;
@@ -63,7 +65,8 @@ export async function companyPaidDaysTx(tx:Tx,p:{employees:readonly PaidDaysEmpl
  const out=new Map<string,CompanyPaidDays>(),month=monthBoundsOf(p.payPeriod),companies=new Set(p.companyIds);
  const employees=p.employees.filter(row=>row.hiredOn<=month.end&&(row.terminatedOn===null||row.terminatedOn>=month.start));if(!employees.length||!companies.size)return out;
  const ids=employees.map(row=>row.employmentId),from=earlier(p.from,month.start),to=later(p.to,month.end);
- const segments=await companySegmentsForPeriodBulk(tx,ids,from,to,new Map(employees.map(row=>[row.employmentId,row.currentCompanyId])));
+ const tenure=employees.flatMap(({employmentId,hiredOn,employedUntil})=>employedUntil===undefined?[]:[[employmentId,{hiredOn,terminatedOn:employedUntil}] as const]);
+ const segments=await companySegmentsForPeriodBulk(tx,ids,from,to,new Map(employees.map(row=>[row.employmentId,row.currentCompanyId])),tenure.length===employees.length?new Map(tenure):undefined);
  const excluded=await payrollExclusionWindowsByCompanyTx(tx,{companyIds:[...companies],employmentIds:ids,from,to});
  for(const row of employees)for(const [companyId,own] of Map.groupBy((segments.get(row.employmentId)??[]).filter(segment=>companies.has(segment.companyId)),segment=>segment.companyId)){
   const last=own.filter(segment=>segment.from<=month.end&&segment.to>=month.start).at(-1);if(!last)continue;

@@ -992,8 +992,8 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
     kind: 'bulk-job.finished',
     category: null,
     recipientPort:'bulkJobInitiator',recipients:readers.bulkJobInitiator,
-    render: (p) => {
-      const keys = bulkJobNoticeKeys(typeof p?.kind === 'string' ? p.kind : '', typeof p?.outcome === 'string' ? p.outcome : '');
+    render: (p, ev) => {
+      const keys = bulkJobNoticeKeys(typeof p?.kind === 'string' ? p.kind : '', typeof p?.outcome === 'string' ? p.outcome : '', ev.aggregateId);
       return keys ? { severity: 'info', title: keys.title, body: keys.body, linkPath: keys.linkPath }
         : { severity: 'info', title: 'Background job finished', body: 'Open the page where you started it to see the outcome.', linkPath: '/' };
     },

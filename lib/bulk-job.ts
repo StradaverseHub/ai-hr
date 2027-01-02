@@ -25,7 +25,8 @@ export function bulkJobPercent(job:Pick<BulkJobProgress,'state'|'stepsDone'|'ste
 export const BULK_JOB_FINISHED_EVENT='bulk-job.finished';
 export const BULK_JOB_NOTICE_KIND='bulk-job.finished';
 export type BulkJobNoticeOutcome='completed'|'failed'|'cancelled';
-export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
+/** `jobParam`: the page opens this very job when its address carries the id under this name. */
+export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string;jobParam?:string}>={
  reward_plan_reviews:{messages:'rewardPlanReviews',linkPath:'/admin/rewards/review-plans'},
  employee_import:{messages:'employeeImport',linkPath:'/admin/personnel/import/history'},
  personnel_details_export:{messages:'personnelDetailsExport',linkPath:'/admin/personnel/exports'},
@@ -37,6 +38,9 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  clocking_import:{messages:'clockingImport',linkPath:'/attendance/import/logs'},
  attendance_recompute_preview:{messages:'attendanceRecomputePreview',linkPath:'/attendance/recompute'},
  attendance_recompute:{messages:'attendanceRecompute',linkPath:'/attendance/recompute'},
+ // 77cc26d7 (11230) — Close Attendance: its check and the closing itself. Quiet for whoever watched it to the end (quietNotice).
+ attendance_close_check:{messages:'attendanceCloseCheck',linkPath:'/attendance/payroll-results',jobParam:'check'},
+ attendance_close:{messages:'attendanceClose',linkPath:'/attendance/payroll-results',jobParam:'close'},
  payroll_process:{messages:'payrollProcess',linkPath:'/payroll'},
  system_label_import:{messages:'systemLabelImport',linkPath:'/admin/settings/system-labels'},
  section_import:{messages:'sectionImport',linkPath:'/admin/personnel/import'},
@@ -93,11 +97,11 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
 /** Kinds that are gone, whose notices are still in somebody's bell: they are shown in words as before, and no job sends one again.
  *  274894d1 (11200) — the effect of a replacement public holiday rule, before those holidays were always on. */
 const RETIRED_NOTICES:readonly string[]=['replacementHolidayEffect'];
-export function bulkJobNoticeKeys(kind:string,outcome:string){
+export function bulkJobNoticeKeys(kind:string,outcome:string,jobId?:string){
  const notice=BULK_JOB_NOTICES[kind];
  const result=outcome==='completed'||outcome==='cancelled'?outcome:'failed';
  if(!notice)return null;
- return{title:`bulkJobs.notification.${notice.messages}.${result}.title`,body:`bulkJobs.notification.${notice.messages}.${result}.body`,linkPath:notice.linkPath};
+ return{title:`bulkJobs.notification.${notice.messages}.${result}.title`,body:`bulkJobs.notification.${notice.messages}.${result}.body`,linkPath:notice.jobParam&&jobId?`${notice.linkPath}?${notice.jobParam}=${jobId}`:notice.linkPath};
 }
 /** Inverse of bulkJobNoticeKeys for the bell: only exact known keys are translated, anything else is shown as stored. */
 export function parseBulkJobNoticeKey(key:string):{group:string;outcome:BulkJobNoticeOutcome;part:'title'|'body'}|null{

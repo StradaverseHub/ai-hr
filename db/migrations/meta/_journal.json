@@ -9479,6 +9479,13 @@
       "when": 1795495011220,
       "tag": "11220_leave_replaces_annual_leave",
       "breakpoints": true
+    },
+    {
+      "idx": 14630,
+      "version": "7",
+      "when": 1795495011230,
+      "tag": "11230_attendance_close",
+      "breakpoints": true
     }
   ]
 }

@@ -14,7 +14,7 @@ export const PAYROLL_TOOL_INTERNAL:readonly ToolInternalRule[]=Object.freeze([
   'financialSubjectsTx','forgetRunOutstandingTx','formulaDependencyFingerprintTx','formulaReadRequirementsAllowedTx','historyAnalyzeBatchTx','historyAnalyzeFactsTx',
   'historyPlanFactsDigestTx','insertIndividualTxnsTx','joinPayrollHistoryStageTx','latestListedBatchPeriodTx','latestProcessedPayslipPeriodTx',
   'loadActiveFormulaProgramTx','loadFormulaAccumulationGroupsTx','loadSavedFormulaProgramTx','lockFixedItemArchiveIntervalTx','lockLoansForLedgerTx',
-  'lockNativePayrollPeriodsTx','lockPayrollForHolidayCalendarTx','lockPayrollForLeaveChangeTx','lockPayrollForLeavePaidSettingTx',
+  'lockNativePayrollPeriodsTx','lockPayrollForAttendanceUnlockTx','lockPayrollForHolidayCalendarTx','lockPayrollForLeaveChangeTx','lockPayrollForLeavePaidSettingTx','markPayrollForAttendanceUnlockTx',
   'lockPayrollOvertimeBatchContextTx','lockPayrollPeriodsTx','markBatchesNeedRecalcTx','markHistoryAffectedPayrollTx',
   'markPayrollAfterLeaveApprovalTx','markRunsAffectedByEmploymentChangeTx','markRunsAffectedByEmploymentWindowsTx','markRunsAffectedByPayComponentTx',
   'openPayrollHistoryStageTx','orpTotalsOfItemsTx','overtimeExcessPayItemsTx','attendanceDeductionItemsTx','payCatalogNodesTx','payFormulaPermittedDraftFieldsTx','payrollCloseCompanyIdsTx','payrollComparisonSourcesTx','payrollDashboardCountsTx',

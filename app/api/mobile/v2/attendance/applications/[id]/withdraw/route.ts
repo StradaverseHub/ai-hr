@@ -8,7 +8,7 @@ import { withdrawOwnAttendanceApplicationV2 } from '@/core/mobile-attendance';
 import { attendanceApplicationIdOf } from '@/lib/mobile-api/attendance-routes';
 import { mobileInput } from '@/lib/mobile-api/body';
 import { mobileRoute, MobileBadRequest } from '@/lib/mobile-api/handler';
-import { mobileEmployment } from '@/lib/mobile-api/request';
+import { mobileEmployment, mobileLocale } from '@/lib/mobile-api/request';
 import { AttendanceWithdrawCommand, AttendanceWithdrawResult } from '@/lib/mobile-api/v2/attendance';
 
 export const POST = mobileRoute(AttendanceWithdrawResult, async (s, req) => {
@@ -17,5 +17,5 @@ export const POST = mobileRoute(AttendanceWithdrawResult, async (s, req) => {
   if (!command.success) throw new MobileBadRequest('Invalid command');
   const employmentId = await mobileEmployment(s, req);
   if (!employmentId) throw new MobileBadRequest('No own employment');
-  return withdrawOwnAttendanceApplicationV2(s, employmentId, id, command.data.requestId);
+  return withdrawOwnAttendanceApplicationV2(s, employmentId, id, command.data.requestId, mobileLocale(req));
 });

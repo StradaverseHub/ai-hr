@@ -9,7 +9,8 @@ import {leaveImportJobHandler} from './leave-import-worker';
 import {earnedAccrualJobHandler,leaveGenerationJobHandler} from './leave-cohort-worker';
 import {rosterBulkJobHandler,scheduleGroupBulkJobHandler} from './roster-bulk-worker';
 // cd72cebb — Auto Pre-Planned Overtime (migration 10460).
-import {autoPreplannedOvertimeJobHandler,clockingImportJobHandler} from '../packs/attendance/service';
+// 77cc26d7 — closing attendance: the check, then the close (migration 11230).
+import {attendanceCloseCheckJobHandler,attendanceCloseJobHandler,autoPreplannedOvertimeJobHandler,clockingImportJobHandler} from '../packs/attendance/service';
 // cd72cebb — the check before a shift's overtime time windows end (migration 10470).
 import {shiftWindowComparisonJobHandler} from './shift-ot-window-comparison-job';
 import {attendanceRecomputeJobHandler,attendanceRecomputePreviewJobHandler} from './attendance-recompute-job';
@@ -56,7 +57,7 @@ import {agentRunHandler,plannerRouter} from './agent-run/handler';
 import {gatewayModelPlannerFor} from './agent-run/planner-gateway';
 
 export const BULK_JOB_HANDLERS:BulkJobWorkerOptions['handlers']= [lifecyclePersonnelCompletionPreviewHandler,lifecyclePersonnelCompletionRecoveryHandler,lifecycleManagerRecoveryHandler,rewardPlanReviewsJobHandler,employeeImportJobHandler,leaveImportJobHandler,leaveGenerationJobHandler,
- earnedAccrualJobHandler,rosterBulkJobHandler,scheduleGroupBulkJobHandler,clockingImportJobHandler,autoPreplannedOvertimeJobHandler,shiftWindowComparisonJobHandler,attendanceRecomputePreviewJobHandler,
+ earnedAccrualJobHandler,rosterBulkJobHandler,scheduleGroupBulkJobHandler,clockingImportJobHandler,autoPreplannedOvertimeJobHandler,shiftWindowComparisonJobHandler,attendanceCloseCheckJobHandler,attendanceCloseJobHandler,attendanceRecomputePreviewJobHandler,
  attendanceRecomputeJobHandler,payrollProcessJobHandler,draftTaxReadinessJobHandler,taxBasisGroupJobHandler,systemLabelImportJobHandler,employeeImportRevertJobHandler,sectionImportJobHandler,fixedTransactionImportJobHandler,tp3ImportJobHandler,
  registerImportJobHandler,leaveRecalcJobHandler,leaveA2cJobHandler,toilExpiryJobHandler,toilYearCloseJobHandler,payrollHistoryJobHandler,
  payrollReprocessJobHandler,movementImportJobHandler,movementCheckJobHandler,movementImportRevertJobHandler,recruitmentCandidateImportJobHandler,rewardPersonHistoryJobHandler,rewardCycleRefreshJobHandler,rewardDataSyncJobHandler,rewardBranchRecalcJobHandler,rewardErCaseUploadJobHandler,contractPreviewJobHandler,contractAutomationJobHandler,contractSetupJobHandler,contractScheduleJobHandler,contractScheduledAutomationJobHandler,contractPostingApplyJobHandler,transactionExportJobHandler,payrollRunOutstandingRefreshJobHandler,accountInvitationBatchJobHandler,personnelDetailsExportJobHandler,attendanceBreakdownExportJobHandler,apiDeliveryRunJobHandler,companyBusinessUnitRetagJobHandler,companyOrganisationPublicationJobHandler,payrollTxnSubmissionTransferJobHandler,payrollTxnSubmissionImportJobHandler,payrollTxnSubmissionCheckJobHandler,holidayPackLoadJobHandler,overtimeRulesComparisonJobHandler,

@@ -174,7 +174,8 @@ describe('Overtime Backdate Control — every entry path, limit of 3 days in for
     const { worker } = await limited();
     const command = (date: string) => ({ requestId: randomUUID(), date, plannedStart: '18:00', plannedEnd: '19:00', reason: REASON });
     const refused = await requestOwnOvertimePlanV2(worker.mobile, worker.employmentId, command(day(-4)), 'ms');
-    expect(refused).toEqual({ outcome: 'refused', code: 'invalid', message: refusalText('ms', LIMIT, day(-3)) });
+    // `localized`: the app prints this sentence in every language, and not its general one (77cc26d7).
+    expect(refused).toEqual({ outcome: 'refused', code: 'invalid', message: refusalText('ms', LIMIT, day(-3)), localized: true });
     expect(refusalText('ms', LIMIT, day(-3))).not.toBe(refusalText('en', LIMIT, day(-3)));
     const english = await requestOwnOvertimePlanV2(worker.mobile, worker.employmentId, command(day(-5)));
     expect(english).toMatchObject({ outcome: 'refused', code: 'invalid', message: refusalText('en', LIMIT, day(-3)) });

@@ -28,7 +28,7 @@ afterAll(async () => {
   if (failures.length) throw new AggregateError(failures, '77cc26d7 rendered cleanup failed');
 }, 30_000);
 
-const SIZES = { desktop: { width: 1280, height: 800 }, tablet: { width: 768, height: 1024 }, phone: { width: 375, height: 812 } } as const;
+const SIZES = { desktop: { width: 1280, height: 800 }, tablet: { width: 768, height: 1024 }, phone: { width: 375, height: 812 }, laptop: { width: 1024, height: 768 }, wide: { width: 1440, height: 900 } } as const;
 type Size = keyof typeof SIZES;
 const soon = <T,>(read: () => T | Promise<T>) => expect.poll(read, { timeout: 60_000 });
 /** How far the page or its frame slides sideways. */
@@ -42,6 +42,36 @@ const places = (page: Page, of: string) => page.evaluate((selector) => {
   return [...main.querySelectorAll<HTMLElement>(selector)].map((el) => { const r = el.getBoundingClientRect(); return [el.getAttribute('name') ?? el.textContent!.trim().slice(0, 40), r.x, r.y + scrolled, r.width, r.height] as const; });
 }, of);
 const FILTER = 'form[method="GET" i] :is(input, select, button)', EVERYTHING = 'h1, h2, th, td, table, a, button';
+/** The filters whose words do not fit, by how much room the browser itself gives the same field when it may be as wide as it likes. Of the
+ * payroll month every choice has to fit, and not only the one that is chosen: it is what HR looks at before closing. */
+const cut = (page: Page, only?: string) => page.evaluate((wanted) => [...document.querySelectorAll<HTMLSelectElement | HTMLInputElement>('form[data-pay-filters] :is(select, input)')].flatMap((el) => {
+  if (wanted && el.name !== wanted) return [];
+  let needs: number, has: number;
+  if (el.type === 'search') {
+    const style = getComputedStyle(el), words = document.createElement('span');
+    Object.assign(words.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', font: style.font, letterSpacing: style.letterSpacing });
+    words.textContent = el.value || (el as HTMLInputElement).placeholder;
+    document.body.append(words);
+    needs = words.getBoundingClientRect().width;
+    words.remove();
+    has = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  } else {
+    const copy = el.cloneNode(true) as HTMLSelectElement | HTMLInputElement;
+    if (el instanceof HTMLSelectElement && el.name !== 'month') for (const [at, one] of [...(copy as HTMLSelectElement).options].entries()) if (at !== el.selectedIndex) one.remove();
+    Object.assign(copy.style, { position: 'absolute', visibility: 'hidden', width: 'max-content', maxWidth: 'none' });
+    el.parentElement!.append(copy);
+    needs = copy.getBoundingClientRect().width;
+    copy.remove();
+    has = el.getBoundingClientRect().width;
+  }
+  return needs > has + 0.5 ? [`${el.name} needs ${Math.round(needs)} and has ${Math.round(has)}`] : [];
+}), only);
+/** The space above the four numbers, from the last filter, and below them, to the line of the list. */
+const room = (page: Page) => page.evaluate(() => {
+  const box = document.querySelector('[data-close-counts]')!, cards = box.querySelector('nav')!.getBoundingClientRect();
+  const filters = Math.max(...[...document.querySelectorAll('form[data-pay-filters] :is(select, input, button)')].map((el) => el.getBoundingClientRect().bottom));
+  return { above: Math.round(cards.top - filters), below: Math.round(box.nextElementSibling!.getBoundingClientRect().top - cards.bottom) };
+});
 /** What the browser itself recorded as moved, inside the page's own part. */
 const shifts = (page: Page) => page.evaluate(() => (window as unknown as { __moved: string[] }).__moved);
 
@@ -56,6 +86,11 @@ it('loads, filters and opens a date without moving anything, at three widths and
   await owner.db.update(s.company).set({ legalName: 'Contoh Retail Sdn Bhd' }).where(eq(s.company.id, f.b.companyId));
   await savedSetting(f, { ruleId, from: may(1), minutes: await minutesItem(f), absent: await daysItem(f) });
   const aina = await worker(f, { ruleId, name: 'Nurul Aina binti Contoh' }), long = await worker(f, { ruleId, name: 'Muhammad Hafizuddin bin Abdul Rahman Contoh' });
+  // Nobody deducts anything in this group: a day late, a day absent and a day with both late and early minutes are shown, and say so.
+  const plain = await worker(f, { ruleId: await group(f, 'Fictional group without deductions'), name: 'Siti Contoh' });
+  await clocked(f, plain.employmentId, may(5), '09:20', '18:00');
+  await clocked(f, plain.employmentId, may(7), '09:10', '17:30');
+  await present(f, plain.employmentId, { except: [may(5), may(6), may(7)] });
   const foods = await worker(f, { ruleId, name: 'Letchumanan Contoh a/l Subramaniam', companyId: other.companyId, departmentId: other.departmentId });
   await clocked(f, aina.employmentId, may(4), '09:10', '17:45');
   await clocked(f, aina.employmentId, may(5), '09:20', '18:00');
@@ -102,7 +137,9 @@ it('loads, filters and opens a date without moving anything, at three widths and
     await page.waitForFunction((selector) => { const found = document.querySelectorAll<HTMLElement>(selector); return found.length === 1 && found[0]!.offsetParent !== null; }, marker);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);
-    expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|payResults\.|\[\[/);
+    // The four numbers below the filters come after the list; whatever moves for them is measured with the rest.
+    if (marker === '[data-pay-table]') await page.locator('[data-close-counts="shown"]').waitFor();
+    expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|payResults\.|closing\.|\[\[/);
   };
   const open = async (page: Page, query: string) => {
     expect((await page.goto(`${origin}${PATH}?${query}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
@@ -114,7 +151,20 @@ it('loads, filters and opens a date without moving anything, at three widths and
   // The first visit compiles the page, so its own timing says nothing; each later one is a fresh load.
   { const page = await as(hr, 'desktop'); await open(page, 'month=2026-05'); await page.context().close(); }
 
-  for (const size of Object.keys(SIZES) as Size[]) {
+  // The filters can be read, and the numbers have the same space above as below.
+  for (const size of ['laptop', 'desktop', 'wide'] as const) {
+    const page = await as(hr, size);
+    await open(page, 'month=2026-05');
+    await shot(page, `${size}-0-filters`);
+    check(`${size}: moved while the list loaded at first`, await shifts(page), []);
+    check(`${size}: filters that are cut`, await cut(page), []);
+    const space = await room(page);
+    check(`${size}: the space around the numbers`, space, { above: space.below, below: space.below });
+    expect(space.below).toBeGreaterThanOrEqual(12);
+    await page.context().close();
+  }
+
+  for (const size of ['desktop', 'tablet', 'phone'] as const) {
     const page = await as(hr, size);
     await open(page, 'month=2026-05');
     await shot(page, `${size}-1-list`);
@@ -164,11 +214,33 @@ it('loads, filters and opens a date without moving anything, at three widths and
     await page.context().close();
   }
 
-  for (const locale of locales) {
-    const page = await as(hr, 'phone', locale);
+  // What is recorded and not deducted stands in the panel as it stands in the list.
+  for (const size of ['desktop', 'phone'] as const) {
+    const page = await as(hr, size);
+    expect((await page.goto(`${origin}${PATH}/${plain.employmentId}?month=2026-05`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    await settled(page, 'table[data-pay-dates]');
+    for (const [name, label, text] of [['absent', '06-May-2026', /Absent\s+1 day\s+Not deducted/], ['late', '05-May-2026', /Late In and Early Out\s+Late In: 20 minutes\s+Not deducted/], ['both', '07-May-2026', /Late In and Early Out\s+Late In: 10 minutes\s+Early Out: 30 minutes\s+Not deducted/]] as const) {
+      await page.getByRole('button', { name: label }).click();
+      const panel = page.getByRole('dialog');
+      await panel.waitFor();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((one) => one.finished.catch(() => undefined))));
+      await shot(page, `${size}-4-${name}-not-deducted`);
+      expect(await panel.innerText()).toMatch(text);
+      expect(await panel.innerText()).not.toContain('There is no result for Payroll on this date.');
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached' });
+    }
+    await page.context().close();
+  }
+
+  // The numbers come last and move nothing, in every language: a status with a long name keeps its room from the start.
+  for (const locale of locales) for (const size of ['phone', 'tablet', 'desktop'] as const) {
+    const page = await as(hr, size, locale);
     await open(page, 'month=2026-05');
-    await shot(page, `phone-${locale}`);
-    check(`${locale} phone slides sideways`, await sideways(page), NOTHING);
+    await shot(page, `${size}-${locale}`);
+    check(`${locale} ${size} slides sideways`, await sideways(page), NOTHING);
+    check(`${locale} ${size}: moved while the list loaded`, await shifts(page), []);
+    if (size === 'desktop') check(`${locale}: a payroll period that is cut`, await cut(page, 'month'), []);
     await page.context().close();
   }
 

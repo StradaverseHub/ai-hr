@@ -22,6 +22,7 @@ import {and,gte,inArray,lte,sql} from 'drizzle-orm';
 import {withTenant,type SessionContext,type Tx} from '../db/client';
 import {attendance} from '../db/schema';
 import {ATTENDANCE_JOB_ALREADY_RUNNING,ATTENDANCE_RECOMPUTE_KIND,ATTENDANCE_RECOMPUTE_PREVIEW_KIND,type AttendanceJobProgress} from '../lib/attendance-bulk-job';
+import {closedAttendanceDaysTx} from './attendance-close-guard';
 import {lockAccessConfigurationWriteTx} from './access-configuration-lock';
 import {lockLeaveDependenciesTx,lockLeaveDependencyReadConfigurationTx} from './leave-dependency-lock';
 import type {BulkJobHandler,BulkJobPrepared,BulkJobRefused,BulkJobStepOutcome} from './bulk-job-worker';
@@ -30,7 +31,7 @@ import {batchesCoveringAttendanceDates,closedBatchesCoveringAttendanceDates} fro
 import {
  RecomputeScopeError,appendRecomputeRunTx,assertRecomputeAuthorityTx,assertRecomputeScope,closedRecomputeDayTx,closedRecomputeMessage,
  computeRecomputeDaysTx,emptyRecomputeResult,readRecomputePeopleTx,recomputePayAffecting,writeRecomputedDaysTx,
- type RecomputeFlag,type RecomputePerson,type RecomputeResult,type RecomputeRow,type RecomputeScope,
+ type ClosedRecomputeDay,type RecomputeFlag,type RecomputePerson,type RecomputeResult,type RecomputeRow,type RecomputeScope,
 } from './attendance-recompute';
 
 export {ATTENDANCE_RECOMPUTE_KIND,ATTENDANCE_RECOMPUTE_PREVIEW_KIND};
@@ -63,7 +64,7 @@ function windowSteps(kind:StepKind,people:RecomputePerson[],daysOf:Map<string,st
  }
  return steps;
 }
-type StepResult={checked:number;unchanged:number;rows:RecomputeRow[];flags:RecomputeFlag[];payAffecting:Day[];closed:Day|null;outOfScope?:boolean;skipped?:boolean};
+type StepResult={checked:number;unchanged:number;rows:RecomputeRow[];flags:RecomputeFlag[];payAffecting:Day[];closed:ClosedRecomputeDay|null;outOfScope?:boolean;skipped?:boolean};
 const inputOf=(job:BulkJobRow)=>job.input as RecomputeJobInput;
 const byDayThenEmployment=(a:Day,b:Day)=>a.date<b.date?-1:a.date>b.date?1:a.employmentId<b.employmentId?-1:a.employmentId>b.employmentId?1:0;
 const byEmploymentThenDay=(a:Day,b:Day)=>a.employmentId<b.employmentId?-1:a.employmentId>b.employmentId?1:a.date<b.date?-1:a.date>b.date?1:0;
@@ -107,6 +108,8 @@ function recomputeJobHandler(kind:string,dryRun:boolean):BulkJobHandler<StepPayl
      // Which employees' stored days a CLOSED run may own: only those need the read-only check before any write.
      const covered=days.length?await closedBatchesCoveringAttendanceDates(tx,{companyId:scope.companyId,entries:days}):[];
      const owned=new Set(covered.flatMap(batch=>batch.employmentIds));
+     // 77cc26d7 — and those with a day whose attendance HR closed.
+     if(days.length)for(const day of await closedAttendanceDaysTx(tx,{employmentIds:ordered.map(p=>p.employmentId),from:scope.from,to:scope.to}))owned.add(day.employmentId);
      checks=ordered.filter(p=>owned.has(p.employmentId));
     }
     const perStep=Math.max(1,ATTENDANCE_RECOMPUTE_STEP_DAYS);
@@ -144,7 +147,7 @@ function recomputeJobHandler(kind:string,dryRun:boolean):BulkJobHandler<StepPayl
    const rows=changed.map(c=>c.row);
    const closed=await closedRecomputeDayTx(tx,rows);
    if(stepKind==='apply'){
-    if(closed)throw new RecomputeScopeError(closedRecomputeMessage(closed.date));
+    if(closed)throw new RecomputeScopeError(closedRecomputeMessage(closed));
     await writeRecomputedDaysTx(tx,ctx,runId,changed);
    }
    const result:StepResult={checked,unchanged,rows:stepKind==='check'?[]:rows,flags:stepKind==='check'?[]:flags,
@@ -163,8 +166,8 @@ function recomputeJobHandler(kind:string,dryRun:boolean):BulkJobHandler<StepPayl
     const steps=await tx.execute<{kind:StepKind;state:string;error:string|null;result:StepResult|null}>(sql`select kind,state,error,result from bulk_job_step where job_id=${job.id}::uuid order by seq`);
     if(steps.length===0)return empty;
     // All or nothing where the synchronous call was: a closed run owning a changed day refuses the whole scope.
-    const closed=steps.map(s=>s.result?.closed).filter((d):d is Day=>!!d).sort(byEmploymentThenDay)[0];
-    if(closed)throw new RecomputeScopeError(closedRecomputeMessage(closed.date));
+    const closed=steps.map(s=>s.result?.closed).filter((d):d is ClosedRecomputeDay=>!!d).sort(byEmploymentThenDay)[0];
+    if(closed)throw new RecomputeScopeError(closedRecomputeMessage(closed));
     const failedCheck=steps.find(s=>s.kind==='check'&&s.state==='failed');
     if(failedCheck)throw new RecomputeScopeError(failedCheck.error??'Attendance could not be checked against closed payroll.');
     await assertRecomputeAuthorityTx(tx,scope.companyId);

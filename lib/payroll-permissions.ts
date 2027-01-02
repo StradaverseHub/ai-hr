@@ -113,6 +113,11 @@ export const PAYROLL_PERMISSION_KEYS = [
   // HR company scope or the caller's own reporting line; the key alone never reaches an employee outside them.
   'attendance.request_on_behalf',
   'attendance.approve_on_behalf',
+  // Board 77cc26d7 — closing attendance stores the results of chosen employees and dates and locks the dates; unlocking opens them
+  // again, with a reason. Two permissions, so that whoever closes cannot open again on their own. Enforced in
+  // packs/attendance/close.ts, per company, together with an HR administrator role in that company.
+  'attendance.close',
+  'attendance.unlock',
   // Board 6c833a14 — Payroll Exclusion: add, edit and remove are three separate permissions (adjustable per company on
   // the Payroll Permissions screen). Viewing follows the Payroll screen guard and the company scope.
   'payroll.exclusion.add',
@@ -165,6 +170,9 @@ export const PAYROLL_PERMISSION_DEFAULTS: Record<PayrollPermissionKey, readonly 
   // change it per role here. A manager still acts only for people beneath them in their own reporting line.
   'attendance.request_on_behalf': ['hr_admin', 'super_admin', 'manager'],
   'attendance.approve_on_behalf': ['hr_admin', 'super_admin', 'manager'],
+  // 77cc26d7 (owner decision D1): HR closes, only a Super Admin opens a closed date again.
+  'attendance.close': ['hr_admin', 'super_admin'],
+  'attendance.unlock': ['super_admin'],
   'payroll.exclusion.add': ['hr_admin', 'super_admin'],
   'payroll.exclusion.edit': ['hr_admin', 'super_admin'],
   'payroll.exclusion.remove': ['hr_admin', 'super_admin'],

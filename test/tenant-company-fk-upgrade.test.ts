@@ -656,6 +656,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14600,version:'7',when:1795495011200,tag:'11200_replacement_holidays_always_on',breakpoints:true},
  // 2 Jan 2027 (board a57a182b, 11220, PROVISIONAL) — approved Sick Leave takes its dates out of approved Annual Leave: leave_type.replaces_annual_leave (not null, default false; on for the sick, hospitalization and maternity roles, and for a type without a role whose code is SICK, HOSPITALIZATION, MATERNITY or MC, one system leave-type.updated event each), leave_request.replaced_by_request_id (null on every existing row) with a self key on the (tenant, employment, id) key of 10580, a CHECK and a partial index, and one new read-only definer for an approver outside the reporting line. No other row, policy, grant, trigger or function changes.
  {idx:14620,version:'7',when:1795495011220,tag:'11220_leave_replaces_annual_leave',breakpoints:true},
+ // 2 Jan 2027 (board 77cc26d7 step 2, 11230, PROVISIONAL) — HR closes attendance: six new tables (a date and its state, each close with its lines, allowance periods, unlock and leave notes, and the check before a close), triggers that refuse a write on a closed date on attendance, attendance_punch, attendance_correction, attendance_day_adjustment, attendance_overtime_source, roster_assignment, employment_shift_arrangement and toil_accrual, two background job kinds, and overtime_source_subject asked once for each statement (the same rows). Follows 11220, which belongs to board a57a182b. No row is written, so a company that never closes keeps exactly what it had.
+ {idx:14630,version:'7',when:1795495011230,tag:'11230_attendance_close',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2608,6 +2610,17 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 11220 (board a57a182b): the approved Annual Leave that the leave waiting for an approver outside the reporting line would replace: its dates and
    // days, for exactly the requests 10430 opens to the caller (PUBLIC revoked, ai_hr_app executes).
    {fn:'app.leave_replacement_waiting_outside(uuid)',app:true},
+   // 11230 (board 77cc26d7): closing attendance. The guards and the state rule are triggers. The application asks which dates are closed (yes or no only), which transactions are
+   // writing attendance, and one value for what a date was worked out from (with the reader's own row rules); Leave notes a change on a closed date.
+   {fn:'app.attendance_close_transition()',app:false},
+   {fn:'app.guard_closed_attendance_day()',app:false},
+   {fn:'app.guard_closed_attendance_roster()',app:false},
+   {fn:'app.guard_closed_attendance_arrangement()',app:false},
+   {fn:'app.guard_closed_attendance_credit()',app:false},
+   {fn:'app.attendance_closed_days(uuid[],date,date)',app:true},
+   {fn:'app.attendance_close_writers()',app:true},
+   {fn:'app.attendance_source_digests(uuid[],date[])',app:true},
+   {fn:'app.mark_closed_attendance_leave(text,jsonb)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.
@@ -4059,6 +4072,13 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // 10890 (board 9f9e4adb): settings are only added; the dates behind a payroll line are added and removed with it, never changed.
    'attendance_deduction_revision':{rls:true,force:true,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
    'payroll_attendance_deduction_day':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
+   // 11230 (board 77cc26d7): nothing that was closed is ever deleted, and only the state of a date changes; of an allowance period only its withdrawal (approvedColumns). A check goes once it was closed.
+   'attendance_close':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=arw/OWNER}'},
+   'attendance_close_result':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'attendance_close_line':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'attendance_close_allowance':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'attendance_close_event':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ar/OWNER}'},
+   'attendance_close_check':{rls:true,force:false,acl:'{OWNER=arwdDxt/OWNER,ai_hr_app=ard/OWNER}'},
   };
   const isApprovedRelation=(rel:string)=>Object.hasOwn(approvedRelations,rel);
   expect(Object.fromEntries(afterPerformancePrivileges.relations.filter(row=>isApprovedRelation(row.rel)).map(row=>[row.rel,{rls:row.rls,force:row.force,acl:ownerAcl(row.acl)}]))).toEqual(approvedRelations);
@@ -4086,6 +4106,8 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    ...['batches','bulk_job_id','records','started_at','state'].map(col=>({rel:'api_run',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 8300 (02e2e6f6): Unlock stamps a change consumed; no other column of the log is ever updated.
    ...['consumed_at','consumed_by_history_id'].map(col=>({rel:'app.payroll_closed_run_change',col,acl:'{ai_hr_app=w/OWNER}'})),
+   // 11230 (77cc26d7): an unlock takes a stored allowance period back.
+   ...['withdrawn_at','withdrawn_by','withdrawn_reason'].map(col=>({rel:'attendance_close_allowance',col,acl:'{ai_hr_app=w/OWNER}'})),
    // 10330 (7ee0135e Stage 2): a recorded period is only ever stamped replaced.
    {rel:'benefit_period_snapshot',col:'replaced_at',acl:'{ai_hr_app=w/OWNER}'},
    // 10700 (7ee0135e revision 3): a leave benefit date is only ever ended.
@@ -4736,6 +4758,20 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    // first by a transaction that reads many requests. It gives nobody a row they could not read before.
    {table:"attendance_workflow_request",name:"zz_attendance_visible_first",cmd:"SELECT",role:"ai_hr_app",using:"(SELECT coalesce(current_setting('app.attendance_visible_first', true), '') = 'on') AND tenant_id = app.current_tenant_id() AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
    {table:"attendance_correction",name:"zz_attendance_visible_first",cmd:"SELECT",role:"ai_hr_app",using:"(SELECT coalesce(current_setting('app.attendance_visible_first', true), '') = 'on') AND tenant_id = app.current_tenant_id() AND employment_id = ANY ((SELECT app.visible_employment_ids())::uuid[])",check:null},
+   // 11230 (board 77cc26d7): what was closed is read by the payroll administrators of the company and written by its HR administrators, in their own name; a check is read by its author.
+   {table:"attendance_close",name:"attendance_close_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"attendance_close_result",name:"attendance_close_result_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"attendance_close_line",name:"attendance_close_line_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"attendance_close_allowance",name:"attendance_close_allowance_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"attendance_close_event",name:"attendance_close_event_read",cmd:"SELECT",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[])",check:null},
+   {table:"attendance_close",name:"attendance_close_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])"},
+   {table:"attendance_close",name:"attendance_close_update",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])"},
+   {table:"attendance_close_result",name:"attendance_close_result_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND closed_by = (SELECT app.current_user_id())"},
+   {table:"attendance_close_line",name:"attendance_close_line_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])"},
+   {table:"attendance_close_allowance",name:"attendance_close_allowance_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND closed_by = (SELECT app.current_user_id()) AND withdrawn_at IS NULL"},
+   {table:"attendance_close_allowance",name:"attendance_close_allowance_withdraw",cmd:"UPDATE",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND withdrawn_at IS NULL",check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND withdrawn_by = (SELECT app.current_user_id())"},
+   {table:"attendance_close_event",name:"attendance_close_event_insert",cmd:"INSERT",role:"public",using:null,check:"tenant_id = (SELECT app.current_tenant_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[]) AND kind = 'unlocked' AND actor_user_id = (SELECT app.current_user_id())"},
+   {table:"attendance_close_check",name:"attendance_close_check_author",cmd:"ALL",role:"public",using:"tenant_id = (SELECT app.current_tenant_id()) AND created_by = (SELECT app.current_user_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])",check:"tenant_id = (SELECT app.current_tenant_id()) AND created_by = (SELECT app.current_user_id()) AND company_id = ANY ((SELECT app.admin_company_ids())::uuid[])"},
   ];
   const policyIdentity=(policy:ApprovedPolicy)=>({schemaname:policy.table.startsWith('app.')?'app':'public',tablename:policy.table.replace(/^app\./,''),policyname:policy.name});
   const isApprovedPolicy=(row:(typeof afterPerformancePrivileges.policies)[number])=>approvedPolicies.some(policy=>samePolicy(policyIdentity(policy),row));
@@ -5110,6 +5146,19 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   const beforePayrollCycleRead=beforePerformancePrivileges.policies.find(isPayrollCycleRead),afterPayrollCycleRead=afterPerformancePrivileges.policies.find(isPayrollCycleRead);
   expect(beforePayrollCycleRead?.qual).toBe('(tenant_id = app.current_tenant_id())');expect(afterPayrollCycleRead?.qual).toBe(renderedPayrollCycleRead);
   expect({...afterPayrollCycleRead,qual:beforePayrollCycleRead?.qual}).toEqual(beforePayrollCycleRead);
+  // 11230 (77cc26d7): overtime_source_subject asks for the payroll companies once for each statement and for the attendance row by its key
+  // (it called two functions for every row). Name, role, command and who reads which row are unchanged.
+  const isOvertimeSourceSubject=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='attendance_overtime_source'&&row.policyname==='overtime_source_subject';
+  const renderedOvertimeSourceSubject=await storage.client.begin(async tx=>{
+   const rule='tenant_id = (SELECT app.current_tenant_id()) AND (company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR EXISTS (SELECT 1 FROM public.attendance a WHERE a.tenant_id = attendance_overtime_source.tenant_id AND a.employment_id = attendance_overtime_source.employment_id AND a.attendance_date = attendance_overtime_source.attendance_date OFFSET 0))';
+   await tx.unsafe(`create policy approved_forward_reference on public.attendance_overtime_source for all using (${rule}) with check (${rule})`);
+   const [row]=await tx<{qual:string;with_check:string}[]>`select qual,with_check from pg_policies where schemaname='public' and tablename='attendance_overtime_source' and policyname='approved_forward_reference'`;
+   await tx.unsafe('drop policy approved_forward_reference on public.attendance_overtime_source');return row;
+  });
+  const beforeOvertimeSourceSubject=beforePerformancePrivileges.policies.find(isOvertimeSourceSubject),afterOvertimeSourceSubject=afterPerformancePrivileges.policies.find(isOvertimeSourceSubject);
+  expect(beforeOvertimeSourceSubject?.qual).toContain('app.overtime_attendance_visible(tenant_id, employment_id, attendance_date)');
+  expect({qual:afterOvertimeSourceSubject?.qual,with_check:afterOvertimeSourceSubject?.with_check}).toEqual({...renderedOvertimeSourceSubject});
+  expect({...afterOvertimeSourceSubject,qual:beforeOvertimeSourceSubject?.qual,with_check:beforeOvertimeSourceSubject?.with_check}).toEqual(beforeOvertimeSourceSubject);
   // 8490 and 8510 add voided_at IS NULL to two existing reader-role employment policies (ALTER POLICY, same name, role
   // and command). Each is checked exactly against an independently parsed predicate and then compared as it was before.
   const voidedAmended=[
@@ -5244,7 +5293,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
     isClaimPolicy(row)?{...row,qual:expectedClaimQuals[0]}:isEmploymentPolicy(row)?{...row,qual:expectedEmploymentQuals[0]}:isPersonPolicy(row)?{...row,qual:expectedPersonQuals[0]}:isDelegatedLeavePolicy(row)?{...row,qual:beforeDelegated.get(String(row.policyname))!.qual}:
      isAssignmentPolicy(row)?{...row,qual:expectedAssignmentQuals[0]}:
       isAttachmentRead(row)?{...row,...expectedAttachment.read[0]}:isAttachmentInsert(row)?{...row,...expectedAttachment.insert[0]}:originalLegacyEmailAssetPredicate(row))
-     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
+     .map(row=>isWithholding(row)?{...row,qual:beforeWithholding!.qual}:isPayrollCycleRead(row)?{...row,qual:beforePayrollCycleRead!.qual}:isOvertimeSourceSubject(row)?{...row,qual:beforeOvertimeSourceSubject!.qual,with_check:beforeOvertimeSourceSubject!.with_check}:isVoidedAmended(row)?{...row,qual:beforeVoided.get(String(row.policyname))!.qual}:row)
      .map(restoreEpochOwner).map(restoreStatutoryMy).map(restore10380).map(restore10390).map(restore10520),
   };
   // 10010 drops 2126's two row-trigger epoch functions (replaced by statement-trigger functions, listed as added).
@@ -5300,6 +5349,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'work_email_template_company', conname: 'work_email_template_company_company_tenant_fk', convalidated: true, action: 'a' },
    // 11060 (board 86f2a191): the companies of a leave approval workflow, the same validated NO ACTION company/tenant key.
    { rel: 'leave_approval_template_company', conname: 'leave_approval_template_company_company_tenant_fk', convalidated: true, action: 'a' },
+   // 11230 (board 77cc26d7): closing attendance, six tables with the same validated NO ACTION company/tenant key.
+   ...['attendance_close', 'attendance_close_result', 'attendance_close_line', 'attendance_close_allowance', 'attendance_close_event', 'attendance_close_check'].map(rel => ({
+    rel, conname: rel + '_company_tenant_fk', convalidated: true, action: 'a',
+   })),
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.

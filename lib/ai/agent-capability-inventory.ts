@@ -399,6 +399,9 @@ export const AGENT_CAPABILITY_INVENTORY:Readonly<Record<string,Readonly<Record<s
  "app/attendance/clock/actions.ts":{"clockInAction":"backlog:confirm","clockOutAction":"backlog:confirm","requestClockRemovalAction":"backlog:confirm"},
  "app/attendance/import/actions.ts":{"commitClockingImportAction":"backlog:confirm","validateClockingImportAction":"backlog:automatic"},
  "app/attendance/payroll-results/export-actions.ts":{"startAttendancePayExportAction":"backlog:confirm"},
+ // 77cc26d7, step 2: closing locks the dates and gives Payroll the stored results, and unlocking opens them again. No assistant tool does either,
+ // and nothing about them goes to an AI provider: a person presses the button.
+ "app/attendance/payroll-results/close-actions.ts":{"closeAttendanceAction":"backlog:approve","startAttendanceCheckAction":"backlog:confirm","stopAttendanceCloseAction":"backlog:confirm","unlockAttendanceAction":"backlog:approve"},
  "app/attendance/individual/[date]/actions.ts":{"adminCorrectAttendanceDayAction":"backlog:confirm","rejectAttendanceDayApplicationAction":"backlog:approve","saveAttendanceClockDataAction":"backlog:confirm","saveAttendanceDayChangesAction":"backlog:confirm","saveAttendanceDayScheduleAction":"registered:attendance.day_schedule.correct","submitUnclockedAttendanceWorkAction":"backlog:confirm"},
  "app/attendance/my-records/[date]/actions.ts":{"requestOwnAttendanceDayAction":"registered:attendance.correction.request"},
  "app/attendance/recompute/actions.ts":{"applyRecomputeAction":"backlog:confirm","previewRecomputeAction":"backlog:confirm"},

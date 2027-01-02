@@ -26,7 +26,9 @@ describe('the answer for one date',()=>{
   const closed:[Partial<OvertimeDateFacts>,string][]=[[{kind:null},'notEmployed'],[{approved:true},'overtimeApproved'],[{counted:true},'overtimeCounted'],
    [{creditRequested:true},'creditRequested'],[{creditGiven:true},'creditGiven'],[{waiting:'overtime'},'overtimeWaiting'],[{waiting:'other'},'requestWaiting'],[{tooLate:true},'tooLate'],
    // b0cdd1da: what OT Claimable Condition says of the date, after today's own checks.
-   [{claim:'none'},'notClaimable'],[{claim:'leaveOnly'},'leaveOnly'],[{claim:'none',tooLate:true},'tooLate']];
+   [{claim:'none'},'notClaimable'],[{claim:'leaveOnly'},'leaveOnly'],[{claim:'none',tooLate:true},'tooLate'],
+   // 77cc26d7: HR closed the attendance of the date. It comes before an approved plan, which one date alone could still add to.
+   [{attendanceClosed:true},'attendanceClosed'],[{attendanceClosed:true,approved:true},'attendanceClosed'],[{attendanceClosed:true,tooLate:true},'attendanceClosed']];
   for(const [facts,reason] of closed){
    expect(overtimeDateCheck({...FREE,...facts}),reason).toEqual({state:'blocked',reason});
    if(facts.kind!==null)expect(overtimeDateCheck({...FREE,...facts,kind:'rest_day',onLeave:true}),`${reason} on leave`).toEqual({state:'blocked',reason});

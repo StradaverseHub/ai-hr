@@ -204,6 +204,41 @@ The page reads the same records as Payroll and changes nothing. Keep these point
 
 **Download Excel** prepares a workbook of the list in the background, with one sheet by date and one by employee. It needs payroll access to every company in the list, and appears under **Prepared files** for one day.
 
+## Close attendance when it has been checked
+
+Closing keeps the results of the chosen employees and dates, and locks those dates. Nobody can change a closed date or decide a request for it until an administrator unlocks it. A company that never closes attendance keeps working as before.
+
+1. Open [Attendance Payroll Results](/attendance/payroll-results) and choose the payroll cut-off period, or the attendance dates. A date can be closed once it is over, and one period can have up to 31 dates.
+2. Tick employees to close only them, or tick nobody to take everyone in the list. Choose **Close Attendance**. The check starts and changes nothing.
+3. Read the **Result of the check**. Requests that wait and figures that cannot be worked out have to be settled first. You can accept a missing clock in or clock out: choose **Show dates** and write a remark for each date.
+4. Choose **Close**. Employees with open items stay open. You can leave the window; you get a notification when it is finished.
+
+**Attendance Status** shows where each employee stands, and you can filter the list by it:
+
+- **Open**: no date is closed yet, or only some are. The line says how many.
+- **Pending Closing**: on a date that is over, a request waits for approval, an offline clocking has to be checked, or a clock in or clock out is missing.
+- **Closed**: every chosen date that is over is closed.
+- **Unlocked**: an administrator has unlocked dates, and they are not closed again yet.
+
+Keep these points in mind:
+
+- If attendance or a setting changed between the check and the closing, the employee stays open and the result says so. Check again, then close.
+- Closing waits for attendance that is being saved at that moment. After 15 minutes it stops by itself, and the dates that were not stored are open again.
+- Leave can still be approved or cancelled for a closed date. The stored result stays, and the list shows **Leave changed after closing**. Unlock the date and close it again to take the leave in.
+- A later change of a shift, a rule, a holiday or a Pay Item does not change a closed date.
+- An allowance is kept when the last date of its month, week or day is closed.
+- An offline clocking that arrives for a closed date waits until the date is unlocked.
+
+## Unlock attendance
+
+1. In [Attendance Payroll Results](/attendance/payroll-results), tick the employees and choose **Unlock Attendance**, or open one employee and one date. Up to 200 employees can be unlocked at a time.
+2. Write the reason. The history of the date keeps who closed and unlocked it, when, why, and what changed between two closings.
+3. Correct the attendance, then close it again.
+
+A date cannot be unlocked while its payroll is closed: unlock that payroll first. When the payroll is processed but not closed, the employee is marked **Reprocess Required**.
+
+Two permissions decide who may do this. **Close Attendance** is given to HR Admin and Super Admin, **Unlock Attendance** to Super Admin only. Both work only for the companies where the person is an HR administrator. See [User roles](/admin/users).
+
 ## Payroll handoff
 
 Review planned overtime, actual attendance and approval results before consolidating attendance into payroll. Corrected attendance and approved overtime are inputs; payroll processing and review remain explicit actions.

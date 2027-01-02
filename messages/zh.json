@@ -373,7 +373,8 @@
       "closedPayroll": "此期间的薪资已关闭，已支付的记录无法更改。未保存任何内容。请使用最后一个已关闭薪资月份之后的日期，或请薪资部门重新开启。参考编号 {ref}。",
       "locked": "此记录已锁定，无法再更改，因此未保存任何内容。请新建一条记录，而不是编辑此记录。参考编号 {ref}。",
       "changedMeanwhile": "在您编辑期间，此记录已被他人更改，因此未保存任何内容。请重新加载页面后再次修改。参考编号 {ref}。",
-      "outsideScope": "此记录属于您无权更改的[[legalEntity.oneLower]]或范围，因此未保存任何内容。如需访问权限，请联系您的管理员。参考编号 {ref}。"
+      "outsideScope": "此记录属于您无权更改的[[legalEntity.oneLower]]或范围，因此未保存任何内容。如需访问权限，请联系您的管理员。参考编号 {ref}。",
+      "attendanceClosed": "其中一个日期的考勤已关闭，因此未保存任何内容。须先由管理员解锁。参考编号 {ref}。"
     },
     "degraded": {
       "title": "加载时间比平时更长",
@@ -6342,7 +6343,9 @@
         "notSent": "未发送至薪资",
         "atProcessing": "薪资处理时读取",
         "sent": "在 {month} 的薪资中，尚未关闭",
-        "final": "在已关闭的 {month} 薪资中"
+        "final": "在已关闭的 {month} 薪资中",
+        "sentUnseen": "已发送至薪资",
+        "noAccess": "无薪资权限"
       },
       "source": {
         "requestApproved": "加班于 {date} 批准",
@@ -6406,7 +6409,8 @@
         "company": "{company}：{employees, plural, other {# 位员工}}，{days, plural, other {# 个日期}}。",
         "open": "打开列表",
         "failed": "无法检查薪资是否遗漏已批准的加班。您可以继续。"
-      }
+      },
+      "downloadHint": "Excel 文件仅包含符合上方筛选条件的员工，涵盖此列表的所有页面。"
     },
     "breakdownReview": {
       "sheetDaily": "每日",
@@ -6487,8 +6491,10 @@
       },
       "posting": {
         "notSent": "尚未发送",
+        "sent": "已发送",
         "provisional": "暂定",
-        "final": "最终"
+        "final": "最终",
+        "noAccess": "无薪资权限"
       },
       "pricedAtPayroll": "在薪资处理时计价",
       "workedOutAtPayroll": "在薪资处理时计算",
@@ -6580,6 +6586,230 @@
       "ruleUpTo": "{minutes} 分钟，适用于一天不超过 {limit} 分钟",
       "ruleAlways": "每天 {minutes} 分钟",
       "ruleAfterApproval": "批准后才会计算结果。"
+    },
+    "closing": {
+      "title": "考勤状态",
+      "all": "全部",
+      "status": {
+        "open": "未关闭",
+        "pending": "待关闭",
+        "closed": "已关闭",
+        "unlocked": "已解锁"
+      },
+      "line": {
+        "notOver": "尚无已结束的日期",
+        "until": "截至 {date} 的日期",
+        "closing": "正在关闭",
+        "dates": "{count, plural, other {# 个日期}}",
+        "overtimeRequests": "{count, plural, other {# 个加班申请}}等待处理",
+        "otherRequests": "{count, plural, other {# 个考勤申请}}等待处理",
+        "offline": "{count, plural, other {# 个日期}}有离线打卡待检查",
+        "offlineHere": "有离线打卡待检查",
+        "missingClock": "{count, plural, other {# 个日期}}缺少上班或下班打卡",
+        "missingClockHere": "缺少上班或下班打卡",
+        "partly": "{days} 个日期中已关闭 {closed} 个",
+        "leaveChanged": "关闭后有{count, plural, other { # 个日期}}的休假变更",
+        "leaveChangedHere": "关闭后休假有变更"
+      },
+      "counts": {
+        "title": "各考勤状态的员工人数",
+        "loading": "正在统计各考勤状态的员工人数。",
+        "slow": "统计各考勤状态的员工人数用时过长。请选择部门或搜索员工，然后选择应用。",
+        "many": "各考勤状态的人数最多统计 {max, number} 名员工。请选择[[legalEntity.oneLower]]或部门，然后选择应用。",
+        "failed": "无法统计各考勤状态的员工人数。请重新加载页面再试。"
+      },
+      "listSlow": "查找处于此考勤状态的员工用时过长。请选择部门或搜索员工，然后选择应用。",
+      "listMany": "考勤状态筛选最多适用于 {max, number} 名员工。请选择[[legalEntity.oneLower]]或部门，然后选择应用。",
+      "button": {
+        "close": "关闭考勤",
+        "unlock": "解锁考勤",
+        "historyUnlock": "历史与解锁"
+      },
+      "ticks": {
+        "hint": "勾选员工，即可仅为他们关闭或解锁考勤。",
+        "hintClose": "勾选员工，即可仅为他们关闭考勤。",
+        "hintUnlock": "勾选员工，即可解锁其考勤。",
+        "count": "已选择 {count, plural, other {# 名员工}}",
+        "clear": "清除",
+        "one": "选择 {name}",
+        "page": "选择此页的所有员工"
+      },
+      "window": {
+        "title": "关闭考勤",
+        "titleCheck": "关闭 {period} 的考勤？",
+        "titleClosing": "正在关闭 {period} 的考勤",
+        "titleEnded": "关闭考勤：{period}",
+        "people": {
+          "ticked": "针对已选择的 {count, plural, other {# 名员工}}。",
+          "list": "针对此列表中的所有人：{count}。",
+          "notIncluded": "未包含（您无权在那里关闭考勤）：{companies}。"
+        },
+        "problem": {
+          "companies_differ": "此列表中的[[legalEntity.otherLower]]截止期间不同。请选择一个[[legalEntity.oneLower]]，或选择两个考勤日期，然后选择应用。",
+          "not_over": "日期结束后才能关闭。此期间的第一个日期是 {from}。",
+          "too_long": "此期间有 {days} 个日期，从 {from} 至 {to}。一次最多可关闭 {max} 个。请选择考勤日期，然后选择应用。"
+        },
+        "result": "检查结果",
+        "employees": "员工",
+        "details": "详情",
+        "line": {
+          "ready": "可以关闭",
+          "waiting": "仍在等待审批的申请",
+          "clock": "缺少上班或下班打卡",
+          "other": "需要先更正其他事项",
+          "closed": "已经关闭"
+        },
+        "show": {
+          "waiting": "显示申请",
+          "clock": "显示日期",
+          "other": "显示详情"
+        },
+        "starting": "等待开始。",
+        "checking": "已检查 {total, number} 名员工中的 {done, number} 名。",
+        "checked": "已检查 {employees, plural, other {# 名员工}}，有 {days, plural, other {# 个日期}}待关闭。",
+        "checkStopped": "检查已停止。没有关闭任何内容。",
+        "lost": "服务器没有响应。正在重试。",
+        "noWorker": "后台服务未运行。恢复后即会开始。",
+        "note": "关闭后，任何人都不能更改这些日期，也不能处理这些日期的申请。",
+        "allClosed": "这些员工的所有日期都已关闭。",
+        "nobody": "目前没有可以关闭的员工。",
+        "stayOpen": "{count, plural, other {# 名}}仍有未完成事项的员工将保持未关闭状态。",
+        "accepted": "已为 {count, plural, other {# 名员工}}附备注接受缺少的上班或下班打卡。",
+        "canAccept": "人力资源可以附备注接受缺少的上班或下班打卡：请选择显示日期。",
+        "close": "关闭 {count, plural, other {# 名员工}}",
+        "cancel": "取消",
+        "leave": "返回列表",
+        "stop": "停止",
+        "rest": "关闭其余员工",
+        "again": "重新检查",
+        "back": "返回结果",
+        "more": "显示更多",
+        "retry": "重试",
+        "loading": "正在加载员工。",
+        "loadFailed": "无法加载员工。",
+        "remark": {
+          "hint": "为每个日期填写备注即表示接受。每个日期都有备注后，该员工即可关闭。",
+          "forAll": "为显示的所有日期使用同一备注",
+          "useForAll": "用于全部",
+          "label": "{name} 在 {date} 的备注",
+          "placeholder": "备注"
+        },
+        "stopping": "正在停止。",
+        "behind": "其他人正在关闭考勤。此操作将在其后开始。",
+        "marking": "正在锁定日期。",
+        "waiting": "正在等待仍在保存的考勤。15 分钟后会自动停止，日期将重新开放。",
+        "storing": "正在保存结果：{total, number} 名员工中的 {done, number} 名。",
+        "mayLeave": "您可以离开此窗口。完成后您会收到通知。",
+        "stopped": "关闭已停止。",
+        "closedUntilThen": "{count, plural, =0 {没有关闭任何员工，所有日期已重新开放。} other {在此之前已关闭的 # 名员工保持关闭。其他员工已重新开放。}}",
+        "done": "{employees, plural, =0 {没有关闭任何员工。} other {已关闭 # 名员工，共 {days, plural, other {# 个日期}}。}}",
+        "left": {
+          "open": "{count, plural, other {# 名员工}}保持未关闭，因为需要先处理某些事项。",
+          "attendance": "{count, plural, other {# 名员工}}保持未关闭，因为检查后其考勤有变更。",
+          "setting": "{count, plural, other {# 名员工}}保持未关闭，因为期间有设置变更，或薪资已关闭。",
+          "allowances": "{count, plural, other {# 项津贴}}尚未保存，因为其期间内还有未关闭的日期。",
+          "failed": "部分员工因错误未能保存，仍保持未关闭。请重新检查，然后关闭。"
+        },
+        "discard": {
+          "title": "放弃您的备注？",
+          "body": "目前尚未关闭任何考勤。如果现在离开，您填写的备注将会丢失。",
+          "keep": "继续编辑",
+          "leave": "放弃"
+        },
+        "already": "{count, plural, other {# 名员工已经关闭。}}"
+      },
+      "item": {
+        "overtimeRequest": "加班申请等待处理",
+        "otherRequest": "考勤申请等待处理",
+        "offline": "离线打卡待检查",
+        "overtimeWaiting": "加班等待审批",
+        "noClockIn": "缺少上班打卡",
+        "noClockOut": "缺少下班打卡",
+        "notOver": "班次尚未结束",
+        "noPayrollMonth": "没有薪资月份包含此日期",
+        "closingElsewhere": "其他人正在关闭",
+        "allowance": "此期间的一项津贴无法计算。请检查其津贴政策",
+        "leaveUnknown": "已批准的休假未说明涵盖当天多少时间",
+        "overtimeUnsettled": "加班尚未结算，因此迟到分钟数不确定",
+        "leaveHidden": "您的权限不包括此员工的休假和排班",
+        "overtimeRefused": "加班无法计算",
+        "payHidden": "您没有此员工的薪资权限"
+      },
+      "failure": {
+        "permission": "您无权为其中一个[[legalEntity.oneLower]]执行此操作。请让管理员检查您的权限。",
+        "moved": "其中一名员工现在任职的[[legalEntity.oneLower]]中，您不是人力资源管理员。必须由该[[legalEntity.oneLower]]的管理员解锁考勤。",
+        "range": "请选择 1 至 31 个已结束的日期，且第一个日期早于最后一个日期。",
+        "selection": "请至少选择一名员工。一次最多可解锁 200 名。",
+        "reason": "请填写原因或备注，最多 500 个字符。",
+        "check_expired": "此检查结果已不能使用。关闭前请重新检查。",
+        "check_unfinished": "检查尚未完成。关闭前请重新检查。",
+        "payroll_closed": "{dates} 的薪资已关闭。请先解锁该薪资。",
+        "nothing": "这些日期都未关闭。",
+        "wait_ended": "15 分钟后仍有其他考勤在保存，因此关闭已停止。您可以用同一次检查关闭其余员工。",
+        "running": "您的另一项检查仍在进行。请稍候，然后重新检查。",
+        "installing": "此功能仍在安装中。没有启动任何操作。请几分钟后再试。",
+        "too_many": "此列表中的员工超过一次可关闭的数量。请选择[[legalEntity.oneLower]]或部门，或勾选员工。",
+        "lost": "服务器没有响应。请重新加载页面查看已完成的内容，然后重试。",
+        "unknown": "因发生错误，无法完成此操作。请重新加载页面查看已完成的内容，然后重试。"
+      },
+      "unlock": {
+        "employee": "员工",
+        "employees": "员工",
+        "more": "以及另外 {count} 名",
+        "from": "第一个日期",
+        "to": "最后一个日期",
+        "reason": "原因（必填）",
+        "note": "这些日期可以再次提交申请和更正。如果薪资已按这些日期处理，请重新处理。",
+        "submit": "解锁 {count, plural, other {# 个日期}}",
+        "oneDate": "解锁 {date}",
+        "done": "已为 {employees, plural, other {# 名员工}}解锁 {days, plural, other {# 个日期}}。",
+        "allowances": "{count, plural, other {已撤回 # 项已保存的津贴。其期间关闭后会再次保存。}}",
+        "nothing": "{count, plural, other {# 名所选员工没有您可以解锁的已关闭日期。}}"
+      },
+      "history": {
+        "title": "日期历史",
+        "loading": "正在加载历史。",
+        "failed": "无法加载历史。",
+        "empty": "此日期由其他[[legalEntity.oneLower]]关闭，因此不在此显示其历史。",
+        "somebody": "管理员",
+        "closed": "由 {name} 关闭",
+        "unlocked": "由 {name} 解锁",
+        "reason": "原因：{reason}",
+        "leaveChanged": "关闭后休假由 {name} 变更",
+        "leave": {
+          "approved": "{leave}已批准。",
+          "cancelled": "{leave}已取消。",
+          "replaced": "{leave}已由{by}替代。",
+          "taken": "{leave}不再涵盖此日期。",
+          "hidden": "您的权限不包括此休假。"
+        },
+        "accepted": {
+          "in": "已接受缺少的上班打卡：{remark}",
+          "out": "已接受缺少的下班打卡：{remark}"
+        },
+        "changed": "变更：{what}",
+        "unchanged": "与上次关闭时相比没有变更。",
+        "none": "无",
+        "absentNow": "现为缺勤",
+        "absentNoLonger": "不再是缺勤",
+        "change": {
+          "overtime": "加班从 {from} 小时改为 {to} 小时",
+          "late_in": "迟到从 {from} 分钟改为 {to} 分钟",
+          "early_out": "早退从 {from} 分钟改为 {to} 分钟",
+          "line": "{item}从 {from} 改为 {to}"
+        },
+        "payroll": {
+          "included": "现已纳入薪资",
+          "excluded": "现已从薪资中排除",
+          "left": "现在没有薪资月份包含此日期"
+        }
+      }
+    },
+    "closedDate": {
+      "own": "HR 已关闭此日期的考勤。如需更改，请联系 HR。",
+      "ownDates": "HR 已关闭 {dates} 的考勤。如需更改，请联系 HR。",
+      "hr": "此日期的考勤已关闭。须先由管理员解锁。",
+      "hrDates": "{dates} 的考勤已关闭。须先由管理员解锁。"
     }
   },
   "org": {
@@ -7247,6 +7477,7 @@
     "otRangeFollowsShift": "开始时间按当天班次。",
     "otRangeHasOvertime": "您已有此日期的加班申请。",
     "otRangeHasRequest": "此日期另有一份考勤申请待处理。",
+    "otRangeAttendanceClosed": "HR 已关闭此日期的考勤。",
     "otRangeHasApproved": "此日期的加班已获批准。",
     "otRangeHasCounted": "此日期的加班已批准并计入。",
     "otRangeHasCreditRequest": "您有一份此日期的替假额度申请尚未处理。",
@@ -16667,7 +16898,9 @@
       "tenantWide": "整个租户",
       "allow": "允许",
       "deny": "拒绝",
-      "remove": "移除"
+      "remove": "移除",
+      "attendanceCloseHint": "关闭考勤 (attendance.close) 和解锁考勤 (attendance.unlock) 仅对同时担任该[[legalEntity.oneLower]] HR Admin 或 Super Admin 的人员有效。授予其他角色不会生效。",
+      "overridesRule": "某项权限一旦有覆盖规则，就只由覆盖规则决定：针对某个[[legalEntity.oneLower]]的规则决定该[[legalEntity.oneLower]]，整个租户的规则决定其他所有地方。请为每个需要保留该权限的角色添加一行，默认角色也不例外。"
     },
     "toilPolicy": {
       "pageTitle": "调休",
@@ -42626,7 +42859,8 @@
         "timeInvalid": "请选择记录范围内的时间。",
         "employmentInactive": "该员工当天不在职。",
         "photoReview": "照片保留期间，只有拥有考勤更正权限的人事人员才能接受。",
-        "failed": "决定未能保存，请重试。"
+        "failed": "决定未能保存，请重试。",
+        "attendanceClosed": "此日期的考勤已关闭。须先由管理员解锁。"
       }
     },
     "reasons": {
@@ -49693,6 +49927,34 @@
         "cancelled": {
           "title": "补替公共假日一直生效",
           "body": "恰逢休息日的公共假日现在一律移至下一个工作日。无需重新开始。"
+        }
+      },
+      "attendanceCloseCheck": {
+        "completed": {
+          "title": "考勤检查已完成",
+          "body": "尚未关闭任何考勤。打开关闭考勤，查看谁可以关闭。"
+        },
+        "failed": {
+          "title": "考勤检查已中止",
+          "body": "没有关闭任何考勤。打开关闭考勤，查看原因。"
+        },
+        "cancelled": {
+          "title": "考勤检查已中止",
+          "body": "没有关闭任何考勤。您可以随时重新检查。"
+        }
+      },
+      "attendanceClose": {
+        "completed": {
+          "title": "考勤关闭已完成",
+          "body": "打开关闭考勤，查看谁已关闭、谁仍未关闭。"
+        },
+        "failed": {
+          "title": "考勤关闭已中止",
+          "body": "部分员工可能已关闭。打开关闭考勤，查看中止原因。"
+        },
+        "cancelled": {
+          "title": "考勤关闭已中止",
+          "body": "在此之前已关闭的员工保持关闭。打开关闭考勤以关闭其余员工。"
         }
       }
     },

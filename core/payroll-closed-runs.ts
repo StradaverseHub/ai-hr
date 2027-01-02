@@ -1,9 +1,9 @@
 import {nativePayrollPayslip} from './payroll-history-native-baseline';
 import { lockOvertimeDayForAttendanceWriteTx } from '../packs/attendance/service';
-import { actorOf, appendEvent } from '../db/events';
+import { actorOf, appendEvent, appendEvents } from '../db/events';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { type Tx, type SessionContext } from '../db/client';
-import { anyUuid } from '../db/sql-arrays';
+import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { companyPayrollConfig, payrollBatch } from '../db/schema';
 import { resolveAssignedPoliciesTx } from './payroll-policy';
 import { anchorWindowFor, calendarWindowFor, cutOffWindowFor, type CompanyCutOffConfig, type PayrollPolicyConfig } from './payroll-policy-config';
@@ -177,4 +177,32 @@ export async function lockPayrollForOwnAttendanceRemoval(tx:Tx,employmentId:stri
 export async function lockPayrollForHolidayCalendarTx(tx:Tx,employmentId:string) {
   const rows=await tx.execute(sql`select * from app.attendance_payroll_protection(${employmentId}::uuid)`) as unknown as Parameters<typeof attendanceCoverage>[0];
   return rows.map(row=>({batchId:row.batch_id,status:row.status,...cutOffWindowFor('attendance',row.policy_config,{attendanceCutOffDay:row.attendance_cutoff_day},row.pay_period)}));
+}
+
+/** 77cc26d7 — which of these dates a processed or closed run already pays, for many employees, before HR opens their closed attendance
+ * again. A run pays a date by its attendance cut-off or, for overtime, by its overtime cut-off. The runs of the companies are locked first
+ * and in id order, then each employee's own, so two administrators never hold them in a different order. Three statements, whatever the
+ * number of employees; refuses (by the database) for an employee whose attendance the caller may not correct. */
+export async function lockPayrollForAttendanceUnlockTx(tx:Tx,ctx:SessionContext,p:{companyIds:readonly string[];employees:ReadonlyMap<string,readonly string[]>}):Promise<{employmentId:string;batchId:string;status:'processed'|'closed';dates:string[]}[]>{
+  const ids=[...p.employees.keys()].sort();
+  if(!ids.length)return [];
+  await tx.execute(sql`select id from payroll_batch where tenant_id=${ctx.tenantId}::uuid and company_id=any(${uuidArrayParam([...new Set(p.companyIds)])}) order by id for update`);
+  const rows=await tx.execute(sql`select e.id::text as employment_id,run.* from unnest(${uuidArrayParam(ids)}) with ordinality e(id,n) cross join lateral app.attendance_payroll_protection(e.id) run order by e.n,run.batch_id`) as unknown as (AttendanceProtectionRow&{employment_id:string})[];
+  if(!rows.length)return [];
+  const days=new Map(Array.from(await tx.execute<{id:string;cut_off_day:number|null;overtime_cut_off_day:number|null}>(sql`select b.id::text as id,cfg.cut_off_day,cfg.overtime_cut_off_day from payroll_batch b
+    left join company_payroll_config cfg on cfg.company_id=b.company_id and cfg.tenant_id=b.tenant_id where b.tenant_id=${ctx.tenantId}::uuid and b.id=any(${uuidArrayParam([...new Set(rows.map(row=>row.batch_id))])})`),row=>[row.id,row] as const));
+  return rows.flatMap(row=>{
+    const company=days.get(row.batch_id),windows=[attendanceWindowOf(row),cutOffWindowFor('overtime',row.policy_config,{cutOffDay:company?.cut_off_day??null,overtimeCutOffDay:company?.overtime_cut_off_day??null},row.pay_period)];
+    const dates=(p.employees.get(row.employment_id)??[]).filter(date=>windows.some(window=>date>=window.start&&date<=window.end));
+    return dates.length?[{employmentId:row.employment_id,batchId:row.batch_id,status:row.status,dates}]:[];
+  });
+}
+/** Marks processed runs Reprocess Required for these employees, as markPayrollForAttendanceChange does for one. */
+export async function markPayrollForAttendanceUnlockTx(tx:Tx,ctx:SessionContext,rows:readonly {employmentId:string;batchId:string}[]){
+  if(!rows.length)return;
+  const wanted=[...rows].sort((a,b)=>a.batchId<b.batchId?-1:a.batchId>b.batchId?1:a.employmentId<b.employmentId?-1:1);
+  const marked=await tx.execute<{employment_id:string;batch_id:string;marked:boolean}>(sql`with x as materialized (select u.e,u.b from unnest(${uuidArrayParam(wanted.map(row=>row.employmentId))},${uuidArrayParam(wanted.map(row=>row.batchId))}) with ordinality as u(e,b,n) order by u.n)
+    select x.e::text as employment_id,x.b::text as batch_id,app.mark_attendance_payroll_recalc(x.e,x.b) as marked from x`);
+  await appendEvents(tx,Array.from(marked).filter(row=>row.marked).map(row=>({tenantId:ctx.tenantId,aggregateType:'payroll-batch',aggregateId:row.batch_id,
+    eventType:'payroll-batch.recalc-required',actor:actorOf(ctx),subjectEmploymentId:row.employment_id,payload:{addedEmploymentIds:[row.employment_id]}})));
 }

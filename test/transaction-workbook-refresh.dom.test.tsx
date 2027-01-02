@@ -113,13 +113,13 @@ it('stops when the list no longer shows a preparing workbook, even with an answe
 it('the page reads the summary list once and mounts the poll only while a workbook is preparing', () => {
   const root = join(__dirname, '..', 'app/payroll/transaction-view/workbooks');
   const page = readFileSync(join(root, 'page.tsx'), 'utf8');
-  expect(page).toContain('listTransactionWorkbooks(s, scopeIds)');
+  expect(page).toContain('listTransactionWorkbooks(s, scopeIds, ');
   expect(page).not.toMatch(/listBulkJobsTx|select \*/);
   expect(page).toMatch(/preparing\.length > 0 && <RefreshWorkbookList key=\{preparing\.join\(','\)\} \/>/);
   const route = readFileSync(join(root, 'preparing/route.ts'), 'utf8');
   expect(route).toMatch(/export async function GET\(\)/);
   expect(route).toContain('scopedAdmin()');
-  expect(route).toContain('transactionWorkbooksPreparing(s, scopeIds)');
+  expect(route).toContain('transactionWorkbooksPreparing(s, scopeIds, ');
   expect(route).not.toMatch(/export async function (POST|PUT|PATCH|DELETE)/);
   const refreshSource = readFileSync(join(root, 'refresh.tsx'), 'utf8');
   expect(refreshSource).not.toMatch(/setInterval/);

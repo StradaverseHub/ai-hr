@@ -32,7 +32,7 @@ import {ASSIGNED_ATTENDANCE_DECISION_ACTION} from '../../lib/assistant-actions/a
 import {ToolChangeInputError,ToolChangeRefusedError,type ToolChangePreview,type ToolChangeReceipt,type ToolChangeSteps,type ToolChangeSubject} from '../../core/tool-contract';
 import {
  AttendanceCorrectionFutureDateError,AttendanceCorrectionPendingError,AttendanceWithdrawRefusedError,cancelOwnAttendanceCorrection,
- lockAttendanceLeaveDependenciesTx,prepareAttendanceCorrectionRequestTx,requestAttendanceCorrectionTx,type AttendanceCorrectionRequestInput,
+ isAttendanceClosedRefusal,lockAttendanceLeaveDependenciesTx,prepareAttendanceCorrectionRequestTx,requestAttendanceCorrectionTx,type AttendanceCorrectionRequestInput,
 } from './service';
 
 const digest=(...parts:readonly unknown[])=>createHash('sha256').update(JSON.stringify(parts),'utf8').digest('hex');
@@ -91,7 +91,8 @@ function requestRefusal(error:unknown):string|null{
  if(error instanceof AttendanceWorkflowError)return 'no_approval_route';
  // OT Claimable Condition: only that it may not be claimed. The template and its reason are never given to the assistant.
  if(error instanceof OvertimeClaimNotAllowedError)return error.kind==='none'?'overtime_not_claimable':'overtime_pay_not_claimable';
- if(error instanceof OvertimeClaimUnavailableError)return REQUEST_PAGE;
+ // A date whose attendance HR has closed (77cc26d7): the person reads it on the page; the assistant is not told that it is closed.
+ if(error instanceof OvertimeClaimUnavailableError||isAttendanceClosedRefusal(error))return REQUEST_PAGE;
  return error instanceof Error&&error.constructor===Error&&!pgSqlState(error)?REQUEST_PAGE:null;
 }
 export const REQUEST_CORRECTION_STEPS:ToolChangeSteps<RequestCorrectionInput>=Object.freeze({
@@ -169,7 +170,7 @@ type DecideInput=RequestInput&{decision?:'approved'|'rejected';rejectReason?:str
 const decideHuman=(subject:{subjectId:string;employmentId:string},decision:'approved'|'rejected',note?:string)=>({action:ASSIGNED_ATTENDANCE_DECISION_ACTION,
  contractVersion:1 as const,employmentId:subject.employmentId,subjectId:subject.subjectId,decision,note});
 const isDecisionRefusal=(error:unknown)=>error instanceof AssignedDecisionUnavailable||error instanceof AttendanceWorkflowError
- ||isApprovalDecisionRefusal(error,'attendance application');
+ ||isApprovalDecisionRefusal(error,'attendance application')||isAttendanceClosedRefusal(error);
 /** Decide a request that waits for the caller. Their own, and one they filed for someone else, are refused. */
 export const DECIDE_ATTENDANCE_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
  async lock(tx:Tx,ctx:SessionContext,input:DecideInput){

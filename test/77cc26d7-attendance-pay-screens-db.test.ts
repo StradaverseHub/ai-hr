@@ -4,6 +4,7 @@
  *  - who may open them: HR Admins, in the companies their role was given for. A manager, an employee, an HR Admin of another company
  *    and an HR Admin of another customer see nothing;
  *  - what they say: figures counted by hand from the clock times of MAY 2026 (09:00 to 18:00, RM 0.50 a minute, RM 100.00 a day);
+ *  - a date reads the same in the list, when it is opened, and on the two attendance screens, also when nothing is deducted for it;
  *  - the file has the same figures, and only somebody with payroll rights for every company in it can ask for it;
  *  - the warning names the company, the employees and the dates, links to the list only for somebody who may open it, never stops
  *    anything, and says so when the check itself fails;
@@ -14,8 +15,10 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {NextIntlClientProvider} from 'next-intl';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 
-const state=vi.hoisted(()=>({session:undefined as unknown,cookies:{} as Record<string,string>}));
+const state=vi.hoisted(()=>({session:undefined as unknown,cookies:{} as Record<string,string>,panels:new Map<string,unknown>()}));
 vi.mock('../lib/session',async importOriginal=>({...(await importOriginal<typeof import('../lib/session')>()),getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
+// The panel of a date is drawn when it is opened: its contents are kept here under the words of its button.
+vi.mock('../app/attendance/payroll-results/[employmentId]/date-panel',()=>({AttendancePayDatePanel:({label,children}:{label:string;children:unknown})=>{state.panels.set(label,children);return label;}}));
 vi.mock('next/cache',async importOriginal=>({...await importOriginal<typeof import('next/cache')>(),revalidatePath:vi.fn(),revalidateTag:vi.fn()}));
 vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof import('next/navigation')>(),
  redirect:vi.fn((url:string)=>{throw new Error(`NEXT_REDIRECT ${url}`);}),notFound:vi.fn(()=>{throw new Error('NEXT_NOT_FOUND');}),
@@ -46,6 +49,7 @@ import {runBulkJobTick} from '../core/bulk-job-worker';
 import {resetProcessedBatch} from '../core/payroll';
 import {transactionExportJobHandler} from '../core/payroll-transaction-export';
 import {generatePayslips} from '../packs/payroll/service';
+import {formatDmy} from '../lib/date-display';
 import {closeAll,createAppUser,entitledCtx,harnessSnapshot,migrateTestDb,owner,seedBase,setModule,setSetting} from './harness';
 import {clocked,daysItem,deductionBase,group,may,minutesItem,openRun,present,savedSetting,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 import {hourPattern,limitGroup,limitWorker,openCutOffPeriod,overtimeDay,sendDays} from './helpers/overtime-limit-fixture';
@@ -55,9 +59,9 @@ import {resolveServerTree} from './helpers/server-tree';
 import {observeStatements} from './helpers/statement-observer';
 
 /** Recorded budgets (transactions, statements), as measured; they only go down (ADR 0181). A fixed number, each for all the
- * employees of the page. 28 of them are the one read of the
- * absent dates (core/absence-days.ts), and 32 of one employee are the day itself (attendanceForEmploymentRange). */
-const BUDGET={list:{transactions:5,statements:74},employee:{transactions:4,statements:99},start:{transactions:2,statements:8},warning:{transactions:3,statements:17}};
+ * employees of the page. 28 of them are the one read of the absent dates (core/absence-days.ts), and 32 of one employee are the day itself
+ * (attendanceForEmploymentRange). The list had 3 transactions before the closing status came: what the filters offer and the page are one now. */
+const BUDGET={list:{transactions:2,statements:70},employee:{transactions:3,statements:98},start:{transactions:2,statements:8},warning:{transactions:3,statements:17}};
 let f:Deductions;
 beforeAll(migrateTestDb);afterAll(closeAll);
 
@@ -73,8 +77,9 @@ const html=async(page:Promise<ReactNode>)=>renderToStaticMarkup(createElement(Ne
 const words=(part:string)=>part.replace(/<[^>]+>/g,' ').replace(/&#x27;/g,"'").replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
 const list=(search:Record<string,string>={})=>html(ListPage({searchParams:Promise.resolve(search)}));
 const employeePage=(employmentId:string,search:Record<string,string>={})=>html(EmployeePage({params:Promise.resolve({employmentId}),searchParams:Promise.resolve(search)}));
-/** The cells of the list's row of one employee, as words. */
-const row=(page:string,employmentId:string)=>[...(page.split('<tr').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(cell=>words(cell[1]));
+/** The cells of the list's row of one employee, as words, and last its remarks. */
+/** The cells of one employee, from the name on: the box before it is for closing attendance (test/attendance-close-window-77cc26d7-db.test.ts). */
+const row=(page:string,employmentId:string)=>[...(page.split('<tbody').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').split('</tbody>')[0].matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].flatMap(cell=>cell[1].includes('data-pay-tick')?[]:[words(cell[2])]);
 const dateRow=(page:string,date:string)=>[...(page.split('<tr').find(part=>part.includes(`data-pay-date="${date}"`))??'').matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(cell=>words(cell[1]));
 
 describe('77cc26d7 · the list, one employee and the file',()=>{
@@ -90,8 +95,8 @@ describe('77cc26d7 · the list, one employee and the file',()=>{
   expect(cells[0]).toContain('Fictional Aina');
   expect(cells).toEqual(expect.arrayContaining(['Late In: 30 minutes Early Out: 15 minutes 45 minutes deducted','1 day 1 day deducted']));
   expect(page).toContain('01-May-2026 to 31-May-2026');expect(page).toContain(`/attendance/payroll-results/${id}?month=2026-05`);
-  // Nothing that a later step brings: no status, no closing, no retrieving.
-  expect(words(page)).not.toMatch(/Retrieve|Unlock|Close Attendance|Attendance closed|Open status/i);
+  // The closing status of the month stands before the remarks (test/attendance-close-screens-77cc26d7-db.test.ts has the others), and nothing of a later step is there.
+  expect(cells[7]).toBe('Open');expect(words(page)).not.toMatch(/Retrieve/i);
 
   const one=await employeePage(id,{month:'2026-05'});
   expect(words(one)).toContain('Late In: 30 minutes');
@@ -180,6 +185,33 @@ describe('77cc26d7 · the list, one employee and the file',()=>{
  },240_000);
 });
 
+describe('77cc26d7 · what is recorded and not deducted',()=>{
+ it('an absence, also on a public holiday that HR made a working day, Late In, Early Out, and both on one date, are in the list and in the panel in the same words',async()=>{
+  f=await deductionBase();const who=await worker(f,{ruleId:await group(f,'Fictional without deductions'),name:'Fictional Hana'}),id=who.employmentId,LATE=may(5),WORKDAY=may(6),EARLY=may(7),BOTH=may(8),WORKED_HOLIDAY=may(13),HOLIDAY=may(14);
+  for(const holidayDate of [WORKED_HOLIDAY,HOLIDAY])await owner.db.insert(s.holiday).values({tenantId:f.b.tenantId,country:'MY',holidayDate,name:`Fictional holiday ${holidayDate}`});
+  await owner.db.insert(s.attendanceDayAdjustment).values({tenantId:f.b.tenantId,employmentId:id,attendanceDate:WORKED_HOLIDAY,shiftId:who.shiftId,dayKind:'workday',reason:'Fictional reason',updatedBy:'fixture'});
+  await clocked(f,id,LATE,'09:20','18:00');await clocked(f,id,EARLY,'09:00','17:35');await clocked(f,id,BOTH,'09:10','17:30');await present(f,id,{except:[LATE,WORKDAY,EARLY,BOTH,WORKED_HOLIDAY,HOLIDAY]});as(await groupAdmin());
+
+  expect(row(await list({month:'2026-05'}),id)).toEqual(expect.arrayContaining(['Late In: 30 minutes Early Out: 55 minutes Not deducted','2 days Not deducted']));
+  state.panels.clear();const page=await employeePage(id,{month:'2026-05'});
+  const ABSENCE='1 day Not deducted',MINUTES='Late In: 20 minutes Not deducted',LEFT='Early Out: 25 minutes Not deducted',TWICE='Late In: 10 minutes Early Out: 30 minutes Not deducted',opened=(date:string)=>words(renderToStaticMarkup(createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'Asia/Kuala_Lumpur'} as never,state.panels.get(formatDmy(date)) as ReactNode)));
+  expect(dateRow(page,WORKDAY)).toContain(ABSENCE);expect(dateRow(page,WORKED_HOLIDAY)).toContain(ABSENCE);expect(dateRow(page,LATE)).toContain(MINUTES);expect(dateRow(page,EARLY)).toContain(LEFT);expect(dateRow(page,BOTH)).toContain(TWICE);
+  // A public holiday that stays one is no absence: it is not in the list at all.
+  expect(dateRow(page,HOLIDAY)).toEqual([]);expect([...state.panels.keys()]).toEqual([LATE,WORKDAY,EARLY,BOTH,WORKED_HOLIDAY].map(formatDmy));
+  // The corrected day says what it counts as, in the list and in the panel.
+  expect(dateRow(page,WORKED_HOLIDAY)[1]).toBe('Normal day');expect(opened(WORKED_HOLIDAY)).toContain('Day type Normal day');
+
+  // The day of the employee's Attendance screen and Attendance Breakdown draw the same table.
+  const day=async(date:string)=>{const shown=await html(IndividualDayPage({params:Promise.resolve({date}),searchParams:Promise.resolve({emp:id})})),at=shown.indexOf('data-day-section="payroll-results"');expect(at,date).toBeGreaterThan(0);return words(shown.slice(at).replace(/^[^>]*>/,''));};
+  const breakdown=words(await html(BreakdownPage({searchParams:Promise.resolve({emp:id,from:LATE,to:WORKED_HOLIDAY})} as never)));
+  for(const [date,said] of [[WORKDAY,`Absent ${ABSENCE}`],[WORKED_HOLIDAY,`Absent ${ABSENCE}`],...([[LATE,MINUTES],[EARLY,LEFT],[BOTH,TWICE]] as const).map(([date,said])=>[date,`Late In and Early Out ${said}`] as const)] as const){
+   expect(opened(date),date).toContain(said);expect(opened(date),date).not.toContain('There is no result for Payroll on this date.');expect((await day(date)).startsWith(`Payroll results Attendance Status Open ${said}`),date).toBe(true);}
+  expect(breakdown.split(`Payroll results Absent ${ABSENCE}`)).toHaveLength(3);for(const said of [MINUTES,LEFT,TWICE])expect(breakdown).toContain(`Payroll results Late In and Early Out ${said}`);
+  // The holiday itself has nothing for Payroll, and says so.
+  expect(await day(HOLIDAY)).toMatch(/^Payroll results Attendance Status Open There is no result for Payroll on this date\./);
+ },240_000);
+});
+
 describe('77cc26d7 · approved overtime that Payroll does not have',()=>{
  const hrDay=createPinnedHrDay(),day=hrDay.day;afterEach(()=>hrDay.release());
  it('is named before processing and before closing, with a link for somebody who may open the list; sending it ends the warning',async()=>{
@@ -210,7 +242,7 @@ describe('77cc26d7 · approved overtime that Payroll does not have',()=>{
   // no zero. Where the filters are smaller the same question is asked about fewer employees.
   as(admin);await owner.client.begin(async other=>{await other`lock table overtime_source_settlement in access exclusive mode`;
    const slow=await list({month:period.period,company:f.b.companyId,show:'unsent'});
-   expect(words(slow)).toContain('took too long. Choose a department or search for an employee, then select Apply.');expect(slow).not.toContain('data-pay-row');expect(words(slow)).not.toContain('No approved overtime is waiting');
+   expect(words(/<p[^>]*data-pay-empty="unsent"[^>]*>([^<]*)/.exec(slow)?.[1]??'')).toBe('Finding the employees with approved overtime that was not sent to Payroll took too long. Choose a department or search for an employee, then select Apply.');expect(slow).not.toContain('data-pay-row');expect(words(slow)).not.toContain('No approved overtime is waiting');
    expect(await checkOvertimeNotSent(ask)).toBeNull();});
   const narrowed=await list({month:period.period,company:f.b.companyId,show:'unsent',q:'Fictional Gita'});expect(workers.map(one=>row(narrowed,one).length>0)).toEqual([false,true]);
 

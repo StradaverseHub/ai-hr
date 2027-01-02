@@ -25,6 +25,7 @@ import type {OfflineClockReportedBounds} from '../lib/mobile-api/offline-clock-t
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,owner,resetDb,seedBase,type Base} from './harness';
 import {offlineServiceFixture} from './helpers/mobile-offline-service-fixture';
+import {lockDates} from './helpers/attendance-close-fixture';
 import {installCustodyDraftForWorker} from './helpers/mobile-custody-draft';
 import {installOfflineDraftForWorker} from './helpers/mobile-offline-draft';
 let base:Base,restore:(()=>Promise<void>)|undefined,restoreCustody:(()=>Promise<void>)|undefined;
@@ -198,6 +199,8 @@ describe('offline claim adjudication through the claim service',()=>{
   ['without the registered device its company requires','device_required',async()=>{await company({device:true});}],
   ['on a day processed payroll covers','payroll_locked',f=>payroll(f,'processed')],
   ['on a day closed payroll covers','payroll_locked',f=>payroll(f,'closed')],
+  // 77cc26d7: HR closed the day before the clocking arrived. Installed apps know the general reason only.
+  ['on a day whose attendance HR closed','review_required',f=>lockDates({b:base,ctx:adminCtx(base)},f.e.employmentId,[todayInKualaLumpur()])],
   ['on a day an approved correction owns','corrected_day',corrected],
   ['when not employed on the day','employment_inactive',async f=>{
    await owner.db.update(S.employment).set({joinDate:todayInKualaLumpur(new Date(Date.now()+86400000))}).where(eq(S.employment.id,f.e.employmentId));}],
