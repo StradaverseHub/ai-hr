@@ -1,33 +1,41 @@
 import {useLocale, useTranslations} from 'next-intl';
 import {DayField} from '@/components/attendance-day-parts';
-import type {AttendancePayDate, AttendancePayLine, AttendancePayOvertimeDay} from '@/lib/attendance-pay-results';
-import {payCategoryText, payHours, payItemText, payOvertimeStateText, payPeriodText, payPostingText, payRefusalTexts, payResultText, paySourceText,
+import {AttendancePayFigures} from '@/components/attendance-pay-figures';
+import {attendancePayOfDate, type AttendancePayDate, type AttendancePayLine, type AttendancePayOvertimeDay} from '@/lib/attendance-pay-results';
+import {payCategoryText, payHours, payItemText, payOvertimeStateText, payPeriodText, payPostingText, payRefusalTexts, payResultText, paySourceText, payUndeductedText,
   type AttendancePayClock, type AttendancePaySay} from '@/lib/attendance-pay-text';
 
 /** What attendance recorded on a date, read from the owner of the day (never decided here). */
 export type AttendancePayDayFacts = {dayType: string | null; shift: string | null; clock: AttendancePayClock};
-type Shown = Pick<AttendancePayDate, 'lines' | 'overtime' | 'refusals' | 'within'>;
-const NONE: Shown = {lines: [], overtime: [], refusals: [], within: []};
+type Shown = Pick<AttendancePayDate, 'lines' | 'overtime' | 'recorded' | 'refusals' | 'undeducted' | 'within'>;
+const NONE: Shown = {lines: [], overtime: [], recorded: null, refusals: [], undeducted: [], within: []};
 
 /**
  * Board 77cc26d7 — what attendance gives to Payroll on one date: one line per Pay Item, with its quantity or amount and where
  * it comes from. Attendance Payroll Results, the day on the employee's Attendance screen and Attendance Breakdown all draw this
- * one table from the one reader (attendancePayResultsTx), so the three can never disagree.
+ * one table from the one reader (attendancePayResultsTx), so the three can never disagree. Lateness, leaving early or an absence
+ * that is not deducted has no line: it stands above the table, in the words of the list, with the reason where the result has one.
  *
  * It decides nothing and opens nothing. The table scrolls sideways in its own box on a narrow screen, never the page.
  */
 export function AttendancePayLines({day, clock}: {day: Shown | null; clock?: AttendancePayClock | null}) {
   const say = useTranslations('attendance.payResults'), locale = useLocale();
-  const t = say as unknown as AttendancePaySay, {lines, overtime, refusals, within} = day ?? NONE;
+  const t = say as unknown as AttendancePaySay, shownDay = day ?? NONE, {lines, overtime, recorded, refusals, within} = shownDay;
   const states = overtime.flatMap((one: AttendancePayOvertimeDay) => one.state === 'refused' ? [] : payOvertimeStateText(one, t) ?? []);
   const reasons = payRefusalTexts(refusals, t);
   const shown: {line: AttendancePayLine; period: boolean}[] = [...lines.map((line) => ({line, period: false})), ...within.map((line) => ({line, period: true}))];
-  if (!shown.length && !states.length && !reasons.length) return <p className="text-sm text-muted-foreground" data-pay-lines="none">{say('dailyNone')}</p>;
+  const has = (category: AttendancePayLine['category']) => lines.some((line) => line.category === category);
+  const undeducted = ([['lateEarly', !!recorded && (recorded.lateIn > 0 || recorded.earlyOut > 0) && !has('late_early')], ['absent', !!recorded?.absent && !has('absent')]] as const).flatMap(([only, shownHere]) => shownHere ? [only] : []);
+  if (!shown.length && !states.length && !reasons.length && !undeducted.length) return <p className="text-sm text-muted-foreground" data-pay-lines="none">{say('dailyNone')}</p>;
   const th = 'px-3 py-2 font-medium', td = 'px-3 py-2 align-top';
   return (
     <div className="space-y-3" data-pay-lines="">
       {reasons.map((reason) => <p key={reason} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200" data-pay-refusal="">{reason}</p>)}
       {states.map((state) => <p key={state} className="text-sm text-muted-foreground" data-pay-overtime-state="">{state}</p>)}
+      {undeducted.length > 0 && <div className="space-y-2" data-pay-undeducted="">
+        <dl className="grid gap-4 sm:grid-cols-3">{undeducted.map((only) => <div key={only} className="min-w-0"><dt className="text-xs text-muted-foreground">{say(`col.${only}`)}</dt><dd className="mt-1 text-sm"><AttendancePayFigures result={attendancePayOfDate(shownDay)} only={only} /></dd></div>)}</dl>
+        {shownDay.undeducted.map((why) => <p key={why.kind} className="text-xs text-muted-foreground">{payUndeductedText(why, {t, locale})}</p>)}
+      </div>}
       {shown.length > 0 && (
         <div className="relative overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[42rem] text-left text-sm">

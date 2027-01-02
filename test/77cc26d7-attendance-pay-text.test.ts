@@ -5,6 +5,7 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createTranslator,NextIntlClientProvider} from 'next-intl';
 import {describe,expect,it} from 'vitest';
+import {AttendancePayDates} from '../app/attendance/payroll-results/[employmentId]/dates-table';
 import {AttendancePayTable} from '../app/attendance/payroll-results/list-table';
 import {attendancePayFilterOf} from '../app/attendance/payroll-results/filters';
 import {AttendancePayLines} from '../components/attendance-pay-lines';
@@ -13,10 +14,10 @@ import {locales} from '../i18n/config';
 import {messagesForLocale} from '../i18n/catalogs';
 import {attendancePayDates,attendancePayTotals} from '../lib/attendance-pay-results';
 import {ATTENDANCE_PAY_TEXT_KEYS,payMinutesAsHours,payPostingText,paySourceText,type AttendancePaySay} from '../lib/attendance-pay-text';
-import {COMPANY_A,FULL,HIDDEN,REFUSED,ROWS} from './helpers/attendance-pay-data';
+import {COMPANY_A,FACTS,FULL,HIDDEN,REFUSED,ROWS,UNDEDUCTED,result} from './helpers/attendance-pay-data';
 
 const SOURCES=['app/attendance/payroll-results/page.tsx','app/attendance/payroll-results/list-table.tsx','app/attendance/payroll-results/[employmentId]/page.tsx','app/attendance/payroll-results/[employmentId]/dates-table.tsx',
- 'components/attendance-pay-lines.tsx','core/attendance-pay-export.ts','lib/attendance-pay-text.ts'].map(path=>readFileSync(new URL('../'+path,import.meta.url),'utf8'));
+ 'components/attendance-pay-figures.tsx','components/attendance-pay-lines.tsx','core/attendance-pay-export.ts','lib/attendance-pay-text.ts'].map(path=>readFileSync(new URL('../'+path,import.meta.url),'utf8'));
 /** The keys written out in the sources: say('x') and t('x'). */
 const WRITTEN=[...new Set(SOURCES.flatMap(source=>[...source.matchAll(/\b(?:say|t)\('([a-zA-Z_.]+)'/g)].map(found=>found[1])))];
 const VALUES={name:'Aina',date:'04-May-2026',month:'May 2026',from:'01-May-2026',to:'31-May-2026',period:'01-May-2026 to 31-May-2026',hours:'2.00',count:2,in:'09:10',out:'17:45',start:'09:00',end:'18:00',shift:'N1',dayType:'Working day'};
@@ -33,7 +34,7 @@ describe('77cc26d7 · every text in six languages',()=>{
   const t=say(messages,locale),en=say(english,'en');
   for(const key of [...new Set([...WRITTEN,...ATTENDANCE_PAY_TEXT_KEYS])]){const text=t(key,VALUES);expect(text.trim(),key).not.toBe('');expect(text,key).not.toMatch(/\[\[|\{/);if(locale!=='en'&&ownWords(en(key,VALUES)).length>3)expect(text,key).not.toBe(en(key,VALUES));}
   // The screens themselves, with every state, and both warnings.
-  for(const html of [render(messages,locale,AttendancePayTable,{rows:ROWS,showCompany:true}),...[FULL,REFUSED,HIDDEN].flatMap(result=>attendancePayDates([result]).map(day=>render(messages,locale,AttendancePayLines,{day}))),
+  for(const html of [render(messages,locale,AttendancePayTable,{rows:ROWS,showCompany:true}),...[FULL,REFUSED,HIDDEN,UNDEDUCTED].flatMap(result=>attendancePayDates([result]).map(day=>render(messages,locale,AttendancePayLines,{day}))),
    render(messages,locale,OvertimeNotSent,{rows:null}),render(messages,locale,OvertimeNotSent,{rows:[{companyId:COMPANY_A,company:'Contoh Retail',employees:2,days:3,href:'/x'}],closing:true})])expect(words(html)).not.toMatch(/payResults\.|\[\[/);
  });
 });
@@ -76,6 +77,48 @@ describe('77cc26d7 · totals, dates and reasons',()=>{
   expect(([{state:'sent',payMonth:'2026-05',final:true},{state:'not_sent'},{state:'sent_unseen'},{state:'no_access'}] as const).map(posting=>payPostingText(posting,{t:say,locale:'en'}))).toEqual(['In the closed payroll of May 2026','Not sent to Payroll','Sent to Payroll','No payroll access']);
   // Without clock times the minutes stand alone; an older overtime line has no pattern to name.
   expect(paySourceText(FULL.lines[1],{t:say})).toEqual(['Late In: 10 minutes','Early Out: 15 minutes']);expect(paySourceText(HIDDEN.lines[0],{t:say})).toEqual(['Overtime recorded in attendance']);
+ });
+});
+
+describe('77cc26d7 · a date says the same in the list and when it is opened',()=>{
+ const LATE={date:'2026-05-11',lateIn:20,earlyOut:0,absent:false},ABSENT={date:'2026-05-12',lateIn:0,earlyOut:0,absent:true};
+ const panels=async(one:typeof FULL)=>{const messages=await messagesForLocale('en');return new Map(attendancePayDates([one]).map(day=>[day.date,render(messages,'en',AttendancePayLines,{day})]));};
+ it('whatever a cell of the list says about a date has its line, its words or its reason in the panel of that date',async()=>{
+  const messages=await messagesForLocale('en'),CELLS=['overtime','allowances','lateEarly','absent','other'] as const;
+  const LINES={overtime:/data-pay-line="overtime"|data-pay-overtime-state|data-pay-refusal/,allowances:/data-pay-line="allowance"/,lateEarly:/data-pay-line="late_early"/,absent:/data-pay-line="absent"/,other:/data-pay-line="(shift_premium|allowance|formula)"/};
+  const hourly=result({recordedDays:[LATE,ABSENT],notes:[{kind:'hourly'}]}),closedOut=result({recordedDays:[LATE,ABSENT],amountsVisible:false,refusals:[{reason:'payHidden',date:null}]});
+  let looked=0;
+  for(const one of [FULL,REFUSED,HIDDEN,UNDEDUCTED,hourly,closedOut]){
+   const list=render(messages,'en',AttendancePayDates,{name:'Nurul Aina binti Contoh',dates:attendancePayDates([one]),facts:FACTS}),panel=await panels(one);
+   for(const [date,opened] of panel){
+    const cells=[...list.split('<tr').find(part=>part.includes(`data-pay-date="${date}"`))!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(3).map(cell=>words(cell[1]));expect(cells).toHaveLength(CELLS.length);
+    expect(words(opened),date).not.toContain('There is no result for Payroll on this date.');
+    for(const [at,only] of CELLS.entries())if(cells[at]!=='-'){looked++;expect(LINES[only].test(opened)||words(opened).includes(cells[at]),`${one.employmentId} ${date} ${only}: "${cells[at]}" against "${words(opened)}"`).toBe(true);}
+   }
+  }
+  expect(looked).toBeGreaterThan(15);
+ });
+
+ it('an absence and late minutes that are not deducted stand in the panel in the words of the list, with the reason where there is one',async()=>{
+  const shown=await panels(UNDEDUCTED);
+  expect(words(shown.get('2026-05-11')!)).toBe('Late In and Early Out Late In: 20 minutes Not deducted');
+  expect(words(shown.get('2026-05-12')!)).toBe('Absent 1 day Not deducted');
+  expect(words(shown.get('2026-05-13')!)).toBe('Absent 1 day Not deducted 13-May-2026 was already deducted in the payroll of April 2026.');
+  // The remark of the month stands beside each date it explains. Who is paid by the day loses the day, and not the minutes.
+  const hourly='Paid by the hour: the hours worked are basic pay, so late, early and absent time is not deducted here.',daily='Paid by the day: an absent day is not paid, so it is not deducted again.';
+  const paid=async(kind:'hourly'|'daily')=>[...(await panels(result({recordedDays:[LATE,ABSENT],notes:[{kind}]}))).values()].map(words);
+  expect(await paid('hourly')).toEqual([`Late In and Early Out Late In: 20 minutes Not deducted ${hourly}`,`Absent 1 day Not deducted ${hourly}`]);
+  expect(await paid('daily')).toEqual(['Late In and Early Out Late In: 20 minutes Not deducted',`Absent 1 day Not deducted ${daily}`]);
+ });
+
+ it('where it cannot be known whether it is deducted, the panel gives the reason and never says "Not deducted"',async()=>{
+  const unclear=words((await panels(REFUSED)).get('2026-05-11')!);
+  expect(unclear).toContain('The approved leave on 11-May-2026 does not say how much of the day it covers');expect(unclear).toContain('Late In: 45 minutes 1 date cannot be worked out');expect(unclear).not.toContain('Not deducted');
+  // The reason of the whole month, also on the two attendance screens, which have no remarks of the month beside them.
+  const [late,absent]=[...(await panels(result({recordedDays:[LATE,ABSENT],refusals:[{reason:'payHidden',date:null}]}))).values()].map(words);
+  for(const text of [late,absent]){expect(text).toContain('You do not have payroll access for this employee, so the deductions cannot be worked out.');expect(text).toContain('Cannot be worked out');expect(text).not.toContain('Not deducted');}
+  // A day with its deduction line says it once, in the table.
+  expect((await panels(FULL)).get('2026-05-06')).not.toContain('data-pay-undeducted');
  });
 });
 

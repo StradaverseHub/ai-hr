@@ -86,7 +86,9 @@ export type AttendancePayTotals={
  absentDays:number;absentDeduction:'pay_item'|'policy'|null;absentDeducted:number;
  /** Shift premium, deductions made by an allowance policy, and older formula results. */
  other:{category:'shift_premium'|'allowance'|'formula';code:string;name:string;effect:'earning'|'deduction';amount:AttendancePayAmount}[]};
-export function attendancePayTotals(result:AttendancePayResult):AttendancePayTotals{
+/** The part of a result that its figures are made of: of a month, or of one date. */
+export type AttendancePayFigureFacts=Pick<AttendancePayResult,'lines'|'overtimeDays'|'recordedDays'|'refusals'|'notes'>;
+export function attendancePayTotals(result:Pick<AttendancePayResult,'lines'|'overtimeDays'|'recordedDays'>):AttendancePayTotals{
  const of=(category:AttendancePayCategory)=>result.lines.filter(line=>line.category===category);
  const counted=result.overtimeDays.filter(day=>day.state==='counted'),waiting=result.overtimeDays.filter(day=>day.state==='waiting');
  const late=of('late_early'),absent=of('absent'),count=(lines:readonly AttendancePayLine[])=>lines.reduce((sum,line)=>sum+Number(line.quantity??0),0);
@@ -110,21 +112,32 @@ export function attendancePayTotals(result:AttendancePayResult):AttendancePayTot
 export const attendancePremiumTotal=(lines:readonly AttendancePayLine[])=>(Math.round(lines.reduce((sum,line)=>sum+(line.unrounded??0),0)*100)/100).toFixed(2);
 
 /** The dates of a result that have something to show, in order, with the lines and the overtime of each. */
-export type AttendancePayDate={date:string;lines:AttendancePayLine[];overtime:AttendancePayOvertimeDay[];recorded:AttendancePayRecordedDay|null;refusals:AttendancePayRefusal[];
+export type AttendancePayDate={date:string;lines:AttendancePayLine[];overtime:AttendancePayOvertimeDay[];recorded:AttendancePayRecordedDay|null;
+ /** Why a figure of the date cannot be given, also where the reason (no access) holds for the whole month of a date with something recorded. */
+ refusals:AttendancePayRefusal[];
+ /** Why what was recorded is not deducted, as far as the result says. */
+ undeducted:AttendancePayUndeducted[];
  /** Results of several days that count this date: a weekly or monthly allowance. */
  within:AttendancePayLine[]};
+export type AttendancePayUndeducted={kind:'hourly'|'daily'|'noSalary'|'deductionsOff'}|Extract<AttendancePayNote,{kind:'chargedEarlier'}>;
+/** The remarks of a result that explain a recorded day without a deduction. Somebody paid by the day keeps the minutes of Late In and Early Out. */
+const undeductedOn=(notes:readonly AttendancePayNote[],day:AttendancePayRecordedDay):AttendancePayUndeducted[]=>notes.flatMap((note):AttendancePayUndeducted[]=>note.kind==='chargedEarlier'?note.date===day.date?[note]:[]
+ :note.kind==='hourly'||note.kind==='noSalary'||note.kind==='deductionsOff'||note.kind==='daily'&&day.absent?[{kind:note.kind}]:[]);
 export function attendancePayDates(results:readonly AttendancePayResult[],only?:{from:string;to:string}):AttendancePayDate[]{
  const dates=new Map<string,AttendancePayDate>(),inside=(date:string)=>!only||date>=only.from&&date<=only.to;
- const at=(date:string)=>{const found=dates.get(date)??{date,lines:[],overtime:[],recorded:null,refusals:[],within:[]};dates.set(date,found);return found;};
+ const at=(date:string)=>{const found=dates.get(date)??{date,lines:[],overtime:[],recorded:null,refusals:[],undeducted:[],within:[]};dates.set(date,found);return found;};
  for(const result of results){
   for(const line of result.lines)if(line.date!==null&&inside(line.date))at(line.date).lines.push(line);
   for(const day of result.overtimeDays)if(inside(day.date))at(day.date).overtime.push(day);
-  for(const day of result.recordedDays)if(inside(day.date)&&(day.lateIn||day.earlyOut||day.absent))at(day.date).recorded=day;
+  for(const day of result.recordedDays)if(inside(day.date)&&(day.lateIn||day.earlyOut||day.absent)){const shown=at(day.date);
+   shown.recorded=day;shown.undeducted=undeductedOn(result.notes,day);shown.refusals.push(...result.refusals.filter(refusal=>refusal.date===null));}
   for(const refusal of result.refusals)if(refusal.date!==null&&inside(refusal.date))at(refusal.date).refusals.push(refusal);
  }
  for(const result of results)for(const line of result.lines)if(line.date===null&&line.source.kind==='allowance')for(const date of line.source.days)if(inside(date))at(date).within.push(line);
  return [...dates.values()].sort((a,b)=>a.date<b.date?-1:1);
 }
+/** One date as a result of its own, so that its figures follow the rules of the month's totals. */
+export const attendancePayOfDate=(day:Pick<AttendancePayDate,'lines'|'overtime'|'recorded'|'refusals'>):AttendancePayFigureFacts=>({lines:day.lines,overtimeDays:day.overtime,recordedDays:day.recorded?[day.recorded]:[],refusals:day.refusals,notes:[]});
 
 /** One company in the warning of Payroll Process and of closing a payroll. `href`: the list, for somebody who may open it. */
 export type OvertimeNotSentRow={companyId:string;company:string;employees:number;days:number;href:string|null};

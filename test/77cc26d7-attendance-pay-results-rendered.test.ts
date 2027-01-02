@@ -56,6 +56,10 @@ it('loads, filters and opens a date without moving anything, at three widths and
   await owner.db.update(s.company).set({ legalName: 'Contoh Retail Sdn Bhd' }).where(eq(s.company.id, f.b.companyId));
   await savedSetting(f, { ruleId, from: may(1), minutes: await minutesItem(f), absent: await daysItem(f) });
   const aina = await worker(f, { ruleId, name: 'Nurul Aina binti Contoh' }), long = await worker(f, { ruleId, name: 'Muhammad Hafizuddin bin Abdul Rahman Contoh' });
+  // Nobody deducts anything in this group: a day late and a day absent are shown, and say so.
+  const plain = await worker(f, { ruleId: await group(f, 'Fictional group without deductions'), name: 'Siti Contoh' });
+  await clocked(f, plain.employmentId, may(5), '09:20', '18:00');
+  await present(f, plain.employmentId, { except: [may(5), may(6)] });
   const foods = await worker(f, { ruleId, name: 'Letchumanan Contoh a/l Subramaniam', companyId: other.companyId, departmentId: other.departmentId });
   await clocked(f, aina.employmentId, may(4), '09:10', '17:45');
   await clocked(f, aina.employmentId, may(5), '09:20', '18:00');
@@ -161,6 +165,25 @@ it('loads, filters and opens a date without moving anything, at three widths and
     await page.getByRole('link', { name: 'Back to Attendance Payroll Results' }).click();
     await settled(page, '[data-pay-table]');
     expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ month: '2026-05', q: 'Aina' });
+    await page.context().close();
+  }
+
+  // What is recorded and not deducted stands in the panel as it stands in the list.
+  for (const size of ['desktop', 'phone'] as const) {
+    const page = await as(hr, size);
+    expect((await page.goto(`${origin}${PATH}/${plain.employmentId}?month=2026-05`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    await settled(page, 'table[data-pay-dates]');
+    for (const [name, label, text] of [['absent', '06-May-2026', /Absent\s+1 day\s+Not deducted/], ['late', '05-May-2026', /Late In and Early Out\s+Late In: 20 minutes\s+Not deducted/]] as const) {
+      await page.getByRole('button', { name: label }).click();
+      const panel = page.getByRole('dialog');
+      await panel.waitFor();
+      await page.evaluate(() => Promise.all(document.getAnimations().map((one) => one.finished.catch(() => undefined))));
+      await shot(page, `${size}-4-${name}-not-deducted`);
+      expect(await panel.innerText()).toMatch(text);
+      expect(await panel.innerText()).not.toContain('There is no result for Payroll on this date.');
+      await page.keyboard.press('Escape');
+      await panel.waitFor({ state: 'detached' });
+    }
     await page.context().close();
   }
 

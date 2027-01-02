@@ -38,7 +38,7 @@ import { attendancePayDates } from '../lib/attendance-pay-results';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { UI_THEMES, type UiTheme } from '../lib/ui-theme';
 import { at, drawnOnce, movedIn, overruns, picture, spills, unreadable } from './helpers/drawn-screen';
-import { FACTS, FULL, REFUSED, ROWS } from './helpers/attendance-pay-data';
+import { FACTS, FULL, REFUSED, ROWS, UNDEDUCTED } from './helpers/attendance-pay-data';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -64,7 +64,7 @@ async function open(width: Width, locale: Locale, children: React.ReactNode, loo
 }
 const Box = ({ children }: { children: React.ReactNode }) => <div data-box="" className="rounded-xl border border-border bg-card pt-4 text-card-foreground">{children}</div>;
 const list = <Box><AttendancePayTable rows={ROWS} showCompany /></Box>;
-const employee = (result = FULL) => <><AttendancePayRemarks result={result} /><Box><AttendancePayDates name="Nurul Aina binti Contoh" result={result} dates={attendancePayDates([result])} facts={FACTS} /></Box></>;
+const employee = (result = FULL) => <><AttendancePayRemarks result={result} /><Box><AttendancePayDates name="Nurul Aina binti Contoh" dates={attendancePayDates([result])} facts={FACTS} /></Box></>;
 const main = () => document.querySelector('main')!;
 const panel = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const dateButton = (iso: string) => document.querySelector<HTMLButtonElement>(`[data-pay-date="${iso}"] button`)!;
@@ -88,7 +88,7 @@ afterEach(async () => {
 
 describe('the list, the dates and the warning', () => {
   it.each(LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const)))('%s, %i pixels: everything stays in the page', async (locale, width) => {
-    for (const screen of [list, employee(), employee(REFUSED), <OvertimeNotSent key="w" rows={MISSING} />, <OvertimeNotSent key="f" rows={null} />]) {
+    for (const screen of [list, employee(), employee(REFUSED), employee(UNDEDUCTED), <OvertimeNotSent key="w" rows={MISSING} />, <OvertimeNotSent key="f" rows={null} />]) {
       await open(width, locale, screen);
       fits(main(), width);
       cleanup();

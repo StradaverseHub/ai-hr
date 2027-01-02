@@ -1,5 +1,6 @@
 import {notFound} from 'next/navigation';
 import {getLocale, getTranslations} from 'next-intl/server';
+import {AttendancePayFigures} from '@/components/attendance-pay-figures';
 import {AttendancePayLines, type AttendancePayDayFacts} from '@/components/attendance-pay-lines';
 import {Card, PageHeader, SectionHeader, pageWideCls} from '@/components/ui';
 import {breakdownDayOf} from '@/core/attendance-breakdown-read';
@@ -10,7 +11,7 @@ import {formatDmy} from '@/lib/date-display';
 import {formatPayPeriodMonth} from '@/lib/hr-date';
 import {attendanceForEmploymentRange, attendancePayEmployee} from '@/packs/attendance/service';
 import {ATTENDANCE_PAY_PATH, attendancePayFilterOf, attendancePayHref, type AttendancePaySearch} from '../filters';
-import {AttendancePayFigures, AttendancePayRemarks, payPeriodLines} from '../list-table';
+import {AttendancePayRemarks, payPeriodLines} from '../list-table';
 import {attendancePayScope} from '../scope';
 import {AttendancePayDates} from './dates-table';
 
@@ -56,9 +57,9 @@ export default async function AttendancePayrollResultsEmployeePage({params, sear
             </Card>
             <Card className="overflow-hidden">
               <SectionHeader title={t('datesTitle')} subtitle={t('datesHint')} />
-              <AttendancePayDates name={employee.name} result={result} dates={dates[at]} facts={facts} />
+              <AttendancePayDates name={employee.name} dates={dates[at]} facts={facts} />
             </Card>
-            {period.length > 0 && <Card className="overflow-hidden"><SectionHeader title={t('periodTitle')} subtitle={t('periodHint')} /><div className="p-4"><AttendancePayLines day={{lines: [], within: period, overtime: [], refusals: []}} /></div></Card>}
+            {period.length > 0 && <Card className="overflow-hidden"><SectionHeader title={t('periodTitle')} subtitle={t('periodHint')} /><div className="p-4"><AttendancePayLines day={{lines: [], within: period, overtime: [], recorded: null, refusals: [], undeducted: []}} /></div></Card>}
           </div>
         );
       })}

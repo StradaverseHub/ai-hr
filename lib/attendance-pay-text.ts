@@ -1,7 +1,7 @@
 /** Board 77cc26d7 — what the results of attendance say in words, for the list, the daily table and the file. Pure and
  * client-safe: the caller gives `t` for `attendance.payResults` (a page, or the worker that writes the file), so one line can
  * never read differently in two places. */
-import {ATTENDANCE_PAY_CATEGORIES,type AttendancePayAmount,type AttendancePayLine,type AttendancePayNote,type AttendancePayOvertimeDay,type AttendancePayPosting,type AttendancePayRefusal,type AttendancePayResult} from './attendance-pay-results';
+import {ATTENDANCE_PAY_CATEGORIES,type AttendancePayAmount,type AttendancePayLine,type AttendancePayNote,type AttendancePayOvertimeDay,type AttendancePayPosting,type AttendancePayRefusal,type AttendancePayResult,type AttendancePayUndeducted} from './attendance-pay-results';
 import {formatDmy} from './date-display';
 import {formatPayPeriodMonth} from './hr-date';
 import {overtimeLimitHoursText,type OvertimeMinutesText} from './overtime-monthly-limit';
@@ -66,6 +66,8 @@ export function payNoteText(note:AttendancePayNote,result:Pick<AttendancePayResu
  if(note.kind==='absentDiffers')return t('note.absentDiffers',{count:note.days});
  return t(`note.${note.kind}`,{month:formatPayPeriodMonth(result.payMonth,locale)});
 }
+/** Why what was recorded on a date is not deducted: the remark of the month, beside the date it explains. */
+export const payUndeductedText=(why:AttendancePayUndeducted,words:AttendancePayWords)=>why.kind==='chargedEarlier'?payNoteText(why,why,words):words.t(`note.${why.kind}`);
 
 /** Every key read above by a computed name, so that a test can hold each of them to all six languages. */
 export const ATTENDANCE_PAY_TEXT_KEYS=[

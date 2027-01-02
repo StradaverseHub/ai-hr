@@ -21,6 +21,8 @@ stored and read back.
    and read them back without working anything out again.
 3. **A figure that an owner refuses is a reason, never a zero.** Unclear leave, overtime that is not settled, leave or pay that the reader may
    not see: the row says which date and why. Late In and Early Out are shown apart, with one deduction, because they share one Pay Item.
+   Lateness, leaving early or an absence that nobody deducts has no line, and is said all the same: in the list, when the date is opened, and on
+   the two attendance screens, by one component (`components/attendance-pay-figures.tsx`), with the reason where the result has one.
 4. **One row for an employee and a company.** Somebody who moved company in the month has two, because each payroll pays its own days. Overtime
    and attendance can have different cut-off periods: both are shown.
 5. **Who sees it: HR Admins, in the companies their role was given for**, with their subsidiaries
