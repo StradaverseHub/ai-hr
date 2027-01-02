@@ -13,13 +13,19 @@ import {join,resolve} from 'node:path';
 import {eq} from 'drizzle-orm';
 import {chromium,type Browser,type Page} from 'playwright';
 import {afterAll,expect,it} from 'vitest';
+import {requestAttendanceCorrection} from '../core/attendance';
+import {setReportingLine} from '../core/org';
 import * as s from '../db/schema';
 import {LOCALE_COOKIE,locales} from '../i18n/config';
 import {addCalendarDays} from '../lib/hr-date-calendar';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import en from '../messages/en.json';
-import {saveOvertimePatternDraft} from '../packs/attendance/service';
+import {saveOvertimePatternDraft,submitOvertimeApplication} from '../packs/attendance/service';
 import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule} from './harness';
+import {configureAttendanceSubmissionFixtures} from './helpers/attendance-submission-fixture';
+import {employeeCtx,participantApprover} from './helpers/auto-preplanned-fixture';
+import {approveBy} from './helpers/auto-preplanned-journey';
+import {ticked} from './helpers/overtime-application-fixture';
 import {OwnedVisualPreview} from './helpers/owned-visual-preview';
 import {PLAIN_RULES,assignPattern,clock,hourlyEarning,insertRevision,rulesPattern,rulesWorker,scheduleGroup,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
 
@@ -53,13 +59,17 @@ it('shows the setting and its results at three widths, in both themes, and moves
  const draft=await saveOvertimePatternDraft(f.ctx,{draft:{code:'OT_BREAK',name:'Fictional overtime with a break',creationCompanyId:b.companyId,companyIds:[b.companyId],definition:version.definition as never}});
  const [person]=await owner.db.select({id:s.employment.personId}).from(s.employment).where(eq(s.employment.id,employmentId));
  const hr=await createAppUser(b.tenantId,null,'hr_admin'),own=await createAppUser(b.tenantId,person.id,'employee');
- const [several]=await owner.db.insert(s.overtimeApplication).values({tenantId:b.tenantId,employmentId,fromDate:fourth,toDate:fifth,reason:'Fictional stock count',submittedByUserId:own}).returning({id:s.overtimeApplication.id});
- const request=(date:string,status:string,minutes=180,application:string|null=null)=>owner.client.begin(async tx=>{
-  await tx`set local session_replication_role = replica`;
-  return (await tx`insert into attendance_correction(tenant_id,employment_id,attendance_date,requested_ot_minutes,planned_start_time,planned_end_time,reason,request_kind,status,overtime_application_id)
-   values(${b.tenantId}::uuid,${employmentId}::uuid,${date}::date,${minutes},'18:00',${minutes===180?'21:00':'20:00'},'Fictional month end stock count','self_overtime',${status},${application}::uuid) returning id`)[0].id as string;
- });
- const approved=await request(first,'approved');await request(second,'pending');for(const date of [fourth,fifth])await request(date,'pending',120,several.id);
+ // The requests are the employee's own. HR decides the first; the others wait for the manager, who has no HR role.
+ const self=await employeeCtx(b,person.id),reason='Fictional month end stock count';
+ const request=async(date:string)=>(await requestAttendanceCorrection(self,{employmentId,date,requestedOtMinutes:180,plannedStartTime:'18:00',plannedEndTime:'21:00',reason,requestKind:'self_overtime'})).correctionId;
+ await configureAttendanceSubmissionFixtures(b);
+ const approved=await request(first);await approveBy({ctx:f.ctx},approved);
+ const manager=await participantApprover(b,{code:'STORE',departmentId:b.deptA}),boss=manager.ctx.userId!;
+ const [superior]=await owner.db.select({id:s.employment.id}).from(s.employment).where(eq(s.employment.personId,manager.ctx.personId!));
+ await setReportingLine(f.ctx,{subordinateEmploymentId:employmentId,managerEmploymentId:superior.id,lineType:'administrative',validFrom:day(-100)});
+ await request(second);
+ const several=await submitOvertimeApplication(self,{employmentId,onBehalf:false,from:fourth,to:fifth,dates:await ticked(self,employmentId,fourth,fifth,[fourth,fifth],{start:'18:00',end:'20:00'}),reason});
+ expect(several.state).toBe('submitted');
  await owner.db.update(s.appUser).set({onboardedAt:new Date()}).where(eq(s.appUser.tenantId,b.tenantId));
 
  const origin='http://127.0.0.1:3208';
@@ -99,7 +109,7 @@ it('shows the setting and its results at three widths, in both themes, and moves
 
  // The first visit compiles each page, so nothing is measured on it.
  const editor=`${PATTERNS}?pattern=${draft.patternId}&version=${draft.versionId}`,records=`/attendance/plan-ot?preset=custom&from=${first}&to=${third}`;
- for(const [who,address,ready] of [[hr,editor,BOX],[own,`/attendance/my-records/${first}`,'main h1'],[own,records,'main h1'],[hr,`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${second}`,'main table'],[hr,'/approvals?category=overtime','main h1'],
+ for(const [who,address,ready] of [[hr,editor,BOX],[own,`/attendance/my-records/${first}`,'main h1'],[own,records,'main h1'],[hr,`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${second}`,'main table'],[boss,'/approvals?category=overtime','main h1'],
   [hr,`/attendance/application-history/${approved}`,'main h1']] as const)await (await open('first visit',who,address,ready,'wide')).context().close();
 
  for(const [size,theme] of [['wide','light'],['wide','dark'],['tablet','light'],['phone','light'],['phone','dark']] as const){
@@ -144,7 +154,7 @@ it('shows the setting and its results at three widths, in both themes, and moves
   {name:'my-day',who:own,address:`/attendance/my-records/${first}`,ready:'main h1',says:['2h 30m','3h 00m less 30 minutes for a break']},
   {name:'my-day-above',who:own,address:`/attendance/my-records/${second}`,ready:'main h1',says:['3h 01m','No break deducted: more than 180 minutes']},
   {name:'breakdown',who:hr,address:`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${first}`,ready:'main table',says:['3h 00m less 30 minutes for a break'],details:true},
-  {name:'approval',who:hr,address:'/approvals?category=overtime',ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h1m','Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.']},
+  {name:'approval',who:boss,address:'/approvals?category=overtime',ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h1m','Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.']},
   {name:'request',who:hr,address:`/attendance/application-history/${approved}`,ready:'[data-overtime-deduction-result]',says:['Actual overtime','3h 00m','Overtime Minute Deduction','30 minutes','Payable overtime','2h 30m','3h 00m less 30 minutes for a break']},
  ];
  for(const at of reads)for(const [size,theme] of [['wide','light'],['tablet','light'],['phone','dark']] as const){

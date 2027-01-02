@@ -16,20 +16,24 @@ import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {attendanceApplicationDetail} from '../core/attendance-application-history';
-import {attendanceForEmploymentsRange,listAttendanceCorrections} from '../core/attendance';
+import {attendanceForEmploymentsRange,listAttendanceCorrections,requestAttendanceCorrection} from '../core/attendance';
 import {readAttendanceBreakdown} from '../core/attendance-breakdown-read';
 import {scheduleAttendanceClockPolicy} from '../core/attendance-clock-policy';
 import {createAttendanceRule} from '../core/attendance-rule';
+import {setReportingLine} from '../core/org';
 import {resetProcessedBatch} from '../core/payroll';
 import {pendingBatchMoney} from '../core/payroll-view';
 import {assignDefaultShift,createShift} from '../core/roster';
 import {accrueToil,setToilPolicy} from '../core/toil';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
-import type {OvertimeMinuteDeduction,OvertimePatternCalculationRules} from '../lib/overtime-pattern-calculation-rules';
+import type {OvertimeCalculationRoundingStep,OvertimeMinuteDeduction,OvertimePatternCalculationRules} from '../lib/overtime-pattern-calculation-rules';
 import {createBatch,generatePayslips,readPayrollOvertimePatternCashTx,transferOvertimePatternToPayroll} from '../packs/payroll/service';
 import {activateOvertimePatternWithEligibility,calculateOvertimePatternDay,forkOvertimePatternDraft,overtimeRulesSwitchView,ownOvertimeRecords,readOvertimeCalculationTx,refreshOvertimePatternDaysTx,resolveOvertimeToilDurationTx,
  saveOvertimePatternDraft,startOvertimeRulesComparison} from '../packs/attendance/service';
 import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
+import {configureAttendanceSubmissionFixtures} from './helpers/attendance-submission-fixture';
+import {employeeCtx,hireOn,participantApprover} from './helpers/auto-preplanned-fixture';
+import {approveBy} from './helpers/auto-preplanned-journey';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
 import {ownRestDay} from './helpers/overtime-limit-fixture';
 import {PLAIN_RULES,assignPattern,clock,closeMonth,finishJob,insertRevision,moveTo,overtimeEarning,pricedEarning,rulesPattern,rulesWorker,scheduleGroup,versionOne,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
@@ -75,6 +79,12 @@ const transfer=async(employmentId:string,date:string)=>{
  return {batchId:batch.batchId,sent:transferOvertimePatternToPayroll(ctx,{employmentId,date,expectedCalculationId:at.id,expectedSourceRevision:at.revision,batchId:batch.batchId,reason:REASON})};
 };
 const payslip=async(batchId:string,employmentId:string)=>{await generatePayslips(ctx,{batchId});return (await owner.db.select().from(s.payslip).where(and(eq(s.payslip.batchId,batchId),eq(s.payslip.employmentId,employmentId))))[0].overtimePay;};
+/** A new manager of this employee, signed in: they see the employee's days and have no payroll rights. */
+const managerOf=async(employmentId:string)=>{
+ const manager=await hireOn(b,null,{name:'Fictional Manager'});
+ await setReportingLine(adminCtx(b),{subordinateEmploymentId:employmentId,managerEmploymentId:manager.employmentId,lineType:'administrative',validFrom:day(-100)});
+ return employeeCtx(b,manager.personId,'manager');
+};
 const figures=(over:object)=>({condition:'upTo',configured:30,upTo:180,actual:180,eligible:180,breakAlreadyOut:0,deducted:30,result:150,...over});
 
 describe('67038202 · from the clock to the payslip',()=>{
@@ -226,7 +236,7 @@ describe('67038202 · the service asks for the confirmation, and only its own ad
 describe('67038202 · Actual overtime means what it means on a day that is not switched over',()=>{
  type Clocks=readonly (readonly ['in'|'out',string,true?])[];
  type Breaks=NonNullable<Parameters<typeof createShift>[1]['breakPeriods']>;
- type Setup={clocks:Clocks;rules?:Partial<OvertimePatternCalculationRules>;breaks?:Breaks;off?:'restDay'|'publicHoliday';/** The older group's own clock setting: clock-ins and clock-outs in pairs. */pairs?:boolean;maximum?:number;roundDownTo?:number};
+ type Setup={clocks:Clocks;rules?:Partial<OvertimePatternCalculationRules>;breaks?:Breaks;off?:'restDay'|'publicHoliday';/** The older group's own clock setting: clock-ins and clock-outs in pairs. */pairs?:boolean;maximum?:number;roundDownTo?:OvertimeCalculationRoundingStep};
  const TO_NINE:Clocks=[['in','09:00:00'],['out','21:00:00']],LUNCH={start:'13:00',end:'14:00'};
  const bothRoutes=async(p:Setup)=>{
   const older=(await createAttendanceRule(ctx,{name:'Fictional older group',description:null,status:'active',lateGracePeriodMinutes:0,lateAfterMinutes:0,lateDeductMinutes:0,includeGraceInLateness:false,
@@ -322,35 +332,42 @@ describe('67038202 · what is read afterwards',()=>{
  it('the Attendance Breakdown of a switched-over day: eligible, approved, the break, the payable minutes and the pattern',async()=>{
   const {employmentId}=await company({deduction:WITHIN}),date=day(source());
   await work(employmentId,date,'21:00:00');
-  const read=async(as:SessionContext)=>{const rows=(await attendanceForEmploymentsRange(ctx,[employmentId],date,date)).get(employmentId)??[];return (await readAttendanceBreakdown(as,employmentId,rows,date,date)).days[0].overtime;};
+  const rowsOf=async(as:SessionContext)=>(await attendanceForEmploymentsRange(as,[employmentId],date,date)).get(employmentId);
+  const read=async(as:SessionContext,rows?:Awaited<ReturnType<typeof rowsOf>>)=>(await readAttendanceBreakdown(as,employmentId,rows??(await rowsOf(as))!,date,date)).days[0].overtime;
   expect(await read(ctx)).toMatchObject({kind:'pattern',actualMinutes:180,eligible:{state:'known',text:'180'},approved:{state:'known',text:'180'},payable:{state:'known',text:'150'},
    patternName:'Fictional deduction pattern',patternVersion:1,minuteDeduction:figures({})});
-  // Without payroll rights for the company: the record's figures stay, the evidence stays closed.
+  // Someone who may see the day and has no payroll rights, here their manager: the record's figures stay, the evidence stays closed and says so.
+  expect(await read(await managerOf(employmentId))).toMatchObject({kind:'pattern',actualMinutes:180,eligible:{state:'hidden'},approved:{state:'hidden'},payable:{state:'known',text:'150'},lines:'hidden',patternName:null,minuteDeduction:figures({})});
+  // An HR administrator of another company is given no day at all. Even with the day in hand the answer is the one of a day without a result.
   const [other]=await owner.db.insert(s.company).values({tenantId:b.tenantId,legalName:'Fictional Other Sdn Bhd'}).returning({id:s.company.id});
   const [user]=await owner.db.insert(s.appUser).values({tenantId:b.tenantId,workosUserId:'user_'+randomUUID(),personId:null}).returning({id:s.appUser.id});
   await owner.db.insert(s.roleAssignment).values({tenantId:b.tenantId,appUserId:user.id,companyId:other.id,role:'hr_admin'});
-  expect(await read({...ctx,userId:user.id,grants:[{role:'hr_admin',companyId:other.id}]})).toMatchObject({eligible:{state:'hidden'},approved:{state:'hidden'},lines:'hidden',patternName:null});
+  const outsider:SessionContext={...ctx,userId:user.id,grants:[{role:'hr_admin',companyId:other.id}]};
+  expect(await rowsOf(outsider)).toBeUndefined();
+  expect(await read(outsider,await rowsOf(ctx))).toEqual({kind:'not_recorded'});
  },180_000);
- it('an approved overtime request shows the result of its day; a pending one, or a day without the deduction, does not',async()=>{
-  const {employmentId}=await company({deduction:WITHIN}),date=day(source());
-  await work(employmentId,date,'21:00:00');
-  const request=(status:string,on=date)=>owner.client.begin(async tx=>{
-   await tx`set local session_replication_role = replica`;
-   return (await tx`insert into attendance_correction(tenant_id,employment_id,attendance_date,requested_ot_minutes,planned_start_time,planned_end_time,reason,request_kind,status)
-    values(${b.tenantId}::uuid,${employmentId}::uuid,${on}::date,180,'18:00','21:00','Fictional overtime','self_overtime',${status}) returning id`)[0].id as string;
-  });
-  const approved=await request('approved');
-  const shown=(await attendanceApplicationDetail(ctx,[b.companyId],approved))!;
+ it('an overtime request: who decides it, and the manager, read the minutes worked and the rule; once approved it shows the result of its day',async()=>{
+  const {employmentId,personId}=await company({deduction:WITHIN}),date=day(source());
+  await configureAttendanceSubmissionFixtures(b);const approver=await participantApprover(b),manager=await managerOf(employmentId),self=await employeeCtx(b,personId);
+  await work(employmentId,date,'21:00:00');moveTo(f,source()+1);
+  const request=async(on:string)=>(await requestAttendanceCorrection(self,{employmentId,date:on,requestedOtMinutes:180,plannedStartTime:'18:00',plannedEndTime:'21:00',reason:'Fictional overtime',requestKind:'self_overtime'})).correctionId;
+  // It waits: 18:00 to 21:00 is 180 minutes worked, worked out as the list is read, and the rule of the day; no result yet.
+  const id=await request(date);
+  for(const reader of [approver.ctx,manager])
+   expect(await listAttendanceCorrections(reader,{requestId:id})).toMatchObject([{id,status:'pending',systemOtMinutes:180,minuteDeduction:WITHIN}]);
+  expect((await attendanceApplicationDetail(ctx,[b.companyId],id))!.overtimeResult).toBeNull();
+  // A date nobody has worked yet has neither: there is no day to read them from.
+  const later=await request(day(source()+1)),[waiting]=await listAttendanceCorrections(approver.ctx,{requestId:later});
+  expect(waiting).toMatchObject({id:later,status:'pending',systemOtMinutes:null});expect(Object.hasOwn(waiting,'minuteDeduction')).toBe(false);
+
+  await approveBy(approver,id);
+  const shown=(await attendanceApplicationDetail(ctx,[b.companyId],id))!;
+  expect(shown.application.status).toBe('approved');
   expect(shown.overtimeResult).toMatchObject({payableExact:{numerator:'150',denominator:'1'},minuteDeduction:figures({})});
   expect(JSON.stringify(shown.review),'the day\'s stored trace is not part of the answer').not.toContain('minuteDeduction');
-  await owner.client.begin(async tx=>{await tx`set local session_replication_role = replica`;await tx`update attendance_correction set status='pending' where id=${approved}::uuid`;});
-  expect((await attendanceApplicationDetail(ctx,[b.companyId],approved))!.overtimeResult).toBeNull();
-  // The approver of the pending one: the minutes worked, worked out as the list is read, and the rule; no result yet.
-  expect(await listAttendanceCorrections(ctx,{requestId:approved})).toMatchObject([{id:approved,status:'pending',systemOtMinutes:180,minuteDeduction:WITHIN}]);
-  // A date nobody has worked yet has neither: there is no day to read them from.
-  const later=await request('pending',day(source()+1)),[waiting]=await listAttendanceCorrections(ctx,{requestId:later});
-  expect(waiting).toMatchObject({id:later,systemOtMinutes:null});expect(Object.hasOwn(waiting,'minuteDeduction')).toBe(false);
- },180_000);
+  // The decision counted the day again, and took the break off once.
+  expect((await recorded(employmentId,date)).result).toMatchObject({outcome:'ready',minutes:'150/1',worked:[180]});
+ },240_000);
 });
 
 describe('67038202 · cash read by Payroll',()=>{
