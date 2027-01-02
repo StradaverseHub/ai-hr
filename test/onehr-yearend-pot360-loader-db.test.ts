@@ -1,12 +1,15 @@
 // Step 8b and 8c: the batched 360 loader over the migrated tables, on 8a's cases (scripts/onehr-parity/yearend_8a.py, invented people).
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { inspect, isDeepStrictEqual } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sql, type SQL } from 'drizzle-orm';
 import * as y from '../db/onehr-yearend-schema';
-import { withTenant, type SessionContext } from '../db/client';
-import { adminCtx, closeAll, createAppUser, owner, seedBase } from './harness';
-import { openYearend, closeYearend, truncateYearend } from './support/yearend-release-db';
+import { hireEmployee } from '../core/org';
+import { createDb, withTenant, type SessionContext, type Tx } from '../db/client';
+import { adminCtx, closeAll, createAppUser, owner, seedBase, type Base } from './harness';
+import { calcTestUrl, openYearend, closeYearend, truncateYearend } from './support/yearend-release-db';
+import { readChairBox, saveChair } from '../packs/performance/onehr/chair-service';
 import { createPot360, type Pot360LoaderDeps } from '../packs/performance/onehr/yearend-pot360-loader';
 import type { Pot360Row, Pot360Rules, Pot360Subject } from '../packs/performance/onehr/yearend-pot360-model';
 
@@ -24,17 +27,37 @@ const ENV = { ONEHR_CHAIR: '1' };
 const DEPS: Pot360LoaderDeps = { env: ENV, configCycleId: 2 };
 let ctx: SessionContext;
 let hr: SessionContext;
+let calc: ReturnType<typeof createDb>;
+/** The employment of each tenant's Executive Chairman: the seat names it, and his Year-End person row carries it. */
+const chairJob = new Map<string, string>();
+
+const signIn = async (b: Base, role: 'super_admin' | 'hr_admin'): Promise<SessionContext> =>
+  ({ ...adminCtx(b), userId: await createAppUser(b.tenantId, null, role), roles: [role] });
+type ChairChange = { chair?: string | null; team?: string[] };
+/** The seat and its switches as the super admin saves them on the Leaders page. */
+const setChair = async (as: SessionContext, change: ChairChange): Promise<void> => {
+  await saveChair(as, { was: (await readChairBox(as, ENV))!.was, ...change }, ENV);
+};
+/** A tenant whose Executive Chairman is seated, every switch off. */
+async function seatedTenant(): Promise<{ admin: SessionContext; hr: SessionContext }> {
+  const b = await seedBase();
+  const admin = await signIn(b, 'super_admin');
+  const { employmentId } = await hireEmployee(adminCtx(b), {
+    person: { fullName: 'Invented chair', primaryEmail: `${randomUUID()}@example.invalid` },
+    companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: '2020-01-01',
+  });
+  chairJob.set(b.tenantId, employmentId);
+  await setChair(admin, { chair: employmentId });
+  return { admin, hr: await signIn(b, 'hr_admin') };
+}
 
 beforeAll(async () => {
-  const b = await seedBase();
-  const as = async (role: 'super_admin' | 'hr_admin'): Promise<SessionContext> =>
-    ({ ...adminCtx(b), userId: await createAppUser(b.tenantId, null, role), roles: [role] });
-  ctx = await as('super_admin');
-  hr = await as('hr_admin');
   await openYearend();
+  ({ admin: ctx, hr } = await seatedTenant());
+  calc = createDb(calcTestUrl(), { max: 1 });
 });
 beforeEach(async () => { await truncateYearend(); });
-afterAll(async () => { await closeYearend(); await closeAll(); });
+afterAll(async () => { await calc?.client.end(); await closeYearend(); await closeAll(); });
 
 async function put(table: Parameters<typeof owner.db.insert>[0], rows: Record<string, unknown>[], tenantId = ctx.tenantId): Promise<void> {
   for (let i = 0; i < rows.length; i += 500) await owner.db.insert(table).values(rows.slice(i, i + 500).map((r) => ({ tenantId, ...r })) as never);
@@ -53,7 +76,7 @@ async function seed(c: Case, tenantId = ctx.tenantId): Promise<void> {
     })] : []),
     cycle(2, 1, rules.configMinValid),
   ], tenantId);
-  await put(y.onehrYeAppSetting, Object.entries({ ...rules.settings, exec_chair_id: String(CHAIR) })
+  await put(y.onehrYeAppSetting, Object.entries(rules.settings)
     .flatMap(([key, value]) => (value === null || value === undefined ? [] : [{ key, value }])), tenantId);
   await put(y.onehrYeCycleStatement, c.statementRows.map(([id, tierN, isFuture]) => ({ id, cycleId: 1, tierN, isFuture })), tenantId);
   await put(y.onehrYeTcBandWeight, rules.bandWeights.map((w) => ({ ...w })), tenantId);
@@ -106,7 +129,7 @@ async function seed(c: Case, tenantId = ctx.tenantId): Promise<void> {
   await put(y.onehrYePerson, [
     ...c.subjects.map((s) => person(s.subjectId, { jobGrade: s.jobGrade, managerId: s.tcUnreviewedCounts ? CHAIR : null })),
     ...[...new Set(assignments.map((a) => a.assessorId as number))].map((id) => person(id, { role: id === 106 ? 'admin' : 'user', isDemo: id === 107 ? 1 : 0 })),
-    person(CHAIR),
+    person(CHAIR, { employmentId: chairJob.get(tenantId) }),
   ], tenantId);
   await put(y.onehrYeAssignment, assignments, tenantId);
   await put(y.onehrYeResponse, responses, tenantId);
@@ -131,7 +154,16 @@ describe('createPot360', () => {
     expect(wrong).toEqual([]);
   }, 600_000);
 
-  it.each([['1', 9], ['0', 8]] as const)('asks the same number of queries for 10 and for 500 people (extreme raters %s)', async (on, asked) => {
+  it("gives the calculation's login OneHR's answer too, the Executive Chairman's direct reports among them", async () => {
+    for (const c of [byId(126), byId(1006), PRIVATE]) {
+      await truncateYearend();
+      await seed(c);
+      const ids = c.subjects.map((s) => s.subjectId);
+      expect(await calc.withTenant({ tenantId: ctx.tenantId } as SessionContext, (tx: Tx) => createPot360(tx, ctx.tenantId, DEPS)(1, ids)), String(c.id)).toEqual(c.expected);
+    }
+  });
+
+  it.each([['1', 10], ['0', 9]] as const)('asks the same number of queries for 10 and for 500 people (extreme raters %s)', async (on, asked) => {
     const ids = Array.from({ length: 500 }, (_, i) => i + 1);
     await seed({ ...PRIVATE, rules: { ...PRIVATE.rules, settings: { ...PRIVATE.rules.settings, extremes_adjust_enabled: on } }, subjects: ids.map((subjectId) => ({ ...PRIVATE.subjects[0]!, subjectId: subjectId + 1000 })) });
     const count = (n: number) => withTenant(ctx, async (tx) => {
@@ -200,9 +232,9 @@ describe('createPot360', () => {
     expect([await valid(2), await valid(4)]).toEqual([true, false]);
   });
 
-  it("counts an unreviewed assessment only under a Chairman whose Competency tick is off, with the Chairman view on", async () => {
+  it("counts an unreviewed assessment only under a seated Chairman whose Competency tick is off, with the Chairman view on", async () => {
     await world(ctx.tenantId, { lowMax: 0.5, midMax: 4, ratings: [[1, 11, 'no no no unsure']], persons: { 1: { managerId: CHAIR } } });
-    await put(y.onehrYePerson, [{ id: CHAIR, role: 'user', fullName: 'Invented chair', isDemo: 0 }]);
+    await put(y.onehrYePerson, [{ id: CHAIR, role: 'user', fullName: 'Invented chair', isDemo: 0, employmentId: chairJob.get(ctx.tenantId) }]);
     await put(y.onehrYeTcBandWeight, [{ jobGrade: '12', w360: 50, wTech: 50 }]);
     await put(y.onehrYeTcAssessment, [{ id: 1, cycleId: 1, subjectId: 1, status: 'submitted' }]);
     await put(y.onehrYeTcAssignment, [{ id: 1, cycleId: 1, subjectId: 1, skillId: 1, isFuture: 0 }]);
@@ -210,24 +242,34 @@ describe('createPot360', () => {
     const band = async (env: Record<string, string>) => (await load(PRIVATE, ctx, { env, configCycleId: 2 }, [1]))[0]!.band;
     const counted = await band(ENV);
     const flagOff = await band({});
-    await put(y.onehrYeAppSetting, [{ key: 'exec_chair_team', value: '{"competency":true}' }]);
-    expect({ counted, flagOff, ticked: await band(ENV) }).toEqual({ counted: 'Mid', flagOff: 'Low', ticked: 'Low' });
+    const after = async (change: ChairChange) => { await setChair(ctx, change); return band(ENV); };
+    try {
+      expect({ counted, flagOff, ticked: await after({ team: ['competency'] }), otherTicks: await after({ team: ['moderate', 'behalf', 'plan'] }), unseated: await after({ chair: null }) })
+        .toEqual({ counted: 'Mid', flagOff: 'Low', ticked: 'Low', otherTicks: 'Mid', unseated: 'Low' });
+    } finally {
+      await setChair(ctx, { chair: chairJob.get(ctx.tenantId)!, team: [] });
+    }
+    expect(await band(ENV)).toBe('Mid');
   });
 
   // The other tenant holds the same ids in every table with other values, so that leaving out any one tenant filter changes a row.
   // Seeded before and after this tenant: a leak into a first-match or last-wins read shows in one of the two.
   it.each(['before', 'after'] as const)("reads this tenant's rows only, the other one seeded %s it", async (order) => {
-    const other = (await seedBase()).tenantId;
+    const other = (await seatedTenant()).admin.tenantId; // a Chairman of its own, with the same person id
     const ids = [1, 2, 5, 6, 7, 8, 9, 10];
     if (order === 'before') await otherWorld(other, ids);
     await ownWorld(ctx.tenantId);
     if (order === 'after') await otherWorld(other, ids);
     // the owner connection skips RLS, so only the query's own tenant filter stands
-    const rows = await owner.db.transaction(async (tx) => createPot360(new Proxy(tx, { get: (o, key) => {
-      if (key === 'execute') return async () => [{ ok: true }];
-      const v = Reflect.get(o, key, o) as unknown;
-      return typeof v === 'function' ? v.bind(o) : v;
-    } }), ctx.tenantId, DEPS)(1, ids));
+    const rows = await owner.db.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.tenant_id', ${ctx.tenantId}, true)`); // what the Chairman's seat is read by
+      let asked = 0;
+      return createPot360(new Proxy(tx, { get: (o, key) => {
+        if (key === 'execute' && (asked += 1) === 1) return async () => [{ ok: true }]; // who may read, which comes first
+        const v = Reflect.get(o, key, o) as unknown;
+        return typeof v === 'function' ? v.bind(o) : v;
+      } }), ctx.tenantId, DEPS)(1, ids);
+    });
     expect(rows).toEqual([['Low', 1], ['Mid', 2], ['Low', 5], ['Mid', 6], ['Mid', 7], ['Mid', 8], ['Low', 9], ['Low', 10]]
       .map(([band, subjectId]) => ({ subjectId, band, scoreValid: true })));
   });
@@ -303,7 +345,7 @@ async function world(tenantId: string, w: { lowMax: number; midMax: number; rati
     { id: 2, name: 'Cycle 2', isActive: 1, minValid: 1 },
   ], tenantId);
   await put(y.onehrYeAppSetting, Object.entries({
-    extremes_adjust_enabled: '1', extremes_bonus_points: '100', extremes_penalty_points: '100', exec_chair_id: String(CHAIR),
+    extremes_adjust_enabled: '1', extremes_bonus_points: '100', extremes_penalty_points: '100',
   }).map(([key, value]) => ({ key, value })), tenantId);
   await put(y.onehrYeCycleStatement, CURRENT.map((id) => ({ id, cycleId: 1, tierN: 1, isFuture: 0 })), tenantId);
   await put(y.onehrYeAssignment, w.ratings.map(([subjectId, assessorId], i) => (
@@ -328,7 +370,7 @@ async function ownWorld(tenantId: string): Promise<void> {
     persons: { 5: { jobGrade: '13' }, 7: grade, 8: grade, 9: grade, 10: { ...grade, managerId: CHAIR }, 16: { role: 'admin' } },
   });
   // the Chairman has left, so the report's submitted-but-unreviewed assessment does not count
-  await put(y.onehrYePerson, [{ id: CHAIR, role: 'user', fullName: 'Invented chair', isDemo: 0, leftAt: '2020-01-01 00:00:00' }], tenantId);
+  await put(y.onehrYePerson, [{ id: CHAIR, role: 'user', fullName: 'Invented chair', isDemo: 0, leftAt: '2020-01-01 00:00:00', employmentId: chairJob.get(tenantId) }], tenantId);
   await put(y.onehrYeTcBandWeight, [{ jobGrade: '14', w360: 50, wTech: 50 }], tenantId);
   // subject 9 has a line and an answer but no assessment: the answer's assessment id is the other tenant's
   await put(y.onehrYeTcAssessment, [[7, 'reviewed'], [8, 'reviewed'], [10, 'submitted']]
@@ -346,8 +388,7 @@ async function otherWorld(tenantId: string, subjects: number[]): Promise<void> {
     { id: 1, name: 'Other 1', isActive: 0, lowMax: 100, midMax: 200 },
     { id: 2, name: 'Other 2', isActive: 1, minValid: 9 },
   ], tenantId);
-  await put(y.onehrYeAppSetting, Object.entries({ points_360: '[0,0,9,9]', exec_chair_id: String(CHAIR) })
-    .map(([key, value]) => ({ key, value })), tenantId);
+  await put(y.onehrYeAppSetting, [{ key: 'points_360', value: '[0,0,9,9]' }], tenantId);
   await put(y.onehrYeCycleStatement, [...CURRENT, 5, 6, 7, 8].map((id) => ({ id, cycleId: 1, tierN: 1, isFuture: 1 })), tenantId);
   // their own ratings of the same subjects, then answers under this tenant's assignment ids
   await put(y.onehrYeAssignment, subjects.map((subjectId) => (
@@ -355,7 +396,7 @@ async function otherWorld(tenantId: string, subjects: number[]): Promise<void> {
   await put(y.onehrYeResponse, ownRatings.flatMap((assignmentId) => [101, 102, 103, 104, 105]
     .map((statementId) => ({ assignmentId, statementId, answer: 'yes' }))), tenantId);
   await put(y.onehrYePerson, [...subjects, 11, 12, 16, CHAIR].map((id) => (
-    { id, role: 'user', fullName: `Other ${id}`, isDemo: 0, jobGrade: '20' })), tenantId);
+    { id, role: 'user', fullName: `Other ${id}`, isDemo: 0, jobGrade: '20', employmentId: id === CHAIR ? chairJob.get(tenantId) : null })), tenantId);
   await put(y.onehrYeTcBandWeight, [{ jobGrade: '13', w360: 0, wTech: 100 }, { jobGrade: '14', w360: 100, wTech: 0 }], tenantId);
   await put(y.onehrYeTcAssessment, [{ id: 50, cycleId: 1, subjectId: 9, status: 'reviewed' }], tenantId);
   await put(y.onehrYeTcAssignment, Array.from({ length: 9 }, (_, i) => ({ id: 900 + i, cycleId: 1, subjectId: 7, skillId: i + 1, isFuture: 0 })), tenantId);

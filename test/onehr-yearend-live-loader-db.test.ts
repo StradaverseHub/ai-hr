@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as y from '../db/onehr-yearend-schema';
 import { adminCtx, closeAll, owner, seedBase } from './harness';
+import { appPolicies, expectAdminPolicies, expectLeaderReads } from './support/yearend-policies';
 import { openYearend, closeYearend, LIVE_WORLD, load, rowsOf, superCtx, truncateYearend, type WorldRow } from './support/yearend-release-db';
 
 // Year-End loader step 4: migration 12020's Set 2 tables (the rows behind LiveRows) over real Postgres. Every value here is invented.
@@ -124,17 +125,13 @@ describe('who may read and write Set 2', () => {
     expect(await counts(admin)).toEqual(NAMES.map(() => 1));
   });
 
-  it('enables RLS on each of the fourteen, one policy that names the tenant and the admin gate on reads and writes', async () => {
-    const got = await owner.db.execute(sql`select c.relname as name, c.relrowsecurity as enabled,
-      p.polname as policy, pg_get_expr(p.polqual, c.oid) as reads, pg_get_expr(p.polwithcheck, c.oid) as writes
-      from pg_class c join pg_policy p on p.polrelid = c.oid where c.relname like 'onehr\_ye\_%' and not 'ai_hr_ye_calc'::regrole = any(p.polroles)`) as unknown as { name: string; enabled: boolean; policy: string; reads: string; writes: string }[];
-    const mine = got.filter((r) => TABLES.includes(r.name));
-    expect(mine.map((r) => r.name).sort()).toEqual([...TABLES].sort());
-    const superOnly = SUPER_ONLY.map((n) => getTableName(LIVE_WORLD[n]));
-    for (const r of mine) {
-      const gate = superOnly.includes(r.name) ? 'onehr_ye_super' : 'onehr_admin';
-      expect(r.enabled).toBe(true);
-      for (const predicate of [r.reads, r.writes]) { expect(predicate).toContain('current_tenant_id'); expect(predicate).toContain(gate); }
-    }
+  it('enables RLS on each of the fourteen: one policy that names the tenant and the admin gate on reads and writes, and a leader\'s read beside ten of them', async () => {
+    const mine = (await appPolicies()).filter((r) => TABLES.includes(r.table));
+    expectAdminPolicies(mine, TABLES, SUPER_ONLY.map((n) => getTableName(LIVE_WORLD[n])));
+    const more = mine.filter((r) => !r.policy.endsWith('_admin'));
+    // no rule here for a moved band, a pin, or a panel's units and weights
+    expect(more.map((r) => r.policy)).toEqual(['bu_lock', 'calib_bu_group', 'calib_bu_group_left', 'calib_bu_group_out', 'calib_bu_group_person',
+      'calib_bu_group_unit', 'calib_bu_panel', 'calib_session', 'group_lock', 'pm_group'].map((t) => `onehr_ye_${t}_leader`));
+    expectLeaderReads(more);
   });
 });
