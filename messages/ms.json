@@ -6516,8 +6516,10 @@
       },
       "posting": {
         "notSent": "Belum dihantar",
+        "sent": "Sudah dihantar",
         "provisional": "Sementara",
-        "final": "Muktamad"
+        "final": "Muktamad",
+        "noAccess": "Tiada akses gaji"
       },
       "pricedAtPayroll": "Dinilai semasa gaji diproses",
       "workedOutAtPayroll": "Dikira semasa gaji diproses",

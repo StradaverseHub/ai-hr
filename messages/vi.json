@@ -6516,8 +6516,10 @@
       },
       "posting": {
         "notSent": "Chưa gửi",
+        "sent": "Đã gửi",
         "provisional": "Tạm tính",
-        "final": "Chính thức"
+        "final": "Chính thức",
+        "noAccess": "Không có quyền xem lương"
       },
       "pricedAtPayroll": "Được tính tiền khi chạy lương",
       "workedOutAtPayroll": "Được tính khi chạy lương",

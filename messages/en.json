@@ -6516,8 +6516,10 @@
       },
       "posting": {
         "notSent": "Not yet sent",
+        "sent": "Sent",
         "provisional": "Provisional",
-        "final": "Final"
+        "final": "Final",
+        "noAccess": "No payroll access"
       },
       "pricedAtPayroll": "Priced when payroll runs",
       "workedOutAtPayroll": "Worked out when payroll runs",

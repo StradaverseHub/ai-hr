@@ -6516,8 +6516,10 @@
       },
       "posting": {
         "notSent": "尚未发送",
+        "sent": "已发送",
         "provisional": "暂定",
-        "final": "最终"
+        "final": "最终",
+        "noAccess": "无薪资权限"
       },
       "pricedAtPayroll": "在薪资处理时计价",
       "workedOutAtPayroll": "在薪资处理时计算",

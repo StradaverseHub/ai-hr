@@ -25,7 +25,7 @@ export const BREAKDOWN_TEXT_KEYS = [
   'dayType.normal', 'dayType.off', 'dayType.rest', 'dayType.holiday', 'dayType.replacement', 'alsoMoved', 'alsoShift',
   'kind.allowance', 'kind.absence', 'kind.formula',
   'unit.minutes', 'unit.hours', 'unit.days', 'unit.amount',
-  'posting.notSent', 'posting.provisional', 'posting.final',
+  'posting.notSent', 'posting.sent', 'posting.provisional', 'posting.final', 'posting.noAccess',
   'pricedAtPayroll', 'workedOutAtPayroll', 'notRecorded', 'amountHidden', 'yes', 'no', 'counted', 'notCounted', 'toil',
   'patternVersion', 'otherRateValue',
 ] as const;
@@ -34,7 +34,8 @@ const DASH = '-';
 const minutesNumber = (text: string): TransactionCell => /^\d+(\.\d+)?$/.test(text) ? Number(text) : text;
 
 export function postingText(p: BreakdownPosting, t: BreakdownText): string {
-  return p.state === 'not_sent' ? t('posting.notSent') : t(p.final ? 'posting.final' : 'posting.provisional');
+  if (p.state === 'sent') return t(p.final ? 'posting.final' : 'posting.provisional');
+  return t(p.state === 'sent_unseen' ? 'posting.sent' : p.state === 'no_access' ? 'posting.noAccess' : 'posting.notSent');
 }
 export function moneyText(m: BreakdownMoney | {state: 'at_payroll'}, t: BreakdownText): string {
   return m.state === 'shown' ? m.amount : m.state === 'hidden' ? t('amountHidden') : m.state === 'priced_at_payroll' ? t('pricedAtPayroll') : t('workedOutAtPayroll');
