@@ -750,6 +750,7 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:23443,version:'7',when:1795495020744,tag:'20744_onehr_gradeh_reminder_appraisers',breakpoints:true},
  {idx:23444,version:'7',when:1795495020745,tag:'20745_onehr_gradeh_appraisee_names',breakpoints:true},
  {idx:23445,version:'7',when:1795495020746,tag:'20746_onehr_bg_admin_email_once',breakpoints:true},
+ {idx:23446,version:'7',when:1795495020747,tag:'20747_onehr_gradeh_progress_left_out',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
