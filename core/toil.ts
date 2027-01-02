@@ -1032,7 +1032,7 @@ export function extendedMinutesAfterShiftEnd(p: { otMinutes: number | null; calc
 // as they type, so the arithmetic has to run in the browser too, and this file is server-only (db/client).
 // A second copy in the component would have been the alternative, and two implementations of "240 minutes is
 // half a day, rounded down, capped at one" agree only until a company changes a threshold. See that file.
-import { attendanceClaimWindow, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
+import { attendanceClaimWindow, creditTiersAfterBreak, extendedHoursCreditDays, leaveCreditWindowCredit } from '../lib/extended-hours';
 import { actorDisplayNameSql } from './actor-display-names';
 import { inCreditScope, ofWho, whoCte } from './replacement-credit-scope';
 // r406 — `leaveCreditWindowCredit` joins the re-export: the one Leave Credit row window → days step.
@@ -1236,7 +1236,7 @@ async function extendedWorkdayCreditTx(
   if (kind !== 'workday') throw new ToilNotEligibleError(WORKDAY_CASH_ONLY_MESSAGE);
   if(formula.kind==='formula'&&formula.afterShiftMinutes===null)throw new ToilNotEligibleError('Recorded clock placement and scheduled shift end are required to bank extended ordinary-day formula overtime.');
   const extendedMinutes = formula.kind==='formula'?formulaAfterShiftMinutes(formula):extendedMinutesAfterShiftEnd({ otMinutes: p.otMinutes, calcTrace: p.calcTrace });
-  const { countedMinutes, days } = extendedHoursCreditDays(extendedMinutes, policy);
+  const { countedMinutes, days } = extendedHoursCreditDays(extendedMinutes, formula.kind==='formula'?creditTiersAfterBreak(policy,formula.breakTaken):policy);
   if (days <= 0) throw new ToilExtendedHoursBelowThresholdError(p.workedDate, countedMinutes, policy.extendedHalfDayMinutes);
 
   return bankToilCreditTx(tx, ctx, {
@@ -1440,7 +1440,7 @@ export async function bankToilCreditTx(
     throw new ToilNotEligibleError(WORKDAY_CASH_ONLY_MESSAGE);
   if(dated&&p.datedPolicyElection==='roster'&&dated.parts.some(part=>part.dayClass==='off'))
     throw new ToilNotEligibleError('Off-day roster TOIL is unavailable under the existing credit rule.');
-  const assessed=dated?calculateDatedToilCredit(dated.parts,policy,p.datedPolicyElection!):null;
+  const assessed=dated?calculateDatedToilCredit(dated.parts,creditTiersAfterBreak(policy,dated.breakTaken),p.datedPolicyElection!):null;
   if(assessed&&assessed.days<=0)throw new ToilExtendedHoursBelowThresholdError(p.workedDate,assessed.countedMinutes,policy.extendedHalfDayMinutes);
   const datedCredit:DatedToilCreditEvidence|null=dated&&assessed?{v:1,sourceDate:p.workedDate,calculationId:dated.calculationId,
     sourceRevision:dated.sourceRevision,durationDigest:dated.durationDigest,path:p.datedPolicyElection!,...(p.datedPolicyElection==='claim'?{claimWindow:{...p.formulaClaimWindow!}}:{}),consumptionOrder:'earliestDateFirst',sourceMinutes:dated.minutes,
@@ -1873,7 +1873,7 @@ export async function accrueExtendedWorkdayToilTx(
     if(!entity)throw new ToilNotEligibleError('The dated source employer is unavailable.');
     const [policy]=await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId,dated.companyId)).limit(1);
     if(!policy)throw new ToilDisabledError('Time off in lieu is not enabled for this company.');
-    const credit=calculateDatedToilCredit(dated.parts,policy,'claim');
+    const credit=calculateDatedToilCredit(dated.parts,creditTiersAfterBreak(policy,dated.breakTaken),'claim');
     const result=await bankToilCreditTx(tx,ctx,{employmentId:p.employmentId,workedDate:p.workedDate,companyId:dated.companyId,country:entity.country,
       dayType:null,workedDayKind:null,otMinutes:dated.minutes,datedPolicyElection:'claim',formulaClaimWindow:{start:p.claimStart,end:p.claimEnd},
       approvedOn:p.approvedOn,requestedOn:p.requestedOn,firstScheduleConsent:p.firstScheduleConsent,source:'employee_request'});
@@ -1908,7 +1908,7 @@ export async function accrueExtendedWorkdayToilTx(
   // r406 — Gates 3 and 4 run through `leaveCreditWindowCredit`, the one window → days step the employee
   // submit and HR's `grantLeaveCreditRows` share; Gate 2 above is what makes `ordinaryWorkingDay` true.
   if(formula.kind==='formula'&&formula.afterShiftMinutes===null)throw new ToilNotEligibleError('The claimed window requires recorded formula clock placement and shift end.');
-  const { countedMinutes, days } = formula.kind==='formula'?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),policy):leaveCreditWindowCredit({
+  const { countedMinutes, days } = formula.kind==='formula'?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),creditTiersAfterBreak(policy,formula.breakTaken)):leaveCreditWindowCredit({
     ordinaryWorkingDay: true,
     claimStart: p.claimStart,
     claimEnd: p.claimEnd,
@@ -2658,7 +2658,7 @@ export async function previewLeaveCredit(
     // off day and a public holiday are unchanged: they answer null here and stay eligible on their own rule.
     const extended =
       kind === 'workday' && policy?.extendedHoursEnabled
-        ? formula.kind==='formula'?(formula.afterShiftMinutes===null?null:extendedHoursCreditDays(formula.afterShiftMinutes,policy)):await extendedHoursOnTx(tx, p.employmentId, p.workedDate, policy)
+        ? formula.kind==='formula'?(formula.afterShiftMinutes===null?null:extendedHoursCreditDays(formula.afterShiftMinutes,creditTiersAfterBreak(policy,formula.breakTaken))):await extendedHoursOnTx(tx, p.employmentId, p.workedDate, policy)
         : null;
     const standing = await firstScheduleStandingTx(tx, { employmentId: p.employmentId, country: emp.country, asOf: p.workedDate });
     return {
@@ -2788,7 +2788,7 @@ export async function grantLeaveCredit(
       const [policy] = await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId, emp.companyId)).limit(1);
       if (!policy?.extendedHoursEnabled) throw new ToilOrdinaryWorkingDayError([p.workedDate]);
       if(formula.kind==='formula'&&formula.afterShiftMinutes===null)throw new ToilNotEligibleError('Recorded formula clock placement and shift end are required.');
-      const extended = formula.kind==='formula'?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),policy):await extendedHoursOnTx(tx, p.employmentId, p.workedDate, policy);
+      const extended = formula.kind==='formula'?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),creditTiersAfterBreak(policy,formula.breakTaken)):await extendedHoursOnTx(tx, p.employmentId, p.workedDate, policy);
       if (!extended || extended.days <= 0) {
         throw new ToilExtendedHoursBelowThresholdError(p.workedDate, extended?.countedMinutes ?? 0, policy.extendedHalfDayMinutes);
       }
@@ -2952,7 +2952,7 @@ export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:ClaimR
       const [policy]=await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId,dated.companyId)).limit(1);
       if(!policy?.enabled)return {basis:'unavailable',reason:'unavailable'};
       if(!policy.extendedHoursEnabled&&dated.parts.some(part=>part.dayClass==='normal'))return {...base,status:'refused',reason:'ordinaryDisabled',claimedMinutes:null,eligibleMinutes:null,creditDays:null};
-      const credit=calculateDatedToilCredit(dated.parts,policy,'claim');
+      const credit=calculateDatedToilCredit(dated.parts,creditTiersAfterBreak(policy,dated.breakTaken),'claim');
       return {...base,status:credit.days>0?'ready':'refused',reason:credit.days>0?null:'belowThreshold',
         claimedMinutes:credit.parts.reduce((n,part)=>n+part.qualifyingMinutes,0),eligibleMinutes:credit.countedMinutes,
         creditDays:credit.days>0?credit.days:null,datedParts:credit.parts};
@@ -2966,7 +2966,7 @@ export async function leaveCreditClaimReviewTx(tx:Tx,ctx:SessionContext,p:ClaimR
     const claimed=leaveCreditWindowCredit({ordinaryWorkingDay:ordinary,claimStart:window.start,claimEnd:window.end,shiftEnd:formula.recordedDay.shiftEnd,actualClockOut:formula.recordedDay.actualClockOut,tiers});
     if(ordinary&&!tiers.extendedHoursEnabled)return {...base,status:'refused',reason:'ordinaryDisabled',claimedMinutes:claimed.countedMinutes,eligibleMinutes:null,creditDays:null};
     if(ordinary&&formula.afterShiftMinutes===null)return {basis:'unavailable',reason:'unavailable'};
-    const assessed=ordinary?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),tiers)
+    const assessed=ordinary?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),creditTiersAfterBreak(tiers,formula.breakTaken))
       :p.timesFrom==='attendance'&&claimed.countedMinutes>formula.minutes
         // The break and grace deductions already came off `claimed`; only the tiers are asked again.
         ?extendedHoursCreditDays(formula.minutes,{...tiers,extendedBreakMinutes:0,extendedGraceMinutes:0}):claimed;
@@ -3293,7 +3293,7 @@ export async function grantLeaveCreditRowsTx(
         const [policy]=await tx.select().from(toilPolicy).where(eq(toilPolicy.companyId,dated.companyId)).limit(1);
         const [entity]=await tx.select({country:company.country}).from(company).where(eq(company.id,dated.companyId)).limit(1);
         if(!policy?.enabled||!entity)throw new ToilDisabledError('Time off in lieu is not enabled for this company.');
-        const credit=calculateDatedToilCredit(dated.parts,policy,'claim');
+        const credit=calculateDatedToilCredit(dated.parts,creditTiersAfterBreak(policy,dated.breakTaken),'claim');
         if(credit.days<=0)throw new ToilExtendedHoursBelowThresholdError(r.workedDate,credit.countedMinutes,policy.extendedHalfDayMinutes);
         derived.push({row:r,kind,countedMinutes:credit.countedMinutes,days:credit.days,companyId:dated.companyId,country:entity.country,datedSourceMinutes:dated.minutes});
         continue;
@@ -3306,7 +3306,7 @@ export async function grantLeaveCreditRowsTx(
       // The credit needs only the shift's end, so it comes from the schedule: no attendance row, readable or not.
       const { workedDayScheduleForTx } = await import('../packs/attendance/service');
       const day = workingDay ? formula.kind==='formula'?recordedToilDayFacts(formula):await workedDayScheduleForTx(tx, p.employmentId, r.workedDate) : null;
-      const { countedMinutes, days } = workingDay&&formula.kind==='formula'?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),datedTiers):leaveCreditWindowCredit({
+      const { countedMinutes, days } = workingDay&&formula.kind==='formula'?extendedHoursCreditDays(formulaAfterShiftMinutes(formula),creditTiersAfterBreak(datedTiers,formula.breakTaken)):leaveCreditWindowCredit({
         ordinaryWorkingDay: workingDay,
         claimStart: r.claimStart!,
         claimEnd: r.claimEnd!,

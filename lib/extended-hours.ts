@@ -57,6 +57,16 @@ export function extendedHoursCreditDays(
   return { countedMinutes, days };
 }
 
+/**
+ * 67038202 (D4) — the same figures for a day whose proven overtime minutes have already lost a break (`breakTaken`): the minutes its
+ * Overtime Minute Deduction took off, and any break that was out before it. Only the rest of `extendedBreakMinutes` still comes off, so
+ * one break is taken off once. For proven minutes only: a claimed window of clock times still holds the whole break. `breakTaken` is
+ * absent on every day without the deduction, and the figures are then returned as they are.
+ */
+export function creditTiersAfterBreak<T extends ExtendedHoursTiers>(tiers: T, breakTaken: number | undefined): T {
+  return breakTaken ? { ...tiers, extendedBreakMinutes: Math.max(0, tiers.extendedBreakMinutes - breakTaken) } : tiers;
+}
+
 /** Minutes from midnight for an `HH:MM` or `HH:MM:SS` string; NaN on anything else. */
 function timeToMinutes(t: string | null | undefined): number {
   if (!t) return NaN;

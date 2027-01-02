@@ -13,13 +13,16 @@ import {overtimeDurationProofInput} from '../../lib/overtime-duration-input';
 import {canonicalOvertimeToilInputTx} from './overtime-input';
 import {attendancePolicyFinancialDurationContract} from './policy-financial-contract';
 import {attendancePolicyIndependentSource} from './policy-duration-replay';
+import {attendancePolicyBreakTaken} from './policy-duration';
 import {attendancePolicyCountAttribution,attendancePolicyStoredPartCount} from './policy-count-attribution';
 import {readOvertimeDurationDefinitionTx,readOvertimePolicyDurationTx,readOvertimeSettlementForDayTx} from './overtime-patterns';
 
 export class OvertimeToilEligibilityError extends Error {
   constructor(message='The recorded overtime duration is unavailable or changed. Recalculate and review this day before banking Leave Credit.',readonly code:LeaveCreditFormulaReason='unavailable') {super(message);this.name='OvertimeToilEligibilityError';}
 }
-export type OvertimeToilDuration={kind:'legacy'}|{kind:'formula';companyId:string;country:string;dayType:'workday'|'rest_day'|'holiday';recordedWorkedDayKind:ToilWorkedDayKind;recordedDay:{shiftStart:string|null;shiftEnd:string|null;actualClockIn:string|null;actualClockOut:string|null};minutes:number;afterShiftMinutes:number|null;calculationId:string;sourceRevision:number;audit:{durationInputDigest:string;calculationId:string;sourceRevision:number;recordedShiftEndAbs:number|null;recordedShiftEndEpochSeconds:string|null;claimWindow:{start:string;end:string}|null;qualifyingMinutes:number|null;allocationPolicy:'earliest'|'latest';datedAllocations?:{sequence:number;date:string;workedDayKind:ToilWorkedDayKind;minutes:number;afterShiftMinutes:number|null;physicalMinutes?:number;roundedMinutes?:number}[]}};
+export type OvertimeToilDuration={kind:'legacy'}|{kind:'formula';companyId:string;country:string;dayType:'workday'|'rest_day'|'holiday';recordedWorkedDayKind:ToilWorkedDayKind;recordedDay:{shiftStart:string|null;shiftEnd:string|null;actualClockIn:string|null;actualClockOut:string|null};minutes:number;afterShiftMinutes:number|null;
+  /** 67038202: break minutes these proven minutes have already lost (creditTiersAfterBreak). Absent without the Overtime Minute Deduction. */
+  breakTaken?:number;calculationId:string;sourceRevision:number;audit:{durationInputDigest:string;calculationId:string;sourceRevision:number;recordedShiftEndAbs:number|null;recordedShiftEndEpochSeconds:string|null;claimWindow:{start:string;end:string}|null;qualifyingMinutes:number|null;allocationPolicy:'earliest'|'latest';datedAllocations?:{sequence:number;date:string;workedDayKind:ToilWorkedDayKind;minutes:number;afterShiftMinutes:number|null;physicalMinutes?:number;roundedMinutes?:number}[]}};
 function unavailable(code:LeaveCreditFormulaReason='unavailable'):never {throw new OvertimeToilEligibilityError(undefined,code);}
 function integerMinutes(value:OvertimeExact):number {
   if(value.unit!=='minutes'||!/^\d{1,80}$/.test(value.numerator)||!/^\d{1,80}$/.test(value.denominator))unavailable();
@@ -175,8 +178,9 @@ async function resolvePolicyToilDurationTx(tx:Tx,ctx:SessionContext,
  const afterShiftMinutes=recordedWorkedDayKind==='workday'?datedAllocations.reduce((sum,row)=>sum+(row.afterShiftMinutes??0),0):null;
  const [entity]=await tx.select({country:company.country}).from(company).where(and(eq(company.tenantId,ctx.tenantId),eq(company.id,source.companyId))).limit(1);
  if(!entity||typeof entity.country!=='string'||!entity.country.trim())unavailable();
+ const breakTaken=attendancePolicyBreakTaken(proposal.duration);
  return {kind:'formula',companyId:source.companyId,country:entity.country,dayType,recordedWorkedDayKind,recordedDay,
-  minutes:contract.minutes,afterShiftMinutes,calculationId:calculation.id,sourceRevision:source.revision,
+  minutes:contract.minutes,afterShiftMinutes,...(breakTaken?{breakTaken}:{}),calculationId:calculation.id,sourceRevision:source.revision,
   audit:{durationInputDigest:contract.durationDigest,calculationId:calculation.id,sourceRevision:source.revision,
    recordedShiftEndAbs,recordedShiftEndEpochSeconds,claimWindow:p.claimWindow?{...p.claimWindow}:null,
    qualifyingMinutes:recordedWorkedDayKind==='workday'?afterShiftMinutes:contract.minutes,allocationPolicy,datedAllocations}};
@@ -209,5 +213,6 @@ export async function resolveOvertimePolicyDatedToilQualificationTx(tx:Tx,ctx:Se
  // A form's day label describes its source date ONLY. It never selects the rule
  // or valuation of the later dated classes in the immutable credit partition.
  const sourceDayKind:ToilWorkedDayKind=sourceClass==='normal'?'workday':sourceClass==='off'?'off_day':sourceClass==='rest'?'rest_day':'holiday';
- return {...qualified,companyId:stored.source.companyId,calculationId:stored.calculation.id,sourceRevision:stored.source.revision,sourceDayKind};
+ const proposal=independent.policyExecutionProposal,breakTaken=proposal?.state==='proposed'?attendancePolicyBreakTaken(proposal.duration):0;
+ return {...qualified,...(breakTaken?{breakTaken}:{}),companyId:stored.source.companyId,calculationId:stored.calculation.id,sourceRevision:stored.source.revision,sourceDayKind};
 }
