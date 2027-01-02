@@ -153,14 +153,17 @@ async function assertCompanyAccess(tx: Tx, companyIds: readonly string[], employ
   if (!row?.allowed) throw new BulkJobAuthorityLost();
 }
 
-/** Whether a stored question is for Attendance Payroll Results, whose companies are not those of the other workbooks. */
-export const isAttendanceWorkbook = (input: unknown) => (input as { kind?: unknown } | null)?.kind === 'attendance';
+/** What a job prepares. Its question is erased when it ends, and from then on its result says it; a job that failed says nothing. */
+const workbookKind = (job: { input?: unknown; result?: unknown }): unknown =>
+  (job.result as { kind?: unknown } | null | undefined)?.kind ?? (job.input as { kind?: unknown } | null | undefined)?.kind;
+/** Whether it is for Attendance Payroll Results, whose companies are not those of the other workbooks. */
+export const isAttendanceWorkbook = (job: { input?: unknown; result?: unknown }) => workbookKind(job) === 'attendance';
 /**
  * What a workbook asks of its reader in every one of its companies: payroll rights. Attendance Payroll Results asks for an HR
  * administrator role there, like its page (board 77cc26d7), which has payroll rights: a payroll partner gets neither.
  */
-async function assertExportAccess(tx: Tx, input: unknown, companyIds: readonly string[], employmentId?: string) {
-  if (!isAttendanceWorkbook(input)) return assertCompanyAccess(tx, companyIds, employmentId);
+async function assertExportAccess(tx: Tx, job: { input?: unknown; result?: unknown }, companyIds: readonly string[], employmentId?: string) {
+  if (!isAttendanceWorkbook(job)) return assertCompanyAccess(tx, companyIds, employmentId);
   const own = new Set((await adminCompaniesTx(tx)).map((row) => row.id));
   if (!companyIds.length || companyIds.some((id) => !own.has(id.toLowerCase()))) throw new BulkJobAuthorityLost();
 }
@@ -168,7 +171,7 @@ async function assertExportAccess(tx: Tx, input: unknown, companyIds: readonly s
 export function enqueueTransactionExport(ctx: SessionContext, query: TransactionWorkbookQuery) {
   query = exportQuery.parse(query);
   return withTenant(ctx, async (tx) => {
-    await assertExportAccess(tx, query, query.filters.companyIds, employmentOf(query));
+    await assertExportAccess(tx, { input: query }, query.filters.companyIds, employmentOf(query));
     return enqueueBulkJobTx(tx, ctx, {
       kind: TRANSACTION_EXPORT_KIND,
       companyIds: query.filters.companyIds,
@@ -246,7 +249,7 @@ export const transactionExportJobHandler: BulkJobHandler = {
   mode: 'per-step',
   async prepare(ctx, job) {
     const query = exportJobQuery(job);
-    await withTenant(ctx, (tx) => assertExportAccess(tx, query, job.company_ids, employmentOf(query)));
+    await withTenant(ctx, (tx) => assertExportAccess(tx, { input: query }, job.company_ids, employmentOf(query)));
     return { steps: [], phase: 'exporting' };
   },
   async applyStepTx() {
@@ -276,7 +279,7 @@ export const transactionExportJobHandler: BulkJobHandler = {
       });
       await withTenant(ctx, async (tx) => {
         await unit.fenceTx(tx);
-        await assertExportAccess(tx, query, job.company_ids, employmentOf(query));
+        await assertExportAccess(tx, { input: query }, job.company_ids, employmentOf(query));
         let part = 0;
         for await (const bytes of createReadStream(path, { highWaterMark: partBytes })) {
           await tx.execute(sql`select app.payroll_transaction_export_store(${job.id}::uuid, ${part++}, ${bytes as Buffer}::bytea)`);
@@ -306,13 +309,14 @@ export async function listTransactionWorkbooks(ctx: SessionContext, scopeIds: re
   }>(sql`select id, state, company_ids, input, result, created_at, finished_at from bulk_job
     where tenant_id = ${ctx.tenantId}::uuid and created_by = ${ctx.userId ?? null}::uuid and kind = ${TRANSACTION_EXPORT_KIND}
     order by created_at desc limit 25`));
-  const attendanceIds = attendanceScope && rows.some((row) => isAttendanceWorkbook(row.input)) ? await attendanceScope() : [];
+  // One that failed no longer says what it was for; it is only named as failed, so the companies of either kind list it.
+  const kinds = new Map(rows.map((row) => [row.id, workbookKind(row)]));
+  const attendanceIds = attendanceScope && rows.some((row) => (kinds.get(row.id) ?? 'attendance') === 'attendance') ? await attendanceScope() : [];
+  const listed = (kind: unknown, id: string) => (kind !== 'attendance' && scopeIds.includes(id)) || ((kind ?? 'attendance') === 'attendance' && attendanceIds.includes(id));
   return rows
-    .filter((row) => row.company_ids.length > 0 && row.company_ids.every((id) => (isAttendanceWorkbook(row.input) ? attendanceIds : scopeIds).includes(id)))
+    .filter((row) => row.company_ids.length > 0 && row.company_ids.every((id) => listed(kinds.get(row.id), id)))
     .map((row) => {
-      const result = row.result as { kind?: unknown } | null;
-      const input = row.input as { kind?: unknown } | null;
-      const exportKind = result?.kind ?? input?.kind;
+      const exportKind = kinds.get(row.id);
       return {
         id: row.id, state: row.state, exportKind: typeof exportKind === 'string' ? exportKind : null,
         createdAt: new Date(row.created_at), finishedAt: row.finished_at === null ? null : new Date(row.finished_at),
@@ -326,7 +330,7 @@ export async function transactionWorkbooksPreparing(ctx: SessionContext, scopeId
 export function readTransactionExportJob(ctx: SessionContext, id: string) {
   return withTenant(ctx, async (tx) => {
     const job = await bulkJobTx(tx, id, { kind: TRANSACTION_EXPORT_KIND });
-    await assertExportAccess(tx, job.input, job.company_ids,
+    await assertExportAccess(tx, job, job.company_ids,
       job.state === 'completed' ? transactionWorkbookReceipt(job.result).employmentId : undefined);
     return job;
   });

@@ -45,10 +45,11 @@ import {createMovementEvent} from '../core/movement';
 import {transactionExportJobHandler} from '../core/payroll-transaction-export';
 import {listCompanies,payrollAdminCompanies} from '../core/read';
 import {formatPayPeriodMonth} from '../lib/hr-date';
+import {addMonths} from '../lib/roster-month';
 import {attendanceForEmploymentsRange,attendancePayResultsTx} from '../packs/attendance/service';
 import {closeBatch,generatePayslips} from '../packs/payroll/service';
 import {closeAll,entitledCtx,harnessSnapshot,migrateTestDb,owner,setModule,setSetting} from './harness';
-import {deductionBase,openRun,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
+import {deductionBase,openRun,secondCompany,type Deductions} from './helpers/attendance-deduction-fixture';
 import {hourPattern,limitGroup,limitWorker,overtimeDay,sendDays} from './helpers/overtime-limit-fixture';
 import {moveTo,pricedEarning,type FixtureScope} from './helpers/overtime-rules-fixture';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
@@ -112,9 +113,11 @@ describe('77cc26d7 · Attendance Payroll Results',()=>{
  },240_000);
 
  it('an HR Admin of another company who manages both employees: not on the page; where they read the day, one was sent and one was not, without the month or the state of the run',async()=>{
-  const manager=await worker(f,{ruleId:null,name:'Fictional Hana'});
-  await owner.db.insert(s.reportingLine).values([sent,waiting].map(id=>({tenantId:f.b.tenantId,subordinateEmploymentId:id,managerEmploymentId:manager.employmentId,lineType:'administrative' as const,validFrom:'2026-01-01',reason:'Fictional line'})));
-  const both=await person([{role:'hr_admin',companyId:second.companyId},{role:'manager',companyId:f.b.companyId}],manager.personId);as(both);
+  // Their own employment begins in the next month, so the run has no payslip of theirs: with one, the run would be theirs to read.
+  const [hana]=await owner.db.insert(s.person).values({tenantId:f.b.tenantId,fullName:'Fictional Hana',primaryEmail:`${crypto.randomUUID()}@fixture.invalid`}).returning({id:s.person.id});
+  const [manager]=await owner.db.insert(s.employment).values({tenantId:f.b.tenantId,personId:hana.id,companyId:f.b.companyId,employeeCode:'FICTIONAL-HANA',hiredOn:`${addMonths(month,1)}-01`}).returning({id:s.employment.id});
+  await owner.db.insert(s.reportingLine).values([sent,waiting].map(id=>({tenantId:f.b.tenantId,subordinateEmploymentId:id,managerEmploymentId:manager.id,lineType:'administrative' as const,validFrom:'2026-01-01',reason:'Fictional line'})));
+  const both=await person([{role:'hr_admin',companyId:second.companyId},{role:'manager',companyId:f.b.companyId}],hana.id);as(both);
   // The two rules of the database that make the difference, and no others: the record is theirs to read, the run is not.
   expect(await visible(both)).toEqual({settlements:1,runs:0});
   const says=async()=>{
@@ -154,6 +157,7 @@ describe('77cc26d7 · Attendance Breakdown',()=>{
   // HR of the whole customer reads the run.
   expect((await breakdown(f.ctx,sent)).posting).toEqual({state:'sent',payMonth:month,final:false});
   // A payslip of the employee is theirs to read, and with it the run it belongs to.
-  await generatePayslips(f.ctx,{batchId:run});expect(await visible(there)).toEqual({settlements:1,runs:1});expect((await breakdown(there,sent)).posting).toEqual({state:'sent',payMonth:month,final:false});
+  await owner.db.insert(s.payslip).values({tenantId:f.b.tenantId,batchId:run,employmentId:sent,basicSalary:'5000.00',grossPay:'5000.00',netPay:'5000.00',totalDeductions:'0.00',employerCost:'5000.00',statutory:{fixture:'fictional payslip'}});
+  expect(await visible(there)).toEqual({settlements:1,runs:1});expect((await breakdown(there,sent)).posting).toEqual({state:'sent',payMonth:month,final:false});
  },240_000);
 });

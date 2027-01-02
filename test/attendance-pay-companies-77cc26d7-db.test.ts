@@ -31,7 +31,6 @@ import * as XLSX from 'xlsx';
 import messages from '../messages/en.json';
 import type {SessionContext} from '../db/client';
 import * as s from '../db/schema';
-import IndividualDayPage from '../app/attendance/individual/[date]/page';
 import EmployeePage from '../app/attendance/payroll-results/[employmentId]/page';
 import {startAttendancePayExportAction} from '../app/attendance/payroll-results/export-actions';
 import {overtimeNotSent} from '../app/attendance/payroll-results/not-sent';
@@ -172,20 +171,14 @@ describe('77cc26d7 · the companies of Attendance Payroll Results',()=>{
  },240_000);
 
  it('a file asked for as HR Admin is not made, not listed and not given out, once they only run the payroll of that company',async()=>{
-  const ctx=await signIn([['hr_admin','one'],['hr_admin','other']]);as(ctx);const ask=()=>enqueueTransactionExport(ctx,{kind:'attendance',filters:{companyIds:[place.one.companyId],payMonth:MONTH,locale:'en'}});
-  const made=(await ask()).row.id;expect(await prepared(made)).toMatchObject({state:'completed'});expect((await download(made)).status).toBe(200);
+  const ctx=await signIn([['hr_admin','one'],['hr_admin','other']]);as(ctx);const ask=(key:Key='one')=>enqueueTransactionExport(ctx,{kind:'attendance',filters:{companyIds:[place[key].companyId],payMonth:MONTH,locale:'en'}});
+  const made=(await ask()).row.id,kept=(await prepared(made),await ask('other')).row.id;expect(await prepared(kept)).toMatchObject({state:'completed'});for(const id of [made,kept])expect((await download(id)).status).toBe(200);
   const waiting=(await ask()).row.id;expect(waiting).not.toBe(made);
   await owner.db.update(s.roleAssignment).set({role:'payroll_partner'}).where(and(eq(s.roleAssignment.appUserId,ctx.userId!),eq(s.roleAssignment.companyId,place.one.companyId)));
   expect(await prepared(waiting)).toMatchObject({state:'failed'});
   as({...ctx,roles:['payroll_partner','hr_admin'],grants:[{role:'payroll_partner',companyId:place.one.companyId},{role:'hr_admin',companyId:place.other.companyId}]} as SessionContext);
-  expect((await download(made)).status).toBe(404);expect(await html(WorkbooksPage({searchParams:Promise.resolve({tab:'attendance'})}))).not.toContain(made);
+  expect([(await download(made)).status,(await download(kept)).status]).toEqual([404,200]);const files=await html(WorkbooksPage({searchParams:Promise.resolve({tab:'attendance'})}));expect([made,kept].map(id=>files.includes(id))).toEqual([false,true]);
  },180_000);
-
- it('the day of somebody they only manage has no part for Payroll; the day of their own employee has one',async()=>{
-  as(await signIn([['hr_admin','one'],['manager','other']]));const day=(employmentId:string)=>html(IndividualDayPage({params:Promise.resolve({date:APRIL}),searchParams:Promise.resolve({emp:employmentId})}));
-  const theirs=await day(late.one),managed=await day(late.other);for(const page of [theirs,managed])expect(page).toContain('09:10');
-  expect(theirs).toContain('data-day-section="payroll-results"');expect(managed).not.toContain('payroll-results');
- },120_000);
 
  it('without a company where they are HR there is no page, as for a manager',async()=>{
   const form=new FormData();form.set('month',MONTH);

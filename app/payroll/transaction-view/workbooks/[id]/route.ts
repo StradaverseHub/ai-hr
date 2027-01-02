@@ -14,7 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   try {
     const job = await readTransactionExportJob(s, id);
-    const companies = isAttendanceWorkbook(job.input) ? (await attendancePayCompanies(s)).scopeIds : scopeIds;
+    const companies = isAttendanceWorkbook(job) ? (await attendancePayCompanies(s)).scopeIds : scopeIds;
     if (job.state !== 'completed' || job.company_ids.some((companyId) => !companies.includes(companyId))) {
       return new Response(null, { status: 404 });
     }
