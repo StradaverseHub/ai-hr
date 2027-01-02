@@ -177,7 +177,7 @@ Closing keeps the results of the chosen employees and dates, and locks those dat
 **Attendance Status** shows where each employee stands, and you can filter the list by it:
 
 - **Open**: no date is closed yet, or only some are. The line says how many.
-- **Pending Closing**: dates are over, and a request, a clocking or something else has to be settled first.
+- **Pending Closing**: on a date that is over, a request waits for approval, an offline clocking has to be checked, or a clock in or clock out is missing.
 - **Closed**: every chosen date that is over is closed.
 - **Unlocked**: an administrator has unlocked dates, and they are not closed again yet.
 

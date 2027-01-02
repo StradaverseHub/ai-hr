@@ -88,6 +88,15 @@ administrator can unlock them with a reason. What is stored is what step 1 shows
 | Overtime records of 10 employees, before 11230 / with it, for HR of the whole customer | 1,292 ms / 0.7 ms |
 | The same, for the HR Admin of one company | 1,655 ms / 13 ms |
 
+The Attendance Status, 9,991 employees with half a month closed and two waiting items each (same runner, same day):
+
+| What | Time |
+|---|---|
+| The four numbers above the list | 1.5 s, of which 1.1 s for the status |
+| The same, without asking the list of visible people first (11130) | the status alone 3.7 s |
+| A page of 50, filtered by a status / without the filter | 2.0 to 2.3 s / 0.8 s |
+| A page of 200 | 1.2 s |
+
 ## Rejected
 
 - **Locking each employee while closing.** The employee's lock is the one a clocking takes: a close of thousands would make people wait at the
