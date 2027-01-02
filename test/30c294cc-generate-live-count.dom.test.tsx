@@ -160,6 +160,38 @@ describe('the number and the list', () => {
     await waitFor(() => expect(list.getByText('No employee matches “fp0037x”.')).toBeTruthy());
   });
 
+  it('598a34e2: the list is one named box that Tab reaches; other employees start at the first, the same ones stay where HR was', async () => {
+    server.answerWith({ all: staff(60) });
+    const { user } = await openWho();
+    const list = within(selectedBlock());
+    const place = list.getByRole('region', { name: G.selected.title });
+    expect(place.tabIndex).toBe(0);
+    expect(within(place).getByRole('table', { name: G.selected.title })).toBeTruthy();
+    expect(within(place).queryByRole('button'), 'the page buttons stand outside it').toBeNull();
+
+    place.scrollTop = 120;
+    await choose(user, 'Department', 'Finance');
+    await settled();
+    expect(names()[0], 'read again, the same employees').toBe('Fictional Person 0001');
+    expect(place.scrollTop, 'the same employees').toBe(120);
+
+    await user.click(list.getByRole('button', { name: PAGES.nextPage }));
+    await waitFor(() => expect(range()).toBe('26 to 50 of 60'));
+    expect(place.scrollTop, 'another page').toBe(0);
+
+    place.scrollTop = 120;
+    await user.type(list.getByRole('searchbox', { name: G.search }), 'fp0037');
+    await waitFor(() => expect(names()).toEqual(['Fictional Person 0037']));
+    expect(place.scrollTop, 'another search').toBe(0);
+
+    await user.clear(list.getByRole('searchbox', { name: G.search }));
+    await waitFor(() => expect(names()).toHaveLength(25));
+    place.scrollTop = 120;
+    await pickMethod(user, 'tables');
+    await settled();
+    expect(place.scrollTop, 'another way of choosing').toBe(0);
+  });
+
   it('nothing is asked before step 2 is open, and nothing in the block is a field of the form', async () => {
     const { user } = mountGenerate(server);
     await new Promise((r) => setTimeout(r, 350));

@@ -56,15 +56,16 @@ async function atRest(page: Page) {
   await page.waitForFunction(() => document.getAnimations().every((a) =>
     a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline) || a.effect?.getComputedTiming().iterations === Infinity));
 }
-/** Where everything HR reads or presses in the form is, from the form's own corner. The tags of chosen leave types may change. */
+/** Where everything HR reads or presses in the form is, from the form's own corner; the bar with Back and Next stays in the window
+ *  while the form scrolls under it (598a34e2), and is measured there. The tags of chosen leave types may change. */
 const places = async (page: Page) => {
   await atRest(page);
   return page.evaluate(() => {
     const form = document.querySelector('[data-testid="generate-form"]')!;
-    const from = form.getBoundingClientRect();
+    const from = form.querySelector('[data-action-region]')!.getBoundingClientRect();
     return [...form.querySelectorAll<HTMLElement>('select, button, h2, h3, label, dt, dd, [data-testid]')]
       .filter((el) => el.getClientRects().length > 0 && !el.closest('li'))
-      .map((el) => { const r = el.getBoundingClientRect(); return [`${el.tagName.toLowerCase()} ${el.dataset.testid ?? el.getAttribute('name') ?? (el.textContent ?? '').trim().slice(0, 30)}`, r.left - from.left, r.top - from.top, r.height] as const; });
+      .map((el) => { const r = el.getBoundingClientRect(); return [`${el.tagName.toLowerCase()} ${el.dataset.testid ?? el.getAttribute('name') ?? (el.textContent ?? '').trim().slice(0, 30)}`, r.left - from.left, r.top - (el.closest('[data-floating-bar]') ? 0 : from.top), r.height] as const; });
   });
 };
 /** Words that come out of the box they are in. */

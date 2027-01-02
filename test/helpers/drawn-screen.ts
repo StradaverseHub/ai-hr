@@ -18,22 +18,23 @@ export const spills = (inside: Element) => [...inside.querySelectorAll<HTMLEleme
   .filter((el) => !el.closest('.sr-only') && el.clientWidth > 1 && getComputedStyle(el).overflowX === 'visible' && el.scrollWidth - el.clientWidth > 1)
   .map((el) => `${said(el)} by ${el.scrollWidth - el.clientWidth}`);
 
-/** Everything HR sees of a block but the lines of its tables, from the block's own corner. */
-function places(block: Element) {
+/** Everything HR sees of a block but the lines of its tables, from the block's own corner. A table inside the box `scrollsIn` is seen as
+ *  high as that box: how many lines there are to scroll to moves nothing. */
+function places(block: Element, scrollsIn?: string) {
   const from = at(block);
   return new Map([...block.querySelectorAll<HTMLElement>('[data-figure], [data-testid], [data-step], h2, h3, th, table, input, select, button, nav, p, dt')]
     .filter((el) => !el.closest('tbody, [role="status"]') && el.getClientRects().length > 0)
-    .map((el) => { const r = at(el); return [el, [r.left - from.left, r.top - from.top, r.width, r.height]] as const; }));
+    .map((el) => { const r = at(el), box = scrollsIn && el.matches('table') ? el.closest(scrollsIn) : null; return [el, [r.left - from.left, r.top - from.top, r.width, box ? at(box).height : r.height]] as const; }));
 }
 /** What moved or changed size while HR did one thing, in any frame drawn on the way. */
-export async function movedIn(block: () => Element, what: () => Promise<unknown>, atLeast = 10): Promise<string[]> {
+export async function movedIn(block: () => Element, what: () => Promise<unknown>, atLeast = 10, scrollsIn?: string): Promise<string[]> {
   await drawn();
-  const before = places(block());
+  const before = places(block(), scrollsIn);
   expect(before.size, 'something to watch').toBeGreaterThan(atLeast);
   const worst = new Map<string, number>();
   let watching = true;
   const look = () => {
-    const now = places(block());
+    const now = places(block(), scrollsIn);
     for (const [el, was] of before) {
       const is = now.get(el);
       const by = is ? Math.max(...was.map((v, i) => Math.abs(v - is[i]))) : el.isConnected ? Infinity : 0;
