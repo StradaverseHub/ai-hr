@@ -24,7 +24,7 @@ export type About =
 export type ListedPerson = { key: string; name: string; eid: string; unit: string };
 export type DayList =
   | {
-    kind: 'now'; held: EmailPick<unknown>['held']; gets: (ListedPerson & { about: About | null })[];
+    kind: 'now'; held: EmailPick<{ userId: string }>['held']; gets: (ListedPerson & { about: About | null })[];
     left: (ListedPerson & { reason: LeftOutReason })[]; unnamed: number;
   }
   | { kind: 'sent'; rows: (ListedPerson & { status: 'sent' | 'waiting' | 'failed' })[] }
