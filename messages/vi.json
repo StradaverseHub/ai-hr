@@ -17324,7 +17324,6 @@
       "effectiveFrom": "Hiệu lực từ",
       "scheduleLater": "Lên lịch cho ngày sau",
       "scheduleLaterCancel": "Không lên lịch: dùng ngày thông thường",
-      "createTemplate": "Tạo bảng",
       "saveNewVersion": "Lưu thành phiên bản mới",
       "supersedeNote": "Phiên bản này đã có hiệu lực. Đặt một ngày SAU đó thì khi lưu, phiên bản này được đóng vào ngày đó và một phiên bản mới bắt đầu, nên không có số liệu đã tính nào thay đổi. Lưu mà không đổi ngày thì phiên bản này được cập nhật tại chỗ.",
       "editInPlaceNote": "Phiên bản này chưa bắt đầu, nên lưu sẽ sửa trực tiếp phiên bản đó, kể cả ngày hiệu lực. Nếu đặt một ngày trong quá khứ, nó có hiệu lực từ ngày đó và làm thay đổi những gì năm nghỉ phép đã qua ghi nhận — chỉ làm vậy để sửa một ngày đã nhập sai.",
@@ -17622,32 +17621,12 @@
         "deleteTable": "Xóa {table}"
       },
       "form": {
-        "table": {
-          "title": "Thông tin bảng",
-          "help": "Đặt tên cho bảng này."
-        },
-        "eligibility": {
-          "title": "Điều kiện của nhân viên",
-          "help": "Chọn ai nhận bảng này."
-        },
-        "ranges": {
-          "title": "Định mức theo số năm làm việc",
-          "help": "Đặt số ngày cho từng khoảng thâm niên."
-        },
         "carry": {
-          "title": "Chuyển tiếp",
-          "help": "Đặt cách ngày phép chưa dùng được chuyển sang năm sau."
+          "title": "Chuyển tiếp"
         },
         "maximum": {
-          "title": "Số dư tối đa",
-          "help": "Số dư tối đa là số dư nghỉ phép cao nhất mà một nhân viên có thể giữ."
-        },
-        "effective": {
-          "title": "Ngày hiệu lực",
-          "help": "Chọn khi nào các thiết lập này bắt đầu."
-        },
-        "employeesToday": "{count, plural, other {Hôm nay # nhân viên}}",
-        "ownSave": "Mở một bảng điều khiển có nút Lưu lựa chọn riêng."
+          "title": "Số dư tối đa"
+        }
       }
     },
     "entitlementSelection": {

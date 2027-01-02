@@ -412,7 +412,7 @@ export type SavedSelection = {
 };
 
 /**
- * SAVE ONE TABLE'S SELECTION, the one write behind "Save Selection".
+ * SAVE ONE TABLE'S SELECTION, the one write of who is in a table (the drawer of a table sends it with the leave type's one Save).
  *
  * Versioned as every rule edit is (`entitlementEditMode`): a selection whose rule has not started yet, or started
  * today, is replaced in place (its member rows replaced with it); one that has been in force is closed today and a new

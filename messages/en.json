@@ -17324,7 +17324,6 @@
       "effectiveFrom": "Effective from",
       "scheduleLater": "Schedule for a later date",
       "scheduleLaterCancel": "Don't schedule: use the usual date",
-      "createTemplate": "Create table",
       "saveNewVersion": "Save as a new version",
       "supersedeNote": "This version is already in force. Give it a LATER date and saving closes it on that date and starts a new one, so nothing already worked out changes. Save without changing the date and this version is updated in place.",
       "editInPlaceNote": "This version has not started yet, so saving changes it in place, its effective date included. Give it a date in the past and it takes effect from that date, which changes what a past leave year says — only do that to correct a date that was keyed wrongly.",
@@ -17622,32 +17621,12 @@
         "deleteTable": "Delete {table}"
       },
       "form": {
-        "table": {
-          "title": "Table Information",
-          "help": "Name this table."
-        },
-        "eligibility": {
-          "title": "Employee Eligibility",
-          "help": "Choose who receives this table."
-        },
-        "ranges": {
-          "title": "Entitlement by Years of Service",
-          "help": "Set the days for each range of service."
-        },
         "carry": {
-          "title": "Carry Forward",
-          "help": "Set how unused leave moves to the next year."
+          "title": "Carry Forward"
         },
         "maximum": {
-          "title": "Maximum Balance",
-          "help": "Maximum Balance is the highest leave balance an employee can hold."
-        },
-        "effective": {
-          "title": "Effective Date",
-          "help": "Choose when these settings start."
-        },
-        "employeesToday": "{count, plural, one {# employee today} other {# employees today}}",
-        "ownSave": "Opens a panel with its own Save Selection."
+          "title": "Maximum Balance"
+        }
       }
     },
     "entitlementSelection": {

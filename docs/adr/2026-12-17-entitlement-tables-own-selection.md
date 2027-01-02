@@ -118,7 +118,7 @@ stored row changes until HR saves.
 - **Copy from another table** fills the panel from any running table of any leave type in use. A table named by employees is
   copied on the server (`addFromTable`); the browser is given a number, never the names, and a table with employees the
   administrator does not manage cannot be copied.
-- **A screen of its own.** The panel is `entitlement-selection-drawer.tsx` beside the table cards. The shared drawer
+- **A screen of its own.** (Since 45febbb2 it is a part of the table's own drawer: last amendment.) The panel is `entitlement-selection-drawer.tsx` beside the table cards. The shared drawer
   (`components/employee-selection-drawer.tsx`) keeps its other owners, Replacement Credit and OT Claimable, which choose inside
   one company and have no other table to compare with; what it draws for them is unchanged to the byte
   (`test/employee-selection-drawer-4a310717.dom.test.tsx`). Both keep their pending ticks in `lib/selection-ops.ts`, where
@@ -199,3 +199,36 @@ only show once the table was in force.
   selection. The page says so, and counts the employees who would lose the leave type's only table.
 - **The older creation form and its action are gone.** The form that remains edits a table. Without a leave type in view, the page of all
   tables asks for the leave type first, because employees and overlaps belong to one.
+
+## Amendment 2027-01-02: a table and its employees in one drawer; an untick is an employee taken out (board 45febbb2)
+
+Owner-approved plan, decisions D1 to D6. No migration. Who receives which table, the filters, the effective dates and the permissions do
+not change, and nobody changes table on the day this is installed. The screen around it is in
+[Leave Configuration](2026-12-18-leave-configuration-tabs.md), last amendment.
+
+- **Taking somebody out is a part of the choice.** Every name of a group has a box. An employee HR unticks is written as taken out
+  (`entitlement_eligibility_exclusion`, 11150) from the day the save takes effect: the row Follow This Table writes, with the same
+  meaning. They stay out of a wider group, a new version of the table and after a new Job Grade, until HR ticks them again. New
+  employees who match the group are added as before (D2, D3). `SelectionChoice` has `takeOut` beside `putBack`; the check, the save and
+  the creation of a table read both by one owner (`core/entitlement-rule-people.ts`), so the preview names the table each of them gets
+  before anything is saved. `test/entitlement-take-out-45febbb2.test.ts` compares the check with the resolver, before and after.
+- **Not in the default table.** It goes to everybody without another table, so nobody can be taken out of it. The boxes are grey there
+  and a posted `takeOut` is refused.
+- **"Deselect All" in a group empties it** and goes on By name (D4). The drawer says that new employees are then not added automatically,
+  and By group brings the group back as it was. Both buttons act on everybody the filters and the search find, in SQL from the filter as
+  before, and never on a list sent by the browser. Ticks one by one are sent by name, at most 500 of them.
+- **Names on request.** Opening a table reads figures only: how many are selected, and whether anybody would be in two tables or in none.
+  The names are read after Preview Employees, 50 at a time. A filter, a tick or a search reads the figures again, and only the newest
+  answer is shown.
+- **One Save for the table and its employees (D5).** The employees are a card of their own in the leave type's one Save (`selection`), sent
+  only when HR changed who is chosen, so a change of days neither waits for the figures nor writes a selection. Saved together, the days
+  and the employees are one transaction. The basis of the check HR saw, the refusal of an overlap and the limit to the companies of the
+  administrator are the ones of before, judged inside that Save. An administrator of some companies who posts somebody else is refused.
+- **Two days, and the drawer says which.** A change of employees counts from today, also when the settings beside it start on a later day.
+  For a table that has not started, it counts from its first day.
+- **A move is confirmed in the same drawer.** When a save moves anybody, what changes for each table stands in the place of the form, with
+  the way back to it. Nothing opens over the drawer.
+- **Balances again without a change.** The panel could be saved unchanged, and the notes of 1472380d send HR there after a move for a later
+  day. An unchanged card is not sent, so Employee Selection has the tick "Work out leave balances again, also without a change".
+- **Kept, with no screen that calls them:** `saveEntitlementSelectionAction` and `listEntitlementTableEmployeesAction`. Both check and write
+  as before, and are covered by their tests. Removing them is a clean-up of its own.

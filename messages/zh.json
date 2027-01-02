@@ -17324,7 +17324,6 @@
       "effectiveFrom": "生效日期",
       "scheduleLater": "安排在以后的日期",
       "scheduleLaterCancel": "不安排：使用通常的日期",
-      "createTemplate": "创建额度表",
       "saveNewVersion": "保存为新版本",
       "supersedeNote": "此版本已经生效。填入较晚的日期，保存时会在该日关闭本版本并开启新版本，已计算的数据不受影响。若不更改日期直接保存，则会就地更新此版本。",
       "editInPlaceNote": "此版本尚未生效，因此保存会直接修改该版本，包括其生效日期。若填入过去的日期，它将自该日起生效，从而改变过去休假年度的记录——仅在更正误键入的日期时才这样做。",
@@ -17622,32 +17621,12 @@
         "deleteTable": "删除{table}"
       },
       "form": {
-        "table": {
-          "title": "额度表信息",
-          "help": "为此额度表命名。"
-        },
-        "eligibility": {
-          "title": "员工资格",
-          "help": "选择谁获得此额度表。"
-        },
-        "ranges": {
-          "title": "按服务年资的额度",
-          "help": "设置每个服务年资区间的天数。"
-        },
         "carry": {
-          "title": "结转",
-          "help": "设置未使用的假期如何转入下一年。"
+          "title": "结转"
         },
         "maximum": {
-          "title": "最高余额",
-          "help": "最高余额是员工可以持有的最高假期余额。"
-        },
-        "effective": {
-          "title": "生效日期",
-          "help": "选择这些设置何时开始。"
-        },
-        "employeesToday": "{count, plural, other {今天 # 名员工}}",
-        "ownSave": "打开一个有自己“保存选择”按钮的面板。"
+          "title": "最高余额"
+        }
       }
     },
     "entitlementSelection": {

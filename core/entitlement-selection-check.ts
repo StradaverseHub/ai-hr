@@ -1,6 +1,6 @@
 /**
- * 4a310717 — WHAT SAVING THIS SELECTION WOULD DO, read before it is saved: the figures over the Select Eligible Employees
- * panel (chosen, already in another table, joining, leaving, without a table), each employee's table today and after, and one
+ * 4a310717 — WHAT SAVING THIS SELECTION WOULD DO, read before it is saved: the figures of Employee Selection
+ * (chosen, already in another table, joining, leaving, without a table), each employee's table today and after, and one
  * page of the list, for one entitlement table and the choice HR has made but not saved.
  *
  * ADVICE, NOT AUTHORITY. The save refuses on its own reading (`assertNoEntitlementTableOverlapTx`, core/entitlement-selection.ts).
@@ -226,7 +226,7 @@ export const configOn = (setup: LeaveTypeSelections, asOf: string, rules: readon
 
 /**
  * WHAT THE PANEL'S FIGURES REST ON, as one short text: the leave type's tables, its default table, and every selection with the
- * employees it names or leaves out. The panel sends it back with Save Selection, and a save on another basis is refused.
+ * employees it names or leaves out. The screen sends it back with the save, and a save on another basis is refused.
  */
 export function selectionBasis(setup: LeaveTypeSelections): string {
   const parts = {

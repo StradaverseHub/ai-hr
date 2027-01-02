@@ -54,8 +54,6 @@ const justGo = (_href: string, go: () => void) => {
 const NOTHING = () => false;
 /** Whether something on the leave type's screen is unsaved at the moment it is asked: under this key, or anywhere. */
 export const useLeaveTypeHolds = (): ((key?: string) => boolean) => useContext(LeaveTypeUnsavedContext)?.holds ?? NOTHING;
-/** Whether a leave type's screen is around this, and so asks before what is reported to it would be lost. */
-export const useInLeaveTypeGuard = () => useContext(LeaveTypeUnsavedContext) !== null;
 
 /**
  * Report a count of unsaved changes to the screen around them, if there is one: this type's cards (all steps together), or one of

@@ -381,7 +381,8 @@ the next amendment.
   table list only change what the page lists, so they are let through (`data-unsaved-guard="ignore"`).
 - **A new table that is not created yet keeps its own question** (`entitlement-tables/create-table.tsx`, board 1472380d), so with
   nothing else changed it is asked once. With an unsaved default table as well, both ask; one question for the step is part 2's.
-- **The browser's Back button is not asked about on Entitlement Table.** That step keeps the filter, the page and the open panel of
+- **The browser's Back button is not asked about on Entitlement Table.** (Superseded twice: part 2 below asks for every step, and since
+  45febbb2 Back closes the drawer of a table and asks first.) That step keeps the filter, the page and the open panel of
   its employee list in the address, so Back there is mostly a step inside the page. On the other steps it is asked about, as before.
 
 ## Amendment 2026-12-31 — one Save for all the steps (board 10581fd1, revision 4, part 2)
@@ -428,7 +429,7 @@ test and not a Save. The default table and the table open for editing are two of
   saved, so there the older value can still show for a moment until the page is read (`test/leave-discard-after-save-10581fd1.dom.test.tsx`).
 - **The recalculation of leave balances is started once, after the commit**, also when an entitlement table, the default table and the
   first earning method were changed together. It never runs inside the Save.
-- **The overlap check did not become wider.** A Save asks whether two tables select the same employee when it holds a card that asked
+- **The overlap check did not become wider.** (45febbb2 adds one card that asks: the employees of a table. Last amendment.) A Save asks whether two tables select the same employee when it holds a card that asked
   before: the earning method on Leave Policy (or, from an older page, the entitlement tab). A changed default table or an edited table alone is not
   refused for an overlap that is there already. Neither decides who is in which table, and the refusal would keep HR from correcting a
   table's days.
@@ -477,7 +478,8 @@ engines). On an iPhone nothing asks in these cases. None of this was tried on a 
 was switched off stood for it.
 `test/leave-type-back-10581fd1.browser.test.tsx` (Chromium, Firefox, WebKit) and `test/leave-type-back-10581fd1-rendered.test.ts` hold it.
 
-**Four actions keep their own confirmation (D2):** creating a table, choosing its employees, stopping or deleting a table, and switching
+**Four actions keep their own confirmation (D2)** (three since 45febbb2: choosing a table's employees is part of the one Save, last
+amendment)**:** creating a table, choosing its employees, stopping or deleting a table, and switching
 carry forward to the tables. While other changes are unsaved they ask HR to save first. A new table that is not created yet is not such
 a change: no Save sends, empties or closes it, and leaving asks about it. Its "same as the leave type" carry forward follows what a Save
 stored meanwhile, and Create is refused with `carry_changed` when the page showed older settings.
@@ -487,3 +489,44 @@ first. They are then not sent, and on Leave Policy the Leave Cycle, Earning Meth
 although nothing is saved yet. Choosing Balance-Based again before saving brings them back.
 
 **Entitlement Tables without a leave type** lists the tables of all leave types. It has no top bar, so each table keeps its own Save there.
+(Since 45febbb2 no table is edited there: Edit opens the leave type's own step with the table's drawer.)
+
+## Amendment 2027-01-02 — the Entitlement Table step is a list, and a table opens in a drawer (board 45febbb2)
+
+Owner-approved plan, decisions D1 to D6. No migration, permission or business rule changes. It replaces what is said above about the four
+figures and the permanent Employee Coverage on the step, the form that stood under the list, the panel for a table's employees, and the
+page for a new table. What the choice of employees means is in
+[Entitlement tables own their selection](2026-12-17-entitlement-tables-own-selection.md), last amendment.
+
+**The step** shows the leave type's conditions, one line when somebody needs attention, the default table and the list. The line counts the
+employees no table reaches. Where a default table reaches everybody, it counts those who receive only that table while a detail of their
+profile a table asks for is missing. Otherwise there is no line (D1). The figures come from `entitlementCoverageSummary`, as before.
+
+**Employee Coverage opens when it is asked for**, in a wide drawer: from the line, from a table's number of employees and from links on other
+pages. Its filters, its page and the employee it shows stay in the address (`coverage=1`), and nothing is read before it is open. One
+employee is a view of the same drawer. Addresses with the old `#employee-coverage` open it too, and lose the anchor.
+
+**One drawer for a table** (`entitlement-tables/table-drawer.tsx`), from the right with the list in sight beside it, over the whole screen
+below 1024 pixels. The address says what it holds (`editTemplate=<table>` or `newTable=1`), so a link opens it, Back closes it, and opening it
+asks the server for no page. It has four parts: Basic Information, Entitlement Tiers, Carry Forward and Maximum Balance, Employee
+Selection. No setting was removed. What needs an answer (the numbers before employees move, the overlap of a new table, its review) stands
+in the place of the form in the same drawer (`drawer-view.tsx`); no drawer opens over a drawer.
+
+- **Its Save is the leave type's one Save.** The table and its employees are two cards of it, so a leave type has at most 24 cards. The
+  drawer is drawn outside the step's box, and says itself which step its cards belong to (`data-leave-step`). Saved, it closes, and the
+  message stands on the page. Refused, it stays open with the reason at the field and in its foot.
+- **Two things are never unsaved behind one another (D5).** While another change of the leave type is not saved, opening a table or a new
+  one asks HR to save that first. An address that opens one over such a change asks the same way.
+- **Closing asks.** Cancel, X, Escape, a click beside it and the browser's Back ask first while something in it is not saved. A new table
+  that is not created yet is asked about in its own words, and no Save sends it (D6: it is created from Review and Create).
+- **The overlap check** is asked by one more card: a Save that holds the employees of a table asks whether two tables select the same
+  employee, as the panel's own save did. A changed default table, or an edited table alone, still does not.
+- **Three actions keep their own confirmation:** creating a table, stopping or deleting one, and switching carry forward to the tables.
+
+**The list of every leave type's tables** edits nothing itself any more. Edit, and the choice of a leave type for a new table, open the step
+of that leave type with the drawer open.
+
+**It holds still.** Every part has its place before the figures come, the foot keeps its buttons where they are whatever it says, and the
+drawers keep the place of their scroll bar. Measured at 1440, 1280, 768 and 390 pixels in six languages
+(`test/entitlement-table-drawer-45febbb2.browser.test.tsx`, `test/entitlement-selection-panel-4a310717.browser.test.tsx`,
+`test/entitlement-tables-page-ef42c78b.browser.test.tsx`).

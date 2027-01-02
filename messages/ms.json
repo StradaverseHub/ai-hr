@@ -17324,7 +17324,6 @@
       "effectiveFrom": "Berkuat kuasa dari",
       "scheduleLater": "Jadualkan untuk tarikh kemudian",
       "scheduleLaterCancel": "Jangan jadualkan: guna tarikh biasa",
-      "createTemplate": "Cipta jadual",
       "saveNewVersion": "Simpan sebagai versi baharu",
       "supersedeNote": "Versi ini sudah berkuat kuasa. Beri tarikh yang LEBIH LEWAT dan menyimpan akan menutupnya pada tarikh itu lalu memulakan versi baharu, jadi tiada apa yang telah dikira berubah. Simpan tanpa menukar tarikh dan versi ini dikemas kini terus.",
       "editInPlaceNote": "Versi ini belum bermula, jadi menyimpan akan mengubahnya terus, termasuk tarikh berkuat kuasanya. Jika anda beri tarikh lampau, ia berkuat kuasa dari tarikh itu dan ini mengubah apa yang dicatatkan bagi tahun cuti yang lepas — buat begitu hanya untuk membetulkan tarikh yang tersalah kunci.",
@@ -17622,32 +17621,12 @@
         "deleteTable": "Padam {table}"
       },
       "form": {
-        "table": {
-          "title": "Maklumat Jadual",
-          "help": "Namakan jadual ini."
-        },
-        "eligibility": {
-          "title": "Kelayakan Pekerja",
-          "help": "Pilih siapa yang menerima jadual ini."
-        },
-        "ranges": {
-          "title": "Kelayakan mengikut Tahun Perkhidmatan",
-          "help": "Tetapkan hari bagi setiap julat perkhidmatan."
-        },
         "carry": {
-          "title": "Bawa ke Hadapan",
-          "help": "Tetapkan cara cuti yang tidak digunakan dibawa ke tahun berikutnya."
+          "title": "Bawa ke Hadapan"
         },
         "maximum": {
-          "title": "Baki Maksimum",
-          "help": "Baki Maksimum ialah baki cuti tertinggi yang boleh dipegang oleh seorang pekerja."
-        },
-        "effective": {
-          "title": "Tarikh Kuat Kuasa",
-          "help": "Pilih bila tetapan ini bermula."
-        },
-        "employeesToday": "{count, plural, other {# pekerja hari ini}}",
-        "ownSave": "Membuka panel dengan butang Simpan Pilihan sendiri."
+          "title": "Baki Maksimum"
+        }
       }
     },
     "entitlementSelection": {
