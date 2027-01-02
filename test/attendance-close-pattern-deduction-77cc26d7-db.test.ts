@@ -8,9 +8,13 @@
  * A day whose overtime request still waits is never closed: the close names it and leaves it open. It is tested as well, with the lock put on
  * it by hand.
  *
- * In use a new rule reaches no day that is over: a version starts today at the earliest, and a setting of a Schedule Group tomorrow. So that
- * the lock alone has to keep the day, the clock is set back to the day itself when the new version starts, and a group's setting is saved
- * ahead, with every guard, and its date then moved. All names are invented. */
+ * NOT DAILY USE. In use a new rule reaches no day that is over: a version of a pattern starts today at the earliest and a switch-over tomorrow,
+ * so an unlocked earlier day is normally counted by the rule it always had, and that is right. The one real case is a version saved on the
+ * evening of the day itself. To leave the day to the lock alone, these tests do what nobody can do in use:
+ *  - both deduction cases and the waiting request set the clock back to the day itself and start the new version there, after the close;
+ *  - the switch-over case moves the saved dates of the switch and of the group's setting back to the day.
+ * The group's first setting is dated back as well, so that the day is over for the database too. Each of these is first saved for a date the
+ * guards accept, and only its date is moved. All names are invented. */
 import {eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
