@@ -275,8 +275,10 @@ describe('r404 · 1. PARITY — the employee sees HR’s figures for the same em
         for (const s of self) {
           // No ESS switch is off in this world, so the self row must be HR's row EXACTLY — every figure, the
           // breakdown the Explain panel opens (derivation included), the captions' inputs. No leave here is of an earlier leave year.
+          // The day of Emergency Leave stands on that leave type's own record: it did not use the Annual Leave it shares, and HR's rows of both say so.
           const { leaveYearUse, everTaken, hrExplanation: { leaveYearUse: explained, ...hrExplanation }, ...theirs } = hrById.get(s.leaveTypeId)!;
-          expect([leaveYearUse, typeof everTaken, explained], `${asOf} ${s.code}: HR's own facts`).toEqual([{ withoutBalance: [], noLongerShared: [] }, 'boolean', { withoutBalance: 0, noLongerShared: 0 }]);
+          const apart = who === w.aisyah && [w.types.AL, w.types.EL].includes(s.leaveTypeId) ? [{ balanceTypeId: w.types.EL, filedTypeId: w.types.EL, on: `${Y}-03-02`, days: 1 }] : [];
+          expect([leaveYearUse, typeof everTaken, explained], `${asOf} ${s.code}: HR's own facts`).toEqual([{ withoutBalance: apart, noLongerShared: [] }, 'boolean', { withoutBalance: apart.length, noLongerShared: 0 }]);
           expect(s, `${asOf} ${s.code}`).toEqual({ ...theirs, hrExplanation });
           compared++;
         }

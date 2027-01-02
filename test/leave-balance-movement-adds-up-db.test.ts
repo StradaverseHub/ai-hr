@@ -143,7 +143,8 @@ const overview = (who: Member, today: string, year?: string) => {
   const q = parseInquiryQuery({ emp: who.employmentId, asOf: today }, 'balances');
   return leaveInquirySnapshot(w.hr, [b.companyId], q, (tx, scope) => leaveEntitlementOverviewTx(tx, w.hr, scope, q, { today, rawYear: year, locale: 'en' }));
 };
-const codeOf = (row: LeaveEntitlementOverviewRow) => Object.entries(w.types).find(([, id]) => id === row.leaveTypeId)![0];
+/** Its name in the fixture; the one leave type that the product added by itself (REPLACEMENT) goes by its own code. */
+const codeOf = (row: LeaveEntitlementOverviewRow) => Object.entries(w.types).find(([, id]) => id === row.leaveTypeId)?.[0] ?? row.code;
 
 type Line = { key: string; sign: string; label: string; figure: string };
 type Panel = { html: string; lines: Line[]; available: string; explained: { from: string; to: string; days: string } | null; text: string };
@@ -152,7 +153,7 @@ async function drawn(row: LeaveEntitlementOverviewRow, who: Member): Promise<Pan
   const html = renderToStaticMarkup(await EntitlementDetails({ details: { open: true, row, records: null }, employmentId: who.employmentId, retryHref: '/retry' }));
   const lines = [...html.matchAll(/data-testid="leave-details-movement-(\w+)"><div[^>]*><span[^>]*><span aria-hidden="true"[^>]*>([^<]*)<\/span>(?:<span class="sr-only">[^<]*<\/span>)?([^<]*)<\/span><span[^>]*data-figure="\w+">([^<]*)</g)]
     .map(([, key, sign, label, figure]) => ({ key: key!, sign: sign!, label: label!, figure: figure! }));
-  const available = /data-field="available"[\s\S]*?<dd[^>]*>([^<]*)<\/dd>/.exec(html)?.[1] ?? 'not a figure';
+  const available = /data-field="available"[\s\S]*?<dd[^>]*>([\s\S]*?)<\/dd>/.exec(html)?.[1]?.replaceAll(/<[^>]+>/g, '') ?? 'not a figure';
   const text = html.slice(html.indexOf('data-testid="explanation"'), html.indexOf('data-testid="leave-details-section-movement"')).replaceAll(/<[^>]+>/g, '\n').replaceAll(/\n+/g, '\n');
   const said = /(Approved|No) leave taken from (\S+) to (\d{4}-\d\d-\d\d)(?:: (-?\d+\.\d\d))?\.\n/.exec(text);
   return { html, lines, available, text, explained: said && { from: said[2]!, to: said[3]!, days: said[1] === 'No' ? '0.00' : said[4]! } };

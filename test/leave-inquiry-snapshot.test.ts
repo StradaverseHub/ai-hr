@@ -40,9 +40,9 @@ describe('23e87eef: global Leave Code ordering', () => {
 });
 
 describe('23e87eef: one explicit authorized export snapshot', () => {
-  it('retains all 400 original filtered IDs across OFFSET pages when an insertion and status change keep the total unchanged', async () => {
+  it('retains all 2,400 original filtered IDs across OFFSET pages when an insertion and status change keep the total unchanged', async () => {
     const ctx = adminCtx(b), stamp = Date.parse(`${today}T00:00:00Z`), q = query({ status: 'pending', type: b.annualLeaveTypeId, sort: 'applied', dir: 'desc' }, 'records');
-    const original = await owner.db.insert(s.leaveRequest).values(Array.from({ length: 400 }, (_, i) => ({ tenantId: b.tenantId, employmentId: workers[0].employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: today, endDate: today, days: '1', status: 'pending' as const, createdAt: new Date(stamp + i * 1000) }))).returning({ id: s.leaveRequest.id, createdAt: s.leaveRequest.createdAt });
+    const original = await owner.db.insert(s.leaveRequest).values(Array.from({ length: 2_400 }, (_, i) => ({ tenantId: b.tenantId, employmentId: workers[0].employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: today, endDate: today, days: '1', status: 'pending' as const, createdAt: new Date(stamp + i * 1000) }))).returning({ id: s.leaveRequest.id, createdAt: s.leaveRequest.createdAt });
     const oldest = [...original].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
     let inserted = '';
     const exported = await leaveInquirySnapshot(ctx, [b.companyId], q, async (tx, scope) => {
@@ -51,17 +51,18 @@ describe('23e87eef: one explicit authorized export snapshot', () => {
       return collectInquiryExport(async window => {
         const page = await leaveInquiryRecordsPageTx(tx, ctx, scope, q, window);
         if (window.offset === 0) {
-          expect(page.total).toBe(400); expect(page.rows).toHaveLength(200);
-          const [added] = await owner.db.insert(s.leaveRequest).values({ tenantId: b.tenantId, employmentId: workers[0].employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: today, endDate: today, days: '1', status: 'pending', createdAt: new Date(stamp + 500_000) }).returning({ id: s.leaveRequest.id }); inserted = added.id;
+          expect(page.total).toBe(2_400); expect(page.rows).toHaveLength(2_000); // a file is read in steps of 2,000 rows
+          const [added] = await owner.db.insert(s.leaveRequest).values({ tenantId: b.tenantId, employmentId: workers[0].employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: today, endDate: today, days: '1', status: 'pending', createdAt: new Date(stamp + 5_000_000) }).returning({ id: s.leaveRequest.id }); inserted = added.id;
           await owner.db.update(s.leaveRequest).set({ status: 'approved' }).where(eq(s.leaveRequest.id, oldest.id));
         }
         return page;
       });
     });
-    expect(exported).toHaveLength(400); expect(new Set(exported.map(r => r.id)).size).toBe(400);
+    expect(exported).toHaveLength(2_400); expect(new Set(exported.map(r => r.id)).size).toBe(2_400);
     expect(new Set(exported.map(r => r.id))).toEqual(new Set(original.map(r => r.id))); expect(exported.some(r => r.id === inserted)).toBe(false);
-    const freshScope = await leaveInquiryContext(ctx, [b.companyId], q), fresh = await leaveInquiryRecordsPage(ctx, freshScope, q, { limit: 500, offset: 0 });
-    expect(fresh.total).toBe(400); expect(fresh.rows.some(r => r.id === inserted)).toBe(true); expect(fresh.rows.some(r => r.id === oldest.id)).toBe(false);
+    const freshScope = await leaveInquiryContext(ctx, [b.companyId], q), fresh = await Promise.all([0, 2_000].map(offset => leaveInquiryRecordsPage(ctx, freshScope, q, { limit: 2_000, offset })));
+    const now = fresh.flatMap(page => page.rows.map(r => r.id));
+    expect(fresh[0].total).toBe(2_400); expect(now).toHaveLength(2_400); expect(now).toContain(inserted); expect(now).not.toContain(oldest.id);
   });
   it('keeps authorized membership, type labels and canonical balance hydration in the same source snapshot', async () => {
     const ctx = adminCtx(b), q = query({ sort: 'type', type: [b.annualLeaveTypeId, typeId] });

@@ -122,7 +122,11 @@ describe('23e87eef: authorized All/single inquiry', () => {
     expect(single).toEqual(all);
     const individual = (await employeeBalanceRows(admin, subject.employmentId, asOf, 'en')).find(r => r.leaveTypeId === base.annualLeaveTypeId)!;
     const myLeave = (await employeeBalanceRows(admin, subject.employmentId, asOf, 'en', {}, { audience: 'self' })).find(r => r.leaveTypeId === base.annualLeaveTypeId);
-    expect(row).toEqual({ ...individual, breakdown: null }); expect(individual).toEqual(myLeave);
+    expect(row).toEqual({ ...individual, breakdown: null });
+    // HR's row also says what joins its Leave Taken and the days deducted: here every day taken used this balance.
+    const { leaveYearUse, everTaken, hrExplanation: { leaveYearUse: explained, ...hrExplanation }, ...sameForBoth } = individual;
+    expect([leaveYearUse, everTaken, explained]).toEqual([{ withoutBalance: [], noLongerShared: [] }, true, { withoutBalance: 0, noLongerShared: 0 }]);
+    expect({ ...sameForBoth, hrExplanation }).toEqual(myLeave);
     // Literal business expectations distinguish carry from this year's grant, and gross balance
     // from the half-day reservation. Comparing two readers alone would not establish these figures.
     expect(row).toMatchObject({ broughtForward: 12, ytdEntitled: 12, taken: 0.5, pending: 0.5, forfeitedBf: 0, balance: 23.5, available: 23 });
