@@ -150,8 +150,8 @@ async function render(tx: Tx, tenantId: string, userId: string, cycle: { id: str
   const mineGh = (await reads.gradeh(tx)).get(userId);
   const own = mineGh && { text: mineGh.step === 'ack' ? W.gradehAck : W.gradehKpi, day: todayInKualaLumpur(mineGh.closesAt) };
   const led = (reads.lead.get(userId) ?? []).map((l) => ({
-    text: l.kind === 'hod' ? W.gradehHod : fill(W.gradehBu, { unit: l.unit }),
-    path: l.kind === 'hod' ? '/performance/department/gradeh' : `/performance/unit/gradeh?unit=${l.companyId}`,
+    text: l.kind === 'lm' ? W.gradehLm : l.kind === 'hod' ? W.gradehHod : fill(W.gradehBu, { unit: l.unit }),
+    path: l.kind === 'lm' ? '/performance/team/gradeh' : l.kind === 'hod' ? '/performance/department/gradeh' : `/performance/unit/gradeh?unit=${l.companyId}`,
     people: l.people === 1 ? W.gradehPerson : fill(W.gradehPeople, { n: l.people }),
     day: l.closesAt ? todayInKualaLumpur(l.closesAt) : null,
   }));

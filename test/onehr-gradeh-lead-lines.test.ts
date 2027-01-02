@@ -15,7 +15,7 @@ import framework from '../packs/performance/onehr/framework.json';
 import { setEmailSwitch } from '../packs/performance/onehr/email-service';
 import { skipEmail } from '../packs/performance/onehr/email-skip';
 import { recheckReminderMail, reminderMailSweep } from '../packs/performance/onehr/reminder-email';
-import { reminderCounts } from '../packs/performance/onehr/reminder-pick';
+import { everyoneReminderPick, reminderCounts } from '../packs/performance/onehr/reminder-pick';
 import { GH_PROG_KIND, GH_READY_KIND } from '../packs/performance/onehr/midyear-outbox-model';
 import { addDays, reminderGoes } from '../packs/performance/onehr/email-days';
 import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
@@ -30,7 +30,7 @@ const at = (day: string) => new Date(`${day}T10:00:00+08:00`);
 const NOW = at(today);
 
 type Person = { employmentId: string; personId: string; userId: string };
-let b: Base, a: SessionContext, starter: SessionContext, cycleId: string, hod: Person, head: Person;
+let b: Base, a: SessionContext, starter: SessionContext, cycleId: string, hod: Person, head: Person, appraiser: Person, staff: Person[];
 
 const hire = async (name: string, role: 'employee' | 'manager' = 'employee'): Promise<Person> => {
   const e = await hireEmployee(a, { person: { fullName: name, primaryEmail: `${randomUUID()}@onehr.test` }, companyId: b.companyId, departmentId: b.deptA, employmentType: 'full_time', hiredOn: `${year - 2}-01-01` });
@@ -49,8 +49,8 @@ beforeEach(async () => {
   vi.stubEnv('ONEHR_GRADEH', '1');
   await resetDb(); b = await seedBase(); await setModule(b.tenantId, 'performance', 'active'); a = await entitledCtx(b);
   starter = { ...await entitledCtx(b, ['super_admin']), userId: await createAppUser(b.tenantId, null, 'super_admin'), roles: ['super_admin'], grants: [{ role: 'super_admin', companyId: null }] };
-  const appraiser = await hire('Pretend Appraiser');
-  const staff = [await hire('Example Subject'), await hire('Sample Colleague'), await hire('Invented Person')];
+  appraiser = await hire('Pretend Appraiser');
+  staff = [await hire('Example Subject'), await hire('Sample Colleague'), await hire('Invented Person')];
   const [grade] = await owner.db.insert(schema.jobGrade).values({ tenantId: b.tenantId, code: '12', name: 'Grade 12' }).returning();
   await owner.db.update(schema.employment).set({ gradeId: grade.id }).where(eq(schema.employment.tenantId, b.tenantId));
   ({ cycleId } = await perf.createCycle(starter, { name: 'Example annual assessment', companyId: b.companyId, periodStart: `${year}-01-01`, periodEnd: `${year}-12-31` }));
@@ -151,9 +151,13 @@ describe("Grade H leaders in Everyone's reminder", () => {
     const part = { opensAt: `${addDays(today, -5)}T00:00:00+08:00`, closesAt: `${addDays(today, 3)}T23:00:00+08:00` };
     const cycle = { ...defaultPolicy(framework), modules: { ...defaultPolicy(framework).modules, gradeh: true } };
     const timing = { daysBefore: [3], everyDays: 0, everyFrom: '', everyTo: '', sendTime: '09:00' };
-    for (const [cell, goes] of [['gradeh_hod_pot', true], ['gradeh_buceo', true], ['gradeh_kpi', false], ['gradeh_lm', false], ['gradeh_ack', false]] as const) {
+    for (const [cell, goes] of [['gradeh_hod_pot', true], ['gradeh_buceo', true], ['gradeh_kpi', false], ['gradeh_lm', true], ['gradeh_ack', false]] as const) {
       expect(reminderGoes({ ...cycle, windows: { [cell]: part } }, today, timing), cell).toBe(goes);
     }
+    // A line manager's part the cycle doesn't name sends nothing, repeats included.
+    const repeats = { ...timing, daysBefore: [], everyDays: 1, everyFrom: addDays(today, -1) };
+    expect(reminderGoes({ ...cycle, opensByDate: false, windows: { gradeh_lm: part } }, today, repeats)).toBe(true);
+    expect(reminderGoes({ ...cycle, opensByDate: true, windows: {} }, today, repeats)).toBe(false);
   });
 
   it('keeps a line to the days its part gives', async () => {
@@ -183,5 +187,115 @@ describe("Grade H leaders in Everyone's reminder", () => {
       await expect(reminderCounts(tx, other.tenantId, cycleId, NOW, today)).rejects.toThrow('access is required');
       expect((await reminderMailSweep(tx, other.tenantId, there.userId!, NOW)).queued).toBe(0);
     });
+  });
+});
+
+describe("The line manager's Grade H line in Everyone's reminder", () => {
+  const LM = '/performance/team/gradeh';
+  const dates = (part: { opensAt: string | null; closesAt: string }) => owner.db.execute(sql`update performance_onehr_cycle
+    set policy = jsonb_set(policy, '{windows,gradeh_lm}', ${JSON.stringify(part)}::jsonb) where cycle_id = ${cycleId}`);
+  const open = { opensAt: `${addDays(today, -5)}T00:00:00+08:00`, closesAt: `${addDays(today, 3)}T23:00:00+08:00` };
+  beforeEach(async () => { await dates(open); });
+
+  const lineFor = async (who: Person) => (await queue()).find((r) => r.recipient_user_id === who.userId && r.body_html.includes(LM))?.body_html ?? null;
+  /** The count in the appraiser's line, or null with no line. */
+  const count = async (who: Person = appraiser, when = NOW) => {
+    await sweep(when);
+    const body = await lineFor(who);
+    return body === null ? null : Number(/(\d+) (?:person|people)/.exec(body)![1]);
+  };
+  const reason = async (who: Person = appraiser, when = NOW) => {
+    const pick = await run((tx) => everyoneReminderPick(tx, b.tenantId, cycleId, todayInKualaLumpur(when), when));
+    return pick!.leftOut.filter((p) => p.userId === who.userId).map((p) => p.reason);
+  };
+  const record = (who: Person, column: 'staff_submitted_at' | 'lm_submitted_at') => asStarter(sql`insert into
+    onehr_gradeh_record(tenant_id,cycle_id,employment_id,${sql.raw(column)},updated_by)
+    values (${b.tenantId},${cycleId},${who.employmentId},now(),${starter.userId})`);
+  const person = (who: Person, set: SQL) => owner.db.execute(sql`update onehr_gradeh_person set ${set}
+    where cycle_id = ${cycleId} and employment_id = ${who.employmentId}`);
+  const managedBy = (who: Person, manager: Person) => owner.db.execute(sql`insert into reporting_line(tenant_id,subordinate_employment_id,manager_employment_id,line_type,valid_from)
+    values (${b.tenantId},${who.employmentId},${manager.employmentId},'administrative',${addDays(today, -30)})`);
+  const rightOff = () => asStarter(sql`insert into onehr_leader_ability(tenant_id,ability,allowed) values (${b.tenantId},'lm.gradeh',false)`);
+  /** An appraiser hired after the start has no review of their own, so the Grade H line is all their email can hold. */
+  const newAppraiser = async () => {
+    const who = await hire('Pretend Lead', 'manager');
+    await owner.db.execute(sql`update onehr_gradeh_person set appraiser_employment_id = ${who.employmentId} where cycle_id = ${cycleId}`);
+    return who;
+  };
+
+  it('gives the appraiser a count of their own people, with no staff name', async () => {
+    expect(await count()).toBe(3);
+    const body = (await lineFor(appraiser))!;
+    expect(body).toContain('Appraise your Grade H team');
+    for (const name of STAFF_NAMES) expect(body).not.toContain(name);
+  });
+
+  it('comes before the head of department line for someone with both', async () => {
+    const who = await newAppraiser();
+    await owner.db.execute(sql`update onehr_gradeh_person set hod_employment_id = ${who.employmentId} where cycle_id = ${cycleId}`);
+    const body = (await count(who), (await lineFor(who))!);
+    expect(body.indexOf('Appraise your Grade H team')).toBeLessThan(body.indexOf('Review your Grade H people'));
+  });
+
+  const counted: [string, () => Promise<unknown>, number | null][] = [
+    ['one already submitted is not counted', () => record(staff[0]!, 'lm_submitted_at'), 2],
+    ['one set aside is not counted', () => asStarter(sql`insert into onehr_gradeh_held(tenant_id,cycle_id,employment_id,held_by)
+      values (${b.tenantId},${cycleId},${staff[0]!.employmentId},${starter.userId})`), 2],
+    ['one who has left is not counted', () => owner.db.update(schema.employment).set({ terminatedOn: addDays(today, -1) }).where(eq(schema.employment.id, staff[0]!.employmentId)), 2],
+    ['one waiting for their KPI achievement is not counted', () => person(staff[0]!, sql`route = 'A'`), 2],
+    ['their KPI achievement sent, they are counted', async () => { await person(staff[0]!, sql`route = 'A'`); await record(staff[0]!, 'staff_submitted_at'); }, 3],
+    ['all waiting: no line', () => owner.db.execute(sql`update onehr_gradeh_person set route = 'A' where cycle_id = ${cycleId}`), null],
+    ['the right off', rightOff, null],
+    ['an admin account', () => owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: appraiser.userId, companyId: null, role: 'hr_admin' }), null],
+    ['the Grade H email switched off', () => on('gradeh_reminder', false), null],
+    ['the Grade H day skipped', () => skipEmail(asSuper(), { email: 'gradeh', day: today, reason: 'Example' }, new Date(`${today}T00:00:00+08:00`)), null],
+    ['opted out of Leader progress only', () => optOut(appraiser, 'leader_progress'), 3],
+    ['a cycle that does not name the part', () => owner.db.execute(sql`update performance_onehr_cycle set policy = policy #- '{windows,gradeh_lm}' where cycle_id = ${cycleId}`), null],
+    ['the part closed', () => dates({ ...open, closesAt: `${today}T00:00:00+08:00` }), null],
+    ['the part not yet open', () => dates({ opensAt: `${today}T23:00:00+08:00`, closesAt: open.closesAt }), null],
+    ['a closing date alone: its own days still send', () => dates({ opensAt: null, closesAt: open.closesAt }), 3],
+  ];
+  it.each(counted)('%s', async (_name, arrange, people) => {
+    await arrange();
+    expect(await count()).toBe(people);
+  });
+
+  it('goes to the set appraiser, and to the line manager where none is set', async () => {
+    const manager = await hire('Pretend Manager', 'manager');
+    await managedBy(staff[0]!, manager); await managedBy(staff[1]!, manager);
+    await person(staff[0]!, sql`appraiser_employment_id = null`);
+    expect(await count(manager)).toBe(1);
+    expect(await count()).toBe(2);
+  });
+
+  it("keeps to the part's three days", async () => {
+    // One day before the close is a reminder day for everyone, but not one of the appraiser's.
+    expect(await count(appraiser, at(addDays(today, 2)))).toBeNull();
+    expect((await queue()).length).toBeGreaterThan(0);
+  });
+
+  it('says the right is off, to nobody else and only on a day of theirs', async () => {
+    const who = await newAppraiser();
+    await rightOff();
+    expect(await reason(who)).toEqual(['role_off']);
+    expect(await reason(who, at(addDays(today, 2)))).toEqual([]);
+    expect(await reason(staff[0]!)).not.toContain('role_off');
+  });
+
+  it('drops a queued email once the team is done', async () => {
+    const who = await newAppraiser();
+    expect(await count(who)).toBe(3);
+    const id = (await queue()).find((r) => r.recipient_user_id === who.userId)!.id;
+    const keeps = () => run((tx) => recheckReminderMail(tx, b.tenantId, id, NOW));
+    expect(await keeps()).toBe(true);
+    for (const p of staff) await record(p, 'lm_submitted_at');
+    expect(await keeps()).toBe(false);
+  });
+
+  it('is counted for a super admin or the sender only', async () => {
+    const read = sql`select * from app.onehr_gradeh_reminder_appraisers(${cycleId}::uuid, null, null)`;
+    expect([...await run((tx) => tx.execute(read))].length).toBe(1);
+    const asStaff: SessionContext = { ...adminCtx(b), userId: appraiser.userId, roles: ['employee'], grants: [] };
+    expect([...await withTenant(asStaff, (tx) => tx.execute(read))]).toEqual([]);
   });
 });

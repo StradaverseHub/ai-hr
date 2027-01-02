@@ -48,7 +48,7 @@ const HOD_CELL = { pot: 'gradeh_hod_pot', perf: 'gradeh_hod_perf' } as const;
 
 /** One leader's email: the days it goes on, and what it says on one of them. */
 /** A Grade H leader's line in Everyone's reminder: counts only. */
-export type GradehLeadLine = { people: number; closesAt: Date | null } & ({ kind: 'hod' } | { kind: 'buceo'; companyId: string; unit: string });
+export type GradehLeadLine = { people: number; closesAt: Date | null } & ({ kind: 'lm' } | { kind: 'hod' } | { kind: 'buceo'; companyId: string; unit: string });
 
 export type ProgressCandidate = {
   userId: string; kind: 'hod' | 'buceo'; days: ReadonlySet<string>; on: (day: string) => GradehProgress;
@@ -152,7 +152,7 @@ export async function everyGradehLeader(tx: Tx, tenantId: string, now: Date, use
       }),
     });
   }
-  return { cycle, candidates };
+  return { cycle, candidates, policy, sendTime, chair };
 }
 
 export const progressKind = (p: GradehProgress) => GH_PROG_KIND[p.kind];

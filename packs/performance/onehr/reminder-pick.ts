@@ -22,7 +22,7 @@ type Waiting = NonNullable<Awaited<ReturnType<typeof assessmentReminderWaitingTx
 export type ReminderTask = Waiting['recipients'][number]['tasks'][number];
 export type ReminderRecipient = { userId: string; tasks: readonly ReminderTask[] };
 export type EveryoneReminderPick = EmailPick<ReminderRecipient> & {
-  cycle: Waiting['graph']['cycle']; lead: Awaited<ReturnType<typeof gradehLeadLines>>;
+  cycle: Waiting['graph']['cycle']; lead: Awaited<ReturnType<typeof gradehLeadLines>>['lines'];
 };
 
 /** The time it goes on `day`; undefined on a day it does not. */
@@ -58,7 +58,7 @@ export async function everyoneReminderPick(tx: Tx, tenantId: string, cycleId: st
   if (!queuedFor && !reminderTime(cycle.policy, await datedSchedule(tx, tenantId), today)) {
     return { cycle, recipients: [], held: null, leftOut: [], lead: new Map() };
   }
-  const lead = await gradehLeadLines(tx, tenantId, cycleId, now, queuedFor);
+  const { lines: lead, roleOff } = await gradehLeadLines(tx, tenantId, cycleId, now, queuedFor);
   const due = new Map<string, readonly ReminderTask[]>(waiting.recipients.filter((r) => r.tasks.length).map((r) => [r.userId, r.tasks]));
   for (const userId of lead.keys()) if (!due.has(userId)) due.set(userId, []);
 
@@ -73,14 +73,14 @@ export async function everyoneReminderPick(tx: Tx, tenantId: string, cycleId: st
   const why = (userId: string): LeftOutReason | null => {
     const out = passed.get(userId);
     if (out) return out;
-    if (!due.has(userId)) return idle.get(userId) ?? 'nothing_to_do';
+    if (!due.has(userId)) return roleOff.has(userId) ? 'role_off' : idle.get(userId) ?? 'nothing_to_do';
     const sent = had.get(`${userId}:${cycleId}`);
     if (sent) return sent === KIND ? 'already_sent' : 'other_email_today';
     return stopped.has(userId) ? 'opted_out' : unreachable.has(userId) ? 'no_email' : null;
   };
   const recipients: ReminderRecipient[] = [];
   const leftOut: LeftOut[] = [];
-  for (const userId of new Set([...due.keys(), ...idle.keys(), ...passed.keys()])) {
+  for (const userId of new Set([...due.keys(), ...idle.keys(), ...passed.keys(), ...roleOff])) {
     if (queuedFor && userId !== queuedFor) continue;
     const reason = why(userId);
     if (reason) leftOut.push({ userId, reason });
