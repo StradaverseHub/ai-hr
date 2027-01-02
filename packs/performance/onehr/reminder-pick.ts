@@ -94,5 +94,5 @@ export async function everyoneReminderPick(tx: Tx, tenantId: string, cycleId: st
 export async function reminderCounts(tx: Tx, tenantId: string, cycleId: string, at: Date, day: string | null) {
   const pick = await everyoneReminderPick(tx, tenantId, cycleId, day, at);
   const out = (reason: LeftOutReason) => pick?.leftOut.filter((p) => p.reason === reason).length ?? 0;
-  return { people: pick?.recipients.map((r) => r.userId) ?? [], optedOut: out('opted_out'), noEmail: out('no_email') };
+  return { people: pick?.recipients.map((r) => r.userId) ?? [], optedOut: out('opted_out'), noEmail: out('no_email'), left: pick?.leftOut.length ?? 0 };
 }

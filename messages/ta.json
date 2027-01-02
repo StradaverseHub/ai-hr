@@ -33302,12 +33302,69 @@
       "eventState": "Switch",
       "on": "On",
       "dayTitle": "{day} · emails: {count}",
-      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "dayHelp": "எண்ணிக்கைகள் தற்போதைய நிலைப்படி. பெயர்களை ஏற்ற ஒரு மின்னஞ்சலைத் திறக்கவும். நேரம் மலேசிய நேரம்.",
       "loading": "Counting…",
       "would": "Would get it: {count}",
       "optedOut": "Opted out: {count}",
       "noEmail": "No email address: {count}",
-      "skipCount": "People who would not get it that day: {count}."
+      "skipCount": "People who would not get it that day: {count}.",
+      "noneThatDay": "இந்நாளில் மின்னஞ்சல் எதுவும் இல்லை.",
+      "previousDay": "முந்தைய நாள்",
+      "nextDay": "அடுத்த நாள்",
+      "leftCount": "விடுபட்டோர்: {count}",
+      "showPeople": "நபர்களைக் காட்டு",
+      "hidePeople": "நபர்களை மறை",
+      "listLoading": "யாருக்குச் செல்லும் என கணக்கிடப்படுகிறது…",
+      "listFailed": "அந்தப் பட்டியலைப் படிக்க முடியவில்லை.",
+      "retry": "மீண்டும் முயல்க",
+      "nothingSent": "இந்நாளுக்கு எதுவும் வரிசையில் சேர்க்கப்படவில்லை.",
+      "leftNotKept": "மின்னஞ்சல் வரிசையில் சேர்ந்த பின் விடுபட்டோர் விவரம் வைக்கப்படுவதில்லை.",
+      "queuedHeading": "அன்று வரிசையில் சேர்ந்தவை: {count}",
+      "getsHeading": "பெறுவோர்: {count}",
+      "leftHeading": "விடுபட்டோர்: {count}",
+      "reasonFilter": "விடுபட்ட காரணம்",
+      "chip": "{name} ({count})",
+      "allReasons": "அனைத்தும்",
+      "nobody": "யாரும் இல்லை.",
+      "more": "மேலும் {count}",
+      "unnamed": "உள்நுழைவுக் கணக்கு இல்லாததால் பெயர் பட்டியலிடப்படாதோர்: {count}",
+      "tasks": "காத்திருக்கும் பணிகள்: {count}",
+      "step": {
+        "kpi": "KPI அமைக்க வேண்டும்",
+        "ack": "KPI ஒப்புக்கொள்ள வேண்டும்"
+      },
+      "role": {
+        "bgceo": "BG CEO",
+        "buceo": "BU CEO",
+        "cg": "அளவீட்டாளர்",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "அனுப்பப்பட்டது",
+        "waiting": "அனுப்பக் காத்திருக்கிறது",
+        "failed": "தோல்வி"
+      },
+      "heldDay": {
+        "email_off": "இந்த மின்னஞ்சல் அணைக்கப்பட்டுள்ளதால் அனுப்பப்படாது. இது செல்லவிருந்த நபர்கள் இவர்கள்.",
+        "day_skipped": "இந்நாள் தவிர்க்கப்பட்டதால் அனுப்பப்படாது. இது செல்லவிருந்த நபர்கள் இவர்கள்."
+      },
+      "why": {
+        "opted_out": "விலகத் தேர்ந்தார்",
+        "sign_in_blocked": "உள்நுழைவு தடுக்கப்பட்டது",
+        "left": "நிறுவனத்தை விட்டு விலகினார்",
+        "admin_account": "நிர்வாகி கணக்கு",
+        "executive_chairman": "நிர்வாகத் தலைவர்",
+        "role_off": "அவரது தலைமைப் பொறுப்புக்கு மின்னஞ்சல் அணைக்கப்பட்டுள்ளது",
+        "nothing_to_do": "செய்ய எதுவும் இல்லை",
+        "part_closed": "இந்நாளில் திறந்திருக்கவில்லை",
+        "results_released": "முடிவுகள் ஏற்கனவே வெளியிடப்பட்டன",
+        "already_sent": "இன்று ஏற்கனவே அனுப்பப்பட்டது",
+        "day_skipped": "நாள் தவிர்க்கப்பட்டது",
+        "email_off": "மின்னஞ்சல் அணைக்கப்பட்டுள்ளது",
+        "other_email_today": "இன்று வேறொரு மின்னஞ்சல் பெறுகிறார்",
+        "no_email": "மின்னஞ்சல் முகவரி இல்லை",
+        "not_send_day": "அவருக்கான அனுப்பும் நாள் அல்ல"
+      }
     },
     "partDates": {
       "opens": "Opens",

@@ -165,7 +165,8 @@ export async function bgAdminPick(tx: Tx, tenantId: string, cycle: Cycle, day: s
 /** The run's own list of admin addresses, counted, and the admins with none saved. */
 export async function bgAdminCounts(tx: Tx, tenantId: string, cycle: Cycle, at: Date, day: string | null) {
   const pick = await bgAdminPick(tx, tenantId, cycle, day, at);
-  return { people: pick.recipients.length, noEmail: pick.leftOut.filter((l) => l.reason === 'no_email').length };
+  const noEmail = pick.leftOut.filter((l) => l.reason === 'no_email').length;
+  return { people: pick.recipients.length, noEmail, left: pick.leftOut.length };
 }
 
 export async function bgAdminMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date): Promise<{ queued: number }> {

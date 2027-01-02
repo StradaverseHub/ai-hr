@@ -33302,12 +33302,69 @@
       "eventState": "Switch",
       "on": "On",
       "dayTitle": "{day} · emails: {count}",
-      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "dayHelp": "Số lượng theo tình hình hiện tại. Mở một email để tải tên. Giờ Malaysia.",
       "loading": "Counting…",
       "would": "Would get it: {count}",
       "optedOut": "Opted out: {count}",
       "noEmail": "No email address: {count}",
-      "skipCount": "People who would not get it that day: {count}."
+      "skipCount": "People who would not get it that day: {count}.",
+      "noneThatDay": "Không có email nào đến hạn trong ngày này.",
+      "previousDay": "Ngày trước",
+      "nextDay": "Ngày sau",
+      "leftCount": "Không nhận: {count}",
+      "showPeople": "Hiện người",
+      "hidePeople": "Ẩn người",
+      "listLoading": "Đang xác định người nhận…",
+      "listFailed": "Không đọc được danh sách đó.",
+      "retry": "Thử lại",
+      "nothingSent": "Không có email nào được xếp hàng cho ngày này.",
+      "leftNotKept": "Khi email đã được xếp hàng, người không nhận không được lưu lại.",
+      "queuedHeading": "Được xếp hàng trong ngày: {count}",
+      "getsHeading": "Sẽ nhận: {count}",
+      "leftHeading": "Không nhận: {count}",
+      "reasonFilter": "Lý do không nhận",
+      "chip": "{name} ({count})",
+      "allReasons": "Tất cả",
+      "nobody": "Không có ai.",
+      "more": "Thêm {count}",
+      "unnamed": "Không có tài khoản đăng nhập nên không liệt kê tên: {count}",
+      "tasks": "Việc đang chờ: {count}",
+      "step": {
+        "kpi": "Cần đặt KPI",
+        "ack": "Cần xác nhận KPI"
+      },
+      "role": {
+        "bgceo": "CEO BG",
+        "buceo": "CEO BU",
+        "cg": "Người hiệu chỉnh",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "Đã gửi",
+        "waiting": "Chờ gửi",
+        "failed": "Gửi lỗi"
+      },
+      "heldDay": {
+        "email_off": "Email này đang tắt nên sẽ không được gửi. Đây là những người lẽ ra nhận được.",
+        "day_skipped": "Ngày này được bỏ qua nên email sẽ không được gửi. Đây là những người lẽ ra nhận được."
+      },
+      "why": {
+        "opted_out": "Đã từ chối nhận",
+        "sign_in_blocked": "Đăng nhập bị chặn",
+        "left": "Đã nghỉ việc",
+        "admin_account": "Tài khoản quản trị",
+        "executive_chairman": "Chủ tịch điều hành",
+        "role_off": "Email đã tắt cho vai trò lãnh đạo của họ",
+        "nothing_to_do": "Không có việc cần làm",
+        "part_closed": "Chưa mở trong ngày này",
+        "results_released": "Kết quả đã công bố",
+        "already_sent": "Đã gửi hôm nay",
+        "day_skipped": "Ngày được bỏ qua",
+        "email_off": "Email đang tắt",
+        "other_email_today": "Nhận email khác trong hôm nay",
+        "no_email": "Không có địa chỉ email",
+        "not_send_day": "Không phải ngày gửi của họ"
+      }
     },
     "partDates": {
       "opens": "Opens",

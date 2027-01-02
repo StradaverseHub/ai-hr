@@ -33302,12 +33302,69 @@
       "eventState": "Switch",
       "on": "On",
       "dayTitle": "{day} · emails: {count}",
-      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "dayHelp": "Counts are as things stand now. Open an email to load its names. Times are Malaysia time.",
       "loading": "Counting…",
       "would": "Would get it: {count}",
       "optedOut": "Opted out: {count}",
       "noEmail": "No email address: {count}",
-      "skipCount": "People who would not get it that day: {count}."
+      "skipCount": "People who would not get it that day: {count}.",
+      "noneThatDay": "No email is due on this day.",
+      "previousDay": "Previous day",
+      "nextDay": "Next day",
+      "leftCount": "Left out: {count}",
+      "showPeople": "Show people",
+      "hidePeople": "Hide people",
+      "listLoading": "Working out who gets it…",
+      "listFailed": "That list could not be read.",
+      "retry": "Try again",
+      "nothingSent": "Nothing was queued for this day.",
+      "leftNotKept": "Who was left out is not kept once an email has been queued.",
+      "queuedHeading": "Queued that day: {count}",
+      "getsHeading": "Gets it: {count}",
+      "leftHeading": "Left out: {count}",
+      "reasonFilter": "Reason left out",
+      "chip": "{name} ({count})",
+      "allReasons": "All",
+      "nobody": "Nobody.",
+      "more": "{count} more",
+      "unnamed": "No sign-in account, so not listed by name: {count}",
+      "tasks": "Things waiting: {count}",
+      "step": {
+        "kpi": "KPIs to set",
+        "ack": "KPIs to acknowledge"
+      },
+      "role": {
+        "bgceo": "BG CEO",
+        "buceo": "BU CEO",
+        "cg": "Calibrator",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "Sent",
+        "waiting": "Waiting to send",
+        "failed": "Failed"
+      },
+      "heldDay": {
+        "email_off": "This email is off, so it will not be sent. These are the people it would go to.",
+        "day_skipped": "This day is skipped, so it will not be sent. These are the people it would go to."
+      },
+      "why": {
+        "opted_out": "Opted out",
+        "sign_in_blocked": "Sign-in blocked",
+        "left": "Left the company",
+        "admin_account": "Admin account",
+        "executive_chairman": "Executive Chairman",
+        "role_off": "Email off for their leader role",
+        "nothing_to_do": "Nothing to do",
+        "part_closed": "Not open on this day",
+        "results_released": "Results already released",
+        "already_sent": "Already sent today",
+        "day_skipped": "Day skipped",
+        "email_off": "Email is off",
+        "other_email_today": "Gets another email today",
+        "no_email": "No email address",
+        "not_send_day": "Not one of their send days"
+      }
     },
     "partDates": {
       "opens": "Opens",

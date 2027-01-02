@@ -161,7 +161,7 @@ describe('the pick on a database', () => {
     const cycle = await theCycle();
     const day = Array.from({ length: 14 }, (_, i) => addDays(today, i)).find((d) => emailsOn(cycle.policy, schedule, d, null).some((e) => e.email === 'bga'))!;
     const pick = await pickOn(day);
-    expect(await run((tx) => bgAdminCounts(tx, b.tenantId, cycle, at(day), null))).toEqual({ people: pick.recipients.length, noEmail: 1 });
+    expect(await run((tx) => bgAdminCounts(tx, b.tenantId, cycle, at(day), null))).toEqual({ people: pick.recipients.length, noEmail: 1, left: pick.leftOut.length });
     const time = emailsOn(cycle.policy, schedule, day, null).find((e) => e.email === 'bga')!.time;
     const result = await run((tx) => bgAdminMailSweep(tx, b.tenantId, starter.userId!, new Date(`${day}T${time}:00+08:00`)));
     const queued = [...await owner.db.execute<{ id: string; to_address: string; body_html: string }>(sql`
@@ -208,7 +208,7 @@ describe('the pick on a database', () => {
     const admin = who.Admin!.userId;
     expect(entriesOf(pick)).toEqual([b.companyId, second].flatMap((group) =>
       [`${admin} ${group} admin.second@onehr.test`, `${admin} ${group} admin@onehr.test`]).sort());
-    expect(await run((tx) => bgAdminCounts(tx, b.tenantId, cycle, now, day))).toEqual({ people: 4, noEmail: 1 });
+    expect(await run((tx) => bgAdminCounts(tx, b.tenantId, cycle, now, day))).toEqual({ people: 4, noEmail: 1, left: 4 });
     expect(await sweep(now)).toEqual({ queued: 4 });
     expect(await queuedEntries()).toEqual(entriesOf(pick));
     expect(await sweep(now)).toEqual({ queued: 0 });
@@ -221,7 +221,7 @@ describe('the pick on a database', () => {
     const pick = await pickOn(day, day);
     expect(addresses(pick, 'Admin')).toEqual(['admin.third@onehr.test']);
     expect(reason(pick, 'Admin')).toBeUndefined();
-    expect(await run((tx) => bgAdminCounts(tx, b.tenantId, cycle, now, day))).toEqual({ people: 1, noEmail: 1 });
+    expect(await run((tx) => bgAdminCounts(tx, b.tenantId, cycle, now, day))).toEqual({ people: 1, noEmail: 1, left: 4 });
     expect(await sweep(now)).toEqual({ queued: 1 });
     expect(await queuedEntries()).toHaveLength(3);
   });

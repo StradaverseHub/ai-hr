@@ -18,7 +18,8 @@ import { setEmailSwitch } from '../packs/performance/onehr/email-service';
 import { skipEmail } from '../packs/performance/onehr/email-skip';
 import { datedSchedule } from '../packs/performance/onehr/email-timing';
 import { outcome } from '../packs/performance/onehr/email-pick';
-import { chooseLeaders, leaderCounts, leaderProgressMailSweep, leaderProgressPick, lpCycles } from '../packs/performance/onehr/leader-progress-email';
+import { emailDayList } from '../packs/performance/onehr/email-day-list';
+import { chooseLeaders, leaderCounts, leaderProgressMailSweep, leaderProgressPick, lpCycles, unnamedLeaders } from '../packs/performance/onehr/leader-progress-email';
 import { seatWorldFrom } from '../packs/performance/onehr/yearend-calibration-hod-model';
 import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -157,7 +158,11 @@ describe('the pick on a database', () => {
     const day = Array.from({ length: 14 }, (_, i) => addDays(today, i)).find((d) => emailsOn(cycle.policy, schedule, d, null).some((e) => e.email === 'lp'))!;
     const pick = await pickOn(day);
     const counts = await run((tx) => leaderCounts(tx, b.tenantId, cycle, at(day), null));
-    expect(counts).toEqual({ people: pick.recipients.length, optedOut: 1, noEmail: 2 });
+    expect(counts).toEqual({ people: pick.recipients.length, optedOut: 1, noEmail: 2, left: pick.leftOut.length + unnamedLeaders(pick) });
+    // The day's list names everyone it can, and counts the rest.
+    const listed = await emailDayList(starter, cycle.id, day, 'lp', at(today));
+    if (listed.kind !== 'now') throw new Error(listed.kind);
+    expect([listed.gets.length, listed.left.length + listed.unnamed]).toEqual([counts.people, counts.left]);
     const time = emailsOn(cycle.policy, schedule, day, null).find((e) => e.email === 'lp')!.time;
     const result = await run((tx) => leaderProgressMailSweep(tx, b.tenantId, starter.userId!, new Date(`${day}T${time}:00+08:00`)));
     const queued = [...await owner.db.execute<{ id: string }>(sql`select recipient_user_id as id from onehr_email_queue where tenant_id = ${b.tenantId}::uuid`)].map((r) => r.id);
