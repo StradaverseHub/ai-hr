@@ -14,7 +14,7 @@ import {CLOSE_WAIT_SECONDS} from '../packs/attendance/close-job';
 import {attendanceCloseHistory,checkIn,checkOut,isAttendanceClosedRefusal,startAttendanceClose,unlockAttendance} from '../packs/attendance/service';
 import type {CloseAttendanceResult} from '../lib/attendance-close';
 import {closeAll,migrateTestDb,owner} from './harness';
-import {checkClose,closeCheck,closeNow,closeWaiting,jobToEnd,personWith,statesOf,storedRows,tickOnce} from './helpers/attendance-close-fixture';
+import {checkClose,closeCheck,closeNow,closeWaiting,closeWatchingLocks,jobToEnd,personWith,statesOf,storedRows,tickOnce} from './helpers/attendance-close-fixture';
 import {approvedLeave,clocked,deductionBase,group,may,minutesItem,savedSetting,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 
 const WEEK={from:may(4),to:may(9)},DATE=may(4),SATURDAY=may(9);
@@ -111,7 +111,10 @@ describe('77cc26d7 · a close and a clocking at the same moment',()=>{
   const id=await person('Fictional today'),check=await checkClose(f.ctx,selection([id])),today=todayInKualaLumpur();
   // Everything that writes attendance takes this lock first. The close is made while somebody holds it.
   const busy=await unfinished(f.ctx,tx=>lockLeaveDependenciesTx(tx,f.b.tenantId,[id]));
-  try{expect(await within(60_000,'the close',closeCheck(f.ctx,check.checkId))).toMatchObject({employees:1,days:6});}finally{await busy.end();}
+  const watching=closeWatchingLocks();
+  try{expect(await within(60_000,'the close',closeCheck(f.ctx,check.checkId,[],watching.handlers))).toMatchObject({employees:1,days:6});}finally{await busy.end();}
+  // No advisory lock in any step (the Access lock is one too, and the lock of an employee), and no table that a writer would wait for.
+  expect(watching.steps).toEqual(['mark','barrier','wait','store'].map(step=>({step,locks:[]})));
   // As an unlock and a store hold the rows.
   const holder=await unfinished(null,tx=>tx.execute(sql`select 1 from attendance_close where employment_id=${id}::uuid order by attendance_date for update`));
   try{

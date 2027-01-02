@@ -1,7 +1,7 @@
 /** Board 77cc26d7, step 2 — the shared fictional setup of the Close Attendance tests: the real check and the real close, run to their end
  * by the real worker on its own connection, and the sessions of the people who may or may not close. */
 import {randomUUID} from 'node:crypto';
-import {eq} from 'drizzle-orm';
+import {eq,sql} from 'drizzle-orm';
 import {expect} from 'vitest';
 import type {SessionContext} from '../../db/client';
 import * as s from '../../db/schema';
@@ -24,6 +24,19 @@ export async function personWith(f:Scope,role:CloseRole,companyIds:readonly (str
 export type JobEnd={state:string;error:string|null;result:unknown;counters:Record<string,number>;steps:number};
 /** The worker's own handlers, but the close gives up waiting after this many seconds. */
 export const closeWaiting=(waitSeconds:number)=>BULK_JOB_HANDLERS.map(handler=>handler.kind===ATTENDANCE_CLOSE_JOB?attendanceCloseJob({waitSeconds}) as unknown as typeof handler:handler);
+/** The worker's own handlers. Each step of a close also says which advisory locks, and which locks on a whole table that keep a writer out, its
+ * transaction holds at its end. */
+export function closeWatchingLocks():{handlers:typeof BULK_JOB_HANDLERS;steps:{step:string;locks:string[]}[]}{
+ const steps:{step:string;locks:string[]}[]=[];
+ return {steps,handlers:BULK_JOB_HANDLERS.map(handler=>{
+  const apply=handler.applyStepTx;if(handler.kind!==ATTENDANCE_CLOSE_JOB||!apply)return handler;
+  return {...handler,applyStepTx:async(...p:Parameters<typeof apply>)=>{
+   const outcome=await apply(...p),held=await p[0].execute<{lock:string}>(sql`select locktype||' '||mode||coalesce(' '||relation::regclass::text,'') as lock from pg_locks where pid=pg_backend_pid() and granted
+    and (locktype='advisory' or locktype='relation' and mode in ('ShareLock','ShareRowExclusiveLock','ExclusiveLock','AccessExclusiveLock')) order by 1`);
+   steps.push({step:p[3].kind,locks:Array.from(held,row=>row.lock)});return outcome;
+  }} as unknown as typeof handler;
+ })};
+}
 export const tickOnce=(handlers=BULK_JOB_HANDLERS)=>runBulkJobTick(workerOwner(),{handlers});
 /** Runs the worker until the job ends. `each`: after every tick. */
 export async function jobToEnd(id:string,each?:(tick:number)=>Promise<void>|void,handlers=BULK_JOB_HANDLERS):Promise<JobEnd>{
@@ -43,8 +56,8 @@ export async function checkClose(ctx:SessionContext,p:Selection):Promise<{checkI
  return {checkId:jobId,rows:read.rows,counters:end.counters};
 }
 /** The close of one check, run to its end. No date may be left half closed. */
-export async function closeCheck(ctx:SessionContext,checkId:string,accept:readonly AcceptedClock[]=[]):Promise<CloseAttendanceResult>{
- const {jobId}=await startAttendanceClose(ctx,{checkId,accept}),end=await jobToEnd(jobId);expect(end,end.error??'the close finished').toMatchObject({state:'completed'});
+export async function closeCheck(ctx:SessionContext,checkId:string,accept:readonly AcceptedClock[]=[],handlers=BULK_JOB_HANDLERS):Promise<CloseAttendanceResult>{
+ const {jobId}=await startAttendanceClose(ctx,{checkId,accept}),end=await jobToEnd(jobId,undefined,handlers);expect(end,end.error??'the close finished').toMatchObject({state:'completed'});
  expect(await statesOf(ctx.tenantId)).not.toHaveProperty('closing');
  return end.result as CloseAttendanceResult;
 }

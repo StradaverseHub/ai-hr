@@ -137,6 +137,11 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
  expect(await counted()).toMatchObject({results:EMPLOYEES*DATES,revision:1,late:EMPLOYEES*60,early:EMPLOYEES*90,absent:EMPLOYEES,overtime:EMPLOYEES*6});
  expect(new Set((await storedCloseDays(ctx,{employmentIds:[modelId,ids[0]],...MAY})).map(day=>day.employmentId)).size).toBe(2);
 
+ // The size of a step, without a clock: 150 employees are marked and 25 are stored in one (packs/attendance/close-job.ts), and between the two
+ // the writers are named and waited for. With 50 stored in a step these would be 137 and fewer, not 237.
+ const stepsFor=(employees:number)=>Math.ceil(employees/150)+2+Math.ceil(employees/25);
+ expect({stopped:half.steps,rest:ended.steps}).toEqual({stopped:stepsFor(EMPLOYEES+1),rest:stepsFor(EMPLOYEES+1-done)});expect(stepsFor(EMPLOYEES+1)).toBe(237);
+
  // ── With everything closed: the same measures again, and the status of a page. ──
  await owner.client.unsafe('analyze attendance_close, attendance_close_result, attendance_close_line');
  const closed=await clockings('155,000 dates closed');await imported('155,000 dates closed');await imported('155,000 dates closed');
@@ -160,8 +165,8 @@ it('5,000 employees and 31 days are closed by short steps, once, and a clocking 
  expect(new Set([...questions.values()].map(one=>one.statements)).size).toBe(1);atMost('the question for 200 employees',questions.get(200)!.ms,5_000); // 1,087
  atMost('status of 200 employees',states.ms,200); // 25
  atMost('unlock of 200 employees',unlockMs,5_000); // 863
- // The check 39 to 41 s with 100 employees in a step; both closes together 149 to 171 s with 25. The longest step 0.9 s, and 1.2 s on a slower
- // runner. The rule for a step is about one second (docs/SCALE-AND-RELEASE-RULES.md): 50 employees in a step of the close took 1.57 s.
+ // The check 39 to 41 s; both closes together 149 to 171 s. The longest step 0.9 s, and 1.2 s on a slower runner. Its limit is wide and is there
+ // for something that is really broken: it does not hold the size of a step (50 employees in one took 1.57 s), the count of the steps above does.
  atMost('the check',checkMs,120_000);atMost('the close',stoppedMs+restMs,400_000);for(const one of [checkMetrics,stoppedMetrics,metrics])atMost('the longest step',one.maxChunkMs,2_400);
  // Two thirds of the 25 minutes of a run: building the company, every measure and both closes.
 },1_000_000);

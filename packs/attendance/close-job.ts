@@ -33,9 +33,13 @@ export type ClosePlan=CloseCheckPlan&{checkId:string;/** Employees of the check 
 
 /** The employees of one step. The question of the check has 82 statements for any number of employees, so few employees make a step little
  * shorter and the whole work much longer: for 31 days it takes 0.46 s for 25 employees, 0.54 for 50, 0.73 for 100 and 1.09 for 200
- * (test/attendance-close-scale-77cc26d7.test.ts). A step that stores asks it again and writes as well, and the rows it locks are free again
- * only when it ends. The longest step of each took 0.9 s: nothing holds a lock for more than about a second (docs/SCALE-AND-RELEASE-RULES.md).
- * Storing 50 in a step was measured too: the close took a fifth less time, but its longest step 1.6 s. */
+ * (test/attendance-close-scale-77cc26d7.test.ts). A step that stores asks it again and writes as well: for 25 employees up to 0.9 s, and up to
+ * 1.2 s on a slower runner. With 50 the whole close took a fifth less time, but a step up to 1.6 s.
+ *
+ * WHAT A STEP OF THE CLOSE LOCKS, until it ends: the marks of its own dates, the job, and with a key share lock the employees, companies and
+ * Pay Items that its rows point to. It takes no advisory lock: neither the Access lock nor the one that a clocking, an import or a correction
+ * takes for its employee. So none of those waits for a step, and no page does. Who does wait for the rest of it: an unlock or another close of
+ * the same dates, Stop, and the few actions that lock the record of an employee itself (a resignation). Their wait is why a step is small. */
 const CHECK_EMPLOYEES=100,MARK_EMPLOYEES=150,STORE_EMPLOYEES=25;
 const batches=<T>(rows:readonly T[],size:number)=>Array.from({length:Math.ceil(rows.length/size)},(_,index)=>rows.slice(index*size,(index+1)*size));
 const label=(tx:Tx,kind:string,phase:string)=>tx.execute(sql`select set_config('application_name',${`aihr-bulk:${kind}:${phase}`},true)`);
