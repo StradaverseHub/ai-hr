@@ -63,7 +63,8 @@ export default async function AttendancePayrollResultsPage({searchParams}: {
     <div className={pageWideCls}>
       <PageHeader title={tNav('attendancePayrollResults')} description={t('description')} />
       <Card className="overflow-hidden" data-pay-results="">
-        <form method="GET" className="grid items-end gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* No row has a gap with 2, 3 or 4 columns: the period, which is the longest choice, takes two of them. */}
+        <form method="GET" className="grid items-end gap-3 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-pay-filters="">
           <Field label={t('filter.company')}>
             <select name="company" defaultValue={companyId ?? ''} className={inputCls}>
               <option value="">{t('filter.allCompanies')}</option>{companies.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
@@ -75,17 +76,17 @@ export default async function AttendancePayrollResultsPage({searchParams}: {
             </select>
           </Field>
           <Field label={t('filter.employee')}><input type="search" name="q" defaultValue={filter.q ?? ''} placeholder={t('filter.employeeHint')} className={inputCls} /></Field>
-          <Field label={t('filter.period')}>
-            <select name="month" defaultValue={filter.payMonth} className={inputCls}>{payMonths.map((month) => <option key={month} value={month}>{monthOption(month)}</option>)}</select>
-          </Field>
           <Field label={tClose('title')}>
             <select name="status" defaultValue={filter.status ?? ''} className={inputCls}>
               <option value="">{tClose('all')}</option>{CLOSE_STATUSES.map((status) => <option key={status} value={status}>{tClose(`status.${status}`)}</option>)}
             </select>
           </Field>
+          <Field label={t('filter.period')} className="sm:col-span-2">
+            <select name="month" defaultValue={filter.payMonth} className={inputCls}>{payMonths.map((month) => <option key={month} value={month}>{monthOption(month)}</option>)}</select>
+          </Field>
           <Field label={t('filter.from')}><input type="date" name="from" defaultValue={sp.from ?? ''} className={inputCls} /></Field>
           <Field label={t('filter.to')}><input type="date" name="to" defaultValue={sp.to ?? ''} className={inputCls} /></Field>
-          <Field label={t('filter.show')}>
+          <Field label={t('filter.show')} className="xl:col-span-2">
             <select name="show" defaultValue={filter.unsentOnly ? 'unsent' : ''} className={inputCls}><option value="">{t('filter.all')}</option><option value="unsent">{t('filter.unsent')}</option></select>
           </Field>
           <div><Button type="submit" variant="secondary">{t('filter.apply')}</Button></div>
@@ -93,23 +94,26 @@ export default async function AttendancePayrollResultsPage({searchParams}: {
         {inverted && <p role="alert" className="px-4 pb-3 text-sm text-destructive">{t('filter.inverted')}</p>}
         {narrowed && <p className="px-4 pb-3 text-sm text-muted-foreground" data-pay-narrowed="">{narrowed}</p>}
         <AttendanceClosing scope={scope}>
-          <AttendanceCloseCounts query={new URLSearchParams({...others, month: filter.payMonth}).toString()} hrefs={hrefs} status={filter.status} max={CLOSE_STATUS_EMPLOYEES_MAX} />
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pr-4">
-            <SectionHeader className="border-b-0" title={t('listTitle')} count={list.unknown ? undefined : list.total.count} countCapped={list.total.capped} subtitle={canDownload ? t('downloadHint') : undefined} />
-            <div className="flex flex-wrap items-center gap-2 py-2 pl-4">
-              {canDownload && <>
-                <Button asChild variant="ghost" size="sm"><Link href="/payroll/transaction-view/workbooks?tab=attendance">{t('files')}</Link></Button>
-                <WorkbookExportForm action={startAttendancePayExportAction}>
-                  {Object.entries({...params, month: filter.payMonth}).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-                  <Button type="submit" variant="outline" size="sm">{t('download')}</Button>
-                </WorkbookExportForm>
-              </>}
-              <CloseAttendanceButton />
+          {/* One block, so that no look puts the page control beside the filters, which need the whole width: it stands above its table. */}
+          <div>
+            <AttendanceCloseCounts query={new URLSearchParams({...others, month: filter.payMonth}).toString()} hrefs={hrefs} status={filter.status} max={CLOSE_STATUS_EMPLOYEES_MAX} />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pr-4">
+              <SectionHeader className="border-b-0" title={t('listTitle')} count={list.unknown ? undefined : list.total.count} countCapped={list.total.capped} subtitle={canDownload ? t('downloadHint') : undefined} />
+              <div className="flex flex-wrap items-center gap-2 py-2 pl-4">
+                {canDownload && <>
+                  <Button asChild variant="ghost" size="sm"><Link href="/payroll/transaction-view/workbooks?tab=attendance">{t('files')}</Link></Button>
+                  <WorkbookExportForm action={startAttendancePayExportAction}>
+                    {Object.entries({...params, month: filter.payMonth}).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+                    <Button type="submit" variant="outline" size="sm">{t('download')}</Button>
+                  </WorkbookExportForm>
+                </>}
+                <CloseAttendanceButton />
+              </div>
             </div>
+            <CloseTicksBar />
+            {!list.unknown && <Pager basePath={ATTENDANCE_PAY_PATH} params={params} state={state} maxPageSize={200} />}
+            {rows.length ? <AttendancePayTable rows={rows} showCompany={filter.companyIds.length > 1} ticks={may} /> : <p className="border-t border-border p-4 text-sm text-muted-foreground" data-pay-empty={list.unknown ?? 'none'}>{nothing}</p>}
           </div>
-          <CloseTicksBar />
-          {!list.unknown && <Pager basePath={ATTENDANCE_PAY_PATH} params={params} state={state} maxPageSize={200} />}
-          {rows.length ? <AttendancePayTable rows={rows} showCompany={filter.companyIds.length > 1} ticks={may} /> : <p className="border-t border-border p-4 text-sm text-muted-foreground" data-pay-empty={list.unknown ?? 'none'}>{nothing}</p>}
         </AttendanceClosing>
       </Card>
     </div>

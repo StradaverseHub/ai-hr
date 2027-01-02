@@ -47,8 +47,8 @@ import {observeStatements} from './helpers/statement-observer';
 
 /** Recorded budgets (transactions, statements); they only go down (ADR 0181). */
 const BUDGET:Record<string,{transactions:number;statements:number}>={
- 'start a check':{transactions:5,statements:60},'start a check, one department':{transactions:6,statements:80},'close':{transactions:3,statements:40},'stop':{transactions:3,statements:40},'unlock':{transactions:3,statements:60},
- 'progress of a check':{transactions:2,statements:30},'named employees':{transactions:2,statements:30},'progress of a closing':{transactions:2,statements:30},'history':{transactions:2,statements:30}};
+ 'start a check':{transactions:3,statements:9},'start a check, one department':{transactions:4,statements:13},'close':{transactions:1,statements:6},'stop':{transactions:1,statements:3},'unlock':{transactions:1,statements:11},
+ 'progress of a check':{transactions:1,statements:4},'named employees':{transactions:1,statements:4},'progress of a closing':{transactions:1,statements:3},'history':{transactions:1,statements:4}};
 const MAY={from:may(1),to:may(31)},SEARCH={month:'2026-05'};
 let f:Deductions,ruleId:string,second:{companyId:string;departmentId:string},hr:SessionContext,top:SessionContext;
 const id:Record<'aina'|'badrul'|'citra'|'devi',string>={} as never;

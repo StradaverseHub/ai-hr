@@ -54,7 +54,7 @@ const WIDTHS = [1280, 768, 375] as const;
 type Width = (typeof WIDTHS)[number];
 const MISSING = [{ companyId: 'c1', company: 'Contoh Foods Manufacturing Sdn Bhd', employees: 2, days: 3, href: '/attendance/payroll-results?show=unsent' }];
 
-/** The room the application's frame leaves: beside the side menu on a desktop, the whole width on a tablet and a phone. */
+/** The room the application's frame leaves: beside the side menu on a desktop and a tablet, the whole width on a phone. */
 async function open(width: Width, locale: Locale, children: React.ReactNode, look: UiTheme = 'atelier', dark = false) {
   await page.viewport(width, 800);
   document.documentElement.setAttribute('data-ui-theme', look);
@@ -63,7 +63,7 @@ async function open(width: Width, locale: Locale, children: React.ReactNode, loo
   await act(async () => {
     render(
       <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
-        <main className="space-y-6" style={{ boxSizing: 'border-box', width: width >= 1280 ? width - 248 : width, padding: width === 375 ? '16px' : '16px 32px', background: 'var(--background)' }}>{children}</main>
+        <main className="space-y-6" style={{ boxSizing: 'border-box', width: width >= 768 ? width - 248 : width, padding: width === 375 ? '16px' : '16px 32px', background: 'var(--background)' }}>{children}</main>
       </NextIntlClientProvider>,
     );
   });

@@ -46,7 +46,7 @@ import {resolveServerTree} from './helpers/server-tree';
 import {observeStatements} from './helpers/statement-observer';
 
 /** Recorded budgets (transactions, statements), as measured; they only go down (ADR 0181). */
-const BUDGET={statuses:{transactions:2,statements:40}};
+const BUDGET={statuses:{transactions:2,statements:15}};
 const MAY={from:may(1),to:may(31)},NOBODY={open:0,pending:0,closed:0,unlocked:0};
 let f:Deductions,parent:{companyId:string;departmentId:string},child:typeof parent;
 const id:Record<'aina'|'badrul'|'citra'|'devi'|'edwin',string>={} as never;
@@ -111,7 +111,7 @@ describe('77cc26d7 · the closing status on the screens',()=>{
   // The employee's Attendance screen says the same about each of them.
   const day=async(employmentId:string,date:string)=>{const page=await html(IndividualDayPage({params:Promise.resolve({date}),searchParams:Promise.resolve({emp:employmentId})}));return words(page.slice(page.indexOf('data-day-section="payroll-results"')).replace(/^[^>]*>/,''));};
   expect(await day(id.aina,may(4))).toMatch(new RegExp(`^Payroll results Attendance Status Closed ${TODAY} `));expect(await day(id.badrul,may(7))).toMatch(/^Payroll results Attendance Status Pending Closing Clock in or clock out is missing /);
-  expect(await day(id.citra,may(5))).toMatch(/^Payroll results Attendance Status Unlocked There is no result for Payroll/);
+  expect(await day(id.citra,may(5))).toMatch(/^Payroll results Attendance Status Unlocked History of the date There is no result for Payroll/);
  },240_000);
 
  it('HR of a parent company sees its subsidiary, HR of one company sees only that one, and a manager sees nothing',async()=>{
