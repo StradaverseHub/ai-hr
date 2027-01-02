@@ -197,7 +197,9 @@ describe('the route', () => {
     expect(out).toMatchObject({ status: 302, location: '/admin/talent-release?period=1&bg=A+%26+B' });
     expect('flashes' in out && out.flashes.length).toBeGreaterThan(0);
     expect(await releases()).toBe(1);
-    expect(await rowsOf(ctx.tenantId, 'activity_log')).toHaveLength(1);
+    // The facts kept with the frozen result, then the release: each once, and by account, as this login has no person row.
+    expect((await rowsOf(ctx.tenantId, 'activity_log')).map((r) => [r.action, r.user_account])).toEqual([['release_facts_kept', ctx.userId], ['result_release', ctx.userId]]);
+    expect((await rowsOf(ctx.tenantId, 'result_releases')).map((r) => r.released_by_user)).toEqual([ctx.userId]);
   });
 
   it('reads the chosen people in one batch before asking for any result, on the release and on the board', async () => {

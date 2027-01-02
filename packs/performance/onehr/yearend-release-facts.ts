@@ -35,7 +35,7 @@ export async function keepReleaseFacts(tx: Tx, tenantId: string, cycleId: number
   const added = await tx.insert(F)
     .values(people.map(({ id, ...facts }) => ({ tenantId, cycleId, subjectId: id, ...facts, source, keptBy: by })))
     .onConflictDoNothing().returning({ id: F.subjectId });
-  if (added.length) await tx.insert(Log).values({ tenantId, userId: by, action: 'release_facts_kept', detail: `cycle ${cycleId}: ${added.length} person(s), ${source}` });
+  if (added.length) await tx.insert(Log).values({ tenantId, userId: by, userAccount: sql`app.current_user_id()`, action: 'release_facts_kept', detail: `cycle ${cycleId}: ${added.length} person(s), ${source}` });
   return added.length;
 }
 
