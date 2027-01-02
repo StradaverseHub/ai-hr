@@ -5145,7 +5145,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // (it called two functions for every row). Name, role, command and who reads which row are unchanged.
   const isOvertimeSourceSubject=(row:(typeof afterPerformancePrivileges.policies)[number])=>row.schemaname==='public'&&row.tablename==='attendance_overtime_source'&&row.policyname==='overtime_source_subject';
   const renderedOvertimeSourceSubject=await storage.client.begin(async tx=>{
-   const rule='tenant_id = (SELECT app.current_tenant_id()) AND (company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR EXISTS (SELECT 1 FROM public.attendance a WHERE a.tenant_id = attendance_overtime_source.tenant_id AND a.employment_id = attendance_overtime_source.employment_id AND a.attendance_date = attendance_overtime_source.attendance_date))';
+   const rule='tenant_id = (SELECT app.current_tenant_id()) AND (company_id = ANY ((SELECT app.payroll_admin_company_ids())::uuid[]) OR EXISTS (SELECT 1 FROM public.attendance a WHERE a.tenant_id = attendance_overtime_source.tenant_id AND a.employment_id = attendance_overtime_source.employment_id AND a.attendance_date = attendance_overtime_source.attendance_date OFFSET 0))';
    await tx.unsafe(`create policy approved_forward_reference on public.attendance_overtime_source for all using (${rule}) with check (${rule})`);
    const [row]=await tx<{qual:string;with_check:string}[]>`select qual,with_check from pg_policies where schemaname='public' and tablename='attendance_overtime_source' and policyname='approved_forward_reference'`;
    await tx.unsafe('drop policy approved_forward_reference on public.attendance_overtime_source');return row;
@@ -5344,6 +5344,10 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    { rel: 'work_email_template_company', conname: 'work_email_template_company_company_tenant_fk', convalidated: true, action: 'a' },
    // 11060 (board 86f2a191): the companies of a leave approval workflow, the same validated NO ACTION company/tenant key.
    { rel: 'leave_approval_template_company', conname: 'leave_approval_template_company_company_tenant_fk', convalidated: true, action: 'a' },
+   // 11230 (board 77cc26d7): closing attendance, six tables with the same validated NO ACTION company/tenant key.
+   ...['attendance_close', 'attendance_close_result', 'attendance_close_line', 'attendance_close_allowance', 'attendance_close_event', 'attendance_close_check'].map(rel => ({
+    rel, conname: rel + '_company_tenant_fk', convalidated: true, action: 'a',
+   })),
   ];
   const boardReleaseNames = new Set(boardReleaseKeys.map(row => row.conname));
   // 6501 adds only these validated NO ACTION company/tenant keys; every other key stays exact.
