@@ -4,7 +4,8 @@
  *   · ticking a choice opens its settings under it: the choice and everything above it stay where they are, what is below moves
  *     down only, and unticked again everything is where it was;
  *   · opening a list and choosing from it move nothing; every list is on the screen, with its search box and its choices;
- *   · the message of a missing pay item is directly under its field, and choosing one afterwards moves nothing;
+ *   · the message of a pay item that is missing, or was switched off since, is directly under its field, and choosing one afterwards
+ *     moves nothing. Negative Leave, Leave Encashment and Overtaken Leave may stay empty (2bea4d8e), and no message asks for them;
  *   · a No Balance leave type shows Unpaid Leave alone, its line under the box, and the box moves nothing above the pay item;
  *   · nothing runs over the edge of the screen.
  */
@@ -30,15 +31,17 @@ import zh from '../messages/zh.json';
 import type { SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import type { LeaveTypePayItems } from '../core/leave-unpaid-pay-item';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
-import { LeavePolicyTab, payItems } from './helpers/leave-pay-item-screens';
+import { LeavePolicyTab, NOTHING_SAVED, payItems } from './helpers/leave-pay-item-screens';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
 const LOCALES = Object.keys(RAW) as Locale[];
 const WIDTHS = [1280, 375] as const;
 const LONG = { id: '0ddddddd-0000-4000-8000-0000d5444f97', code: 'FICTIONAL_LONG_CODE_01', name: 'Fictional pay item with a name that is far too long for one line of a phone' };
-const longList = (): LeaveTypePayItems => {
-  const items = payItems();
+/** Saved as Overtaken Leave, and switched off in Payroll since. */
+const OLD = { id: '0fffffff-0000-4000-8000-0000d5444f97', code: 'OLD_OVR', name: 'Old overtaken leave', active: false };
+const longList = (saved: Partial<LeaveTypePayItems['saved']> = {}): LeaveTypePayItems => {
+  const items = payItems(saved);
   return { ...items, earnings: [LONG, ...items.earnings], deductions: [LONG, ...items.deductions] };
 };
 
@@ -150,29 +153,46 @@ describe('the pay items hold still', () => {
   it.each(cases)('%s at %i pixels: nothing moves while HR searches and chooses; a message is under its field', async (locale, width) => {
     const words = RAW[locale].admin.leaveConfigTypes.payrollItems;
     const saveTab = vi.fn<SaveLeaveTypeTab>(async (input) => ({ ok: true, saved: input.cards.length }));
-    const main = await mount(width, locale, saveTab, { negative: true });
+    const main = await mount(width, locale, saveTab, { negative: true, items: longList({ ...NOTHING_SAVED, overtaken: OLD }) });
+    const save = () => act(() => [...screen.getByTestId('tab-save-bar').querySelectorAll('button')].at(-1)!.click());
+    const askedFor = (use: 'unpaid' | 'encashment' | 'overtaken' | 'negative') => words.chooseFor.replace('{use}', words.use[use]);
     await press(tick(words.unpaidAllowLabel));
     const start = places(main);
-    await choose(main, width, 'unpaid', LONG.code);
     await choose(main, width, 'encashment', LONG.code);
-    expect(moved(start, places(main)), 'two chosen, with a long name').toEqual([]);
+    expect(moved(start, places(main)), 'one chosen, with a long name').toEqual([]);
     expect(runsOver(main), 'a long name').toEqual([]);
 
-    // Save with one missing.
-    act(() => [...screen.getByTestId('tab-save-bar').querySelectorAll('button')].at(-1)!.click());
-    const message = await within(screen.getByTestId('pay-item-overtaken')).findByText(words.chooseFor.replace('{use}', words.use.overtaken));
-    const gap = message.getBoundingClientRect().top - trigger('overtaken').getBoundingClientRect().bottom;
-    expect(gap, 'directly under its field').toBeGreaterThanOrEqual(0);
-    expect(gap, 'directly under its field').toBeLessThan(12);
-    expect(screen.queryByText(words.chooseFor.replace('{use}', words.use.negative)), 'Negative Leave is optional').toBeNull();
+    // Save with Unpaid Leave missing, and with an Overtaken Leave that is switched off.
+    save();
+    for (const [use, text] of [['unpaid', askedFor('unpaid')], ['overtaken', words.inactive.replace('{item}', `${OLD.name} (${OLD.code})`).replace('{use}', words.use.overtaken)]] as const) {
+      const message = await within(screen.getByTestId(`pay-item-${use}`)).findByRole('alert');
+      expect(message.textContent, use).toBe(text);
+      const gap = message.getBoundingClientRect().top - trigger(use).getBoundingClientRect().bottom;
+      expect(gap, `${use}: directly under its field`).toBeGreaterThanOrEqual(0);
+      expect(gap, `${use}: directly under its field`).toBeLessThan(12);
+    }
+    expect(screen.queryByText(askedFor('negative')), 'Negative Leave is optional').toBeNull();
     expect(saveTab).not.toHaveBeenCalled();
-    expect(runsOver(main), 'with the message').toEqual([]);
-    await waitFor(() => expect(document.activeElement).toBe(trigger('overtaken')));
+    expect(runsOver(main), 'with the messages').toEqual([]);
+    await waitFor(() => expect(document.activeElement).toBe(trigger('unpaid')));
 
     const asked = places(main);
+    await choose(main, width, 'unpaid', LONG.code);
+    expect(moved(asked, places(main)), 'the first message answered').toEqual([]);
+    save();
+    await waitFor(() => expect(document.activeElement).toBe(trigger('overtaken')));
+    expect(saveTab).not.toHaveBeenCalled();
+    // Taken away, and then another one in its place: the message goes, and its room stays.
+    act(() => trigger('overtaken').click());
+    await settle();
+    act(() => { fireEvent.mouseDown(screen.getByRole('option', { name: words.choose })); });
+    await settle();
+    expect(trigger('overtaken').textContent).toBe(words.choose);
+    expect(moved(asked, places(main)), 'the second message answered: taken away').toEqual([]);
+    expect(within(screen.getByTestId('pay-item-overtaken')).queryByRole('alert'), 'Overtaken Leave is optional').toBeNull();
     await choose(main, width, 'overtaken', 'OVR_LV');
     await choose(main, width, 'negative', 'NEG_LV');
-    expect(moved(asked, places(main)), 'the message answered').toEqual([]);
+    expect(moved(asked, places(main)), 'another one chosen').toEqual([]);
   });
 
   it.each(cases)('%s at %i pixels: a No Balance leave type shows Unpaid Leave alone, and its box moves nothing but the pay item', async (locale, width) => {

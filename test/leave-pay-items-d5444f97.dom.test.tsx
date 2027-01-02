@@ -389,7 +389,7 @@ describe('d5444f97 · Negative Balance', () => {
 
     const { user, saveTab } = mount({ annual: false, negative: true, items });
     await choose(user, 'negative', 'NEG_LV');
-    expect(screen.getByText(forUse('negative'), { ignore: false }).getAttribute('aria-hidden'), 'the line stays, its words go').toBe('true');
+    expect(screen.getByText(OLD_WORDS, { ignore: false }).getAttribute('aria-hidden'), 'its words go, and their room stays').toBe('true');
     await press(user);
     await waitFor(() => expect(sent(saveTab)).toMatchObject([{ kind: 'negativeBalance', negativePayItemId: NEGATIVE.id }]));
   });

@@ -80,7 +80,10 @@ function PayItemField({
   const problem = optional && value === '' ? null : problemOf(value, saved);
   const switchedOff = saved !== null && !saved.active;
   const said = problem === 'inactive' || ((asked || missing) && problem === 'required') ? problem : null;
-  const message = said === 'inactive' && saved ? t('inactive', { item: labelOf(saved), use: t(`use.${use}`) }) : t('chooseFor', { use: t(`use.${use}`) });
+  // 2bea4d8e — one that was switched off and is replaced or taken away leaves the room of its own sentence, as long and as bold as it
+  // was: nothing below it moves.
+  const ofInactive = said === 'inactive' || (said === null && switchedOff);
+  const message = ofInactive && saved ? t('inactive', { item: labelOf(saved), use: t(`use.${use}`) }) : t('chooseFor', { use: t(`use.${use}`) });
   const refused = asked && said !== null;
   return (
     <div className="min-w-0" data-testid={`pay-item-${use}`}>
@@ -108,7 +111,7 @@ function PayItemField({
           id={`${id}-problem`}
           role={refused ? 'alert' : undefined}
           aria-hidden={said === null || undefined}
-          className={cn('mt-1 text-xs', refused ? 'font-medium text-destructive' : 'text-amber-800 dark:text-amber-300', said === null && 'invisible')}
+          className={cn('mt-1 text-xs', asked && 'font-medium', refused ? 'text-destructive' : 'text-amber-800 dark:text-amber-300', said === null && 'invisible')}
         >
           {message}
         </p>
