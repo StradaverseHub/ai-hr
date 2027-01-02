@@ -78,3 +78,12 @@ export const CLOSE_STATE_TEXT_KEYS=[...CLOSE_STATUSES.map(status=>`status.${stat
  ...['overtimeRequest','otherRequest','noClockIn','noClockOut','leaveUnknown','overtimeUnsettled','leaveHidden','overtimeRefused','payHidden',...Object.values(ITEM_KEY)].map(key=>`item.${key}`),
  ...['overtime','late_in','early_out'].map(kind=>`history.change.${kind}`),...['included','excluded','left'].map(state=>`history.payroll.${state}`),...['in','out'].map(side=>`history.accepted.${side}`),
  ...['approved','cancelled','taken'].map(action=>`history.leave.${action}`)];
+
+/** As many dates as a phone shows in a line or two. */
+const NAMED_DATES = 3;
+/** What somebody reads who meets a closed date: that it is closed, and who can help. Short, and never with the name of an administrator. `t` reads
+ * the namespace `attendance`, on the web and in the app. Without dates (the database itself refused) it speaks of this date. */
+export function attendanceClosedText(t: (key: string, values?: Record<string, string | number>) => string | null, dates: readonly string[], own: boolean): string {
+  const who = own ? 'own' : 'hr', more = dates.length - NAMED_DATES, named = dates.slice(0, NAMED_DATES).map(formatDmy).join(', ');
+  return (dates.length ? t(`closedDate.${who}Dates`, {dates: more > 0 ? `${named} ${t('closing.unlock.more', {count: more}) ?? ''}`.trimEnd() : named}) : t(`closedDate.${who}`)) ?? '';
+}

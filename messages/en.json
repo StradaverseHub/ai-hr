@@ -373,7 +373,8 @@
       "closedPayroll": "Payroll for this period is already closed, so the records it paid cannot be changed. Nothing was saved. Use a date after the last closed payroll month, or ask payroll to reopen it. Reference {ref}.",
       "locked": "This record is locked and can no longer be changed, so nothing was saved. Create a new entry instead of editing this one. Reference {ref}.",
       "changedMeanwhile": "This record was changed by someone else while you were working on it, so nothing was saved. Reload the page and make your change again. Reference {ref}.",
-      "outsideScope": "This record belongs to a [[legalEntity.oneLower]] or area you are not allowed to change, so nothing was saved. Ask your administrator if you need access. Reference {ref}."
+      "outsideScope": "This record belongs to a [[legalEntity.oneLower]] or area you are not allowed to change, so nothing was saved. Ask your administrator if you need access. Reference {ref}.",
+      "attendanceClosed": "Attendance is closed for one of these dates, so nothing was saved. An administrator must unlock it first. Reference {ref}."
     },
     "degraded": {
       "title": "This is taking longer than usual",
@@ -6789,6 +6790,12 @@
           "left": "no payroll month takes this date now"
         }
       }
+    },
+    "closedDate": {
+      "own": "HR has closed attendance for this date. Ask HR if something needs to change.",
+      "ownDates": "HR has closed attendance for {dates}. Ask HR if something needs to change.",
+      "hr": "Attendance is closed for this date. An administrator must unlock it first.",
+      "hrDates": "Attendance is closed for {dates}. An administrator must unlock it first."
     }
   },
   "org": {
@@ -42817,7 +42824,8 @@
         "timeInvalid": "Choose a time inside the recorded range.",
         "employmentInactive": "The employee was not employed on that day.",
         "photoReview": "Only HR with attendance-correction rights can accept while the photo is kept.",
-        "failed": "The decision couldn't be saved. Try again."
+        "failed": "The decision couldn't be saved. Try again.",
+        "attendanceClosed": "Attendance is closed for this date. An administrator must unlock it first."
       }
     },
     "reasons": {

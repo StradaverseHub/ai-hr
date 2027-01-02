@@ -3,6 +3,7 @@ import { AttendanceWorkflowSubmissionError } from '@/lib/attendance-workflow-sub
 
 
 import { AttendanceLevelError } from '@/lib/attendance-workflow-v3';
+import { attendanceClosedMessage } from '@/lib/attendance-closed-message';
 import { attendanceWorkflowErrorMessage } from '@/lib/attendance-workflow-error-message';
 import { publicErrorMessage } from '@/lib/public-error';
 import { halfDayDateText, halfDayEdgeFromForm } from '@/lib/leave-duration';
@@ -710,7 +711,7 @@ export async function myRequestCorrection(formData: FormData) {
     }
   } catch (e) {
     if (e instanceof AttendanceWorkflowSubmissionError) return { error: await attendanceWorkflowErrorMessage(e) };
-    redirect(`${REQUESTS_PAGE}?section=${section}${behalf}&error=${encodeURIComponent(await attendanceWorkflowErrorMessage(e))}`);
+    redirect(`${REQUESTS_PAGE}?section=${section}${behalf}&error=${encodeURIComponent(await attendanceWorkflowErrorMessage(e, !onBehalfOf))}`);
   }
   revalidatePath(REQUESTS_PAGE);
   redirect(`${REQUESTS_PAGE}?section=${section}${behalf}&toast=Attendance+request+submitted`);
@@ -732,7 +733,7 @@ export async function myCancelAttendanceRequest(formData: FormData) {
   try {
     await cancelOwnAttendanceCorrection(s, { correctionId: String(formData.get('correctionId')) });
   } catch (e) {
-    redirect(`${REQUEST_STATUS_PAGE}?error=${encodeURIComponent(publicErrorMessage(e))}`);
+    redirect(`${REQUEST_STATUS_PAGE}?error=${encodeURIComponent(await attendanceWorkflowErrorMessage(e, true))}`);
   }
   revalidatePath(REQUEST_STATUS_PAGE);
   redirect(`${REQUEST_STATUS_PAGE}?toast=Attendance+request+withdrawn`);
@@ -788,7 +789,7 @@ async function localizeOvertimeRequestError(e: unknown, onBehalf: boolean): Prom
   }
   if (e instanceof OvertimeBackdateNotAllowedError)
     return (await getTranslations('scheduleOvertimeSetting'))('backdateRefused', { days: e.limitDays, date: e.earliestDate });
-  return (await overtimeClaimRefusalMessage(e, onBehalf)) ?? publicErrorMessage(e);
+  return (await overtimeClaimRefusalMessage(e, onBehalf)) ?? (await attendanceClosedMessage(e, !onBehalf)) ?? publicErrorMessage(e);
 }
 
 // R45 3707cba9 — "Overtime Request": OT-only, reusing the proven correction engine (requestedOtMinutes set,
@@ -950,7 +951,7 @@ export async function myWithdrawOvertimeApplication(formData: FormData): Promise
     return answer('toast', [t('otRangeWithdrawn', { count: withdrawn }), kept > 0 ? t('otRangeWithdrawKept', { count: kept }) : ''].filter(Boolean).join(' '));
   } catch (e) {
     if (e instanceof OvertimePlanWithdrawNotAllowedError) return answer('error', t('otRangeWithdrawNone'));
-    return answer('error', publicErrorMessage(e));
+    return answer('error', (await attendanceClosedMessage(e, true)) ?? publicErrorMessage(e));
   }
 }
 
@@ -962,7 +963,7 @@ export async function myWithdrawOvertimePlan(formData: FormData) {
     await cancelPlannedOvertime(s, { correctionId: String(formData.get('correctionId')) });
   } catch (e) {
     const msg =
-      e instanceof OvertimePlanWithdrawNotAllowedError ? e.message : 'This plan could not be withdrawn.';
+      e instanceof OvertimePlanWithdrawNotAllowedError ? e.message : (await attendanceClosedMessage(e, true)) ?? 'This plan could not be withdrawn.';
     redirect(`${PLAN_OT_PAGE}?error=${encodeURIComponent(msg)}`);
   }
   revalidatePath(PLAN_OT_PAGE);

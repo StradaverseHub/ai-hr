@@ -275,7 +275,8 @@ export const ATTENDANCE_COMMAND_REFUSALS = [
   'workflow_unavailable', 'invalid', 'not_withdrawable',
 ] as const;
 export type AttendanceCommandRefusalCode = (typeof ATTENDANCE_COMMAND_REFUSALS)[number];
-export const AttendanceCommandRefusal = refusalOf(ATTENDANCE_COMMAND_REFUSALS).extend({workflowReason:attendanceSubmissionReason.optional()});
+/** `localized`: the message is already in the reader's language, as in a task's refusal, so the app prints it in every language. */
+export const AttendanceCommandRefusal = refusalOf(ATTENDANCE_COMMAND_REFUSALS).extend({workflowReason:attendanceSubmissionReason.optional(),localized:z.boolean().optional()});
 export type AttendanceCommandRefusal = z.infer<typeof AttendanceCommandRefusal>;
 
 /**

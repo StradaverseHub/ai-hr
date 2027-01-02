@@ -1,7 +1,7 @@
 # Closing attendance stores the results and locks the dates in the database, and nobody who clocks waits for it
 
-Date: 2 January 2027. Status: step 2 of board 77cc26d7, part A (tables, lock, services, background job), built on branch
-`claude/attendance-close-77cc26d7` for review. Migration 11230. No screens yet. Not installed. This record grants no deployment authority.
+Date: 2 January 2027. Status: step 2 of board 77cc26d7 (tables, lock, services, background job, screens), built on branch
+`claude/attendance-close-77cc26d7` for review. Migration 11230. Not installed. This record grants no deployment authority.
 
 ## Context
 
@@ -54,12 +54,24 @@ administrator can unlock them with a reason. What is stored is what step 1 shows
     that has no attendance row; only the time changes. A record of a company whose payroll the reader has needs nothing more; for any other
     record the attendance row is asked by its key (`OFFSET 0` keeps the planner from answering it from a hash of the whole attendance table).
 
+11. **The Attendance Status of an employee is worked out when it is read**, for the dates the page shows: Open, Pending Closing, Closed or Unlocked.
+    It is stored nowhere, so it cannot disagree with the dates. Only dates that are over count. The numbers above the list arrive after the
+    list and keep their place, and the list never waits for them. The filter and the numbers work for up to 10,000 employees and 4 seconds;
+    beyond that the page asks for a company or a department, and shows no number at all rather than a zero.
+12. **Who meets a closed date reads what to do next, and no name.** An employee reads that HR has closed the date and that HR can help; HR and
+    approvers read that an administrator has to unlock it. The services name the dates. When the database refuses, because the date was
+    closed in the same moment, the same words are shown without the date. The app receives the sentence in its own language.
+13. **The assistant gets no new data.** It can name the actions as things a person does on the page. Where its own tools meet a closed date they
+    answer with a refusal they already have, which sends the person to the page.
+
 ## Consequences
 
 - A company that never closes keeps exactly what it had: no row, no trigger hit, no changed answer.
 - After a rollback of the program the dates stay locked in the database. To lift the lock, set them to `unlocked` first.
 - What changed between two closes is derived from the two stored revisions when the history is read, and is not stored a third time.
 - Retrieving closed results into a payroll is step 3.
+- An installed app from before this release shows its general sentence for a closed date when its language is not English; an updated app
+  prints the sentence of the server.
 
 ## Measured
 

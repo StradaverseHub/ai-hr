@@ -373,7 +373,8 @@
       "closedPayroll": "Bảng lương của kỳ này đã đóng nên không thể thay đổi các bản ghi đã được trả. Không có gì được lưu. Hãy dùng ngày sau tháng lương đã đóng gần nhất, hoặc đề nghị bộ phận lương mở lại. Mã tham chiếu {ref}.",
       "locked": "Bản ghi này đã bị khóa và không thể thay đổi nữa nên không có gì được lưu. Hãy tạo mục mới thay vì sửa mục này. Mã tham chiếu {ref}.",
       "changedMeanwhile": "Bản ghi này đã được người khác thay đổi trong lúc bạn đang làm việc nên không có gì được lưu. Hãy tải lại trang và thực hiện lại thay đổi. Mã tham chiếu {ref}.",
-      "outsideScope": "Bản ghi này thuộc một [[legalEntity.oneLower]] hoặc phạm vi mà bạn không được phép thay đổi nên không có gì được lưu. Hãy liên hệ quản trị viên nếu bạn cần quyền truy cập. Mã tham chiếu {ref}."
+      "outsideScope": "Bản ghi này thuộc một [[legalEntity.oneLower]] hoặc phạm vi mà bạn không được phép thay đổi nên không có gì được lưu. Hãy liên hệ quản trị viên nếu bạn cần quyền truy cập. Mã tham chiếu {ref}.",
+      "attendanceClosed": "Chấm công của một trong các ngày này đã đóng nên không có gì được lưu. Quản trị viên phải mở khóa trước. Mã tham chiếu {ref}."
     },
     "degraded": {
       "title": "Quá trình này mất nhiều thời gian hơn bình thường",
@@ -6789,6 +6790,12 @@
           "left": "hiện không có tháng lương nào bao gồm ngày này"
         }
       }
+    },
+    "closedDate": {
+      "own": "HR đã đóng chấm công của ngày này. Hãy liên hệ HR nếu cần thay đổi.",
+      "ownDates": "HR đã đóng chấm công của {dates}. Hãy liên hệ HR nếu cần thay đổi.",
+      "hr": "Chấm công của ngày này đã đóng. Quản trị viên phải mở khóa trước.",
+      "hrDates": "Chấm công của {dates} đã đóng. Quản trị viên phải mở khóa trước."
     }
   },
   "org": {
@@ -42817,7 +42824,8 @@
         "timeInvalid": "Chọn thời gian trong khoảng đã ghi nhận.",
         "employmentInactive": "Nhân viên không làm việc vào ngày đó.",
         "photoReview": "Khi ảnh còn được lưu giữ, chỉ nhân sự có quyền điều chỉnh chấm công mới có thể chấp nhận.",
-        "failed": "Không thể lưu quyết định. Vui lòng thử lại."
+        "failed": "Không thể lưu quyết định. Vui lòng thử lại.",
+        "attendanceClosed": "Chấm công của ngày này đã đóng. Quản trị viên phải mở khóa trước."
       }
     },
     "reasons": {

@@ -50,9 +50,11 @@ export function AttendanceGoesTo({route}:{route:AttendanceSubmissionRoute}) {
   </Card>;
 }
 
-/** The app's own sentence for a refusal code; the kernel's English sentence beside the catch-all, in English only. */
+/** The app's own sentence for a refusal code; the kernel's English sentence beside the catch-all, in English only. A sentence that came in the
+ *  reader's language stands alone (77cc26d7: attendance of the date is closed). */
 export function attendanceRefusalText(r: AttendanceCommandRefusal): string {
   if(r.code==='workflow_unavailable'&&r.workflowReason)return t(WORKFLOW_REFUSAL[r.workflowReason]);
+  if(r.localized&&r.message)return r.message;
   return r.code === 'invalid' && r.message && appLocale() === 'en' ? `${t(REFUSAL.invalid)} ${r.message}` : t(REFUSAL[r.code]);
 }
 

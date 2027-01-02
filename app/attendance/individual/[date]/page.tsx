@@ -59,6 +59,7 @@ const CORRECTION_MESSAGES: readonly string[] = [
   'clockDataChanged',
   'clockDataPending',
   'clockDataPayrollClosed',
+  'closedDate.hr',
   'correctionForbidden',
   'correctionBadDate',
   'correctionReasonRequired',

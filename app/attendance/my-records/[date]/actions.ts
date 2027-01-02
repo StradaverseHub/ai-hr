@@ -13,6 +13,7 @@ import {
   AttendanceCorrectionPendingError,
   AttendancePayrollClosedError,
   AttendanceWorkflowError,
+  isAttendanceClosedRefusal,
 } from '@/packs/attendance/service';
 
 export async function requestOwnAttendanceDayAction(formData: FormData) {
@@ -58,6 +59,7 @@ export async function requestOwnAttendanceDayAction(formData: FormData) {
     if (error instanceof AttendanceCorrectionPendingError) fail('myDayPending');
     if (error instanceof AttendanceCorrectionFutureDateError) fail('myDayFuture');
     if (error instanceof AttendancePayrollClosedError) fail('clockDataPayrollClosed');
+    if (isAttendanceClosedRefusal(error)) fail('closedDate.own');
     if (error instanceof AttendanceWorkflowError && ['noMatch', 'tie', 'unresolved'].includes(error.code)) fail('myDayWorkflowUnavailable');
     fail('correctionRejected');
   }

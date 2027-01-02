@@ -106,6 +106,7 @@
  "clockPolicyTrace",
  "clockPunchOrderRefusal",
  "clockScheduleForTx",
+ "closedAttendanceRefusal",
  "compareOvertimeDaysTx",
  "compareShiftWindowDaysTx",
  "consolidatedOvertimeStarterIdentity",

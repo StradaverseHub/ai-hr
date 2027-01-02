@@ -17,7 +17,7 @@ import { decideLeave, decideLeaveDate, decideLeaveDates, decideLeaveCancellation
 import { parseBulkItems, runBulkDecide, type BulkDecideItem } from '@/lib/approvals-bulk';
 import { approvalsReturnUrl } from '@/lib/approvals-categories';
 import { localizeLeaveError } from '@/app/me/actions';
-import { decideAttendanceCorrection, MissingAttendanceRejectReasonError } from '@/packs/attendance/service';
+import { decideAttendanceCorrection, isAttendanceClosedRefusal, MissingAttendanceRejectReasonError } from '@/packs/attendance/service';
 import { decideProfileChange } from '@/core/profile';
 import { ClaimError, decideClaim, listPendingClaimSelection } from '@/packs/claims/service';
 import { decideResignation } from '@/core/offboarding';
@@ -237,7 +237,7 @@ export async function approveCorrectionAction(formData: FormData) {
     const outcome = await decideAttendanceCorrection(s, { correctionId: String(formData.get('id')), decision, remarks: String(formData.get('remarks') ?? ''), rejectReason: String(formData.get('rejectReason') ?? ''), expectedStageIndex: formData.get('workflowStage') ? Number(formData.get('workflowStage')) : undefined, expectedParticipantSlot: String(formData.get('workflowParticipant') ?? '') || undefined });
     outcomeStatus = outcome.status;
   } catch (e) {
-    const error = e instanceof AttendanceLevelError ? await attendanceWorkflowErrorMessage(e) : e instanceof MissingAttendanceRejectReasonError ? (await getTranslations('attendance'))('rejectRequired') : publicErrorMessage(e);
+    const error = e instanceof AttendanceLevelError || isAttendanceClosedRefusal(e) ? await attendanceWorkflowErrorMessage(e) : e instanceof MissingAttendanceRejectReasonError ? (await getTranslations('attendance'))('rejectRequired') : publicErrorMessage(e);
     return refused(await decisionReturnUrl(s, nav, { error }), nav);
   }
   const toast = outcomeStatus === 'pending' ? (await getTranslations('attendanceHistory'))('stageRecorded') : `Correction ${decision}`;

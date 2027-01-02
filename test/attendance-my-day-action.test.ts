@@ -12,8 +12,10 @@ vi.mock('../packs/attendance/service', () => ({
   AttendanceCorrectionFutureDateError: class extends Error {},
   AttendanceCorrectionPendingError: class extends Error {},
   AttendancePayrollClosedError: class extends Error {},
+  isAttendanceClosedRefusal: (error: unknown) => error instanceof AttendanceClosedError,
   AttendanceWorkflowError: class extends Error { constructor(public code:string){super(code);} },
 }));
+import { AttendanceClosedError } from '../core/attendance-close-guard';
 import { AttendanceWorkflowSubmissionError } from '../lib/attendance-workflow-submission';
 import { requestOwnAttendanceDayAction } from '../app/attendance/my-records/[date]/actions';
 import { AttendanceCorrectionFutureDateError, AttendanceCorrectionPendingError, AttendancePayrollClosedError, AttendanceWorkflowError } from '../packs/attendance/service';
@@ -85,6 +87,7 @@ describe('employee attendance day action', () => {
     [AttendanceCorrectionPendingError, 'myDayPending'],
     [AttendanceCorrectionFutureDateError, 'myDayFuture'],
     [AttendancePayrollClosedError, 'clockDataPayrollClosed'],
+    [class extends AttendanceClosedError { constructor() { super(['2025-06-04']); } }, 'closedDate.own'],
   ])('translates the typed kernel refusal while retaining the list range', async (ErrorType, message) => {
     state.request.mockRejectedValue(new ErrorType());
     await expect(requestOwnAttendanceDayAction(form())).rejects.toThrow(`from=2025-06-01&to=2025-06-30&correctionError=${message}`);

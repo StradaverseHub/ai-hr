@@ -45,6 +45,7 @@ import { listPendingTasks } from './approvals-inbox';
 import { createMobileTaskReadFlights } from './mobile-task-read-flight';
 import { isCurrentAssignedApproval } from './assigned-approval-focus';
 import { isApprovalDecisionRefusal } from './approvals';
+import { closedAttendanceRefusal } from './attendance-close-guard';
 import { ClaimOverlapError } from './credit-ot-overlap';
 import { isModuleEnabled } from './entitlements';
 import { MyTeamAuthorizationError, resolveMyTeamScope } from './my-team-scope';
@@ -68,6 +69,7 @@ import { publicErrorMessage } from '../lib/public-error';
 import type { Locale } from '../i18n/config';
 import type { AnnualReplacementPreview } from '../lib/leave-annual-replacement';
 import { annualReplacementPlain, replacementRefusalText } from '../lib/leave-annual-replacement-words';
+import { attendanceClosedText } from '../lib/attendance-close-text';
 import { mobileTranslator } from '../lib/mobile-api/server-text';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { hasMobileBinarySignature, isMobileBinaryType, MOBILE_ATTACHMENT_TYPES, type MobileBinaryType } from '../lib/mobile-api/binary-types';
@@ -522,6 +524,12 @@ export async function decideTaskV2(ctx: SessionContext, kind: NativeTaskKind, id
       return { outcome: 'accepted' as const, status: statusOf(out.status) };
     });
   } catch (e) {
+    const closed = closedAttendanceRefusal(e);
+    if (closed) {
+      // 77cc26d7 — attendance of the date is closed: who unlocks it, in the approver's language.
+      const message = attendanceClosedText(await mobileTranslator(locale ?? 'en', 'attendance'), closed, false);
+      return { ...refused('decision_refused'), message, localized: true };
+    }
     const answer = decisionRefusal(e), annual = locale && leave.annualReplacementRefusal(e, false);
     if (!annual) return answer;
     // a57a182b: why it cannot be approved and what HR does, in the approver's language. The refusal itself is as above.

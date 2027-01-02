@@ -61,6 +61,7 @@ import { publicErrorMessage } from '../lib/public-error';
 import { OvertimeBackdateNotAllowedError } from '../lib/overtime-backdate';
 import { OvertimeClaimNotAllowedError, OvertimeClaimUnavailableError } from '../lib/overtime-claim';
 import { formatDmy } from '../lib/date-display';
+import { attendanceClosedText } from '../lib/attendance-close-text';
 import { mobileTranslator } from '../lib/mobile-api/server-text';
 import type { Locale } from '../i18n/config';
 import { encodeCursor } from '../lib/mobile-api/v2/common';
@@ -293,7 +294,7 @@ export function attendanceCommandRefusal(e: unknown): AttendanceCommandRefusal {
   if (e instanceof att.AttendanceCorrectionPendingError) return refuse('pending_exists');
   if (e instanceof att.AttendancePayrollClosedError) return refuse('payroll_closed');
   // 77cc26d7 — HR closed the date's attendance. Installed apps read the codes strictly, so no new one is sent; the sentence travels as the message.
-  if (e instanceof att.AttendanceClosedError) return refuse('invalid');
+  if (att.closedAttendanceRefusal(e)) return refuse('invalid');
   if (e instanceof AttendanceWorkflowSubmissionError) return {...refuse('workflow_unavailable'),workflowReason:e.reason};
   if (e instanceof AttendanceLevelError || e instanceof AttendanceWorkflowError) return refuse('workflow_unavailable');
   // The overtime plan's two dated refusals (an approved plan still waiting for the day; overtime already counted on
@@ -308,6 +309,14 @@ export function attendanceCommandRefusal(e: unknown): AttendanceCommandRefusal {
   throw e;
 }
 
+/** 77cc26d7 — the same refusal, where HR closed the attendance of a date with the employee's own sentence in the language of the app. */
+async function ownCommandRefusal(e: unknown, locale: Locale): Promise<AttendanceCommandRefusal> {
+  const refusal = attendanceCommandRefusal(e), dates = att.closedAttendanceRefusal(e);
+  if (!dates) return refusal;
+  const message = attendanceClosedText(await mobileTranslator(locale, 'attendance'), dates, true);
+  return message ? { ...refusal, message, localized: true } : refusal;
+}
+
 async function command<S extends z.ZodType, R>(run: () => Promise<z.output<S>>, refusal: (e: unknown) => R | Promise<R>): Promise<z.output<S> | R> {
   try { return await run(); } catch (e) { return await refusal(e); }
 }
@@ -317,7 +326,7 @@ async function command<S extends z.ZodType, R>(run: () => Promise<z.output<S>>, 
  * screen files it: proposed times, the reason, no request kind — the kernel files it as `other`). Replays its first
  * accepted answer under the same requestId.
  */
-export async function requestOwnAttendanceCorrectionV2(ctx: SessionContext, employmentId: string, p: AttendanceCorrectionCommand): Promise<z.output<typeof AttendanceCorrectionResult>> {
+export async function requestOwnAttendanceCorrectionV2(ctx: SessionContext, employmentId: string, p: AttendanceCorrectionCommand, locale: Locale): Promise<z.output<typeof AttendanceCorrectionResult>> {
   if (!attendanceEnabled(ctx)) return MODULE_OFF;
   const checkIn = p.checkIn ?? null, checkOut = p.checkOut ?? null, reason = p.reason.trim(), remark = p.remark?.trim() || null;
   const routing = p.workflowFingerprint ? {workflowFingerprint:p.workflowFingerprint} : {};
@@ -327,11 +336,11 @@ export async function requestOwnAttendanceCorrectionV2(ctx: SessionContext, empl
   }, async (tx) => {
     const out = await att.requestAttendanceCorrection(ctx, { employmentId, date: p.date, checkIn, checkOut, reason, remark, ...routing }, tx);
     return { outcome: 'submitted' as const, id: out.correctionId, date: p.date };
-  }), attendanceCommandRefusal);
+  }), (e) => ownCommandRefusal(e, locale));
 }
 
 /** Withdraw the caller's own PENDING application (cancelOwnAttendanceCorrection). Replays its first accepted answer. */
-export async function withdrawOwnAttendanceApplicationV2(ctx: SessionContext, employmentId: string, applicationId: string, requestId: string): Promise<z.output<typeof AttendanceWithdrawResult>> {
+export async function withdrawOwnAttendanceApplicationV2(ctx: SessionContext, employmentId: string, applicationId: string, requestId: string, locale: Locale): Promise<z.output<typeof AttendanceWithdrawResult>> {
   if (!attendanceEnabled(ctx)) return MODULE_OFF;
   const id = applicationId.toLowerCase();
   if (!(await ownRequest(ctx, employmentId, id))) return NOT_FOUND;
@@ -340,7 +349,7 @@ export async function withdrawOwnAttendanceApplicationV2(ctx: SessionContext, em
   }, async (tx) => {
     await att.cancelOwnAttendanceCorrection(ctx, { correctionId: id }, tx);
     return { outcome: 'withdrawn' as const, id };
-  }), attendanceCommandRefusal);
+  }), (e) => ownCommandRefusal(e, locale));
 }
 
 // ── Self overtime plan (Apply OT Plan) ─────────────────────────────────────────────────────────────────────
@@ -376,7 +385,7 @@ export async function requestOwnOvertimePlanV2(ctx: SessionContext, employmentId
     }, tx);
     return { outcome: 'submitted' as const, id: out.correctionId, date: p.date, minutes };
   }), async (e) => {
-    const refusal = attendanceCommandRefusal(e);
+    const refusal = await ownCommandRefusal(e, locale);
     if (e instanceof OvertimeClaimNotAllowedError || e instanceof OvertimeClaimUnavailableError) {
       // b0cdd1da — the web's own sentence (overtimeClaim.apply) in the app's language.
       const t = await mobileTranslator(locale, 'overtimeClaim.apply');

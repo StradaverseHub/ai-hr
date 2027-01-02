@@ -18,8 +18,14 @@ export class AttendanceClosedError extends Error{
   this.name='AttendanceClosedError';
  }
 }
-/** The refusal of the database itself, for a date that was closed while the service was working. */
-export const isAttendanceClosedRefusal=(error:unknown)=>error instanceof AttendanceClosedError||pgErrorDetail(error).constraint===ATTENDANCE_CLOSED_CONSTRAINT;
+/** The dates of a refusal because attendance is closed: none of them when the database itself refused, for a date that was closed while the
+ * service was working. Null for every other error. */
+export const closedAttendanceRefusal=(error:unknown):readonly string[]|null=>{
+ if(error instanceof AttendanceClosedError)return error.dates;
+ const {sqlState,constraint}=pgErrorDetail(error);
+ return sqlState==='23514'&&constraint===ATTENDANCE_CLOSED_CONSTRAINT?[]:null;
+};
+export const isAttendanceClosedRefusal=(error:unknown)=>closedAttendanceRefusal(error)!==null;
 
 export type ClosedAttendanceDay={employmentId:string;date:string};
 /** Which dates of these employees are closed (or being closed), in order. One statement, answered from the key of attendance_close. */

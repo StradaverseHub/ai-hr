@@ -3,6 +3,7 @@ import { AttendanceWorkflowSubmissionError } from '@/lib/attendance-workflow-sub
 import { AttendanceLevelError, attendanceLevelProblemToken } from '@/lib/attendance-workflow-v3';
 
 import {attendancePolicyLocalWorkInstant} from '@/lib/attendance-policy-unclocked-work';
+import { attendanceClosedMessage } from '@/lib/attendance-closed-message';
 import { publicErrorMessage } from '@/lib/public-error';
 import type { AttendanceDayKindOverride } from '@/lib/attendance-day-adjustment';
 import { saveAttendanceDayEdit, amendExistingAttendanceApplication } from '@/packs/attendance/service';
@@ -20,16 +21,20 @@ import {
   decideAttendanceCorrection,
   ClockDataChangedError,
   AttendancePayrollClosedError,
+  isAttendanceClosedRefusal,
 } from '@/packs/attendance/service';
 import { OvertimeBackdateNotAllowedError } from '@/lib/overtime-backdate';
 import { overtimeClaimRefusalMessage } from '@/lib/overtime-claim-message';
+
+/** 77cc26d7 — a closed date is said in HR's own language, with who can unlock it. */
+const dayErrorMessage = async (error: unknown) => (await attendanceClosedMessage(error, false)) ?? publicErrorMessage(error);
 
 /** 87bd9656 and b0cdd1da — HR follows the same Overtime Backdate Control and OT Claimable Condition; a refusal is shown in HR's
  *  own language. */
 async function overtimeRequestErrorMessage(error:unknown){
  if(error instanceof OvertimeBackdateNotAllowedError)
   return (await getTranslations('scheduleOvertimeSetting'))('backdateRefused',{days:error.limitDays,date:error.earliestDate});
- return (await overtimeClaimRefusalMessage(error,true))??publicErrorMessage(error);
+ return (await overtimeClaimRefusalMessage(error,true))??dayErrorMessage(error);
 }
 
 /** Decide an existing request; its original requester and proposal stay intact. */
@@ -45,7 +50,7 @@ export async function adminCorrectAttendanceDayAction(formData: FormData) {
       checkIn:String(formData.get('checkIn')??'')||null,checkOut:String(formData.get('checkOut')??'')||null,
       expectedStageIndex:stage===''?undefined:Number(stage),confirmPayrollRecalculation:formData.get('confirmPayrollRecalculation')==='on'});
     refreshAttendanceDay();return {ok:true as const,pending:outcome.status==='pending'};
-  }catch(e){return {ok:false as const,message:publicErrorMessage(e)};}
+  }catch(e){return {ok:false as const,message:await dayErrorMessage(e)};}
 }
 
 function refreshAttendanceDay(){
@@ -67,7 +72,7 @@ export async function saveAttendanceDayChangesAction(formData:FormData){
       await saveAttendanceDayEdit(s,{...base,kind:'overtime',rows:JSON.parse(raw)});
     }else throw new Error('Choose a supported attendance correction.');
     refreshAttendanceDay();return {ok:true as const};
-  }catch(e){return {ok:false as const,message:publicErrorMessage(e)};}
+  }catch(e){return {ok:false as const,message:await dayErrorMessage(e)};}
 }
 
 /** Mounted schedule-only adapter. Native admission/calculation/audit/revalidation remain in the
@@ -97,10 +102,10 @@ export async function saveAttendanceClockDataAction(formData: FormData) {
   } catch(e) {
     if (e instanceof AttendanceWorkflowSubmissionError) fail('myDayWorkflowUnavailable');
     if (e instanceof AttendanceLevelError) redirect(`${back}&workflowProblem=${encodeURIComponent(attendanceLevelProblemToken(e.problem))}`);
-    fail(e instanceof ClockDataChangedError ? 'clockDataChanged' : e instanceof AttendancePayrollClosedError ? 'clockDataPayrollClosed' : 'correctionRejected');
+    fail(e instanceof ClockDataChangedError ? 'clockDataChanged' : e instanceof AttendancePayrollClosedError ? 'clockDataPayrollClosed' : isAttendanceClosedRefusal(e) ? 'closedDate.hr' : 'correctionRejected');
   }
   try {const outcome=await decideAttendanceCorrection(s,{correctionId:correctionId!,decision:'approved',expectedStageIndex:0});if(outcome.status==='pending')fail('clockDataPending');}
-  catch(e) {fail(e instanceof ClockDataChangedError ? 'clockDataChanged' : e instanceof AttendancePayrollClosedError ? 'clockDataPayrollClosed' : 'clockDataPending');}
+  catch(e) {fail(e instanceof ClockDataChangedError ? 'clockDataChanged' : e instanceof AttendancePayrollClosedError ? 'clockDataPayrollClosed' : isAttendanceClosedRefusal(e) ? 'closedDate.hr' : 'clockDataPending');}
   revalidatePath('/attendance');
   revalidatePath('/attendance/individual');
   revalidatePath('/attendance/my-records');
@@ -117,7 +122,7 @@ export async function rejectAttendanceDayApplicationAction(formData:FormData){
     const stage=String(formData.get('stage')??'');
     await decideAttendanceCorrection(s,{correctionId:id,decision:'rejected',rejectReason:reason,remarks:reason,expectedStageIndex:stage===''?undefined:Number(stage)});
     refreshAttendanceDay();return {ok:true as const,pending:false};
-  }catch(e){return {ok:false as const,message:publicErrorMessage(e)};}
+  }catch(e){return {ok:false as const,message:await dayErrorMessage(e)};}
 }
 
 /** Submit explicit complete actual work for the configured workflow; this action never approves it. */

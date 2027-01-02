@@ -373,7 +373,8 @@
       "closedPayroll": "Gaji bagi tempoh ini sudah ditutup, jadi rekod yang telah dibayar tidak boleh diubah. Tiada apa-apa disimpan. Gunakan tarikh selepas bulan gaji terakhir yang ditutup, atau minta pihak gaji membukanya semula. Rujukan {ref}.",
       "locked": "Rekod ini dikunci dan tidak boleh diubah lagi, jadi tiada apa-apa disimpan. Cipta entri baharu dan bukannya menyunting entri ini. Rujukan {ref}.",
       "changedMeanwhile": "Rekod ini telah diubah oleh orang lain semasa anda mengusahakannya, jadi tiada apa-apa disimpan. Muat semula halaman dan buat perubahan anda sekali lagi. Rujukan {ref}.",
-      "outsideScope": "Rekod ini milik [[legalEntity.oneLower]] atau bahagian yang anda tidak dibenarkan ubah, jadi tiada apa-apa disimpan. Minta akses daripada pentadbir anda jika perlu. Rujukan {ref}."
+      "outsideScope": "Rekod ini milik [[legalEntity.oneLower]] atau bahagian yang anda tidak dibenarkan ubah, jadi tiada apa-apa disimpan. Minta akses daripada pentadbir anda jika perlu. Rujukan {ref}.",
+      "attendanceClosed": "Kehadiran bagi salah satu tarikh ini telah ditutup, jadi tiada apa-apa disimpan. Pentadbir perlu membuka kuncinya terlebih dahulu. Rujukan {ref}."
     },
     "degraded": {
       "title": "Ini mengambil masa lebih lama daripada biasa",
@@ -6789,6 +6790,12 @@
           "left": "tiada bulan gaji yang merangkumi tarikh ini sekarang"
         }
       }
+    },
+    "closedDate": {
+      "own": "HR telah menutup kehadiran bagi tarikh ini. Hubungi HR jika ada yang perlu diubah.",
+      "ownDates": "HR telah menutup kehadiran bagi {dates}. Hubungi HR jika ada yang perlu diubah.",
+      "hr": "Kehadiran bagi tarikh ini telah ditutup. Pentadbir perlu membuka kuncinya terlebih dahulu.",
+      "hrDates": "Kehadiran bagi {dates} telah ditutup. Pentadbir perlu membuka kuncinya terlebih dahulu."
     }
   },
   "org": {
@@ -42817,7 +42824,8 @@
         "timeInvalid": "Pilih masa dalam julat yang direkodkan.",
         "employmentInactive": "Pekerja tidak bekerja pada hari tersebut.",
         "photoReview": "Hanya HR yang mempunyai hak pembetulan kehadiran boleh menerima selagi foto masih disimpan.",
-        "failed": "Keputusan tidak dapat disimpan. Cuba lagi."
+        "failed": "Keputusan tidak dapat disimpan. Cuba lagi.",
+        "attendanceClosed": "Kehadiran bagi tarikh ini telah ditutup. Pentadbir perlu membuka kuncinya terlebih dahulu."
       }
     },
     "reasons": {
