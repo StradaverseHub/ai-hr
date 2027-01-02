@@ -27,7 +27,8 @@
  *  - request_cancellation refuses a leave type that cancels approved leave without an approver, so nothing takes
  *    effect before a person decides; and leave that is split, part-day or has unpaid days;
  *  - decide_request answers only when the caller decides the current step (the same SQL as the Approvals task list);
- *    a step that list itself defers answers `use_approvals_page`. The decision and the rejection reason are the
+ *    a step that list itself defers answers `use_approvals_page`, and an approval that also replaces approved Annual Leave
+ *    answers REPLACES_ANNUAL_LEAVE, with the card left open for a rejection. The decision and the rejection reason are the
  *    person's (ADR-0151), typed on the card: the lock step, which runs at confirm only, refuses a confirm without one.
  *
  * Human inputs (a reason, a remark, a decision) never reach a digest here: the model never gives them, and the person
@@ -49,7 +50,7 @@ import {resolveEssView} from '../../core/ess-view';
 import {myDecidingEmploymentIdTx} from '../../core/read';
 import {
  cancelApprovedSettingOf,cancelDateRefusal,decideReviewedLeaveTx,leaveStepDecisionSql,leaveSubjectFactsSql,lockLeaveDependenciesWaitTx,
- lockLeaveRequestDependenciesTx,prepareReviewedLeaveDecisionTx,previewLeaveDeduction,requestLeave,requestLeaveCancellation,
+ lockLeaveRequestDependenciesTx,prepareReviewedLeaveDecisionTx,previewLeaveDeduction,annualReplacementsForRequestsTx,requestLeave,requestLeaveCancellation,
 } from './service';
 
 // ── Shared ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -158,6 +159,8 @@ type DecideInput={leaveRequestId:string;decision?:'approved'|'rejected';rejectRe
 type DecideRow={leaveRequestId:string;employmentId:string;companyId:string;status:string;requestVersion:string;stepVersions:unknown;stepId:string|null;
  leaveTypeName:string;startDate:string;endDate:string;days:string;durationType:string;decision:string;decidedByDate:boolean};
 const DECIDE='leave.decide_request';
+/** Approving also takes dates out of approved Annual Leave, which a card does not show: open Approvals to approve. */
+const REPLACES_ANNUAL_LEAVE='replaces_annual_leave';
 /** The request, its first open step and whether this caller decides it, in one statement: the Approvals task list's own
  * SQL (leaveSubjectFactsSql, leaveStepDecisionSql) for one request. No lock: prepare holds Access shared only. */
 async function decideFacts(tx:Tx,ctx:SessionContext,leaveRequestId:string):Promise<DecideRow|undefined>{
@@ -199,6 +202,10 @@ export const DECIDE_REQUEST_STEPS:ToolChangeSteps<DecideInput>=Object.freeze({
   if(row.decision==='refuse'||row.decision==='skip')return refused('not_your_decision',row.companyId,subject);
   // 8c6b510b: a leave with a row for each date is decided date by date, and a card has one decision for all of it.
   if(row.decision!=='allow'||row.decidedByDate)return refused('use_approvals_page',row.companyId,subject);
+  // a57a182b: an approval that would take dates out of approved Annual Leave, or that this stops, is explained on the Approvals page.
+  // The card is drawn all the same, before the person decides: rejecting changes nothing there and is done here.
+  if(input.decision==='approved'&&(await annualReplacementsForRequestsTx(tx,[row.leaveRequestId])).size>0)
+   return Object.freeze({allowed:false as const,code:REPLACES_ANNUAL_LEAVE,companyId:row.companyId,subject,answerOnly:true as const});
   const review={leaveRequestId:row.leaveRequestId,leaveTypeName:row.leaveTypeName,startDate:row.startDate,endDate:row.endDate,days:Number(row.days),
    durationType:row.durationType};
   return {allowed:true,review,companyId:row.companyId,subject,subjectIsCaller:false,
@@ -265,6 +272,8 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
   if(!Number.isFinite(preview.days)||preview.days<=0)return refused('no_days_in_range',row.companyId,subject);
   // A half day on a date this type does not count is refused at submission (D2); the Leave form explains it.
   if(preview.halfDayEdgeNotWorkingDay?.length)return refused('use_leave_page',row.companyId,subject);
+  // a57a182b: the approved Annual Leave the approval would take dates from is the Leave form's to explain too.
+  if(preview.annualReplacement)return refused('use_leave_page',row.companyId,subject);
   // Splits, unpaid portions and application rules are the Leave form's to explain; a card cannot show them faithfully.
   if(preview.isEmergencySplit||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return refused('use_leave_page',row.companyId,subject);
   // Days the available balance does not cover are the Leave form's to explain, as the old candidate sent them there.

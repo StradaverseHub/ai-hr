@@ -178,10 +178,10 @@ describe('My Absence: everything the /me Leave tab had now lives on /leave', () 
       expect((kept.includes('Edit') || kept.includes('Cancel') ? ownHistory : leavePage).includes(kept), kept).toBe(true);
     }
     // afd0a87c — AdminCancelLeaveDialog went with the org-wide request table and is NOT a lost
-    // capability: cancelling someone else's leave lives on Employee Leave Record (where fe3eb141 moved
-    // it) and on the dashboard calendar. Asserted at both surviving homes so it cannot go homeless later.
+    // capability: HR cancels someone else's leave in View Details of Application History (0c66303a) and on the calendar.
+    // Asserted at both homes so it cannot go homeless later.
     expect(leavePage.includes('<AdminCancelLeaveDialog')).toBe(false);
-    expect(read('app/leave/employee-records/page.tsx')).toContain('<AdminCancelLeaveDialog');
+    expect(read('app/leave/application-status/details.tsx')).toContain('<DecisionForm action={cancelLeaveApplicationAction}');
     expect(read('components/planned-absences-grid.tsx')).toContain('<AdminCancelLeaveDialog');
   });
 });

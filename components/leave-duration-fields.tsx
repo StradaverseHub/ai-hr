@@ -6,10 +6,12 @@ import { Field, inputCls } from './ui';
 // 4a1abc4a: the per-date preview quotes a fraction of a day ("Yes (0.5)"); the ledger row it becomes reads
 // "0.50", so the preview says it the same way.
 import { DAY_DASH, formatDays } from '@/lib/day-format';
+import type { AnnualReplacementPreview } from '@/lib/leave-annual-replacement';
 import type { LeaveApprovalFlowAction, LeaveApprovalFlowQuestion } from '@/lib/leave-approval-flow';
 import type { LeaveReasonRule } from '@/lib/leave-reason-choice';
 import { balanceTypeIdOf, noticeConversionIn, submissionOf, type ShortNoticeSetting } from '@/lib/leave-short-notice';
 import type { LeaveTypeOffer, ReplacementCreditLines } from '@/lib/leave-type-offer';
+import { AnnualReplacementBox } from './leave/annual-replacement-box';
 import { ApprovalFlow } from './leave/approval-flow';
 import { LeaveFiguresStrip } from './leave/leave-figures-strip';
 import { LeaveTypeOfferField, NoLeaveDaysLine, ReplacementCreditList, hasLeaveTypeOffers } from './leave/leave-type-offer';
@@ -55,6 +57,8 @@ export type LeavePreview = {
   overrides?: LeaveOverrideNotice[];
   /** b19e17cd D2 — every chosen half-day date that is not a day this type counts; the submission will refuse it. */
   halfDayEdgeNotWorkingDay?: readonly { date: string; edge: 'first' | 'last' }[];
+  /** a57a182b — the approved Annual Leave this application takes dates from once it is approved. Absent when there is none. */
+  annualReplacement?: AnnualReplacementPreview;
 };
 
 /** One configured exception the employee must be told about — and, for unpaid days, agree to. */
@@ -232,6 +236,7 @@ export function LeaveDurationFields({
   showDocumentFields = false,
   employeeOptions,
   ownEmploymentId,
+  forSomeoneElse = false,
   eligibleTypeIdsByEmployment,
   action: previewAction,
   summaryAction,
@@ -260,6 +265,8 @@ export function LeaveDurationFields({
    *  action there resolves the caller's own employment server-side. */
   employeeOptions?: { id: string; name: string }[];
   ownEmploymentId?:string;
+  /** a57a182b — somebody applies for the employee (Request on Behalf), so a sentence about the leave is about them. */
+  forSomeoneElse?: boolean;
   /**
    * ad965821 — which leave types each selectable employment actually qualifies for, resolved server-side by
    * the ONE gate in core/read.ts (conditions + employee_can_apply + hidden placement). Present only on the
@@ -365,6 +372,9 @@ export function LeaveDurationFields({
     opening?.preview?.dayRows?.length
       ? { rows: opening.preview.dayRows, start: opening.startDate, end: opening.endDate, halves: halfDayEndsOf(opening.halfDayEdge) }
       : null);
+  // a57a182b — the last answer about approved Annual Leave on the same dates, with the name of the leave type it was given for.
+  const [replacement, setReplacement] = useState<{ preview: AnnualReplacementPreview; typeName: string } | null>(() =>
+    opening?.preview?.annualReplacement ? { preview: opening.preview.annualReplacement, typeName: types.find(({ id }) => id === opening.typeId)?.label ?? '' } : null);
   const previewSubject = useRef(opening ? `${ownEmploymentId ?? ''}|${opening.typeId}|${opening.durationType}` : '');
   // While the days are counted again the notices keep the height they had, so nothing below them moves and comes back.
   const noticesRef = useRef<HTMLDivElement>(null);
@@ -481,13 +491,17 @@ export function LeaveDurationFields({
     setPreview(null);
     // Another employee, leave type or duration is another question: its old day rows are never shown.
     const subject = `${employmentId}|${typeId}|${effectiveDuration}`;
-    if (previewSubject.current !== subject) setDayPanel(null);
+    if (previewSubject.current !== subject) {
+      setDayPanel(null);
+      setReplacement(null);
+    }
     previewSubject.current = subject;
     const employmentReady = !employeeOptions || !!employmentId;
     const endDate = effectiveDuration === 'full_day' ? end || start : start;
     if (!previewAction || (effectiveDuration === 'hourly' && !hourlyWindow) || !employmentReady || !typeId || !start || endDate < start) {
       setIsUpdating(false);
       setDayPanel(null);
+      setReplacement(null);
       setNoticeAnswer(null);
       return;
     }
@@ -514,6 +528,7 @@ export function LeaveDurationFields({
         if (req !== previewReq.current) return; // a newer request has since been issued — drop this reply
         setPreview(r);
         setNoticeAnswer(r && { subject: `${employmentId}|${typeId}`, conversion: noticeConversionIn(r.overrides), splits: r.isEmergencySplit });
+        setReplacement(r?.annualReplacement ? { preview: r.annualReplacement, typeName: selected?.label ?? '' } : null);
         setDayPanel(r?.dayRows?.length ? { rows: r.dayRows, start, end: endDate, halves: halfDayEndsOf(sentHalfDayEdge) } : null);
         setIsUpdating(false);
       });
@@ -707,6 +722,15 @@ export function LeaveDurationFields({
       ))}
     </div>
   ) : null;
+
+  /* a57a182b — the approved Annual Leave on the same dates: the last thing before the buttons, so the employee reads it before
+      sending and no field moves when it comes or goes. While other dates are being counted the last answer stays in its place, marked
+      as being read. */
+  const replacementNotice = replacement && (
+    <div aria-busy={isUpdating} className={`sm:col-span-2 ${isUpdating ? 'opacity-60' : ''}`}>
+      <AnnualReplacementBox preview={replacement.preview} typeName={replacement.typeName} audience={forSomeoneElse || !ownLeave ? 'other' : 'own'} />
+    </div>
+  );
 
   /* Allow Unpaid Leave (a7fab30b): tell the employee how many days will be UNPAID before they submit —
       the reporter's point is that this must not first appear on a payslip. Rendered only when the split
@@ -1003,6 +1027,7 @@ export function LeaveDurationFields({
           data-testid="resubmit-notices"
         >
           {halfDayNotice}
+          {replacementNotice}
           {unpaidNotice}
           {overrideNotice}
           {dayByDay}
@@ -1237,6 +1262,8 @@ export function LeaveDurationFields({
           <textarea name="employeeRemark" rows={2} className={inputCls} />
         </Field>
       )}
+
+      {replacementNotice}
     </>
   );
 }

@@ -168,7 +168,7 @@
  "app/delegations/actions.ts | page revalidatePath": 2,
  "app/feedback/actions.ts | page revalidatePath": 11,
  "app/knowledge-base/actions.ts | page revalidatePath": 7,
- "app/leave/actions.ts | page revalidatePath": 17,
+ "app/leave/actions.ts | page revalidatePath": 16,
  "app/leave/credit/actions.ts | page revalidatePath": 5,
  "app/letters/approval/actions.ts | page revalidatePath": 1,
  "app/letters/fields/actions.ts | page revalidatePath": 1,

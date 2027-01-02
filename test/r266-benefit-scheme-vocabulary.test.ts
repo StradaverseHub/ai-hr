@@ -186,8 +186,9 @@ describe('§A · one vocabulary: the renamed strings say "benefit scheme", in si
     // The retained HR inquiry/export and employee table read the SAME key through the shared map, so a
     // second, personal label cannot reappear on one of them without leaving this map.
     for (const rel of [
-      'app/leave/employee-balances/page.tsx',
-      'app/leave/employee-balances/export/route.ts',
+      'lib/leave-entitlement-overview.ts', // the reasons of Leave Management › Leave Entitlement (0c66303a)
+      'app/admin/leave-config/leave-management/entitlement-details.tsx',
+      'app/admin/leave-config/leave-management/export/route.ts',
       'components/leave/leave-balance-table.tsx',
     ]) {
       const src = read(rel);

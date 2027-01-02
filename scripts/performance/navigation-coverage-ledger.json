@@ -661,15 +661,6 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
-      "id": "shell.employeeLeaveInquiry",
-      "sourceOwner": "packs/leave/index.ts",
-      "sourceKey": "shell-slot:employeeLeaveInquiry",
-      "declaredHref": "/leave/employee-balances",
-      "status": "uncovered",
-      "owner": "packs/leave/index.ts",
-      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
-    },
-    {
       "id": "shell.leaveManagement",
       "sourceOwner": "packs/leave/index.ts",
       "sourceKey": "shell-slot:leaveManagement",
@@ -1790,24 +1781,6 @@
       "sourceOwner": "lib/navigation/module-submenus.ts",
       "sourceKey": "submenu.statutory.ot",
       "declaredHref": "/payroll/configuration/ot",
-      "status": "uncovered",
-      "owner": "lib/navigation/module-submenus.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.leaveInquiry.balances",
-      "sourceOwner": "lib/navigation/module-submenus.ts",
-      "sourceKey": "submenu.leaveInquiry.balances",
-      "declaredHref": "/leave/employee-balances",
-      "status": "uncovered",
-      "owner": "lib/navigation/module-submenus.ts",
-      "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."
-    },
-    {
-      "id": "submenu.leaveInquiry.records",
-      "sourceOwner": "lib/navigation/module-submenus.ts",
-      "sourceKey": "submenu.leaveInquiry.records",
-      "declaredHref": "/leave/employee-records",
       "status": "uncovered",
       "owner": "lib/navigation/module-submenus.ts",
       "reason": "No authenticated executed usable-content evidence is recorded for this composed submenu destination."

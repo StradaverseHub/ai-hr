@@ -2,13 +2,18 @@
 import { ActionButton } from '@/components/ui/action-button';
 import { organisationFilterChoices } from '@/lib/organisation-choice-label';
 
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from 'react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { INQUIRY_PICKER_KEYS } from '@/lib/inquiry-picker-context';
 import {employeeChoiceKey,isEmployeeChoicePage,type EmployeeChoicePage,type EmployeeChoice} from '@/lib/employee-choice';
 import { EMPLOYEE_PANEL_SELECT_EVENT, type EmployeePanelSelectDetail } from '@/lib/employee-panel-events';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Card, EmployeeName, Field, inputCls } from '@/components/ui';
+import { Card, EmployeeCode, EmployeeName, Field, inputCls } from '@/components/ui';
+
+/** True once the page runs in the browser; false in the server's HTML and while React takes that over. */
+const neverChanges = () => () => {};
+const useInBrowser = () => useSyncExternalStore(neverChanges, () => true, () => false);
 
 /**
  * The employee panel + workspace two-column shell, with the panel collapsible — 49e7e0a2 (Individual
@@ -55,8 +60,8 @@ export function CollapsibleEmployeePanel({
   title,
   detailHeader,
   headerClassName,
-  collapseOnSelection,
   keepPanelMounted = false,
+  workspace,
 }: {
   /** The employee list (left). Rendered only while expanded. */
   panel: ReactNode;
@@ -66,8 +71,16 @@ export function CollapsibleEmployeePanel({
   children: ReactNode;
   /** SSR-resolved initial state, read from the cookie by the server page. */
   defaultOpen: boolean;
-  /** Opt-in for inquiry: a newly selected employment collapses its list. */
-  collapseOnSelection?: string | null;
+  /**
+   * 1e25a432 — LEAVE MANAGEMENT ONLY: the list is a lasting part of the screen. HR goes from one employee to the next with it,
+   * or hides it once and works on the full width. `selected` is the employee shown (null: nobody yet).
+   *  - Only the button opens and closes it, and it is found that way on the next visit (`cookieKey`; open the first time).
+   *  - Below `lg` it stands above the details, so there a choice closes it. That is not remembered.
+   *  - Hidden, it keeps everything in it: search, filters, order, page, open sections and how far it is scrolled.
+   *  - The button stands at the start of the header row, beside the list, and never moves. The list is a little narrower
+   *    than on the other screens, and the columns slide (not with reduced motion).
+   */
+  workspace?: { selected: string | null };
   /**
    * Cookie persisting the choice. ONE KEY PER COLLAPSE STATE A READER EXPECTS TO SET SEPARATELY — which
    * was one per SCREEN while every consumer showed one person, and is one per TAB on Transaction View
@@ -99,23 +112,63 @@ export function CollapsibleEmployeePanel({
 }) {
   const t = useTranslations('employeePanel');
   const panelId = useId();
-  const [open, setOpen] = useState(defaultOpen);
-  const [previousSelection, setPreviousSelection] = useState(collapseOnSelection);
-  if (collapseOnSelection !== previousSelection) {
-    setPreviousSelection(collapseOnSelection);
-    setOpen(!collapseOnSelection);
-  }
-  useEffect(() => {
-    if (collapseOnSelection === undefined) return;
-    document.cookie = `${cookieKey}-selected=${collapseOnSelection ?? ''}; path=/; max-age=31536000; samesite=lax`;
-    document.cookie = `${cookieKey}=${open ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`;
-  }, [collapseOnSelection, cookieKey, open]);
+  // A visit that starts in the browser (Back, a link) can bring a page the server drew before the last press of the button:
+  // there the cookie itself says how the list was left.
+  const inBrowser = useInBrowser();
+  const [open, setOpen] = useState(() => (workspace && inBrowser ? !document.cookie.split('; ').includes(`${cookieKey}=0`) : defaultOpen));
   const hide = hideLabel ?? t('hideEmployees');
   const show = showLabel ?? t('showEmployees');
 
-  const toggle = () => {
-    const next = !open;
+  /**
+   * 1e25a432 — below `lg`, closed while an employee is shown, until someone opens it. CSS decides where that counts (`max-lg:`):
+   * the server does not know how wide the screen is, and an open list must not be painted first.
+   */
+  const selected = workspace?.selected ?? null;
+  const [closedBelowLg, setClosedBelowLg] = useState(selected !== null);
+  const [lastSelected, setLastSelected] = useState(selected);
+  if (selected !== lastSelected) {
+    setLastSelected(selected);
+    setClosedBelowLg(selected !== null);
+  }
+  const list = useRef<HTMLDivElement>(null);
+  const buttonBelowLg = useRef<HTMLButtonElement>(null);
+  /** How far the parts of the list were scrolled when it was put away: not every browser keeps that for a part that is not shown. */
+  const scrolled = useRef<[Element, number][]>([]);
+  const comingBack = useRef(false);
+  const justChosen = useRef(false);
+  const keepScroll = () => {
+    scrolled.current = [...(list.current?.querySelectorAll('*') ?? [])].flatMap((part): [Element, number][] => (part.scrollTop > 0 ? [[part, part.scrollTop]] : []));
+  };
+  useLayoutEffect(() => {
+    if (!comingBack.current) return;
+    comingBack.current = false;
+    for (const [part, top] of scrolled.current) part.scrollTop = top;
+  }, [open, closedBelowLg]);
+  const inWorkspace = workspace !== undefined;
+  useEffect(() => {
+    if (!inWorkspace) return;
+    const onChoice = () => {
+      keepScroll();
+      justChosen.current = true;
+      // With nobody shown yet the list stays until the first employee is there: "Select an employee" is no answer to a choice.
+      if (selected !== null) setClosedBelowLg(true);
+    };
+    window.addEventListener(EMPLOYEE_PANEL_SELECT_EVENT, onChoice);
+    return () => window.removeEventListener(EMPLOYEE_PANEL_SELECT_EVENT, onChoice);
+  }, [inWorkspace, selected]);
+  useEffect(() => {
+    if (!closedBelowLg || !justChosen.current) return;
+    justChosen.current = false;
+    // The list closed with the focus in it (only below `lg`, where this button is on the screen): the button takes it over.
+    const button = buttonBelowLg.current, focused = document.activeElement;
+    if (button?.offsetParent && (!focused || focused === document.body || list.current?.contains(focused))) button.focus({ preventScroll: true });
+  }, [closedBelowLg]);
+
+  const toggle = (next: boolean, belowLg: boolean) => {
+    if (next) comingBack.current = true;
+    else keepScroll();
     setOpen(next);
+    if (belowLg) setClosedBelowLg(false);
     document.cookie = `${cookieKey}=${next ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`;
   };
 
@@ -128,19 +181,32 @@ export function CollapsibleEmployeePanel({
    * `lg:hidden` copy is the first child of the shell and is rendered in BOTH states, and the
    * `hidden lg:flex` copy lives in the header row.
    */
-  const toggleButton = (extra: string) => (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-expanded={open}
-      aria-controls={panelId}
-      title={open ? hide : show}
-      className={`items-center justify-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground print:hidden ${extra}`}
-    >
-      <span aria-hidden>{open ? '☰' : '◀'}</span>
-      {open ? hide : show}
-    </button>
-  );
+  const toggleButton = (extra: string, belowLg = false) => {
+    const shown = open && !(belowLg && closedBelowLg), Icon = shown ? PanelLeftClose : PanelLeftOpen;
+    return (
+      <button
+        ref={belowLg ? buttonBelowLg : undefined}
+        type="button"
+        onClick={() => toggle(!shown, belowLg)}
+        aria-expanded={shown}
+        aria-controls={panelId}
+        title={shown ? hide : show}
+        className={`items-center justify-center gap-2 rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground print:hidden ${extra}`}
+      >
+        <Icon aria-hidden className="size-4 shrink-0" />
+        {workspace ? (
+          // Both captions take the same place, so the button is as wide in both states and the name beside it stands still.
+          <span className="grid text-start">
+            {[hide, show].map((caption, i) => {
+              const said = shown === (i === 0);
+              return <span key={i} aria-hidden={!said} className={`col-start-1 row-start-1 ${said ? '' : 'invisible'}`}>{caption}</span>;
+            })}
+          </span>
+        ) : shown ? hide : show}
+      </button>
+    );
+  };
+  const headerToggle = toggleButton('hidden shrink-0 lg:flex');
 
   return (
     /**
@@ -162,25 +228,44 @@ export function CollapsibleEmployeePanel({
      */
     <div
       className={`grid gap-4 lg:items-start ${
-        open ? 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'lg:grid-cols-1'
+        workspace
+          ? `lg:motion-safe:transition-[grid-template-columns,column-gap] lg:motion-safe:duration-200 ${open ? 'lg:grid-cols-[18rem_minmax(0,1fr)] 2xl:grid-cols-[20rem_minmax(0,1fr)]' : 'lg:grid-cols-[0rem_minmax(0,1fr)] lg:gap-x-0'}`
+          : open ? 'lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]' : 'lg:grid-cols-1'
       }`}
     >
       {/* The narrow-viewport copy. FIRST child so it is above the employee list when the grid stacks, and
           rendered in both states so collapsing on a phone cannot strand the operator. */}
-      <div className="lg:hidden">{toggleButton('flex w-full')}</div>
+      <div className="lg:hidden">{toggleButton('flex w-full', true)}</div>
 
-      {(open || keepPanelMounted) && <div id={panelId} hidden={!open} className="min-w-0">{panel}</div>}
+      {workspace ? (
+        // 1e25a432 — out of the tab order and unread from the press on (`inert`), and gone when the columns have closed over it.
+        // Until then it is cut off where the details begin, and its own width never changes, so no line in it breaks anew.
+        <div
+          ref={list}
+          id={panelId}
+          hidden={!open}
+          inert={!open}
+          className={`min-w-0 lg:col-start-1 lg:motion-safe:transition-[display,clip-path] lg:motion-safe:transition-discrete lg:motion-safe:duration-200 ${
+            open ? 'lg:[clip-path:inset(-1.5rem_-1rem_-1.5rem_-1.5rem)]' : 'lg:[clip-path:inset(-1.5rem_0_-1.5rem_-1.5rem)]'
+          } ${closedBelowLg ? 'max-lg:hidden' : ''}`}
+        >
+          <div className="lg:w-72 2xl:w-80">{panel}</div>
+        </div>
+      ) : (open || keepPanelMounted) && <div id={panelId} hidden={!open} className="min-w-0">{panel}</div>}
 
-      <div className="min-w-0 space-y-4">
+      <div className={`min-w-0 space-y-4 ${workspace ? 'lg:col-start-2' : ''}`}>
         {/* THE HEADER ROW, RENDERED UNCONDITIONALLY. Every consumer drew no header at all with nobody
             selected, so a row that only appeared once someone was picked would leave the control missing
             on all seven — in exactly the state the reporter photographed. Each screen's own no-selection
-            body still renders below this. */}
+            body still renders below this.
+            1e25a432 — in the workspace the button comes first and stands at the top of the row, so it stays where it is
+            whatever the height of what is beside it. */}
         <Card
-          className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 ${headerClassName ?? ''}`}
+          className={`flex gap-3 px-4 py-3 ${workspace ? (selected === null ? 'items-center' : 'items-start') : 'flex-wrap items-center justify-between'} ${headerClassName ?? ''}`}
         >
+          {workspace ? headerToggle : null}
           {detailHeader ?? <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{title}</h2>}
-          {toggleButton('hidden shrink-0 lg:flex')}
+          {workspace ? null : headerToggle}
         </Card>
         {children}
       </div>
@@ -254,13 +339,13 @@ export function EmployeeScopePanel({
   preserve,
   allowAll = false,
   preservePicker = false,
-  resetToAll = false,
   showPositionFilter = false,
   showGradeFilter = false,
   showSort = false,
   showFilterChips = false,
   announceSelection = false,
   defaultSort = 'name_asc',
+  besideWorkspace = false,
 }: {
   /** The already access-fenced employee set, mapped from the server's `listEmployees`. */
   employees?: ScopeEmployee[];
@@ -296,7 +381,6 @@ export function EmployeeScopePanel({
    * removing it would take away the view those tabs open on today.
    */
   allowAll?: boolean;
-  resetToAll?: boolean;
   /** Leave Inquiry only: keep employee-search context separate from leave-code filters. */
   preservePicker?: boolean;
   /**
@@ -313,6 +397,10 @@ export function EmployeeScopePanel({
   announceSelection?: boolean;
   /** The order the list opens in when `showSort` is on. */
   defaultSort?: string;
+  /** 1e25a432 — the list of a shell with `workspace` (Leave Management). Its column is narrower: a name and where the person
+   *  works run onto a second line instead of being cut off, and the filters stand under each other. Choosing somebody changes the
+   *  height of no row and, beside the details, does not take the page back to its top: the list stays under the pointer. */
+  besideWorkspace?: boolean;
 }) {
   const t = useTranslations('employeePanel');
   const router = useRouter();
@@ -473,7 +561,8 @@ export function EmployeeScopePanel({
     qs.set(selectParam, id);
     // 73772a36 — tell the workspace beside the list, BEFORE navigating, so it can clear the outgoing person at once.
     if (announceSelection) window.dispatchEvent(new CustomEvent<EmployeePanelSelectDetail>(EMPLOYEE_PANEL_SELECT_EVENT, { detail: { id } }));
-    startTransition(() => router.push(`${basePath}?${qs.toString()}`));
+    const address = `${basePath}?${qs.toString()}`, stay = besideWorkspace && window.matchMedia?.('(min-width: 64rem)').matches;
+    startTransition(() => (stay ? router.push(address, { scroll: false }) : router.push(address)));
   };
   /**
    * bd14b7e2 — the same navigation with the selection DROPPED. Expressed as an absent param rather than an
@@ -502,11 +591,6 @@ export function EmployeeScopePanel({
     if (showPositionFilter) setPositionId('');
     if (showGradeFilter) setGradeId('');
     if (showSort) setSort(defaultSort);
-    if (resetToAll) {
-      const qs = preservedParams(preserve);
-      for (const key of ['pickerQ', 'pickerCompany', 'pickerBusinessUnit', 'pickerDepartment', 'pickerStatus', 'pickerPosition', 'pickerGrade', 'pickerSort', selectParam, 'page']) qs.delete(key);
-      startTransition(() => router.push(qs.size ? `${basePath}?${qs}` : basePath));
-    }
   };
 
   /**
@@ -520,6 +604,7 @@ export function EmployeeScopePanel({
    * Labels come from the same option lists the selects show; a value with no option (stale URL) reads as its id
    * rather than disappearing, so a chip never hides a filter that is still applied.
    */
+  const filterPair = `grid grid-cols-1 gap-3 sm:grid-cols-2 ${besideWorkspace ? 'lg:grid-cols-1' : ''}`;
   const nameOf = (options: { id: string; name: string }[], id: string) => options.find((o) => o.id === id)?.name ?? id;
   const chips: { key: string; label: string; clear: () => void }[] = showFilterChips ? [
     ...(companyId ? [{ key: 'company', label: `${t('filterCompany')}: ${nameOf(companyOptions, companyId)}`, clear: () => { setCompanyId(''); setBusinessUnitId(''); setDepartmentId(''); setPositionId(''); setOffset(0); } }] : []),
@@ -632,27 +717,37 @@ export function EmployeeScopePanel({
         {results.map((e) => {
           const active = e.employmentId === selectedId;
           return (
-            <ActionButton aria-busy={isPending}
+            // 1e25a432 — beside the workspace the details say that they are loading. The rows stay as they are, without the spinner
+            // that moves every name, and the next choice can be made at once.
+            <ActionButton aria-busy={besideWorkspace ? undefined : isPending}
               key={e.employmentId}
               type="button"
               aria-current={active ? 'true' : undefined}
               onClick={() => select(e.employmentId)}
-              disabled={isPending||remoteLoading}
+              disabled={(isPending&&!besideWorkspace)||remoteLoading}
               className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-muted disabled:opacity-60 ${
                 active ? 'bg-primary/10' : ''
               }`}
             >
               <span className="min-w-0 flex-1">
-                <EmployeeName
-                  code={e.employeeCode}
-                  name={e.name}
-                  className="flex truncate font-medium text-foreground"
-                />
-                <span className="block truncate text-xs text-muted-foreground">
+                {/* Every row keeps the room of the word, so the one that gets it does not break its lines anew. */}
+                {besideWorkspace && <span aria-hidden={!active} className={`float-right ml-2 text-xs/5 font-medium text-primary ${active ? '' : 'invisible'}`}>{t('selectedTag')}</span>}
+                {besideWorkspace ? (
+                  // The ID first, then the whole name. `wbr`: with a long word for "Selected" beside it the name begins a new line, and is
+                  // not broken inside a word.
+                  <span className="block min-w-0 break-words font-medium text-foreground"><EmployeeCode code={e.employeeCode} className="mr-1.5" /><wbr /><span>{e.name}</span></span>
+                ) : (
+                  <EmployeeName
+                    code={e.employeeCode}
+                    name={e.name}
+                    className="flex truncate font-medium text-foreground"
+                  />
+                )}
+                <span className={`block text-xs text-muted-foreground ${besideWorkspace ? 'break-words' : 'truncate'}`}>
                   {e.company} · {e.businessUnit ?? '—'} · {e.department ?? '—'}
                 </span>
               </span>
-              {active && <span className="shrink-0 text-xs font-medium text-primary">{t('selectedTag')}</span>}
+              {active && !besideWorkspace && <span className="shrink-0 text-xs font-medium text-primary">{t('selectedTag')}</span>}
             </ActionButton>
           );
         })}
@@ -663,9 +758,9 @@ export function EmployeeScopePanel({
         </p>
       )}
       {remote&&!remoteError&&remoteData&&<div className="flex items-center justify-between gap-2 text-xs text-muted-foreground" aria-label={t('heading')} aria-busy={remoteLoading||undefined}>
-        <button type="button" disabled={offset===0||isPending||remoteLoading} onClick={()=>setOffset(Math.max(0,offset-remoteData.limit))} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('previousPage')}</button>
+        <button type="button" disabled={offset===0||(isPending&&!besideWorkspace)||remoteLoading} onClick={()=>setOffset(Math.max(0,offset-remoteData.limit))} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('previousPage')}</button>
         <span>{t('pageRange',{from:remoteData.rows.length?remoteData.offset+1:0,to:remoteData.rows.length?remoteData.offset+remoteData.rows.length:0,total:remoteData.total})}</span>
-        <button type="button" disabled={remoteData.offset+remoteData.rows.length>=remoteData.total||isPending||remoteLoading} onClick={()=>setOffset(offset+remoteData.limit)} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('nextPage')}</button>
+        <button type="button" disabled={remoteData.offset+remoteData.rows.length>=remoteData.total||(isPending&&!besideWorkspace)||remoteLoading} onClick={()=>setOffset(offset+remoteData.limit)} className="rounded border border-border px-2 py-1 disabled:opacity-50">{t('nextPage')}</button>
       </div>}
 
       {/* ── 3. THE FOUR NARROWERS, folded away and closed on arrival. ── */}
@@ -710,7 +805,7 @@ export function EmployeeScopePanel({
               ))}
             </select>
           </Field>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className={filterPair}>
             <Field label={t('filterBusinessUnit')}>
               <select value={businessUnitId} onChange={(e) => {setBusinessUnitId(e.target.value);setOffset(0);}} className={inputCls}>
                 <option value="">{t('allBusinessUnits')}</option>
@@ -733,7 +828,7 @@ export function EmployeeScopePanel({
             </Field>
           </div>
           {(showPositionFilter || showGradeFilter) && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={filterPair}>
               {showPositionFilter && (
                 <Field label={t('filterPosition')}>
                   <select value={positionId} onChange={(e) => {setPositionId(e.target.value);setOffset(0);}} className={inputCls} data-testid="employee-panel-position">

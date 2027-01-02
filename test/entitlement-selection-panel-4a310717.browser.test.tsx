@@ -85,7 +85,11 @@ async function come(value: unknown) {
   waiting = [];
   await act(async () => { all.forEach((resolve) => resolve(value)); });
 }
-const answer = (name: keyof typeof ANSWERS) => come({ ok: true, value: ANSWERS[name] });
+/** A slow browser sends a read of its own between two quick steps, and the panel ignores that one's answer. So until the last one has come. */
+async function answer(name: keyof typeof ANSWERS) {
+  do await come({ ok: true, value: ANSWERS[name] });
+  while (dialog().querySelector('[data-block="list"][aria-busy="true"]'));
+}
 
 async function mount(width: Width, locale: Locale, over: Partial<EntitlementSelectionDrawerProps> = {}) {
   await page.viewport(width, SCREENS[width]);

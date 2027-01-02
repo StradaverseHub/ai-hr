@@ -50,8 +50,3 @@ export type InquiryQuery = ReturnType<typeof parseInquiryQuery>;
 export function inquirySearchParams(sp: URLSearchParams): InquiryParams {
   return Object.fromEntries([...new Set(sp.keys())].map(key => [key, sp.getAll(key).length > 1 ? sp.getAll(key) : sp.get(key) ?? undefined]));
 }
-
-/** Exact paths only: scope forms cannot become an open redirect. */
-export function inquiryScopeReturnPath(value: unknown): '/leave/employee-balances' | '/leave/employee-records' | undefined {
-  return value === '/leave/employee-balances' || value === '/leave/employee-records' ? value : undefined;
-}

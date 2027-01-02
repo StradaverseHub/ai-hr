@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseApplicationStatusQuery } from '../lib/leave-application-status';
 import { parseInquiryQuery } from '../lib/leave-inquiry-query';
 import {
   ALL_ROW_CEILING,
@@ -163,8 +164,8 @@ describe('fc776376 — one implementation, not a sixth', () => {
     // afd0a87c — app/leave/page.tsx is OFF this list. It was converted for the org-wide leave-request
     // table, which has been removed at the reporter's request; the Employee Details listing that remains
     // has its own numbered pager (inquiryPageWindow, feedback 650b6eb8) and never used the shared <Pager>
-    // or the ?size= contract. /leave/employee-records below is the surviving shared-pager leave surface.
-    'app/leave/employee-records/page.tsx',
+    // or the ?size= contract. 0c66303a — app/leave/employee-records/page.tsx, which stood here, is a redirect; HR's list of leave
+    // applications (app/leave/application-status) has its own case below.
     'app/approvals/history/page.tsx',
     // f1b994e3 — 'app/admin/leave/audit/page.tsx' STOOD HERE and is now a redirect stub with no list to
     // page. Its pager, filters and export moved UP to the central Audit Trail one line above, which was
@@ -195,11 +196,7 @@ describe('fc776376 — one implementation, not a sixth', () => {
   it.each(converted)('%s accepts ?size= so a shared link opens the same view', (file) => {
     expect(read(searchParamsIn[file] ?? file)).toContain('size?: string;');
     // …and the page still feeds those params to the shared helper, wherever the type is declared.
-    if (file === 'app/leave/employee-records/page.tsx') {
-      expect(read(file)).toContain("query = parseInquiryQuery(sp, 'records')");
-      expect(read('lib/leave-inquiry-query.ts')).toContain("import { parsePageQuery } from './pagination'");
-      expect(read('lib/leave-inquiry-query.ts')).toContain('const pq = parsePageQuery({ size, page })');
-    } else if (['app/personnel/page.tsx', 'app/admin/audit/page.tsx', 'app/approvals/history/page.tsx'].includes(file)) {
+    if (['app/personnel/page.tsx', 'app/admin/audit/page.tsx', 'app/approvals/history/page.tsx'].includes(file)) {
       // ADR 0181 Phase 4: these lists page by key; parseKeysetPageQuery reads ?size= through parsePageQuery. The directory
       // reads its query in app/personnel/directory-view.ts (PR 323).
       expect(read(file === 'app/personnel/page.tsx' ? 'app/personnel/directory-view.ts' : file)).toContain('parseKeysetPageQuery(sp)');
@@ -207,7 +204,13 @@ describe('fc776376 — one implementation, not a sixth', () => {
     } else expect(read(file)).toContain('parsePageQuery(sp)');
   });
 
-  it.each(['25', '50', '100', '200', 'all'])('Leave Inquiry delegates size=%s and page to the shared pagination contract', size => {
+  it.each(['25', '50', '100', '200'])('HR’s list of leave applications pages through the shared pager and takes size=%s from a shared link', size => {
+    expect(read('app/leave/application-status/page.tsx')).toContain('<Pager');
+    expect(parseApplicationStatusQuery({ size }).page.size).toBe(Number(size));
+  });
+
+  it.each(['25', '50', '100', '200', 'all'])('the leave queries delegate size=%s and page to the shared pagination contract', size => {
+    expect(read('lib/leave-inquiry-query.ts')).toContain("import { parsePageQuery } from './pagination'");
     expect(parseInquiryQuery({ size, page: '2' }, 'records').pq).toEqual(parsePageQuery({ size, page: '2' }));
   });
 

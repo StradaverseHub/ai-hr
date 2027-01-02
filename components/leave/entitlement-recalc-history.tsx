@@ -3,7 +3,7 @@ import { Card, SectionHeader } from '@/components/ui';
 import { formatDmy } from '@/lib/date-display';
 import type { listEntitlementRecalcAudit } from '@/packs/leave/service';
 
-/** The existing read-only history, retained under the selected employee's Leave inquiry. */
+/** When and why an employee's entitlement was worked out again. Leave Management › Adjustment History, under the list (0c66303a). */
 export async function EntitlementRecalcHistory({ rows }: {
   rows: Awaited<ReturnType<typeof listEntitlementRecalcAudit>>;
 }) {

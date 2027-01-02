@@ -1,4 +1,5 @@
 import type { SessionContext, Tx } from '@/db/client';
+import type { OwnLeaveInputs } from '@/core/own-leave-inputs';
 import { leaveBalances, leaveEntitlementBreakdown, leaveBalancesTx, leaveEntitlementBreakdownTx } from '@/core/read';
 // r367 — the leave YEAR this row's figures belong to, as a WINDOW rather than as a four-digit label. The
 // Taken drill-down needs both ends of it (Employee Leave Record filters on a leave-date window), and
@@ -208,7 +209,7 @@ export function employeeBalanceRows(
   asOf: string,
   locale: string,
   filter?: { q?: string; typeIds?: string[]; dir?: 'asc' | 'desc' },
-  opts?: { audience?: 'hr'; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean },
+  opts?: { audience?: 'hr'; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean; /** 0c66303a — the employment's own leave rows, read by the caller in `tx`: the balance read is answered from them. */ inputs?: OwnLeaveInputs },
 ): Promise<EmployeeBalanceRow[]>;
 export function employeeBalanceRows(
   ctx: SessionContext,
@@ -224,7 +225,7 @@ export async function employeeBalanceRows(
   asOf: string,
   locale: string,
   filter: { q?: string; typeIds?: string[]; dir?: 'asc' | 'desc' } = {},
-  opts: { audience?: BalanceAudience; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean; onTypesRead?: (leaveTypeIds: string[]) => void } = {},
+  opts: { audience?: BalanceAudience; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean; inputs?: OwnLeaveInputs; onTypesRead?: (leaveTypeIds: string[]) => void } = {},
 ): Promise<EmployeeBalanceRow[] | SelfBalanceRow[]> {
   const self = opts.audience === 'self';
   // 994a5287: `includeHidden` — this is HR's own screen, so a leave type HR has hidden from EMPLOYEE
@@ -259,7 +260,7 @@ export async function employeeBalanceRows(
   // types that apply to the employee and names the ineligible ones that still hold days in a line under its table
   // instead. Omitted, HR reads exactly as above (Employee Balances and its export are unchanged).
   if (!self && opts.includeIneligible === false) balanceOptions.includeIneligible = false;
-  const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions) : await leaveBalances(ctx, employmentId, locale, balanceOptions);
+  const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs) : await leaveBalances(ctx, employmentId, locale, balanceOptions);
   // 6c8fb705 — Leave Details offers the leave years of every type the employee may see, whatever is searched for and
   // whether or not it holds anything on this date. Told here rather than read again.
   opts.onTypesRead?.(balances.map((b) => b.leaveTypeId));

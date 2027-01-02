@@ -204,6 +204,9 @@ const MARKERS = [
   'halfShift',
   'document',
   'applicationLimits',
+  // a57a182b — "Replace approved Annual Leave on the same dates" in Application Rules. A NEW marker, not a merge: posted only while the
+  // box is drawn, so a leave type that cannot have it keeps what is stored.
+  'replacesAnnual',
   'maxConsecutive',
   'backdating',
   'minAdvance',
@@ -346,6 +349,8 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   ],
   negativeBalance: [posted('allowNegativeBalanceValue'), posted('maxNegativeBalance')],
   halfShift: [posted('halfShiftFullDeduction')],
+  // a57a182b — one box of Application Rules, drawn only for a leave type that can have it.
+  replacesAnnual: [posted('replacesAnnualLeave')],
   // 0a9934e0 stage 1 — the attachment and reason Required / Optional switches LEFT this card for Step 1's
   // Application Fields (below); the card keeps the attachment details and the HR remark.
   document: [
@@ -702,7 +707,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     );
   });
 
-  it('F47 the Employee Balances way in (r242) is a Leave Config SUBMENU ROW now, at its unchanged address', () => {
+  it('F47 the way in to an employee\'s balances (r242) is a SUBMENU ROW, not a link of this page', () => {
     // r242 3a3f5a2d exists because an HR admin looking one person's balances up came to Leave Config and
     // found nothing pointing at Leave Inquiry. Dropping the way in re-creates that exact complaint.
     //
@@ -712,17 +717,10 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     // row on every Leave Config screen serves F47 strictly better than one link on one page, so the
     // assertion follows the property onto the row — and the link is asserted GONE, so a half-done change
     // that removes the link without adding the row fails here.
-    // r281 (a73d1e14) — UPDATED, NOT LOOSENED. This resolved the row as `children.at(-1)`, which was a
-    // spelling of "the row exists" that happened to work while it was last. A later, unrelated item
-    // appended Special Setting below it (the reporter drew it at the very bottom), so the row is resolved
-    // BY NAME here and its position is pinned where positions belong — test/leave-flyout-nav.test.ts,
-    // which owns the fly-out's exact order. F47's property is about there being a way in at all.
-    const ROW = LEAVE_ADMIN_DESTINATIONS.children.find(
-      (c) => c.labelKey === 'employeeLeaveInquiry',
-    )!;
+    // 0c66303a: that row was Employee Leave Inquiry. Leave Management shows the same balances, and its row is the way in now.
+    const ROW = LEAVE_ADMIN_DESTINATIONS.children.find((c) => c.labelKey === 'leaveManagement')!;
     expect(ROW, 'the way in F47 promised is gone from the menu').toBeTruthy();
-    expect(ROW.href, 'the address r242 promised would not move').toBe('/leave/employee-balances');
-    expect(ROW.ownedSubpaths).toEqual(['/leave/employee-records']);
+    expect(ROW.href).toBe('/admin/leave-config/leave-management');
     expect(pageSrc).not.toContain('href="/leave/employee-balances"');
     expect(pageSrc).not.toContain("t('employeeBalancesAction')");
     expect(read('app/admin/leave-config/types/page.tsx')).not.toContain('href="/leave/employee-balances"');

@@ -327,7 +327,8 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
     const passed: string[] = [];
     for (let i = 0; i < 40 && passed.at(-1) !== 'Clear All'; i++) { await page.keyboard.press('Tab'); const name = (await holds())!; if (passed.at(-1) !== name) passed.push(name); }
     checks['tab order'] = passed;
-    expect(passed).toEqual(['Leave Date, from', 'Leave Date, to', 'Company', 'Department', 'Leave Type', 'Employee', 'More Filters', 'Apply', 'Clear All']);
+    // Export (0c66303a) stands on the line of Filters, and the fields open under that line.
+    expect(passed).toEqual(['Export', 'Leave Date, from', 'Leave Date, to', 'Company', 'Department', 'Leave Type', 'Employee', 'More Filters', 'Apply', 'Clear All']);
     await more(page).focus();
     await page.keyboard.press('Space');
     await panel(page).waitFor();
@@ -337,7 +338,9 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
     await panel(page).waitFor({ state: 'detached' });
     expect(await more(page).evaluate((el) => el === document.activeElement), 'the focus is back on More Filters').toBe(true);
     // Enter in Employee applies.
-    await form(page).getByRole('searchbox').focus();
+    const employee = form(page).getByRole('searchbox', { name: 'Employee', exact: true });
+    expect([await employee.getAttribute('placeholder'), await employee.getAttribute('title')], 'the line has room for the first, and the second says the rest').toEqual(['Name or ID', 'Name, ID or reference']);
+    await employee.focus();
     await page.keyboard.type('FIC-103');
     await page.keyboard.press('Enter');
     await soon(() => at(page)).toEqual({ q: 'FIC-103' });

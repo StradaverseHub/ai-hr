@@ -71,7 +71,11 @@ describe('PII crypto-shred vault (ADR-0030 Layer 1, #159)', () => {
       .from(schema.domainEvent)
       .where(eq(schema.domainEvent.aggregateId, employmentId));
     const blob = JSON.stringify(evs.map((e) => e.payload));
-    expect(blob).not.toContain('5141'); // bank fragment never enters the log
+    // The event names the employment and its keys, whose random digits can hold any four by chance (gate 53206720494: an id with
+    // 5141 in it). Those exact values are taken out; everything else is searched.
+    const keys = await owner.db.select({ kid: schema.piiKey.kid }).from(schema.piiKey).where(eq(schema.piiKey.subjectEmploymentId, employmentId));
+    const said = [employmentId, ...keys.map((k) => k.kid)].reduce((text, id) => text.replaceAll(id, ''), blob);
+    for (const fragment of ['MBB', '5141', '2233', '4455']) expect(said).not.toContain(fragment); // bank fragment never enters the log
     expect(blob).toContain('DPO-2026-07'); // the non-PII reason is fine to record
   });
 

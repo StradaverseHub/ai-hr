@@ -80,6 +80,9 @@ const ADMIN_COMPANY_CONTEXT_CALLERS:Record<string,string>={
  'app/payroll/configuration/epf/page.tsx':'EPF rounding method card',
  'app/admin/security-center/errors/page.tsx':'Search Error ID company filter choices (a8305c22; group administrators; records are read by the 9150 definers)',
  'app/attendance/individual/[date]/page.tsx':'Payroll results of a day (77cc26d7): read only for an HR administrator; the service keeps the companies where they are one (attendancePayForDates); the rest of the screen stays mixed (scopedSession)',
+ 'app/admin/leave-config/leave-management/export/route.ts':'Leave Management: the file of leave balances (0c66303a; isAdmin)',
+ 'app/leave/application-status/export/route.ts':'Application History: the file of leave records (0c66303a; isAdmin)',
+ 'app/leave/employee-records/export/route.ts':'The earlier address of the file of leave records (0c66303a; isAdmin)',
  'app/control-tower/teams/own-teams-scope.ts':'AI Centre own teams (P4-3): whether a company AIHR_OWN_TEAMS_COMPANIES lists is in the administrator\'s context; Teams page and its actions',
 };
 /** The payroll screens that use the payroll-admin set and never allowedCompanies. */

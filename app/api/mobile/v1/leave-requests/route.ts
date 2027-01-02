@@ -6,6 +6,7 @@ import { mobileRoute,MobileBadRequest } from '@/lib/mobile-api/handler';
 import { mobileEmployment,mobileLocale } from '@/lib/mobile-api/request';
 import { mobileTranslator } from '@/lib/mobile-api/server-text';
 import { mobileForm } from '@/lib/mobile-api/body';
+import { replacementRefusalText } from '@/lib/leave-annual-replacement-words';
 import { publicErrorMessage } from '@/lib/public-error';
 export const GET = mobileRoute(LeaveRequestsResponse,async(s,req)=>{
   const employmentId=await mobileEmployment(s,req);
@@ -35,8 +36,15 @@ export const POST = mobileRoute(LeaveResult,async(s,req)=>{
     // 559b2b0e — likewise: short notice is submitted as Emergency Leave here, and no active Emergency Leave is there to use.
     if(e instanceof leave.LeaveNoticeConversionUnavailableError)return {outcome:'refused' as const,code:'leave_refused' as const,
       message:(await mobileTranslator(mobileLocale(req),'leave.errors'))('convertUnavailable',{typeName:chosen?.name??e.typeName??''})??e.message};
+    // a57a182b — half a day on a date with a full day of approved Annual Leave: which date, and what to apply for.
+    const replacement=leave.annualReplacementRefusal(e,true);
+    if(replacement){
+      const locale=mobileLocale(req),t=await mobileTranslator(locale,'leave.annualReplacement');
+      return {outcome:'refused' as const,code:'leave_refused' as const,
+        message:replacementRefusalText(replacement,pickName(replacement.type.name,replacement.type.i18n,locale),locale,(key,values)=>t(key,values)??'')||publicErrorMessage(e)};
+    }
     // Only explicit domain error constructors may send a message. Never database/driver/Error.message.
-    const domain=Object.entries(leave).some(([name,value])=>/^(Leave|InsufficientLeave|NegativeLeave|CombinedLeave|UnpaidConsent|DuplicateLeave|MarriageLeave|HourlyLeave|MissingReject).*Error$/.test(name)&&typeof value==='function'&&e instanceof (value as typeof Error));
+    const domain=Object.entries(leave).some(([name,value])=>/^(Leave|InsufficientLeave|NegativeLeave|CombinedLeave|UnpaidConsent|DuplicateLeave|MarriageLeave|HourlyLeave|MissingReject|AnnualLeave).*Error$/.test(name)&&typeof value==='function'&&e instanceof (value as typeof Error));
     if(domain||e instanceof MobileLeaveReplayConflict||e instanceof MobileLeaveAbandoned){
       const reason=publicErrorMessage(e),filedAs=leave.leaveTypeOfRefusal(e);
       // 559b2b0e — refused as the Emergency Leave it would be submitted as: said before that leave type's own reason.

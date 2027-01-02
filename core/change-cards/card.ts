@@ -96,7 +96,7 @@ export type ChatChangeRequest=Readonly<{action:ChatChangeAction;contract:ChatCha
 /** What a card shows after a press (./confirm.ts): `done` keys and refusal reasons are messages keys under
  * aiCentre.conversation.change. */
 export type ChangeCardDone='leaveSubmitted'|'leaveWithdrawn'|'cancellationRequested'|'decisionRecorded'|'decisionRejected';
-export type ChangeCardRefusal='expired'|'invalid'|'access'|'retired'|'changed'|'aiStopped'|'ownerRefused'|'busy'|'reasonRequired'|'decisionRequired'|'unavailable';
+export type ChangeCardRefusal='expired'|'invalid'|'access'|'retired'|'changed'|'aiStopped'|'ownerRefused'|'openApprovals'|'busy'|'reasonRequired'|'decisionRequired'|'unavailable';
 export type ChangeCardResult=Readonly<{kind:'done';done:ChangeCardDone}>|Readonly<{kind:'discarded'}>
  |Readonly<{kind:'refused';reason:ChangeCardRefusal;href?:string}>;
 

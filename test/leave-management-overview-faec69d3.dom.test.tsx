@@ -46,7 +46,7 @@ const row = (over: Partial<LeaveEntitlementOverviewRow>): LeaveEntitlementOvervi
   ...over,
 } as LeaveEntitlementOverviewRow);
 const overview = (over: Partial<LeaveEntitlementOverview> = {}): LeaveEntitlementOverview => ({
-  employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026, 2025], asOf: '2026-06-15', rows: [row({})], ineligibleWithDays: 0, ineligibleNames: [], ...over,
+  employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026, 2025], asOf: '2026-06-15', rows: [row({})], ineligibleWithDays: 0, ineligibleTypes: [], ...over,
 });
 const hidden = { emp: EMP, tab: 'entitlement', pickerQ: 'fictional' };
 const intl = ({ children }: { children: ReactNode }) => <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>;
@@ -119,13 +119,14 @@ describe('faec69d3 Leave Entitlement Overview', () => {
   });
 
   it('says no leave types apply for the year instead of a table of zeros, and names the ineligible types with days', async () => {
-    await show(overview({ rows: [], ineligibleWithDays: 2, ineligibleNames: ['Fictional Study', 'Fictional Exam'] }));
+    await show(overview({ rows: [], ineligibleWithDays: 2, ineligibleTypes: [{ name: 'Fictional Study', balance: 3 }, { name: 'Fictional Exam', balance: -0.5 }] }));
     expect(screen.queryByTestId('leave-entitlement-overview-table')).toBeNull();
     expect(screen.getByTestId('leave-entitlement-overview-empty').textContent).toBe('No leave types apply to this employee for 2026');
     const notice = screen.getByTestId('leave-entitlement-overview-ineligible');
     expect(notice.textContent).toContain('2 leave types this employee is not eligible for still have days recorded.');
-    expect(within(notice).getByTestId('leave-entitlement-overview-ineligible-names').textContent).toBe('Not eligible: Fictional Study, Fictional Exam. ');
-    expect(within(notice).getByRole('link').getAttribute('href')).toBe(`/leave/employee-balances?emp=${EMP}`);
+    expect(within(notice).getByTestId('leave-entitlement-overview-ineligible-names').textContent).toBe('Not eligible: Fictional Study (balance 3.00), Fictional Exam (balance -0.50).');
+    // 0c66303a: the days stand beside each name, so nothing has to be opened to see them.
+    expect(within(notice).queryByRole('link')).toBeNull();
     cleanup();
     await show(overview());
     expect(screen.queryByTestId('leave-entitlement-overview-ineligible')).toBeNull();

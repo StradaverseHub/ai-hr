@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "fixture": "system-load-v1",
   "engine": "chromium",
-  "scope": "14 reviewed destinations/48 source cases: 10 native link destinations/40 cases and 4 HR-only direct route/content destinations/8 cases. Existing native fictional hire, payroll, attendance, reward prerequisite and sealed saved-history owners supply independent expected facts. Direct entry never qualifies native menu coverage. Policies and unseeded Ask roles assert explicit controls/empty state only. Remaining catalogue, dynamic menus, query views and unrepresented roles stay unverified.",
+  "scope": "12 reviewed destinations/40 source cases: 8 native link destinations/32 cases and 4 HR-only direct route/content destinations/8 cases. Existing native fictional hire, payroll, attendance, reward prerequisite and sealed saved-history owners supply independent expected facts. Direct entry never qualifies native menu coverage. Policies and unseeded Ask roles assert explicit controls/empty state only. Remaining catalogue, dynamic menus, query views and unrepresented roles stay unverified.",
   "scenarios": [
     {
       "id": "submenu.claims.types.companyHR.usable",
@@ -291,134 +291,6 @@
       "role": "manager",
       "href": "/admin/settings/system-labels/profile-options",
       "originHref": "/admin/settings/system-labels/profile-options",
-      "outcome": "denied",
-      "readiness": "controls",
-      "steps": [],
-      "checks": []
-    },
-    {
-      "id": "submenu.leaveInquiry.balances.companyHR.usable",
-      "destinationId": "submenu.leaveInquiry.balances",
-      "role": "companyHR",
-      "href": "/leave/employee-balances",
-      "originHref": "/leave/employee-balances",
-      "outcome": "usable",
-      "readiness": "populated",
-      "steps": [],
-      "checks": [
-        {
-          "id": "as-of-filter",
-          "kind": "enabled",
-          "selector": "main input[name=\"asOf\"]",
-          "tag": "input"
-        },
-        {
-          "id": "source-person",
-          "kind": "text",
-          "selector": "main [data-testid=\"employee-balances-table\"] tbody",
-          "expected": "$fixture.firstCompanyPersonName"
-        }
-      ]
-    },
-    {
-      "id": "submenu.leaveInquiry.balances.groupHR.usable",
-      "destinationId": "submenu.leaveInquiry.balances",
-      "role": "groupHR",
-      "href": "/leave/employee-balances",
-      "originHref": "/leave/employee-balances",
-      "outcome": "usable",
-      "readiness": "populated",
-      "steps": [],
-      "checks": [
-        {
-          "id": "as-of-filter",
-          "kind": "enabled",
-          "selector": "main input[name=\"asOf\"]",
-          "tag": "input"
-        },
-        {
-          "id": "source-person",
-          "kind": "text",
-          "selector": "main [data-testid=\"employee-balances-table\"] tbody",
-          "expected": "$fixture.firstCompanyPersonName"
-        }
-      ]
-    },
-    {
-      "id": "submenu.leaveInquiry.balances.employee.denied",
-      "destinationId": "submenu.leaveInquiry.balances",
-      "role": "employee",
-      "href": "/leave/employee-balances",
-      "originHref": "/leave/employee-balances",
-      "outcome": "denied",
-      "readiness": "controls",
-      "steps": [],
-      "checks": []
-    },
-    {
-      "id": "submenu.leaveInquiry.balances.manager.denied",
-      "destinationId": "submenu.leaveInquiry.balances",
-      "role": "manager",
-      "href": "/leave/employee-balances",
-      "originHref": "/leave/employee-balances",
-      "outcome": "denied",
-      "readiness": "controls",
-      "steps": [],
-      "checks": []
-    },
-    {
-      "id": "submenu.leaveInquiry.records.companyHR.usable",
-      "destinationId": "submenu.leaveInquiry.records",
-      "role": "companyHR",
-      "href": "/leave/employee-records",
-      "originHref": "/leave/employee-balances",
-      "outcome": "usable",
-      "readiness": "controls",
-      "steps": [],
-      "checks": [
-        {
-          "id": "records-search",
-          "kind": "enabled",
-          "selector": "main input[name=\"q\"]",
-          "tag": "input"
-        }
-      ]
-    },
-    {
-      "id": "submenu.leaveInquiry.records.groupHR.usable",
-      "destinationId": "submenu.leaveInquiry.records",
-      "role": "groupHR",
-      "href": "/leave/employee-records",
-      "originHref": "/leave/employee-balances",
-      "outcome": "usable",
-      "readiness": "controls",
-      "steps": [],
-      "checks": [
-        {
-          "id": "records-search",
-          "kind": "enabled",
-          "selector": "main input[name=\"q\"]",
-          "tag": "input"
-        }
-      ]
-    },
-    {
-      "id": "submenu.leaveInquiry.records.employee.denied",
-      "destinationId": "submenu.leaveInquiry.records",
-      "role": "employee",
-      "href": "/leave/employee-records",
-      "originHref": "/leave/employee-records",
-      "outcome": "denied",
-      "readiness": "controls",
-      "steps": [],
-      "checks": []
-    },
-    {
-      "id": "submenu.leaveInquiry.records.manager.denied",
-      "destinationId": "submenu.leaveInquiry.records",
-      "role": "manager",
-      "href": "/leave/employee-records",
-      "originHref": "/leave/employee-records",
       "outcome": "denied",
       "readiness": "controls",
       "steps": [],

@@ -12,6 +12,7 @@ import { isModuleEnabled } from '@/core/entitlements';
 import { hasTeamAccess, isAdmin } from '@/lib/authz';
 import { ENTITLEMENT_STATUS_LABEL_KEY, entitlementStatusNeedsNotice } from '@/lib/entitlement-status';
 import { todayInKualaLumpur } from '@/lib/hr-date';
+import { leaveHistoryHref } from '@/lib/leave-management-link';
 import type { MobilePreviewData, PreviewRead } from '@/components/mobile-preview/types';
 
 // The preview accepts no employee/user/tenant selector. Own employment comes from the web session;
@@ -85,7 +86,7 @@ export async function loadMobilePreview(s: SessionContext, scopeIds: string[], l
       .filter(p => p.status === 'closed' && p.released)
       .map(p => ({ id: p.id, company: p.company, period: p.payPeriod }))),
   ]);
-  return { today, leaveHistoryHref: isAdmin(s) && me ? `/leave/employee-records?emp=${me.employmentId}` : '/leave/approval-status', loadedAt: new Date().toISOString(), person: { name, employeeCode: me?.employeeCode ?? null },
+  return { today, leaveHistoryHref: isAdmin(s) && me ? leaveHistoryHref(me.employmentId) : '/leave/approval-status', loadedAt: new Date().toISOString(), person: { name, employeeCode: me?.employeeCode ?? null },
     employment: me ? { id: me.employmentId, company: me.company, department: me.department, position: me.position } : null,
     clock, leave, requests, claims, team, tasks, inbox, payslips };
 }

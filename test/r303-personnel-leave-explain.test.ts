@@ -68,6 +68,6 @@ describe('Personnel retains the Others capabilities at their new homes', () => {
       if (row.includes('"id":"others.probation_contract_internship_review.')) expect(row).toContain('"tab":"Employment"');
       expect(row).not.toContain('"tab":"Others"');
     }
-    expect(read('app/leave/employee-balances/page.tsx')).toContain('hrExplanation={r.hrExplanation}');
+    expect(read('app/admin/leave-config/leave-management/entitlement-details.tsx')).toContain('hrExplanation={row.hrExplanation}');
   });
 });

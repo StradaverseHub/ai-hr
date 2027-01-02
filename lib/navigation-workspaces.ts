@@ -47,8 +47,8 @@ const peopleConfig = new Set(['/admin/settings/people','/admin/settings/system-l
 // 67ecc50f: '/admin/leave-config/data-import' left leaveHr; it is a Leave > Settings card, placed under Configuration.
 const leaveHr = new Set(['/admin/leave-config/adjustments',
   '/admin/leave-config/generate','/admin/leave-config/earned-accrual','/admin/leave-config/balance-health',
-  '/admin/leave-config/leave-credit','/leave/employee-balances',
-  // 73772a36 (revision 3): Leave Management is a Leave > HR entry beside Employee Leave Inquiry, not Configuration.
+  '/admin/leave-config/leave-credit',
+  // 73772a36 (revision 3): Leave Management is a Leave > HR entry, not Configuration.
   '/admin/leave-config/leave-management',
   // 40efe4ea: Application History lists every employee's applications, so it sits under Leave > HR, not Mine.
   '/leave/application-status',

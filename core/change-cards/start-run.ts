@@ -96,6 +96,10 @@ export async function confirmStartRun(ctx:SessionContext,token:unknown,now=Date.
    case 'ai_stopped':return refused('aiStopped');
    default:return refused('changed');
   }
+  // `answer_refused` cannot come here: this card asks the person to fill in nothing.
+  if(result.outcome==='reopen'||result.outcome==='answer_refused')return refused('changed');
+  // A new outcome fails the type check until it has its own answer here.
+  result satisfies never;
   return refused('changed');
  }catch(error){return answerFor(error);}
 }

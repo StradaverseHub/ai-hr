@@ -75,11 +75,11 @@ import { CollapsibleEmployeePanel } from '../components/collapsible-employee-pan
 import TransactionViewPage from '../app/payroll/transaction-view/page';
 import { HistoryGrid } from '../app/payroll/transaction-view/history-grid';
 import { ResettingSelect } from '../app/payroll/transaction-view/resetting-select';
-// 9949f91a (r369) — the two Leave Inquiry tabs join the file. Their fence is company SCOPE (`scopedAdmin` +
-// `listEmployees(s, scopeIds)`), the same as Zakat's, so the foreign id used against them is a real
-// employment in a real second company that scope excludes.
-import EmployeeBalancesPage from '../app/leave/employee-balances/page';
-import EmployeeRecordsPage from '../app/leave/employee-records/page';
+// 9949f91a (r369) — the leave screens join the file; since 0c66303a that is Leave Management alone (the two Leave Inquiry tabs are
+// gone). Its fence is company SCOPE (`scopedAdmin`), the same as Zakat's, so the foreign id used against it is a real employment in a
+// real second company that scope excludes.
+import LeaveManagementPage from '../app/admin/leave-config/leave-management/page';
+import { Card } from '../components/ui';
 
 /** Depth-first walk of a rendered React element tree collecting every node whose `type` identity matches.
  *  Copied from organization-companies-unscoped.test.ts — the established way to inspect what a SERVER
@@ -696,140 +696,45 @@ describe('r168a — an out-of-scope ?employmentId= selects NOTHING on every scre
     }
   });
 
-  // ───────── 9949f91a (r369) — the two Leave Inquiry tabs ─────────
+  // ───────── 9949f91a (r369), 0c66303a — Leave Management, where HR picks an employee's leave ─────────
   //
-  // They are the eleventh and twelfth screens to mount this panel, and the FIRST two whose selection rule
-  // differs from every other consumer's: `pickInquiryEmployee` (lib/leave-inquiry.ts) fell back to the FIRST
-  // employee when `?emp=` was absent, and the reporter asked for a "Select an employee" prompt instead. So
-  // there are two invisible failure modes here, not one:
-  //
-  //   · the ordinary one this whole file exists for — a foreign `?emp=` must coerce to NO selection, which a
-  //     page that dropped the guard still renders, still 200s and still passes every source grep;
-  //   · and the new one — the fallback creeping back, which would look like a working screen while showing a
-  //     real person's real leave position to somebody who never asked for them, with the panel beside it
-  //     marking nobody Selected.
-  //
-  // Both are read off what the panel is HANDED, which is this file's whole method.
+  // Two invisible failure modes, both read off what the panel is HANDED, which is this file's whole method:
+  //   · the ordinary one this file exists for — a foreign `?emp=` shown, or answered as if nobody was asked for;
+  //   · a fallback to the FIRST employee when `?emp=` is absent (the rule 20c699f8 had): a working screen showing a real person's leave
+  //     to somebody who never asked for them, with the panel beside it marking nobody Selected.
+  // How the list is hidden and remembered here is test/leave-management-panel-*.test.tsx.
 
-  const LEAVE_TABS = {
-    balances: { page: EmployeeBalancesPage, cookie: 'leave-balances-panel' },
-    records: { page: EmployeeRecordsPage, cookie: 'leave-records-panel' },
-  } as const;
-  type LeaveTab = keyof typeof LEAVE_TABS;
-  const LEAVE_TAB_NAMES = Object.keys(LEAVE_TABS) as LeaveTab[];
-  const leaveRender = (tab: LeaveTab, params: Record<string, string>) =>
-    LEAVE_TABS[tab].page({ searchParams: Promise.resolve(params) });
+  const leaveManagement = (params: Record<string, string>) => LeaveManagementPage({ searchParams: Promise.resolve(params) });
 
-  it.each(LEAVE_TAB_NAMES)(
-    'Leave Inquiry %s: a legitimate employee is selected, a cross-company one is not',
-    async (tab) => {
-      const ok = await leaveRender(tab, { emp: mine.employmentId });
-      expect(panelSelection(ok)).toBe(mine.employmentId);
-
-      for (const requested of [foreign.employmentId, randomUUID()]) {
-        const refused = await leaveRender(tab, { emp: requested });
-        expect(findByType(refused, EmployeeScopePanel), 'a refused employee exposes no picker or employee data').toHaveLength(0);
-        expect(findByType(refused, 'table'), 'a refused employee exposes no inquiry rows').toHaveLength(0);
-        const alerts = findByType(refused, 'p').filter(el => el.props.role === 'alert');
-        expect(alerts, 'the refusal is visible to the user').toHaveLength(1);
-        expect(alerts[0].props.children).toBe('invalidQuery');
-      }
-    },
-  );
-
-  it.each(LEAVE_TAB_NAMES)(
-    '23e87eef Leave Inquiry %s: absent employee selects All without first-person fallback',
-    async (tab) => {
-      // THE RETIRED RULE, QUOTED: "No employee picked ⇒ the first by company then name (20c699f8 §1)."
-      // This is the assertion that catches it coming back, and it cannot be satisfied by prose: the value is
-      // what the page handed the panel.
-      const none = await leaveRender(tab, {});
-      expect(panelSelection(none), 'All is selected without an individual id').toBeNull();
-      expect(findByType(none, EmployeeScopePanel)[0].props.allowAll).toBe(true);
-      expect(findByType(none, EmployeeScopePanel)[0].props.resetToAll).toBe(true);
-      // …and the screen really does hold somebody it COULD have fallen back to, so the case is not vacuous.
-      const offered: string[] = findByType(none, EmployeeScopePanel)[0].props.remote.initial.rows.map(
-        (e: { employmentId: string }) => e.employmentId,
-      );
-      expect(findByType(none, EmployeeScopePanel)[0].props.remote.endpoint).toBe('/api/leave/inquiry/employees');
-      expect(findByType(none, EmployeeScopePanel)[0].props.remote.initial.total).toBeGreaterThan(0);
-      expect(offered.length, 'the bounded first page offers employees, so a fallback was available').toBeGreaterThan(0);
-      expect(offered).toContain(mine.employmentId);
-      expect(offered, 'a cross-company employee must not be offered').not.toContain(foreign.employmentId);
-      // Every row offered must survive the page's own guard — proved by feeding each back in.
-      for (const id of offered) {
-        const re = await leaveRender(tab, { emp: id });
-        expect(panelSelection(re), `the panel offered ${id} but the guard refused it`).toBe(id);
-      }
-      // A TERMINATED colleague is deliberately still offered and still selectable: their leave position is
-      // exactly what HR looks up after somebody leaves. The opposite of Zakat's rule, stated so the two are
-      // not "tidied" into one.
-      expect(offered, 'a terminated employee stays selectable on Leave Inquiry').toContain(terminated.employmentId);
-      expect(panelSelection(await leaveRender(tab, { emp: terminated.employmentId }))).toBe(
-        terminated.employmentId,
-      );
-    },
-  );
-
-  it('Leave Inquiry: each tab remembers its OWN collapse state, and the two keys are independent', async () => {
-    panelCookies.clear();
-    const keys: Record<string, string> = {};
-    for (const tab of LEAVE_TAB_NAMES) {
-      const sh = shell(await leaveRender(tab, { emp: mine.employmentId }), tab);
-      keys[tab] = sh.cookieKey;
-      expect(sh.defaultOpen, `${tab}: a selected employee starts collapsed`).toBe(false);
-      expect(shell(await leaveRender(tab, {}), tab).defaultOpen, `${tab}: no selection exposes the picker`).toBe(true);
+  it('Leave Management: a legitimate employee is selected, a cross-company and an unknown one are refused', async () => {
+    expect(panelSelection(await leaveManagement({ emp: mine.employmentId }))).toBe(mine.employmentId);
+    for (const requested of [foreign.employmentId, randomUUID()]) {
+      const refused = await leaveManagement({ emp: requested });
+      expect(findByType(refused, EmployeeScopePanel), 'a refused employee exposes no picker or employee data').toHaveLength(0);
+      const alerts = findByType(refused, Card).filter((el) => el.props.role === 'alert');
+      expect(alerts, 'the refusal is visible to the user').toHaveLength(1);
+      expect(findByType(alerts[0], 'p').map((el) => el.props.children)).toEqual(['invalidSelection']);
     }
-    expect(keys).toEqual({ balances: 'leave-balances-panel', records: 'leave-records-panel' });
-    // Two tabs sharing a key means every move between them undoes the last answer — and Employee Balances is
-    // sixteen columns wide while Employee Leave Record is thirteen, so they are read folded differently.
-    expect(new Set(Object.values(keys)).size).toBe(LEAVE_TAB_NAMES.length);
-
-    panelCookies.set('leave-balances-panel', '0');
-    expect(shell(await leaveRender('balances', {}), 'balances').defaultOpen, 'no selection exposes the picker even after a prior fold').toBe(
-      true,
-    );
-    expect(
-      shell(await leaveRender('balances', { emp: mine.employmentId }), 'balances').defaultOpen,
-      'and with somebody selected',
-    ).toBe(false);
-    expect(
-      shell(await leaveRender('records', {}), 'records').defaultOpen,
-      'folding Balances must not fold Employee Leave Record',
-    ).toBe(true);
-    panelCookies.set('leave-balances-panel', '1');
-    expect(shell(await leaveRender('balances', {}), 'balances').defaultOpen, 'no selection remains usable').toBe(true);
-    expect(shell(await leaveRender('balances', { emp: mine.employmentId }), 'balances').defaultOpen,
-      'an open cookie alone cannot reopen a different selected context').toBe(false);
-    panelCookies.set('leave-balances-panel-selected', mine.employmentId);
-    expect(shell(await leaveRender('balances', { emp: mine.employmentId }), 'balances').defaultOpen,
-      'explicit reopening survives for the same selected employee').toBe(true);
-    expect(shell(await leaveRender('records', { emp: mine.employmentId }), 'records').defaultOpen,
-      'the other tab remains independently collapsed').toBe(false);
-    panelCookies.set('leave-balances-panel-selected', foreign.employmentId);
-    expect(shell(await leaveRender('balances', { emp: mine.employmentId }), 'balances').defaultOpen,
-      'a different employee does not inherit the remembered open state').toBe(false);
   });
 
-  it.each(LEAVE_TAB_NAMES)(
-    'Leave Inquiry %s: the panel replaced the filter-row picker rather than joining it',
-    async (tab) => {
-      const tree = await leaveRender(tab, { emp: mine.employmentId });
-      expect(
-        findByType(tree, EmployeeSearchField),
-        'two pickers for one value is how they come to disagree (38b94df7 reversed)',
-      ).toHaveLength(0);
-      // The panel navigates by the screen's OWN param, so every bookmark and export link still resolves.
-      const panel = findByType(tree, EmployeeScopePanel)[0];
-      expect(panel.props.selectParam).toBe('emp');
-      expect(panel.props.basePath).toBe(`/leave/employee-${tab === 'balances' ? 'balances' : 'records'}`);
-      // Approved 23e87eef makes All a real inquiry destination; both selection and reset must offer it.
-      expect(panel.props.allowAll, 'All employees is an explicit destination on both Inquiry tabs').toBe(true);
-      expect(panel.props.resetToAll, 'Reset returns to the same authorized All view').toBe(true);
-      // EVERY PROP PLAIN DATA: a closure here is a 500 on every request that tsc and the suite stay green for.
-      for (const [k, v] of Object.entries(panel.props as Record<string, unknown>)) {
-        expect(typeof v, `EmployeeScopePanel got a function in ${k}`).not.toBe('function');
-      }
-    },
-  );
+  it('Leave Management: without an employee nobody is selected, and everybody offered can be', async () => {
+    const none = await leaveManagement({});
+    expect(panelSelection(none), 'nobody is chosen for the reader').toBeNull();
+    const { remote } = findByType(none, EmployeeScopePanel)[0].props as { remote: { endpoint: string; initial: { total: number; rows: { employmentId: string }[] } } };
+    expect(remote.endpoint).toBe('/api/leave/inquiry/employees');
+    const offered = remote.initial.rows.map((e) => e.employmentId);
+    // The screen really does hold somebody it COULD have fallen back to, so the case is not vacuous. A TERMINATED colleague is
+    // deliberately offered and selectable: their leave is exactly what HR looks up after somebody leaves. The opposite of Zakat's rule.
+    expect([remote.initial.total, [...offered].sort()], 'a cross-company employee must not be offered').toEqual([2, [mine.employmentId, terminated.employmentId].sort()]);
+    for (const id of offered) expect(panelSelection(await leaveManagement({ emp: id })), `the panel offered ${id} but the guard refused it`).toBe(id);
+  });
+
+  it('Leave Management: one picker, on its own address, given plain data only', async () => {
+    const tree = await leaveManagement({ emp: mine.employmentId });
+    expect(findByType(tree, EmployeeSearchField), 'two pickers for one value is how they come to disagree (38b94df7 reversed)').toHaveLength(0);
+    const { props } = findByType(tree, EmployeeScopePanel)[0] as { props: Record<string, unknown> };
+    expect([props.selectParam, props.basePath]).toEqual(['emp', '/admin/leave-config/leave-management']);
+    // EVERY PROP PLAIN DATA: a closure here is a 500 on every request that tsc and the suite stay green for.
+    for (const [k, v] of Object.entries(props)) expect(typeof v, `EmployeeScopePanel got a function in ${k}`).not.toBe('function');
+  });
 });

@@ -78,7 +78,7 @@ async function editReview(tx:Tx,fresh:SessionContext,human:OwnLeaveEditHumanCont
  const before=pendingOf(row),text=afterText(human,row);
  const preview=await previewLeaveDeduction(fresh,{employmentId:row.employmentId,leaveTypeId:row.leaveTypeId,startDate:human.startDate,endDate:human.endDate,durationType:'full_day',today:todayInKualaLumpur()},tx);
  // Splits, unpaid portions and overrides are the Leave form's to explain; this card cannot show them faithfully.
- if(!Number.isFinite(preview.days)||preview.days<=0||preview.isEmergencySplit||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return fail();
+ if(!Number.isFinite(preview.days)||preview.days<=0||preview.isEmergencySplit||preview.annualReplacement||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return fail();
  return OwnLeaveEditReview.parse({before,after:{startDate:human.startDate,endDate:human.endDate,days:preview.days,...text}});
 }
 export async function prepareOwnLeaveEditSourceTx(tx:Tx,fresh:SessionContext,human:OwnLeaveEditHumanContent){

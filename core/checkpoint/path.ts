@@ -61,7 +61,10 @@ export type ChangePreview=Readonly<{allowed:true;reviewedDigest:string;companyId
   review?:unknown}>
  |Readonly<{allowed:false;companyId:string|null;subject:ChangeSubject|null;
   /** The owner's refusal, by its code, when it named one. Returned to the caller of prepare; the record says no_authority. */
-  code?:string|null}>;
+  code?:string|null;
+  /** It refuses only what the person typed or chose on the card, not the change. At their confirm nothing is recorded then
+   * and the card stays open (`answer_refused`), as for an answer that is missing. */
+  answerOnly?:true}>;
 /** The owner refused at commit, by its code (for a contract, a declared refusal). Confirm records it as owner_refused. */
 export class ChangeOwnerRefusal extends Error{
  constructor(readonly code:string){super('The owner refused the change.');this.name='ChangeOwnerRefusal';}
@@ -220,6 +223,9 @@ export async function prepareChange<I>(ctx:SessionContext,server:ChangePathServe
 /** A confirm-time refusal: thrown inside the confirm transaction so it rolls back, then recorded on its own. */
 class Refused extends Error{constructor(readonly reason:ChangeReviewRefusal|'expired'){super('Refused.');}}
 
+/** The owner refuses the answer the person gave on the card, not the change: answered with the owner's code, never recorded. */
+class AnswerRefused extends Error{constructor(readonly code:string|null){super('Answer refused.');}}
+
 export type ChangeConfirmed=
  |Readonly<{outcome:'committed';record:ChangeReviewRecord;replayed:boolean}>
  /** Already ended before this confirm: committed under another confirm key, declined, expired or refused. */
@@ -230,6 +236,9 @@ export type ChangeConfirmed=
  /** The card was drawn on an older preview of a change that is otherwise still valid (an older tab): nothing is recorded,
   * the card stays open for everyone; draw it again. */
  |Readonly<{outcome:'reopen'}>
+ /** The owner refuses the answer the person gave, by its code, and not the change: nothing is recorded and the card stays open for
+  * another answer. */
+ |Readonly<{outcome:'answer_refused';code:string|null}>
  /** A temporary AI limit (daily, monthly or concurrent) stopped this confirm: nothing is recorded and the card stays
   * open. Only a pause is recorded, as ai_stopped. */
  |Readonly<{outcome:'try_later';reason:'daily_limit'|'monthly_limit'|'concurrent_limit'}>;
@@ -317,7 +326,7 @@ export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServe
    // the starter, the approver's latest open for an approver) and the one this card showed; the subject is the same.
    // An owner may read the AI pause itself (the own-leave source does): a pause it reports is the AI stopped, recorded.
    const preview=await ownerPaused(()=>steps.previewTx(tx,ctx,input));
-   if(!preview.allowed)throw new Refused('owner_refused');
+   if(!preview.allowed)throw preview.answerOnly&&Object.keys(human).length?new AnswerRefused(preview.code??null):new Refused('owner_refused');
    const reviewed=record.decision.answer==='ask_me'?record.reviewedDigest:locked.approver?.openedDigest??null;
    const sameSubject=preview.companyId===record.companyId&&(record.subjectId===null||preview.subject?.id===record.subjectId);
    // A card drawn on an older preview of a change whose current preview still matches the record (an older tab): the
@@ -346,6 +355,7 @@ export async function confirmChange<I>(ctx:SessionContext,server:ChangePathServe
  }catch(error){
   if(error instanceof ChangeReviewError&&error.code==='busy')return Object.freeze({outcome:'busy'});
   if(error instanceof TryLater)return Object.freeze({outcome:'try_later',reason:error.reason});
+  if(error instanceof AnswerRefused)return Object.freeze({outcome:'answer_refused',code:error.code});
   if(!(error instanceof Refused))throw error;
   return recordRefusal(ctx,reviewId,error.reason);
  }

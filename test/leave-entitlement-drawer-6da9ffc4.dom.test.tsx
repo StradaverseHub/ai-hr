@@ -56,7 +56,7 @@ const rows = [
   row({ leaveTypeId: SL, leaveType: 'Fictional Study', code: 'FSL', available: -0.5, taken: 4.5, overutilized: 0.5, forfeitedBf: 1, pending: 0 }),
 ];
 const overview: LeaveEntitlementOverview = {
-  employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026], asOf: '2026-06-15', rows, ineligibleWithDays: 0, ineligibleNames: [],
+  employmentId: EMP, currentYear: 2026, selectedYear: 2026, years: [2026], asOf: '2026-06-15', rows, ineligibleWithDays: 0, ineligibleTypes: [],
 };
 const hidden = { emp: EMP, tab: 'entitlement' };
 const intl = ({ children }: { children: ReactNode }) => <NextIntlClientProvider locale="en" messages={messages} timeZone="Asia/Kuala_Lumpur">{children}</NextIntlClientProvider>;
@@ -134,11 +134,12 @@ describe('6da9ffc4 Leave Entitlement Overview', () => {
     expect(screen.getAllByTestId('leave-entitlement-overview-row').map((r) => r.innerHTML)).toEqual(before);
   });
 
+  // 1e25a432: on a wide screen with too little room (the employee list is open) the rows are blocks, and nothing scrolls sideways.
   it('keeps the headings in view and scrolls sideways only where its box is too narrow', async () => {
     render(await EntitlementOverview({ overview, action: ROUTE, hidden }));
     const table = screen.getByTestId('leave-entitlement-overview-table');
     for (const th of table.querySelectorAll('thead th')) expect(th.className).toContain('sticky top-0');
-    expect(table.parentElement!.className).toBe('overflow-x-auto @min-[57.5rem]:[&:not(:lang(ta))]:overflow-visible');
+    expect(table.parentElement!.className).toBe('overflow-x-auto @min-[57.5rem]:[&:not(:lang(ta))]:overflow-visible lg:@max-[56rem]:overflow-visible');
     expect(table.parentElement!.parentElement!.className).toBe('@container');
     expect(table.hasAttribute('data-wrap-headings')).toBe(true);
     expect(table.querySelectorAll('thead th')).toHaveLength(9);

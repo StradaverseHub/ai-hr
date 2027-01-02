@@ -1,7 +1,7 @@
 /**
  * Advanced Search & Filter for Leave Management (feedback 0773bda9) — static-source guard.
- * r378: own History moved to its dedicated projection; the tracker listing is retired in favour of
- * the two inquiry destinations and their shared employee picker. Assertions follow these approved owners.
+ * r378: own History moved to its dedicated projection; the tracker listing is retired. 0c66303a: so are the two inquiry screens
+ * it was retired in favour of. HR filters applications on Application History and picks an employee on Leave Management.
  *
  * afd0a87c RE-SCOPED THIS FILE. It guarded the admin /leave surface's global search bar, consolidated
  * filter panel, sortable headers, pager and CSV/Excel export — all of which belonged to the ORG-WIDE
@@ -27,7 +27,7 @@ const read = (rel: string) => readFileSync(root + rel, 'utf8');
  *  names `ensureReplacementLeaveType` precisely to say it must not be called. Block then line comments. */
 const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-describe('leave filter panel: surviving inquiry and dedicated own History surfaces', () => {
+describe('leave filter panel: HR’s screens and the dedicated own History', () => {
   // REPOINTED BY 388e53c2. The listing this block is about did not change — it MOVED, from /leave to the
   // Team Leave Tracker route, because the sidebar lights a row by path prefix and every /leave/* screen
   // kept "My Leave" lit while an administrator read somebody else's leave record. So the panel assertions
@@ -35,27 +35,21 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
   const src = read('app/leave/tracker/page.tsx');
   const leavePage = leaveRequestSource();
   const ownHistory = read('components/leave/own-leave-history.tsx');
-  const balancesPage = read('app/leave/employee-balances/page.tsx');
+  const managementPage = read('app/admin/leave-config/leave-management/page.tsx');
+  const applicationsPage = read('app/leave/application-status/page.tsx');
+  const applicationFilters = read('components/leave/application-status-filters.tsx');
 
-  it('the retired listing is absent; inquiry retains its shared employee controls and filter panel', () => {
+  it('the retired listing is absent; HR picks an employee with the shared controls of Leave Management', () => {
     expect(src).not.toContain('fields={employeeFilterFields}');
     expect(src).not.toContain('listEmployeesPage');
-    expect(balancesPage).toContain('<EmployeeScopePanel');
-    expect(balancesPage).toContain('fields={filterFields}');
-    expect(balancesPage).toMatch(/import\s*\{[^}]*FilterPanel[^}]*\}\s*from\s*'@\/components\/filter-panel'/);
+    expect(managementPage).toContain('<EmployeeScopePanel');
   });
 
-  it('inquiry filters post to their surviving page, while old listing URLs forward there', () => {
-    expect(src).toContain('redirect(`/leave/employee-balances');
-    expect(balancesPage).toMatch(/<form method="get" action="\/leave\/employee-balances"/);
-    expect(balancesPage).toMatch(/<FilterPanel\s+action="\/leave\/employee-balances"/);
-    // 23e87eef represents All by the absence of emp. Foreign hidden parameters carry the
-    // selected person/date/page consistently; the chip action itself is now the fixed page address.
-    expect(balancesPage).toContain("const chipAction = '/leave/employee-balances';");
-    expect(balancesPage).toContain("if (selected) p.set('emp', selected.employmentId)");
-    expect(balancesPage).toContain('const params = () => {');
-    expect(balancesPage).toContain("hidden={[...params()].filter(([key]) => !['type', 'status', 'from', 'to', 'department'].includes(key))}");
-    expect(balancesPage).toContain('<FilterChips action={chipAction}');
+  it('the filters of HR’s list are one form of their own page, and old listing addresses forward to Leave Management', () => {
+    expect(src).toContain('redirect(`${LEAVE_MANAGEMENT_PATH}');
+    expect(applicationsPage.match(/<ApplicationStatusFilters\b/g)).toHaveLength(1);
+    expect(applicationsPage).not.toContain('<form');
+    expect(applicationFilters).toContain('applicationStatusHref(');
   });
 
   it('the org-wide read is gone, and the self-service read is NOT', () => {
@@ -89,9 +83,7 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     // The flat scope-wide read it replaced must not linger alongside it: two history reads on one page is
     // the same "read running for nobody" this block exists to catch.
     expect(ownHistory.includes('listLeaveRequests(session, scopeIds)')).toBe(false);
-    // r378 removes the listing; inquiry retains the shared employee picker at its surviving address.
     expect(src).not.toContain('listEmployeesPage');
-    expect(balancesPage).toContain('<EmployeeScopePanel');
     expect(ownHistory.includes('listEmployeesPage'), 'the listing must not be left behind too').toBe(false);
   });
 
@@ -225,9 +217,10 @@ describe('leave filter panel: surviving inquiry and dedicated own History surfac
     }
   });
 
-  it('the surviving inquiry panel stays admin-scoped and preserves multi-select leave filters', () => {
-    expect(balancesPage).toContain('await scopedAdmin()');
-    expect(balancesPage).toContain("kind: 'multi'");
+  it('HR’s two screens stay admin-scoped, and the list still takes several leave types and departments at once', () => {
+    for (const page of [managementPage, applicationsPage]) expect(page).toContain('await scopedAdmin()');
+    expect(read('lib/leave-application-status.ts')).toMatch(/leaveTypeIds\??:/);
+    expect(read('lib/leave-application-status.ts')).toMatch(/departmentIds\??:/);
     expect(src).toContain('if (admin && !calendarIntent) {');
   });
 
@@ -288,22 +281,15 @@ describe('leave filter panel: component supports multi-select additively', () =>
 // per-employee download is app/leave/employee-records/export/route.ts, guarded by its own tests.
 
 describe('leave filter panel: i18n keys exist in en.json', () => {
-  it('leave.filters carries the panel + page strings', () => {
+  it('leave.filters carries the page strings', () => {
+    // 0c66303a: the words of the panel went with the records page, their last user; HR's list has its own (leaveApplicationStatus.filter).
     const en = JSON.parse(read('messages/en.json')) as { leave: { filters: Record<string, string> } };
     for (const key of [
-      'filter',
-      'apply',
-      'clearAll',
-      'activeCount',
-      'removeFilter',
-      'search',
       'searchPlaceholder',
       'company',
       'businessUnit',
       'department',
       'location',
-      'leaveType',
-      'statusLabel',
       'dateFrom',
       'dateTo',
       'appliedFrom',
@@ -313,27 +299,13 @@ describe('leave filter panel: i18n keys exist in en.json', () => {
       'newer',
       'older',
       'rangeOf',
-      'export',
-      'exportCsv',
-      'exportExcel',
-      'sortAria',
       // Approval Information (feedback 0773bda9 gap-close).
       'pendingWith',
       'approvedBy',
       'anyStage',
       'anyApprover',
-      'decidedByLine',
-      'pendingWithLine',
     ]) {
       expect(en.leave.filters[key], `leave.filters.${key}`).toBeTruthy();
     }
-  });
-
-  it('leave.filters.stage carries both approver-kind labels', () => {
-    const en = JSON.parse(read('messages/en.json')) as {
-      leave: { filters: { stage: Record<string, string> } };
-    };
-    expect(en.leave.filters.stage.direct_manager).toBeTruthy();
-    expect(en.leave.filters.stage.hr_admin).toBeTruthy();
   });
 });

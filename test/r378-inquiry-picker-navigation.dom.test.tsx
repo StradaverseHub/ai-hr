@@ -3,7 +3,6 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '../messages/en.json';
 import { EmployeeScopePanel } from '../components/collapsible-employee-panel';
-import { InquiryTabLink } from '../components/leave/inquiry-tab-link';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
@@ -11,44 +10,43 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
+/** 0c66303a — the tab strip of Employee Leave Inquiry, which read these choices from the address, is gone. That the list keeps them in
+ *  the address, and shows them again, is what Leave Management relies on. */
+const inAddress = () => Object.fromEntries(new URLSearchParams(window.location.search));
+
 function Surface() {
   return <NextIntlClientProvider locale="en" messages={messages}>
-    <EmployeeScopePanel basePath="/leave/employee-balances" selectedId="employment-selected" selectParam="emp" preservePicker preserve={{q:'ANNUAL',pickerQ:'old'}} employees={[
+    <EmployeeScopePanel basePath="/admin/leave-config/leave-management" selectedId="employment-selected" selectParam="emp" preservePicker preserve={{q:'ANNUAL',pickerQ:'old'}} employees={[
       {employmentId:'employment-selected',name:'Fixture employee',employeeCode:'FX',company:'Fixture company',companyId:'company',department:'Fixture department',departmentId:'department',businessUnit:'Fixture unit',businessUnitId:'unit',status:'active'},
     ]} />
-    <InquiryTabLink href="/leave/employee-records?emp=employment-selected&q=ANNUAL&type=leave-type&pickerQ=old">Records</InquiryTabLink>
   </NextIntlClientProvider>;
 }
 
 describe('inquiry picker navigation without reselecting', () => {
   beforeEach(() => {
     push.mockClear();
-    window.history.replaceState(null,'','/leave/employee-balances?emp=employment-selected&q=ANNUAL&type=leave-type&pickerQ=old');
+    window.history.replaceState(null,'','/admin/leave-config/leave-management?emp=employment-selected&q=ANNUAL&type=leave-type&pickerQ=old');
   });
-  it('carries current controls to the other tab while preserving selected employee and leave filters', () => {
+  it('keeps the choices of the list in the address, with the employee and the page’s own values, and shows them again', () => {
     const view=render(<Surface />);
     fireEvent.change(screen.getByRole('searchbox'),{target:{value:'current search'}});
     fireEvent.change(screen.getByRole('combobox',{name:messages.employeePanel.filterCompany}),{target:{value:'company'}});
     fireEvent.change(screen.getByRole('combobox',{name:messages.employeePanel.filterBusinessUnit}),{target:{value:'unit'}});
     fireEvent.change(screen.getByRole('combobox',{name:messages.employeePanel.filterDepartment}),{target:{value:'department'}});
     fireEvent.change(screen.getByRole('combobox',{name:messages.employeePanel.filterStatus}),{target:{value:'active'}});
-    // Next's replaceState integration rerenders useSearchParams consumers; reproduce that update in jsdom.
-    view.rerender(<Surface />);
-    const url=new URL(screen.getByRole('link',{name:'Records'}).getAttribute('href')!,window.location.origin);
-    expect(url.pathname).toBe('/leave/employee-records');
-    expect(Object.fromEntries(url.searchParams)).toEqual({emp:'employment-selected',q:'ANNUAL',type:'leave-type',pickerQ:'current search',pickerCompany:'company',pickerBusinessUnit:'unit',pickerDepartment:'department',pickerStatus:'active'});
+    expect(window.location.pathname).toBe('/admin/leave-config/leave-management');
+    expect(inAddress()).toEqual({emp:'employment-selected',q:'ANNUAL',type:'leave-type',pickerQ:'current search',pickerCompany:'company',pickerBusinessUnit:'unit',pickerDepartment:'department',pickerStatus:'active'});
     expect(push).not.toHaveBeenCalled();
     view.unmount();
     render(<Surface />);
     expect(screen.getByRole('searchbox')).toHaveValue('current search');
     expect(screen.getByRole('combobox',{name:messages.employeePanel.filterCompany})).toHaveValue('company');
   });
-  it('reset clears current picker keys on the tab link instead of resurrecting server props', () => {
-    const view=render(<Surface />);
+  it('Reset clears the choices of the list and leaves the rest of the address', () => {
+    render(<Surface />);
     fireEvent.change(screen.getByRole('searchbox'),{target:{value:'current search'}});
     fireEvent.click(screen.getByRole('button',{name:messages.employeePanel.reset}));
-    view.rerender(<Surface />);
-    expect(screen.getByRole('link',{name:'Records'})).toHaveAttribute('href','/leave/employee-records?emp=employment-selected&q=ANNUAL&type=leave-type');
+    expect(inAddress()).toEqual({emp:'employment-selected',q:'ANNUAL',type:'leave-type'});
     expect(push).not.toHaveBeenCalled();
   });
 });

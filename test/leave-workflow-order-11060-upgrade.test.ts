@@ -86,7 +86,8 @@ it('gives an order to the accounts with nothing to convert and leaves every othe
       accounts.push({ account, tenant, company, ids, session: { tenantId: tenant, userId: user, roles: ['hr_admin'], grants: [{ role: 'hr_admin', companyId: null }] } as unknown as SessionContext });
     }
 
-    const digest = async (relation: string) => (await db.client.unsafe(`select count(*)::int as rows, md5(string_agg(to_jsonb(t)::text, '|' order by id)) as digest from public.${relation} t`)).map((r) => ({ ...r }));
+    // 11220 (board a57a182b), in the same run, adds leave_type.replaces_annual_leave; its own upgrade test reads that column.
+    const digest = async (relation: string) => (await db.client.unsafe(`select count(*)::int as rows, md5(string_agg((to_jsonb(t) - 'replaces_annual_leave')::text, '|' order by id)) as digest from public.${relation} t`)).map((r) => ({ ...r }));
     const kept = async () => ({ policies: await digest('leave_approval_policy'), rules: await digest('leave_approval_rule'), types: await digest('leave_type'), companies: await digest('company') });
     const templates = async () => new Map((await db.client`select to_jsonb(t) as value from public.leave_approval_template t`).map((r) => [(r.value as Row).id as string, r.value as Row] as const));
     const old = await kept(), oldTemplates = await templates();

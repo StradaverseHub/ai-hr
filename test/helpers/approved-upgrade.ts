@@ -938,6 +938,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:14590,when:1795495011190,tag:'11190_payroll_history_effective_steady_plan'},
  // 2 Jan 2027 (board 274894d1 revision 2, 11200, PROVISIONAL) — replacement public holidays are always on: every organisation without a switched-on version on the start date gets one in replacement_holiday_policy (which queues its employees), the index of the organisation's versions also names confirmed, app.replacement_holiday_cases is restated, and the kind replacement_holiday_effect leaves bulk_job_kind with its finished calculations. No case, attendance, payroll or leave row changes.
  {idx:14600,when:1795495011200,tag:'11200_replacement_holidays_always_on'},
+ // 2 Jan 2027 (board a57a182b, 11220, PROVISIONAL) — approved Sick Leave takes its dates out of approved Annual Leave: leave_type.replaces_annual_leave (not null, default false; on for the sick, hospitalization and maternity roles, and for a type without a role whose code is SICK, HOSPITALIZATION, MATERNITY or MC, one system leave-type.updated event each), leave_request.replaced_by_request_id (null on every existing row) with a self key on the (tenant, employment, id) key of 10580, a CHECK and a partial index, and one new read-only definer for an approver outside the reporting line. No other row, policy, grant, trigger or function changes.
+ {idx:14620,when:1795495011220,tag:'11220_leave_replaces_annual_leave'},
  // 2 Jan 2027 (board 77cc26d7 step 2, 11230, PROVISIONAL) — HR closes attendance: six new tables (a date and its state, each close with its lines, allowance periods, unlock and leave notes, and the check before a close), triggers that refuse a write on a closed date on attendance, attendance_punch, attendance_correction, attendance_day_adjustment, attendance_overtime_source, roster_assignment, employment_shift_arrangement and toil_accrual, two background job kinds, and overtime_source_subject asked once for each statement (the same rows). Follows 11220, which belongs to board a57a182b. No row is written, so a company that never closes keeps exactly what it had.
  {idx:14630,when:1795495011230,tag:'11230_attendance_close'},
 ] as const;
@@ -1139,6 +1141,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11180_replacement_holiday_organisation_rule':'c44310fb58fc2f144263c8266ebe9fc35da5e34a671d362f31c0216c4eafd67a',
  '11190_payroll_history_effective_steady_plan':'83439aba85a63702d1767f71f006965f0e8f636f5b50ada78843a337f387cc99',
  '11200_replacement_holidays_always_on':'258c94c7164ac56a68a480bff80129fa5d2d0c95ff42ee06fe74059fc2dde022',
+ '11220_leave_replaces_annual_leave':'05a7daf3c51aa1f39145cc796ddef7982c9cd45d6bc251bbdedc3aa8b06141a7',
  '11230_attendance_close':'20d4b273508bf112c341cd2ff5e7bd16afaa83993802bb786e32646dbe95213b',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
@@ -1739,6 +1742,8 @@ export const COMBINED_RELEASE_NULL_COLUMNS:readonly {tag:string;table:string;col
  // 8c6b510b (11090): no cancellation or step that predates it records how it was decided on behalf of its approver.
  {tag:'11090_leave_cancellation_on_behalf',table:'leave_cancellation_step',columns:['acting_mode','on_behalf_of_employment_id','decided_by_user_id']},
  {tag:'11090_leave_cancellation_on_behalf',table:'leave_cancellation_request',columns:['decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id']},
+ // a57a182b (11220): no application that predates it was replaced by approved Sick Leave.
+ {tag:'11220_leave_replaces_annual_leave',table:'leave_request',columns:['replaced_by_request_id']},
 ]);
 export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_access_scope_grants',table:'reward_member',column:'source',value:'access'},{tag:'6375_contract_template_lifecycle',table:'automation_document_template_version',column:'note',value:''},{tag:'6380_contract_native_system_kernel',table:'contract_shared_event',column:'actor_type',value:'user'},{tag:'6990_individual_import_template_version',table:'payroll_individual_import_job',column:'template_version',value:1},{tag:'7060_payroll_reprocess_tax_source',table:'payroll_tax_basis_replacement',column:'recalculated',value:false},
  // 10040 (16282297): every eligibility rule that predates it selects by its criteria, exactly as before.
@@ -1756,7 +1761,10 @@ export const COMBINED_RELEASE_DEFAULT_COLUMNS=Object.freeze([{tag:'8100_reward_a
  // a90db304 (11070): every run that predates it was started by a person and finished; nobody was counted as failed.
  {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'execution_type',value:'manual'},
  {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'status',value:'completed'},
- {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'employees_errored',value:0}] as const);
+ {tag:'11070_leave_generation_execution_records',table:'leave_generation_run',column:'employees_errored',value:0},
+ // a57a182b (11220): no leave type of these fixtures is sick, hospitalization or maternity leave, so none replaces Annual Leave. The
+ // types the migration does tick are proved in test/leave-replaces-annual-11220-upgrade.test.ts.
+ {tag:'11220_leave_replaces_annual_leave',table:'leave_type',column:'replaces_annual_leave',value:false}] as const);
 /** NOT NULL columns a release adds to a table that already holds rows, with a value its migration derives from each
  * row's own columns. The columns that derivation reads must all be in the row (a full-row capture); the value must
  * equal it, and only then is a retained row compared without the column. assertCombinedReleaseNulls proves the same

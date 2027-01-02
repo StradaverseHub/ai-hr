@@ -70,7 +70,7 @@ import {
   selfView,
   type EmployeeBalanceRow,
   type SelfBalanceRow,
-} from '../app/leave/employee-balances/rows';
+} from '../app/leave/balance-rows/rows';
 import {
   LEAVE_DETAILS_COLUMNS,
   LEAVE_DETAILS_SCREEN_COLUMNS,

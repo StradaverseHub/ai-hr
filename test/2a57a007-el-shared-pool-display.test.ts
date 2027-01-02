@@ -26,7 +26,7 @@ import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base 
 import { hireEmployee } from '../core/org';
 import { leaveBalances, leaveEntitlementBreakdown } from '../core/read';
 import { decideLeave, requestLeave, InsufficientLeaveBalanceOnSubmitError } from '../core/leave';
-import { employeeBalanceRows, type EmployeeBalanceRow } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows, type EmployeeBalanceRow } from '../app/leave/balance-rows/rows';
 import { explainLeaveSummary } from '../lib/leave-summary-explain';
 import { isPoolBorrower, poolBadges } from '../lib/shared-leave-balance';
 import { formatDays } from '../lib/day-format';
@@ -187,7 +187,7 @@ describe('2a57a007 · (b) the borrower reports its days under Share ONLY', () =>
   });
 
   /**
-   * THE LAYER. The zero is a DISPLAY decision taken in app/leave/employee-balances/rows.ts. `leaveBalances`
+   * THE LAYER. The zero is a DISPLAY decision taken in app/leave/balance-rows/rows.ts. `leaveBalances`
    * still answers "how many days of Emergency Leave did this person take" honestly — 690d4400 and 39136455
    * deliberately made `taken` the days FILED UNDER THIS CODE and that must not be reverted here.
    */
@@ -309,21 +309,23 @@ describe('2a57a007 · (e) the badge is DATA — one per contributing leave type'
     expect(isPoolBorrower(screen), 'the render guard that suppresses the badge on a borrower row').toBe(true);
   });
 
-  it('the page renders the badge from the data, guards it to the pool row, and never writes a literal code', () => {
-    const page = read('app/leave/employee-balances/page.tsx');
-    expect(page, 'the badge label comes off the contribution').toContain('{c.code ?? c.leaveType}');
-    expect(page, 'and is suppressed on a borrower row').toContain('if (!r.sharedBalance || isPoolBorrower(r)) return null;');
-    expect(page, 'the tooltip is a native title, so a plain GET carries it').toContain('title={tMe(`leaveBalanceTable.${tipKey}`, {');
+  it('the page names each borrower from the data, guards it to the pool row, and never writes a literal code', () => {
+    // 0c66303a: HR reads the pool's row on Leave Management. A line under its name says which type used how many days.
+    const page = read('app/admin/leave-config/leave-management/entitlement-overview.tsx');
+    expect(page, 'the line comes off the contribution').toContain("for (const c of poolBadges(r.sharedBalance, 'share')) notes.push(t('poolShare', { type: c.leaveType, v: formatDays(c.share) }));");
+    const borrower = page.indexOf('if (r.sharedBalance && isPoolBorrower(r)) {');
+    expect(borrower).toBeGreaterThan(-1);
+    expect(page.indexOf('} else if (r.sharedBalance) {', borrower), 'and is suppressed on a borrower row').toBeGreaterThan(borrower);
     // The CODE, not the comments: this file's own warnings name "EL" on purpose, and a ratchet that a
     // comment can trip is a ratchet nobody keeps.
     const code = page.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    expect(/['"`]EL['"`]/.test(code), 'no hardcoded leave code in the badge — it must come off the data').toBe(false);
+    expect(/['"`]EL['"`]/.test(code), 'no hardcoded leave code — it must come off the data').toBe(false);
   });
 });
 
 describe('2a57a007 · (f) the export carries the two source columns', () => {
   it('the route adds Share Source and Pending Share Source beside the figures they explain', () => {
-    const route = read('app/leave/employee-balances/export/route.ts');
+    const route = read('app/admin/leave-config/leave-management/export/route.ts');
     expect(route, 'the new header, in the screen’s own column order').toContain("tMe('colShareSource')");
     expect(route).toContain("tMe('colPendingShareSource')");
     expect(route, 'and the cell beside each figure').toContain("shareSource(r, 'share')");

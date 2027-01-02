@@ -28,8 +28,10 @@ import { detailsCls, detailsHeadCls, listCls, nameCls, tickCls, tickHeadCls, tic
  *
  * HR DECIDES HERE (46df174c, revision 3): under Pending the ticked requests of the page together, and in View Details one
  * application, its dates, or a request to cancel approved leave. Every one goes through the services of Approvals
- * (core/leave-application-decisions.ts); a level is approved, not the application. Cancelling other approved leave stays on
- * Employee Leave Record, with the export.
+ * (core/leave-application-decisions.ts); a level is approved, not the application.
+ *
+ * AND CANCELS, AND EXPORTS (0c66303a): this is HR's one place for Cancel Leave, at the foot of View Details, and for the file of leave
+ * records (export/route.ts), which holds what the filters leave.
  *
  * THE ADDRESS IS THE VIEW: the status, the filters, the page and the open application. The whole screen is one read-only
  * snapshot (core/leave-application-status.ts), so the totals, the list and the panel agree.
@@ -198,7 +200,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
         closeHref={view}
         closeLabel={t('panel.close')}
       >
-        {query.requestId ? (details ? <ApplicationDetails details={details} text={text} /> : <p className="text-sm text-muted-foreground" data-testid="application-status-unavailable">{t('panel.unavailable')}</p>) : null}
+        {query.requestId ? (details ? <ApplicationDetails details={details} text={text} hrefOf={(requestId) => applicationStatusHref(query, { requestId })} /> : <p className="text-sm text-muted-foreground" data-testid="application-status-unavailable">{t('panel.unavailable')}</p>) : null}
       </ApplicationStatusDrawer>
     </ApplicationSelection>
   );

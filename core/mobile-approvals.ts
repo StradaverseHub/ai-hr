@@ -48,7 +48,7 @@ import { isApprovalDecisionRefusal } from './approvals';
 import { ClaimOverlapError } from './credit-ot-overlap';
 import { isModuleEnabled } from './entitlements';
 import { MyTeamAuthorizationError, resolveMyTeamScope } from './my-team-scope';
-import { leaveRequestDateBreakdown, listLeaveRequests, listPendingLeaveCancellations, myEmployment } from './read';
+import { leaveRequestDateBreakdown, listLeaveRequests, listPendingLeaveCancellations, myEmployment, pickName } from './read';
 import { MobileCommandOwnerRequired, withMobileCommandReceipt } from './mobile-command-receipt';
 import * as leave from '../packs/leave/service';
 import * as claims from '../packs/claims/service';
@@ -65,6 +65,10 @@ import { isOvertimeCorrection } from '../lib/approvals-bulk';
 import { hasTeamAccess } from '../lib/authz-model';
 import { isDatabaseError } from '../lib/db-error';
 import { publicErrorMessage } from '../lib/public-error';
+import type { Locale } from '../i18n/config';
+import type { AnnualReplacementPreview } from '../lib/leave-annual-replacement';
+import { annualReplacementPlain, replacementRefusalText } from '../lib/leave-annual-replacement-words';
+import { mobileTranslator } from '../lib/mobile-api/server-text';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { hasMobileBinarySignature, isMobileBinaryType, MOBILE_ATTACHMENT_TYPES, type MobileBinaryType } from '../lib/mobile-api/binary-types';
 import { encodeCursor } from '../lib/mobile-api/v2/common';
@@ -244,16 +248,24 @@ function originalOf(snapshot: Correction['originalClockSnapshot']): { state: 're
   return { state: 'recorded', checkIn: hhmm(snapshot.originalCheckIn), checkOut: hhmm(snapshot.originalCheckOut) };
 }
 
+/** a57a182b — the approved Annual Leave this approval replaces, in the sentences the web prints (lib/leave-annual-replacement-words.ts). */
+async function annualReplacementText(preview: AnnualReplacementPreview | undefined, typeName: string, last: boolean, locale: string) {
+  return preview ? annualReplacementPlain(preview, await mobileTranslator(locale as Locale, 'leave.annualReplacement'), { typeName, audience: 'approver', last, locale }) : null;
+}
+
 /** The detail of a leave request that waits for the caller outside their reporting line (10420), or null. */
 async function outsideLeaveDetail(ctx: SessionContext, id: string, locale: string): Promise<TaskDetailResult | null> {
   const r = await leave.outsideLeaveRequest(ctx, id, locale);
-  return r && { outcome: 'found', task: {
+  if (!r) return null;
+  const replaced = await withTenant(ctx, (tx) => leave.annualReplacementsWaitingOutsideTx(tx, id), { readOnlySnapshot: true });
+  return { outcome: 'found', task: {
     kind: 'leave', id: r.id, subject: { name: r.employee, code: r.employeeCode }, createdAt: iso(r.createdAt), reasonRequiredToReject: true,
     leaveType: r.leaveType, startDate: r.startDate, endDate: r.endDate, days: num(r.days), durationType: durationOf(r.durationType),
     fromTime: r.durationType === 'hourly' ? hhmm(r.fromTime) : null, toTime: r.durationType === 'hourly' ? hhmm(r.toTime) : null,
     hours: r.hours == null ? null : Number(r.hours), employeeReason: r.reason, hasDocument: r.hasDocument, documentWithHr: r.hasDocument, company: r.company,
     dates: r.dates.map((d) => ({ date: d.leaveDate, days: num(d.days), status: dateStatusOf(d.status) })),
     expected: { stepIndex: r.currentStepIndex }, teamCover: null,
+    annualReplacement: await annualReplacementText(replaced.get(id), r.leaveType, r.currentStepIndex === null || r.currentStepIndex === r.stepCount - 1, locale),
   } };
 }
 /** The same for a cancellation of approved leave. */
@@ -278,6 +290,7 @@ export async function taskDetailV2(ctx: SessionContext, kind: NativeTaskKind, id
     // bf9cab9e: a level that asks everybody at once has several open steps, and the approver answers for their own.
     const ownStep = r.openLevel ? await leave.callerOpenLeaveStep(ctx, { of: 'application', requestId: r.id }) : null;
     if (r.openLevel && ownStep === null) return gone();
+    const replaced = await leave.annualReplacementsForApprovals(ctx, { requestIds: r.replacesAnnualLeave ? [r.id] : [], outside: false });
     return { outcome: 'found', task: {
       kind, id: r.id, subject: { name: r.employee, code: r.employeeCode ?? null }, createdAt: iso(r.appliedOn), reasonRequiredToReject: true,
       leaveType: r.leaveType, startDate: r.startDate, endDate: r.endDate, days: num(r.days), durationType: durationOf(r.durationType),
@@ -286,6 +299,7 @@ export async function taskDetailV2(ctx: SessionContext, kind: NativeTaskKind, id
       dates: breakdown.map((d) => ({ date: d.leaveDate, days: num(d.days), status: dateStatusOf(d.status) })),
       expected: { stepIndex: r.openLevel ? ownStep : r.currentStepIndex ?? null },
       teamCover: await teamCover(ctx, r.employmentId, r.startDate, r.endDate),
+      annualReplacement: await annualReplacementText(replaced.get(r.id), r.leaveType, r.stepCount === 0 || r.currentStepIndex === r.stepCount - 1, locale),
     } };
   }
   if (kind === 'replacementLeave') {
@@ -390,7 +404,7 @@ export async function taskClaimReceiptV2(ctx: SessionContext, id: string, attach
 
 /** Leave-pack refusal classes, by the export-name allowlist core/mobile-leave-history.ts uses. */
 const isLeaveDomainError = (e: unknown) => Object.entries(leave).some(([n, v]) =>
-  /^(Leave|ReplacementCredit|InsufficientLeave|NegativeLeave|HourlyLeave|MissingReject).*Error$/.test(n) && typeof v === 'function' && e instanceof (v as typeof Error));
+  /^(Leave|ReplacementCredit|InsufficientLeave|NegativeLeave|HourlyLeave|MissingReject|AnnualLeave).*Error$/.test(n) && typeof v === 'function' && e instanceof (v as typeof Error));
 const LABELS = ['leave request', 'leave cancellation', 'claim'];
 /** decideClaim's own sentences for a claim that is no longer pending, or not readable (core/claims.ts). */
 const CLAIM_NOT_PENDING = 'Only a pending claim can be decided';
@@ -436,7 +450,7 @@ const statusOf = (s: string): 'approved' | 'rejected' | 'pending_next_step' => (
  * Decide one admitted task through its canonical decider, inside the mobile command receipt. The route has already
  * checked that `expected` has this kind's shape and that `dates` appears only on a leave approval.
  */
-export async function decideTaskV2(ctx: SessionContext, kind: NativeTaskKind, id: string, c: TaskDecisionCommand): Promise<TaskDecisionResult> {
+export async function decideTaskV2(ctx: SessionContext, kind: NativeTaskKind, id: string, c: TaskDecisionCommand, locale?: Locale): Promise<TaskDecisionResult> {
   const me = await myEmployment(ctx);
   if (!me) return refused('employment_required');
   const reason = c.reason?.trim() || undefined;
@@ -508,6 +522,11 @@ export async function decideTaskV2(ctx: SessionContext, kind: NativeTaskKind, id
       return { outcome: 'accepted' as const, status: statusOf(out.status) };
     });
   } catch (e) {
-    return decisionRefusal(e);
+    const answer = decisionRefusal(e), annual = locale && leave.annualReplacementRefusal(e, false);
+    if (!annual) return answer;
+    // a57a182b: why it cannot be approved and what HR does, in the approver's language. The refusal itself is as above.
+    const t = await mobileTranslator(locale, 'leave.annualReplacement');
+    const message = replacementRefusalText(annual, pickName(annual.type.name, annual.type.i18n, locale), locale, (key, values) => t(key, values) ?? '');
+    return message ? { ...answer, message: message.slice(0, 4000), localized: true } : answer;
   }
 }

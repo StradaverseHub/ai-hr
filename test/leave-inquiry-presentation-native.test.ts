@@ -6,7 +6,7 @@ import * as database from '../db/client';
 import * as schema from '../db/schema';
 import {leaveInquiryContext,leaveInquirySnapshot,leaveInquiryBalancePairs,leaveInquiryBalancePairsTx,leaveInquiryRecordsPage,leaveInquiryRecordsPageTx,readLeaveInquiryPicker,readLeaveInquiryPickerTx} from '../core/leave-inquiry';
 import {listEmployees,leaveBalanceInquiryMembershipTx} from '../core/read';
-import {inquiryBalancePage} from '../app/leave/employee-balances/inquiry-data';
+import {inquiryBalancePage} from '../app/leave/balance-rows/inquiry-data';
 import {parseInquiryQuery,InquiryQueryError} from '../lib/leave-inquiry-query';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';

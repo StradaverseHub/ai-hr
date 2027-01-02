@@ -24,7 +24,7 @@
  "app/delegations/actions.ts": 2,
  "app/delegations/page.tsx": 1,
  "app/feedback/actions.ts": 2,
- "app/leave/employee-balances/rows.ts": 1,
+ "app/leave/balance-rows/rows.ts": 1,
  "app/letters/generate/page.tsx": 1,
  "app/lifecycle/contracts/workflows/page.tsx": 1,
  "app/lifecycle/onboarding/new/page.tsx": 1,

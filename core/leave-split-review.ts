@@ -51,7 +51,9 @@ export async function leaveSplitReview(ctx: SessionContext, p: { limit?: number;
             CASE WHEN child.unpaid_consent_at IS DISTINCT FROM root.unpaid_consent_at OR child.unpaid_consent_by IS DISTINCT FROM root.unpaid_consent_by THEN 'consent' END,
             CASE WHEN child.surviving_children IS DISTINCT FROM root.surviving_children OR child.confinement_date IS DISTINCT FROM root.confinement_date THEN 'maternity' END,
             CASE WHEN child.allowance_eligible IS DISTINCT FROM root.allowance_eligible THEN 'allowanceEligible' END,
-            CASE WHEN child.unpaid_days IS DISTINCT FROM root.unpaid_days THEN 'unpaidDays' END,
+            -- a57a182b: approved Sick Leave took dates out of this application and the unpaid days were divided on purpose.
+            CASE WHEN child.unpaid_days IS DISTINCT FROM root.unpaid_days AND NOT EXISTS(SELECT 1 FROM scoped part
+              WHERE part.parent_group_id=child.parent_group_id AND part.replaced_by_request_id IS NOT NULL) THEN 'unpaidDays' END,
             CASE WHEN child.entitlement_year IS DISTINCT FROM root.entitlement_year THEN 'entitlementYear' END,
             CASE WHEN child.submitted_on IS DISTINCT FROM root.submitted_on OR child.created_at IS DISTINCT FROM root.created_at THEN 'submission' END,
             CASE WHEN child.imported_history IS DISTINCT FROM root.imported_history THEN 'importedHistory' END

@@ -20,8 +20,9 @@
  *    reads stayed at 32,205 (old) and 27,199 (new) for the employment read and 126,495 to 126,544 / 114,470 for the join;
  *  - retakes, in the same transaction and at most five times, an attempt during which the backend refilled a cache from
  *    pg_catalog (blocks beyond pg_class, which the probe reads itself), because a rebuilt relation cache also re-reads a
- *    few index blocks (16 to 46 observed). An attempt that fetches the same catalog blocks as the one before is the
- *    statement's steady work and is kept. If all five were disturbed, the least disturbed one (fewest catalog blocks) is
+ *    few index blocks (16 to 46 observed). An attempt that fetches exactly the same catalog blocks as an earlier one is the
+ *    statement's steady work and is kept, also when other work of the gate disturbed an attempt between them (gate 53241013897:
+ *    the second and the fifth were alike). If all five were disturbed, the least disturbed one (fewest catalog blocks) is
  *    kept and flagged. No attempt is ever chosen or retaken because of its own read count.
  * Every attempt (plan buffers, own reads, catalog blocks, plan shape) is printed with the evidence line, and the checks use
  * the kept attempt's own reads. */
@@ -93,8 +94,7 @@ export async function timeUnderRule(o:{policy:string;rule:string;role:string;ctx
    attempts.push({planBuffers:(result.Plan['Shared Hit Blocks']??0)+(result.Plan['Shared Read Blocks']??0),
     own:delta.filter(r=>!r.catalog).reduce((n,r)=>n+r.blocks,0),executionMs:result['Execution Time'],
     catalog,relations:Object.fromEntries(delta.filter(r=>!r.catalog).sort((x,y)=>y.blocks-x.blocks).slice(0,8).map(r=>[r.rel,r.blocks])),plan:planShape(result.Plan)});
-   const previous=attempts.at(-2);
-   if(Object.keys(catalog).length===0||(previous!==undefined&&JSON.stringify(previous.catalog)===JSON.stringify(catalog)))keep=attempts.length-1;
+   if(Object.keys(catalog).length===0||attempts.slice(0,-1).some(earlier=>JSON.stringify(earlier.catalog)===JSON.stringify(catalog)))keep=attempts.length-1;
   }
   const disturbed=keep<0;
   const catalogBlocks=(a:Attempt)=>Object.values(a.catalog).reduce((n,v)=>n+v,0);

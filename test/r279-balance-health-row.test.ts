@@ -172,9 +172,9 @@ describe('r279 §A — the row, the page, and the mount that moved', () => {
     expect(LEAVE_SETTINGS_DESTINATIONS.map((c) => c.labelKey).slice(0, 3)).toEqual(['leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth']);
     expect(LEAVE_SETTINGS_DESTINATIONS[0].href).toBe(TYPES_HREF);
     // 67ecc50f — Leave Data Import left the HR group for the last Leave > Settings card.
-    // 73772a36 (revision 3) — Leave Management is a Leave > HR row directly after Employee Leave Inquiry.
+    // 73772a36 (revision 3) — Leave Management is a Leave > HR row; 0c66303a — Employee Leave Inquiry, which stood before it, is gone.
     // 40efe4ea — Application Status directly after Leave Management; 60c7dca0 — Request/Approve on Behalf after it.
-    expect(NODE.children.map(c => c.labelKey)).toEqual(['leaveAdjustments','leaveCredit','employeeLeaveInquiry','leaveManagement','leaveApplicationStatus','leaveRequestOnBehalf','leaveApproveOnBehalf','leaveSettings']);
+    expect(NODE.children.map(c => c.labelKey)).toEqual(['leaveAdjustments','leaveCredit','leaveManagement','leaveApplicationStatus','leaveRequestOnBehalf','leaveApproveOnBehalf','leaveSettings']);
 
   });
 
@@ -344,7 +344,7 @@ describe('r279 §B — the sidebar lights the new row on its own screen, and lig
   it('the row set the predicate runs over is real, and contains the rows this block names', () => {
     // Non-vacuity for the table below: an empty or leave-only row set would make "exactly one" trivial.
     expect(ALL_ROWS.length).toBeGreaterThan(10);
-    for (const key of ['leave:leaveSettings', 'leave:employeeLeaveInquiry'])
+    for (const key of ['leave:leaveSettings', 'leave:leaveManagement'])
       expect(ALL_ROWS.map((r) => r.key), key).toContain(key);
   });
 

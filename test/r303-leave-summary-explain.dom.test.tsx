@@ -176,7 +176,7 @@ async function openHrPanel(loc: EmployeePanelLocale, data: EntitlementBreakdownD
         summary={{ available }}
         visual={{ color: null, icon: null, code: 'ANNUAL' }}
         asOf="2026-12-31"
-        action="/leave/employee-balances"
+        action="/personnel/fictional-employee"
         triggerLabel="Explain"
         hrExplanation={{ sharedBalance: null }}
       />
@@ -256,7 +256,7 @@ describe('r303: the HR mount shows a sentence under every line, and no icon', ()
           summary={{ available: 5.5 }}
           visual={{ color: null, icon: null, code: 'ANNUAL' }}
           asOf="2026-12-31"
-          action="/leave/employee-balances"
+          action="/personnel/fictional-employee"
           triggerLabel="Explain"
           hrExplanation={{
             sharedBalance: {

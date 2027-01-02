@@ -20,7 +20,9 @@ const EXEMPT = [/^app\/login(\/|$)/, /^app\/invite(\/|$)/, /^app\/reset-password
  // Board ab2ec873: plain redirects that read nothing; a loading boundary would turn their 307 into an in-page redirect.
  /^app\/rewards\/reviews$/, /^app\/rewards\/promotions$/, /^app\/admin\/rewards\/review-setup$/,
  // Board c507f512: the two retired own-leave addresses, plain redirects too.
- /^app\/leave\/history$/, /^app\/leave\/credit-details$/];
+ /^app\/leave\/history$/, /^app\/leave\/credit-details$/,
+ // Board 0c66303a: the two addresses of Employee Leave Inquiry, plain redirects too.
+ /^app\/leave\/employee-balances$/, /^app\/leave\/employee-records$/];
 
 function pageDirs(dir: string): string[] {
   const out: string[] = [];

@@ -151,8 +151,9 @@ export function EntitlementBreakdown({
   visual: { color: string | null; icon: string | null; code: string | null };
   /** The current as-at date driving the view (defaults to today server-side). */
   asOf: string;
-  /** The GET target of the as-at form (the page path, e.g. '/me' or '/admin/personnel/<id>'). */
-  action: string;
+  /** The GET target of the as-at form (the page path, e.g. '/me' or '/admin/personnel/<id>'). Omit: the panel has no such form
+   *  (0c66303a: Leave Management answers for a leave year, chosen on the page). */
+  action?: string;
   /** Other query params to preserve across the as-at GET (kept as hidden inputs). */
   hiddenParams?: Record<string, string | string[]>;
   /** Employee Leave View Configuration (65dec703): when true (ESS /me), gate each section/field against
@@ -177,7 +178,8 @@ export function EntitlementBreakdown({
       summary={summary}
       visual={visual}
       asOf={asOf}
-      action={action}
+      action={action ?? ''}
+      hideAsOfForm={action === undefined}
       hiddenParams={hiddenParams}
       applyEssConfig={applyEssConfig}
       triggerLabel={triggerLabel}

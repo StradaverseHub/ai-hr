@@ -54,6 +54,8 @@ export type NotificationRecipientReaders<Reader>={
  rewardDataSyncFailed:NotificationRecipientReader<Reader>;
  leaveSubmitted:NotificationRecipientReader<Reader>;
  leaveCancellationSubmitted:NotificationRecipientReader<Reader>;
+ /** a57a182b — HR of the employee's company, and nobody who approves. */
+ leaveHr:NotificationRecipientReader<Reader>;
  overtimeSubmitted:NotificationRecipientReader<Reader>;
  readinessNudge:NotificationRecipientReader<Reader>;
  peerFeedback:NotificationRecipientReader<Reader>;
@@ -409,6 +411,42 @@ const registry:Record<string,NotificationSpec<Reader>|NotificationSpec<Reader>[]
       linkPath: '/approvals',
     }),
     recipientPort:'leaveSubmitted',recipients:readers.leaveSubmitted,
+  },
+  // a57a182b — approved Sick Leave took dates out of the employee's approved Annual Leave (replaceAnnualLeaveTx). The leave itself
+  // has its own "Leave approved" notice; this one says what happened to the other. Maternity Leave and the like are named by the
+  // leave type's own name. English-only body (registry convention).
+  'leave-request.replaced': {recipientAudience:'subject',
+    kind: 'leave.replaced',
+    category: 'leave',
+    render: (p, ev) => {
+      const dates = (value: unknown) => (Array.isArray(value) ? (value as unknown[]).filter((d): d is string => typeof d === 'string').map((d) => formatDmy(d)).join(', ') : '');
+      const days = (value: unknown) => (typeof value === 'number' && value > 0 ? `${value} ${value === 1 ? 'day' : 'days'}` : null);
+      const annual = typeof p?.leaveTypeName === 'string' ? p.leaveTypeName : 'Annual Leave';
+      const returned = days(p?.returnedDays), closed = days(p?.closedYearDays), withdrawn = dates(p?.withdrawnCancellationDates);
+      return {
+        severity: 'info',
+        title: `${annual} replaced`,
+        body: [
+          `Your ${p?.replacedByTypeName ?? 'leave'} was approved, so ${dates(p?.dates)} ${Array.isArray(p?.dates) && p.dates.length === 1 ? 'was' : 'were'} taken out of your ${annual}.`,
+          returned && `${returned} went back to your balance.`,
+          closed && typeof p?.closedYearEndedOn === 'string' && `Of these, ${closed} belong${p.closedYearDays === 1 ? 's' : ''} to the leave year that ended on ${formatDmy(p.closedYearEndedOn)}, and the carry forward rule may take ${p.closedYearDays === 1 ? 'it' : 'them'} away again.`,
+          withdrawn && `Your request to cancel ${withdrawn} was withdrawn, because some of its dates are no longer in this leave. Ask again for the other dates if you still need to.`,
+        ].filter(Boolean).join(' ').slice(0, 500),
+        linkPath: ownLeaveApplicationPath(ev.aggregateId),
+      };
+    },
+  },
+  // a57a182b — days that went back to a leave year that is over: HR looks at the carry forward rule, which may take them again.
+  'leave-request.returned-to-closed-year': {recipientAudience:'reader',
+    kind: 'leave.returned-to-closed-year',
+    category: 'leave',
+    render: (p, ev) => ({
+      severity: 'action',
+      title: 'Leave days returned to a past leave year',
+      body: `An approved ${p?.replacedByTypeName ?? 'leave'} replaced ${p?.leaveTypeName ?? 'Annual Leave'}, and ${p?.closedYearDays ?? ''} day(s) went back to the leave year that ended on ${typeof p?.closedYearEndedOn === 'string' ? formatDmy(p.closedYearEndedOn) : ''}. The carry forward rule may take them away again. Check the employee's balance.`.slice(0, 500),
+      linkPath: `/admin/leave-config/leave-management?tab=history${ev.subjectEmploymentId ? `&emp=${ev.subjectEmploymentId}` : ''}`,
+    }),
+    recipientPort:'leaveHr',recipients:readers.leaveHr,
   },
   // ── r301 (board 83511d3b) — Cancel Approved Leave. The reporter's complaint was that an employee was never
   // told what became of their cancellation, so the two DECISIONS go to the employee ALWAYS (the event's

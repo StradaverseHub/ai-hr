@@ -25,6 +25,8 @@ export type AdjustmentsTabData = {
   types: { leaveTypeId: string; leaveType: string }[];
   more: boolean;
   open: { ledgerId: string; balance: Awaited<ReturnType<typeof leaveManagementAdjustmentBalanceTx>> } | null;
+  /** 0c66303a — when and why the entitlement was worked out again, of every year: the list that stood on Employee Balances. */
+  recalculations: Awaited<ReturnType<typeof leaveManagementAdjustmentsTx>>['recalculations'];
 };
 export type PeriodRefused = { kind: 'refused'; result: Extract<ReportingPeriodResult, { ok: false }> };
 export type ReportTabData = HistoryTabData | AdjustmentsTabData | PeriodRefused;
@@ -57,5 +59,5 @@ export async function readReportTabTx(
   const open = openId && uuid.test(openId) && rows.some((r) => r.ledgerId === openId)
     ? { ledgerId: openId, balance: await leaveManagementAdjustmentBalanceTx(tx, session, scope, query, openId, locale) }
     : null;
-  return { kind: 'adjustments', period, filters, rows, types, more: read.more, open };
+  return { kind: 'adjustments', period, filters, rows, types, more: read.more, open, recalculations: read.recalculations };
 }

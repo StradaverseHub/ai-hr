@@ -108,22 +108,19 @@ describe('56a0deb9 §1: the Current Balance card is collapsible, closed by defau
     }
   });
 
-  it('388e53c2: the short page ships in every locale, and neither string takes ICU arguments', () => {
+  it('388e53c2: the short page ships in every locale, and its sentence takes no ICU arguments', () => {
     // This page calls getTranslations FIVE times, so i18n-coverage check C skips it entirely — a typo in
     // either key would otherwise ship green and paint its own key path on the screen. Both are called with
     // NO arguments, so a stray {brace} throws FORMATTING_ERROR at render, which no gate step catches.
     for (const loc of LOCALES) {
       const m = JSON.parse(read(`messages/${loc}.json`)) as Record<string, Record<string, string>>;
       const notLinked = m.me.notLinked;
-      const moved = m.leave.inquiryMovedToTracker;
       expect(notLinked, `${loc} me.notLinked`).toBeTruthy();
-      expect(moved, `${loc} leave.inquiryMovedToTracker`).toBeTruthy();
       expect(m.leave.myAbsenceTitle, `${loc} leave.myAbsenceTitle`).toBeTruthy();
       // c507f512 revision 5 — the line under an administrator's title: the menu row's own name inside the one link.
       expect(m.leave.ownLeaveOnly, `${loc} leave.ownLeaveOnly`).toMatch(/<link>\{tracker\}<\/link>/);
       for (const [k, v] of [
         ['me.notLinked', notLinked],
-        ['leave.inquiryMovedToTracker', moved],
         ['leave.myAbsenceTitle', m.leave.myAbsenceTitle],
       ] as const) {
         expect(String(v), `${loc} ${k}: unexpected ICU argument`).not.toMatch(/[{}]/);

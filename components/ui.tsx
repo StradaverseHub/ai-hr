@@ -152,6 +152,7 @@ export function PageHeader({
   description,
   actions,
   wideActions = false,
+  actionsStay = false,
   back,
 }: {
   title: string;
@@ -160,6 +161,9 @@ export function PageHeader({
   /** On a phone the actions stand under the title and may be as wide as the page; elsewhere they keep to the right, also
    *  when the title leaves them no room beside it. */
   wideActions?: boolean;
+  /** 0c66303a — the actions stand at the right of the title at every width, also where the words of a language are longer. On a narrow
+   *  page the description goes below both, over the whole width. */
+  actionsStay?: boolean;
   back?: { href: string; label: string };
 }) {
   return (
@@ -172,12 +176,13 @@ export function PageHeader({
           ← {back.label}
         </Link>
       )}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
+      {/* One markup for both: `contents` takes the box around the title and the description out of the grid of `actionsStay`. */}
+      <div className={actionsStay ? 'grid grid-cols-[minmax(min-content,1fr)_auto] items-center gap-x-2 sm:gap-x-3 lg:items-start' : 'flex flex-wrap items-end justify-between gap-3'}>
+        <div className={actionsStay ? 'contents' : 'min-w-0'}>
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-          {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+          {description && <p className={cn('mt-0.5 text-sm text-muted-foreground', actionsStay && 'col-span-2 row-start-2 lg:col-span-1')}>{description}</p>}
         </div>
-        {actions && <div className={cn('flex max-w-full shrink-0 flex-wrap items-center gap-2', wideActions && 'max-sm:w-full sm:ml-auto')}>{actions}</div>}
+        {actions && <div className={cn('flex max-w-full shrink-0 flex-wrap items-center gap-2', wideActions && 'max-sm:w-full sm:ml-auto', actionsStay && 'col-start-2 row-start-1 lg:row-span-2')}>{actions}</div>}
       </div>
     </div>
   );

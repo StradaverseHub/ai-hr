@@ -42,7 +42,7 @@ const CONFIRM_KEY: Readonly<Record<ChatChangeCard['contract'], string>> = { 'lea
 const PAGE_ONLY_KEY: Readonly<Record<ChatChangeCard['contract'], string>> = { 'leave.apply': 'apply', 'leave.cancel_own_request': 'other',
   'leave.request_cancellation': 'giveBack', 'leave.decide_request': 'decide' };
 const CHANGE_DONE = ['leaveSubmitted', 'leaveWithdrawn', 'cancellationRequested', 'decisionRecorded', 'decisionRejected'] as const;
-const CHANGE_REFUSED = ['expired', 'invalid', 'access', 'retired', 'changed', 'aiStopped', 'ownerRefused', 'busy', 'reasonRequired', 'decisionRequired', 'unavailable'] as const;
+const CHANGE_REFUSED = ['expired', 'invalid', 'access', 'retired', 'changed', 'aiStopped', 'ownerRefused', 'openApprovals', 'busy', 'reasonRequired', 'decisionRequired', 'unavailable'] as const;
 
 /** Reads that have a "Why?" explainer the person can ask for next (ADR-0170 step 4). */
 const WHY: Readonly<Record<string, string>> = { my_leave_balances: 'leave', my_payslip_summary: 'payslip' };

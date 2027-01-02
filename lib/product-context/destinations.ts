@@ -167,6 +167,8 @@ export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/contr
  '/admin/leave-config/assignment',
  // Board a708233b: Company Rules and Special Setting are removed; the half-day deduction is on Leave Configuration.
  '/admin/leave-config/company-rules','/admin/leave-config/special-setting',
+ // Board 0c66303a: Employee Leave Inquiry is removed; its two addresses forward to Leave Management and Application History.
+ '/leave/employee-balances','/leave/employee-records',
  // Board 6e7d2d2f revision 2: the review list is /payroll/transaction-submission, the settings /payroll/setup/transaction-submission.
  '/payroll/transaction-submission/review','/payroll/transaction-submission/settings']);
 /** Native workflow grants and an active View As session cannot be inferred from a coarse role or module. */
@@ -345,7 +347,6 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/control-tower/readiness','admin',null],['/control-tower/teams','admin',null],['/control-tower/teams/efficiency','admin',null],
  ['/delegations','everyone',null],['/feedback','everyone',null],['/knowledge-base','everyone',null],['/leave','admin','leave'],
  ['/leave/application-status','admin','leave'],['/leave/approval-status','admin','leave'],['/leave/calendar','everyone','leave'],['/leave/credit','everyone','leave'],['/leave/details','everyone','leave'],
- ['/leave/employee-balances','admin','leave'],['/leave/employee-records','admin','leave'],
  ['/leave/on-behalf/approve','everyone','leave'],['/leave/on-behalf/request','everyone','leave'],
  ['/leave/tracker','admin','leave'],['/letters/approval','admin','employees'],['/letters/fields','admin','employees'],
  ['/letters/generate','admin','employees'],['/letters/generate/new','admin','employees'],['/letters/register','admin','employees'],

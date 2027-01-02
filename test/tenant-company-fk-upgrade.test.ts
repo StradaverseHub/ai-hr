@@ -654,6 +654,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14590,version:'7',when:1795495011190,tag:'11190_payroll_history_effective_steady_plan',breakpoints:true},
  // 2 Jan 2027 (board 274894d1 revision 2, 11200, PROVISIONAL) — replacement public holidays are always on: every organisation without a switched-on version on the start date gets one in replacement_holiday_policy (which queues its employees), the index of the organisation's versions also names confirmed, app.replacement_holiday_cases is restated, and the kind replacement_holiday_effect leaves bulk_job_kind with its finished calculations. No case, attendance, payroll or leave row changes.
  {idx:14600,version:'7',when:1795495011200,tag:'11200_replacement_holidays_always_on',breakpoints:true},
+ // 2 Jan 2027 (board a57a182b, 11220, PROVISIONAL) — approved Sick Leave takes its dates out of approved Annual Leave: leave_type.replaces_annual_leave (not null, default false; on for the sick, hospitalization and maternity roles, and for a type without a role whose code is SICK, HOSPITALIZATION, MATERNITY or MC, one system leave-type.updated event each), leave_request.replaced_by_request_id (null on every existing row) with a self key on the (tenant, employment, id) key of 10580, a CHECK and a partial index, and one new read-only definer for an approver outside the reporting line. No other row, policy, grant, trigger or function changes.
+ {idx:14620,version:'7',when:1795495011220,tag:'11220_leave_replaces_annual_leave',breakpoints:true},
  // 2 Jan 2027 (board 77cc26d7 step 2, 11230, PROVISIONAL) — HR closes attendance: six new tables (a date and its state, each close with its lines, allowance periods, unlock and leave notes, and the check before a close), triggers that refuse a write on a closed date on attendance, attendance_punch, attendance_correction, attendance_day_adjustment, attendance_overtime_source, roster_assignment, employment_shift_arrangement and toil_accrual, two background job kinds, and overtime_source_subject asked once for each statement (the same rows). Follows 11220, which belongs to board a57a182b. No row is written, so a company that never closes keeps exactly what it had.
  {idx:14630,version:'7',when:1795495011230,tag:'11230_attendance_close',breakpoints:true},
 ];
@@ -2605,6 +2607,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.replacement_holiday_leave(uuid[])',app:true},
    {fn:'app.replacement_holiday_cases(text,uuid[],text,date,date,uuid,boolean,integer)',app:true},
    {fn:'app.replacement_holiday_check_progress()',app:true},
+   // 11220 (board a57a182b): the approved Annual Leave that the leave waiting for an approver outside the reporting line would replace: its dates and
+   // days, for exactly the requests 10430 opens to the caller (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.leave_replacement_waiting_outside(uuid)',app:true},
    // 11230 (board 77cc26d7): closing attendance. The guards and the state rule are triggers. The application asks which dates are closed (yes or no only), which transactions are
    // writing attendance, and one value for what a date was worked out from (with the reader's own row rules); Leave notes a change on a closed date.
    {fn:'app.attendance_close_transition()',app:false},

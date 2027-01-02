@@ -325,6 +325,8 @@ const webNotificationRecipients:NotificationRecipientReaders<Tx>={
       const out = [...mgrs.map((m) => m.id), ...hr].filter((id) => id !== ev.subjectEmploymentId);
       return [...new Set(out)];
     },
+  // a57a182b — never the employee the days belong to, who has their own notice.
+  leaveHr:async (tx, ev) => (ev.subjectEmploymentId ? (await hrAdminsForCompany(tx, ev.subjectEmploymentId)).filter((id) => id !== ev.subjectEmploymentId) : []),
   leaveCancellationSubmitted:async (tx, ev, payload) => {
       if (payload?.notify !== true || !ev.subjectEmploymentId) return [];
       // WHO APPROVES: the first level of the cancellation's copied chain — resolved through the SAME per-kind

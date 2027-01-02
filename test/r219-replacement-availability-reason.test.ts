@@ -277,7 +277,7 @@ describe('r219: no reason can reach a screen without a sentence', () => {
 // ── 3. Both surfaces mount it, and neither one re-words a reason itself ──────────────────────────────
 describe('r219: the employee and the admin looking that employee up are told the same cause', () => {
   const EMPLOYEE_PAGE = 'app/leave/credit/page.tsx'; // c507f512 — the request form and its notice left app/leave/page.tsx
-  const ADMIN_PAGE = 'app/leave/employee-balances/page.tsx';
+  const ADMIN_PAGE = 'app/admin/leave-config/leave-management/page.tsx'; // 0c66303a — the notice moved with the balances, to Leave Entitlement
 
   it('the employee page renders the notice for the SELF audience', () => {
     const src = read(EMPLOYEE_PAGE);
@@ -297,14 +297,18 @@ describe('r219: the employee and the admin looking that employee up are told the
     expect(src).toMatch(/\{mayApply && \(\s+<ReplacementLeaveRequestDialog/);
   });
 
-  it("the admin's Employee Balances page renders it for the ADMIN audience, about the selected employee", () => {
+  it("the admin's Leave Entitlement tab renders it for the ADMIN audience, about the selected employee", () => {
     const src = read(ADMIN_PAGE);
-    expect(src).toContain('<ReplacementAvailabilityNotice availability={replacementRequest} audience="admin" />');
-    expect(src).toContain('replacementRequestAvailability(session, selected.employmentId, today)');
-    // Asked as of TODAY, never as of the screen's as-at date: every figure on that screen answers for
-    // `asOf`, but "can this person press the button" is a question about now, and a verdict resolved
-    // against a back-date would be a true sentence about the wrong day.
-    expect(stripComments(src)).not.toContain('replacementRequestAvailability(session, selected.employmentId, asOf)');
+    expect(src).toContain('<ReplacementAvailabilityNotice availability={replacement} audience="admin" />');
+    // Asked only when the tenant has Replacement Leave, for the employee the screen's own scope check admitted: the one whose
+    // overview was read under that check (`every`).
+    expect(src).toContain('every?.hasReplacementLeave ? await replacementAvailabilityTx(tx, session, every, today) : null');
+    const data = read('app/admin/leave-config/leave-management/overview-data.ts');
+    expect(data).toContain('inputs.types.some((type) => type.archivedAt === null && isReplacementLeaveType(type))');
+    // Asked as of TODAY, never as of the leave year on the screen: every figure there answers for a year, but "can this
+    // person press the button" is a question about now.
+    expect(data).toContain('replacementRequestAvailability(ctx, employmentId, today, savepoint)');
+    expect(stripComments(data)).not.toMatch(/replacementRequestAvailability\([^)]*(?:asOf|asAt)/);
   });
 
   for (const page of [EMPLOYEE_PAGE, ADMIN_PAGE]) {

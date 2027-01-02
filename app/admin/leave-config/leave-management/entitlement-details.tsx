@@ -9,6 +9,7 @@ import { entitlementStatusNeedsNotice, ENTITLEMENT_STATUS_LABEL_KEY } from '@/li
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
 import { entitlementTransactionHistory } from '@/lib/leave-entitlement-overview';
 import { earnedToDateExplanation } from '@/lib/earned-to-date-explain';
+import { leaveHistoryHref } from '@/lib/leave-management-link';
 import { isPoolBorrower } from '@/lib/shared-leave-balance';
 import type { LeaveManagementAdjustmentRecord } from '@/packs/leave/service';
 import type { LeaveEntitlementDetails } from './overview-data';
@@ -63,8 +64,8 @@ export async function EntitlementDetails({
   const dv = bd.derivation ?? null;
   const notRecorded = <span className="text-muted-foreground" data-value="not-recorded">{t('notRecorded')}</span>;
   const days = (v: number | null | undefined) => (v == null ? notRecorded : formatDays(v));
-  // Each application opens in Employee Leave Record, filtered to this employee and leave type.
-  const recordsHref = `/leave/employee-records?emp=${encodeURIComponent(employmentId)}&type=${encodeURIComponent(row.leaveTypeId)}`;
+  // Each application opens in Leave History, for this leave type and the calendar year of the leave.
+  const recordsHref = (on?: string) => leaveHistoryHref(employmentId, { type: row.leaveTypeId, on });
   const borrower = isPoolBorrower(row);
   const pool = row.sharedBalance?.sourceLeaveTypeName ?? '';
 
@@ -75,7 +76,7 @@ export async function EntitlementDetails({
     </div>
   );
   const more = (shown: boolean) =>
-    shown ? <p className="text-xs text-muted-foreground">{t('more', { count: 50 })} <Link href={recordsHref} className="text-primary underline underline-offset-4">{t('openRecords')}</Link></p> : null;
+    shown ? <p className="text-xs text-muted-foreground">{t('more', { count: 50 })} <Link href={recordsHref(row.asOf)} className="text-primary underline underline-offset-4">{t('openRecords')}</Link></p> : null;
 
   // ── A. Configuration ─────────────────────────────────────────────────────────────────────────────────────
   const table = dv?.entitlement.tableName ?? row.entitlementTemplateName;
@@ -198,7 +199,7 @@ export async function EntitlementDetails({
         {records.applications.length === 0 && (dv?.taken.other.length ?? 0) === 0 ? empty(t('noTaken'), 'leave-details-no-taken') : null}
         {records.applications.length > 0 && table_([t('colLeaveDates'), t('colDuration'), t('colStatus')], records.applications.map((a) => (
           <tr key={a.requestId} data-request-id={a.requestId}>
-            <td className={td}><Link href={recordsHref} className="text-primary hover:underline">{a.startDate === a.endDate ? a.startDate : `${a.startDate} – ${a.endDate}`}</Link></td>
+            <td className={td}><Link href={recordsHref(a.startDate)} className="text-primary hover:underline">{a.startDate === a.endDate ? a.startDate : `${a.startDate} – ${a.endDate}`}</Link></td>
             <td className={tdNum}>{formatDays(a.debited)}</td>
             <td className={td}>{STATUS_KEY[a.status] ? t(STATUS_KEY[a.status]) : a.status}</td>
           </tr>
@@ -219,7 +220,7 @@ export async function EntitlementDetails({
     : (dv?.pending.length ?? 0) === 0 ? empty(t('noPending'), 'leave-details-no-pending')
     : table_([t('colLeaveDates'), t('colDuration'), t('colStatus')], dv!.pending.map((p, i) => (
       <tr key={`${p.startDate}-${i}`}>
-        <td className={td}><Link href={recordsHref} className="text-primary hover:underline">{p.startDate === p.endDate ? p.startDate : `${p.startDate} – ${p.endDate}`}</Link></td>
+        <td className={td}><Link href={recordsHref(p.startDate)} className="text-primary hover:underline">{p.startDate === p.endDate ? p.startDate : `${p.startDate} – ${p.endDate}`}</Link></td>
         <td className={tdNum}>{formatDays(p.days)}</td>
         <td className={td}>{t('status_pending')}</td>
       </tr>
@@ -252,7 +253,7 @@ export async function EntitlementDetails({
               <td className={`${td} whitespace-nowrap`}>{e.date}</td>
               <td className={td}>{t(`hist_${e.kind}`)}{detail && <span className="block text-muted-foreground">{detail}</span>}</td>
               <td className={`${td} tabular-nums`} data-col="reference">{e.reference ?? <span aria-label={t('noReference')}>—</span>}</td>
-              <td className={td}>{e.requestId ? <Link href={recordsHref} className="text-primary hover:underline">{e.description}</Link> : (e.description ?? '—')}</td>
+              <td className={td}>{e.requestId ? <Link href={recordsHref(e.date)} className="text-primary hover:underline">{e.description}</Link> : (e.description ?? '—')}</td>
               <td className={`${tdNum} ${e.days < 0 ? 'text-foreground' : 'text-emerald-800 dark:text-emerald-400'}`} data-col="days">{signed(e.days)}</td>
               <td className={td}>{t(`src_${e.source}`)}</td>
             </tr>
@@ -308,8 +309,6 @@ export async function EntitlementDetails({
             summary={{ available: row.available }}
             visual={row.visual}
             asOf={row.asOf}
-            action="/leave/employee-balances"
-            hiddenParams={{ emp: employmentId }}
             triggerLabel={t('explain')}
             hrExplanation={row.hrExplanation}
             triggerClassName="whitespace-nowrap rounded-md border border-input bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-muted dark:hover:bg-muted/40"
@@ -388,7 +387,7 @@ export async function EntitlementDetails({
               </dd>
             </div>
           </dl>
-          {!borrower && <p className="pt-1 text-xs"><Link href={recordsHref} className="text-primary underline underline-offset-4" data-testid="leave-details-records-link">{t('openRecords')}</Link></p>}
+          {!borrower && <p className="pt-1 text-xs"><Link href={recordsHref(row.asOf)} className="text-primary underline underline-offset-4" data-testid="leave-details-records-link">{t('openRecords')}</Link></p>}
         </div>
       ))}
 

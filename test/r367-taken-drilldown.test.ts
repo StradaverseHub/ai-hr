@@ -19,6 +19,11 @@
  *
  * The last case is the invariant, measured rather than asserted: the records the drill-down lists sum to
  * the Taken figure the link was on.
+ *
+ * ═══ SINCE 0c66303a ═══
+ *
+ * Employee Balances and Employee Leave Record are gone. Leave Management › Leave Entitlement › Details lists those applications itself,
+ * under Leave Taken, and each opens in Leave History of the same employee, for the same leave type and the year of that leave.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -31,14 +36,9 @@ import { hireEmployee } from '../core/org';
 import { leaveCycleEnd } from '../core/leave';
 import { listLeaveRequestsPage } from '../core/read';
 import { commitLeaveHistoryImport } from '../core/leave-history-import';
-import { employeeBalanceRows } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import en from '../messages/en.json';
-import ms from '../messages/ms.json';
-import ta from '../messages/ta.json';
-import th from '../messages/th.json';
-import vi_ from '../messages/vi.json';
-import zh from '../messages/zh.json';
+import { leaveHistoryHref } from '../lib/leave-management-link';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
@@ -49,9 +49,8 @@ const code = (rel: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '');
 
-const PAGE = 'app/leave/employee-balances/page.tsx';
-const ROWS = 'app/leave/employee-balances/rows.ts';
-const CATALOGUES = { en, ms, ta, th, vi: vi_, zh } as const;
+const PAGE = 'app/admin/leave-config/leave-management/entitlement-details.tsx';
+const ROWS = 'app/leave/balance-rows/rows.ts';
 
 const TODAY = todayInKualaLumpur();
 const addDays = (iso: string, n: number) =>
@@ -71,28 +70,18 @@ beforeEach(async () => {
 });
 
 describe('the link the Taken figure carries', () => {
-  it('sends the employee, the type AND the cycle window — never a bare calendar year', () => {
+  it('lists the applications behind the figure, each opening in the year of that leave — never the year of the figure', () => {
     const src = code(PAGE);
-    expect(src).toContain('takenRecordsHref');
-    // The window, from the row's own cycle. `slice(0, 4)` anywhere in this link would be the calendar-year
-    // version this file exists to refuse.
-    expect(src).toMatch(/from=\$\{r\.cycleStart\}&to=\$\{r\.cycleEnd\}/);
-    // …and APPROVED only. The render check measured the alternative: Taken 1.00 opened a list of two rows,
-    // one of them PENDING. Taken counts what came off the balance; Pending Approval is its own column and
-    // its own question.
-    expect(src).toContain('&status=approved');
-    // The leave CODE cell keeps its own, unnarrowed link: "every record of this type", across years, is a
-    // different and still-wanted answer.
-    // All-employees Inquiry rows must use their own employment, not a page-level selection.
-    expect(src).toContain('recordsHref(r.leaveTypeId, r.employee.employmentId)');
-    expect(src).toContain('`/leave/employee-records?emp=${employmentId}&type=${leaveTypeId}`');
-    expect(src).toContain('href={takenRecordsHref(r)}');
-    // The figure is a link, and the caption that says what clicking it does resolves in all six locales.
-    expect(src).toContain("tInq('takenRecordsLink')");
-    for (const [loc, cat] of Object.entries(CATALOGUES)) {
-      const v = (cat as { leave: { inquiry: Record<string, unknown> } }).leave.inquiry.takenRecordsLink;
-      expect(typeof v, `${loc} leave.inquiry.takenRecordsLink`).toBe('string');
-    }
+    // The applications the supporting read found for the row's own cycle, under the Leave Taken line.
+    expect(src).toContain("movement('taken', '−', tLm('colLeaveTaken'), days(row.taken), taken)");
+    expect(src).toContain('records.applications.map((a) => (');
+    expect(src).toContain('<Link href={recordsHref(a.startDate)}');
+    // This employee, this leave type, and the date whose year Leave History opens on.
+    expect(src).toContain('leaveHistoryHref(employmentId, { type: row.leaveTypeId, on })');
+    expect(leaveHistoryHref('e1', { type: 't1', on: '2026-12-30' })).toBe('/admin/leave-config/leave-management?emp=e1&tab=history&type=t1&year=2026');
+    // The link under all of the lines is for the end of what the row shows, not for a cycle that began the year before.
+    expect(src).toContain('recordsHref(row.asOf)');
+    expect(src).not.toMatch(/cycleStart(?:!|\?)?\.slice\(0, 4\)/);
   });
 
   it('the row carries the cycle as two DATES, taken off the same breakdown every other figure comes from', () => {
