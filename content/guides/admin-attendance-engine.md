@@ -82,6 +82,11 @@ How it counts:
 - Replacement Credit from overtime uses the same minutes, so the break is not taken off there again.
 - It starts with the version's **Applies from** date, and only for Schedule Groups that take their rules from Overtime Patterns. Days before that date do not change. It has no effect while the group's **Overtime Approval Method** is **Manual**.
 
+Which overtime requests it reaches:
+
+- **The day of the overtime decides, not the day the request was filed.** A request filed before you switched the version on is counted with the deduction too, for every day from the **Applies from** date. While it waits, the approver sees the rule on it.
+- **One exception: requests filed before the Schedule Group had an Overtime Setting.** If a request was filed before the group's first **Overtime Setting** for that day was saved, its day is counted the older way. Nothing is taken off, the request shows no rule, and no deduction comes later, even after it is approved.
+
 Employees see the reason beside their payable overtime in [Self Overtime](/attendance/plan-ot). A person who approves overtime sees the rule before deciding, and [Attendance breakdown](/attendance/breakdown) shows the minutes that were deducted.
 
 **If someone works through the break**, enter those minutes as overtime in Payroll. They are added to the overtime that comes from Attendance and do not replace it. There is one exception: when the employee's Payroll Policy has a maximum of overtime hours a month, the payroll cannot be processed with entered overtime beside overtime from a pattern, because an entered amount has no hours to count. Set the monthly limit in the employee's Schedule Group instead. Payroll then uses that limit and accepts the entered overtime, from the first overtime cut-off period that starts on or after the day the group's limit starts. The group's limit does not count the entered overtime.
