@@ -285,7 +285,7 @@ describe('the timer\'s jobs', () => {
     expect([await seatTurn(owner.db, f.b.tenantId, t), await seatTurn(owner.db, randomUUID(), t)]).toEqual([true, false]);
   });
   it('keeps the seat and its session, one job for each seat of one reader', async () => {
-    const add = (seat: string | null, context: string) => sql`insert into onehr_read_ahead_job (tenant_id, kind, review_id, context_id, reader_user_id, seat) values (${f.b.tenantId}, 'pm_lm', ${S}, ${context}, ${user('M2')}, ${seat})`;
+    const add = (seat: string | null, context: string) => sql`insert into onehr_read_ahead_job (tenant_id, kind, review_id, context_id, reader_user_id, seat) values (${f.b.tenantId}, ${seat ? 'pm_calib' : 'pm_lm'}, ${S}, ${context}, ${user('M2')}, ${seat})`;
     const ranks = await trial(null, [add('bu', id.bu), add('bg', id.bg), add(null, S), add('hod', id.hod)], async (tx) => Array.from(await tx.execute<{ seat: string | null; seat_rank: number }>(sql`select seat, seat_rank from onehr_read_ahead_job order by seat_rank`)));
     expect(ranks).toEqual([{ seat: null, seat_rank: 0 }, { seat: 'hod', seat_rank: 1 }, { seat: 'bu', seat_rank: 2 }, { seat: 'bg', seat_rank: 3 }]);
     await expect(trial(null, [add('chief', id.chief)], async () => null)).rejects.toThrow();
@@ -293,7 +293,7 @@ describe('the timer\'s jobs', () => {
   });
   it('takes line managers first, then HOD, BU and BG, the oldest first in each', async () => {
     const rows: [string, string | null, string, number][] = [['bg', 'bg', id.bg, 9], ['bu', 'bu', id.bu, 8], ['hod new', 'hod', id.hod, 6], ['hod old', 'hod', id.hand, 7], ['line', null, S, 1]];
-    for (const [, seat, context, age] of rows) await owner.db.execute(sql`insert into onehr_read_ahead_job (tenant_id, kind, review_id, context_id, reader_user_id, seat, due_at) values (${f.b.tenantId}, 'pm_lm', ${S}, ${context}, ${user('M2')}, ${seat}, now() - make_interval(hours => ${age}))`);
+    for (const [, seat, context, age] of rows) await owner.db.execute(sql`insert into onehr_read_ahead_job (tenant_id, kind, review_id, context_id, reader_user_id, seat, due_at) values (${f.b.tenantId}, ${seat ? 'pm_calib' : 'pm_lm'}, ${S}, ${context}, ${user('M2')}, ${seat}, now() - make_interval(hours => ${age}))`);
     let taken: (string | undefined)[] = [];
     await owner.db.execute(sql`create table public.seat_rule_taken (n serial, context uuid)`);
     await owner.db.execute(sql`create function public.seat_rule_taken() returns trigger language plpgsql as $$ begin if new.claim is distinct from old.claim and new.claim is not null then insert into public.seat_rule_taken (context) values (new.context_id); end if; return new; end $$`);

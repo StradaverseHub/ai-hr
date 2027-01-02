@@ -259,5 +259,13 @@ export const PROVIDER_DATA_REVIEW_RECORDS:readonly ProviderDataReviewRecord[]=Ob
   "reviewer": "pending",
   "evidence": "pending",
   "reviewedAt": "pending"
+},
+{
+  "contractId": "onehr_read_ahead_pm_calib_v1",
+  "status": "pending",
+  "sourceDigest": "",
+  "reviewer": "pending",
+  "evidence": "pending",
+  "reviewedAt": "pending"
 }
 ].map(row=>Object.freeze(row as ProviderDataReviewRecord)));

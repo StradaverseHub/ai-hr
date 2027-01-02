@@ -8,4 +8,4 @@ export const readAheadKindOn = (kind: ReadAheadKind): boolean =>
   && readAheadReviewStatus(kind) === 'approved';
 
 /** Whether any kind is on: the timer has nothing to do otherwise. */
-export const readAheadOn = (): boolean => readAheadKindOn('pm_lm') || readAheadKindOn('comp_lm');
+export const readAheadOn = (): boolean => readAheadKindOn('pm_lm') || readAheadKindOn('comp_lm') || readAheadKindOn('pm_calib');

@@ -557,7 +557,7 @@ export async function bootstrapTenantTx(tx: Tx, ctx: SessionContext, grants: Gra
     const columns = extra ?? sql``;
     // Marks this transaction's saves for OneHR's read-ahead (migrations 15400, 15401), one mark per kind of reading.
     // A kind that is off adds nothing to the statement.
-    const readAhead = sql`${readAheadKindOn('pm_lm') ? sql`, set_config('app.onehr_read_ahead', '1', true)` : sql``}${readAheadKindOn('comp_lm') ? sql`, set_config('app.onehr_read_ahead_comp_lm', '1', true)` : sql``}`;
+    const readAhead = sql`${readAheadKindOn('pm_lm') ? sql`, set_config('app.onehr_read_ahead', '1', true)` : sql``}${readAheadKindOn('comp_lm') ? sql`, set_config('app.onehr_read_ahead_comp_lm', '1', true)` : sql``}${readAheadKindOn('pm_calib') ? sql`, set_config('app.onehr_read_ahead_pm_calib', '1', true)` : sql``}`;
     const identity = sql`select set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.userId ?? ''}, true), set_config('app.roles', ${roleNames.join(',')}, true), set_config('app.grants', ${JSON.stringify(grants)}, true), set_config('app.agent_principal_id', ${ctx.agent?.principalId ?? ''}, true), set_config('app.payroll_tax_basis_reader', '1', true), set_config('app.payroll_import_tax_basis_reader', '1', true), set_config('jit', 'off', true)${auditBootstrap}${readAhead}${columns}`;
     // With a request preamble the statement carries a dozen owner statements and planned in about 32 ms on staging on
     // every call: it is sent as a named prepared statement (db/prepared-read.ts), so a server connection's later calls
