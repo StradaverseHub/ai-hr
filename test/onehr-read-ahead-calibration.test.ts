@@ -231,7 +231,7 @@ describe('a kind and its seat', () => {
       // The line manager's own job for the same person is good but for the seat it names.
       await raw(sql`insert into onehr_read_ahead_job (tenant_id, kind, review_id, context_id, reader_user_id, seat) values (${f.b.tenantId}, 'pm_lm', ${S}, ${S}, ${user('M0')}, 'hod')`, add('pm_calib', null));
       expect(await pass()).toMatchObject({ done: 0, skipped: 2, retried: 0 });
-      expect([adapter.mock.calls.length, hooks.sources]).toEqual([0, 0]);
+      expect([adapter.mock.calls.length, hooks.asserts]).toEqual([0, 0]);
       await raw(sql`delete from onehr_read_ahead_job`);
     } finally { for (const rule of rules) await owner.db.execute(sql.raw(`alter table onehr_read_ahead_job add constraint ${rule.n} ${rule.d}`)); }
   });
@@ -239,7 +239,7 @@ describe('a kind and its seat', () => {
     await queue(); await raw(sql`update onehr_read_ahead_job set seat = 'bu'`);
     answers();
     expect(await pass()).toMatchObject({ done: 0, skipped: 1 });
-    expect(hooks.sources).toBe(0);
+    expect(hooks.asserts).toBe(0);
   });
 });
 
@@ -266,7 +266,8 @@ describe('no longer due', () => {
     await queue(); await change();
     const adapter = answers();
     await pass();
-    expect([adapter.mock.calls.length, hooks.sources, await runs()]).toEqual([0, 0, []]);
+    // `asserts` counts the steps of a reading: none was begun.
+    expect([adapter.mock.calls.length, hooks.asserts, await runs()]).toEqual([0, 0, []]);
     await nothing();
   });
   it.each(ends)('just before the call: %s', async (_name, change) => {
@@ -295,6 +296,17 @@ describe('no longer due', () => {
     hooks.between = () => raw(lock('hod'));
     await pass();
     expect(await jobs()).toMatchObject([{ state: 'skipped', calls: 0 }]);
+  });
+  it('stays settled when the change is undone before the reading would be stored', async () => {
+    await queue();
+    const adapter = answers();
+    let locked = false, checks = 0;
+    hooks.between = async () => { await raw(lock('hod')); locked = true; };
+    // The check before the call finds the lock; it is taken back only at the one after.
+    hooks.atAssert = async () => { if (locked && ++checks === 2) await raw(unlock('hod')); };
+    expect(await pass()).toMatchObject({ done: 0, skipped: 1 });
+    expect([locked, adapter.mock.calls.length]).toEqual([true, 0]);
+    await nothing();
   });
   it('is asked again as the call is let through', async () => {
     await queue();
