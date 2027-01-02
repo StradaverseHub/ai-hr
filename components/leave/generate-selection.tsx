@@ -52,9 +52,9 @@ const BOX: Record<GenerationTargetMode, string> = {
 /** The column names and three rows. On a phone and a tablet also the bar that slides the box sideways, and half a row; on a computer no
  *  more than that, so the page buttons stand above the bar on a laptop of 1366 by 768. */
 const LEAST = '[--least:14rem] lg:[--least:11.5rem]';
-/** The highest case of the six languages that was measured, and room for a line more: a phone, a tablet, a computer in Atelier and
- *  Classic, and in Monolith a narrow and a wide one. */
-const AROUND = '[--around:44rem] sm:[--around:41rem] lg:[--around:28rem] lg:monolith:[--around:35rem] xl:monolith:[--around:30rem]';
+/** The highest case of the six languages that was measured, and room for a little more: a phone, a tablet, a computer in Atelier and
+ *  Classic, and in Monolith. */
+const AROUND = '[--around:44rem] sm:[--around:42rem] lg:[--around:27rem] lg:monolith:[--around:30rem]';
 /** The number of employees keeps the room of four figures. */
 const ROOM_FOR = 9999;
 /** The names of the columns stay while the rows pass under them: nothing shows through, and the line below goes with them. */

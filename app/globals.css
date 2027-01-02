@@ -632,7 +632,7 @@ label[data-edited-field='true'] > span:first-child::after {
 /* Board 598a34e2: Generate Entitlement (components/leave/generate-form.tsx) keeps its bar with Back and Next at the bottom of <main>,
    the page's only scroller. <main> is a column, so the page is at least as high as the window: a short step leaves its room above the
    bar, and the employee list takes what is left. There is no padding under the bar, where the page would show as it passes. A field
-   reached with the Tab key stops above the bar, as high as the bar is; below 1280 px what it says may take several lines. The
+   reached with the Tab key stops above the bar, as high as the bar is; below 1280 px what it says stands on lines above its buttons. The
    filters make the page longer than the window and the other ways of choosing do not: the scrollbar's room is kept, so nothing moves
    sideways. In a low window, such as a laptop at 200 percent zoom, the pinned title and the bar would leave no room for the list
    between them: there the title scrolls with the page. app/atelier.css takes its own padding away. */

@@ -395,18 +395,17 @@ export function GenerateForm({
       </Card>
 
       {/* Back on the left and Next on the right of every step, in one place: the bottom of the window. Why the button is off stands
-          beside it, and below 1024 px on lines of its own above both, so no word is cut. The bar grows upwards, and the buttons stay
-          where they are: a long name takes a second line inside its button and never sends it to another row. An open list ends above
-          the bar. */}
+          beside it, and below 1280 px on lines of its own above both, so no word is cut and the buttons stay where they are: there a
+          long name takes a second line inside its button and never sends it to another row. An open list ends above the bar. */}
       <div
         {...{ [FLOATING_BAR_ATTR]: '' }}
-        className="sticky bottom-0 z-20 mt-auto flex shrink-0 flex-col gap-2 border-t border-border bg-card px-4 pt-[var(--edge)] pb-[max(var(--edge),env(safe-area-inset-bottom))] text-card-foreground shadow-[0_-4px_12px_rgb(0_0_0/0.06)] [--edge:0.625rem] lg:flex-row lg:items-end lg:justify-between lg:gap-4 lg:[--edge:0.875rem] lg:monolith:[--edge:0.625rem] monolith:border-ink monolith:px-0 monolith:shadow-none"
+        className="sticky bottom-0 z-20 mt-auto flex shrink-0 flex-col gap-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-card-foreground shadow-[0_-4px_12px_rgb(0_0_0/0.06)] xl:min-h-16 xl:flex-row xl:items-center xl:justify-between xl:gap-4 monolith:border-ink monolith:px-0 monolith:shadow-none"
         data-testid="generate-footer"
       >
         {said ? (
-          <span data-testid="generate-beside" className="text-xs text-muted-foreground sm:text-sm lg:order-1 lg:ml-auto lg:min-w-0 lg:self-center lg:text-right">{said}</span>
+          <span data-testid="generate-beside" className="text-xs text-muted-foreground sm:text-sm xl:order-1 xl:ml-auto xl:min-w-0 xl:text-right">{said}</span>
         ) : null}
-        <div className="flex items-end justify-between gap-4 lg:contents">
+        <div className="flex items-end justify-between gap-4 xl:contents">
           {at > 0 ? (
             <Button type="button" variant="outline" className="shrink-0" onClick={() => show(STEP_KEYS[at - 1])}>
               {t('adjustmentsBack')}
@@ -419,14 +418,14 @@ export function GenerateForm({
             <Button
               key="generate"
               type="submit"
-              className="max-lg:h-auto! max-lg:min-h-9 max-lg:whitespace-normal max-lg:[overflow-wrap:anywhere] lg:order-2 lg:shrink-0 monolith:min-h-11"
+              className="max-xl:h-auto! max-xl:min-h-9 max-xl:whitespace-normal max-xl:[overflow-wrap:anywhere] xl:order-2 xl:shrink-0 monolith:min-h-11"
               disabled={!canGenerate}
               onClick={(e) => e.detail > 1 && e.preventDefault()}
             >
               {t('generateButton')}
             </Button>
           ) : (
-            <Button key="next" type="button" className="shrink-0 lg:order-2" onClick={() => show(STEP_KEYS[at + 1])} disabled={step === 'employees' && nobodyPicked}>
+            <Button key="next" type="button" className="shrink-0 xl:order-2" onClick={() => show(STEP_KEYS[at + 1])} disabled={step === 'employees' && nobodyPicked}>
               {t('adjustmentsNext')}
             </Button>
           )}
