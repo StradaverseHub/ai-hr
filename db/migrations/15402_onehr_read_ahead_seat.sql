@@ -13,22 +13,43 @@ CREATE POLICY onehr_seat_rule_read ON public.performance_assessment_participatio
 CREATE POLICY onehr_seat_rule_read ON public.performance_assessment_release FOR SELECT
  USING (tenant_id = app.current_tenant_id() AND current_setting('app.onehr_seat_rule', true) = 'on' AND app.acting_as_owner());--> statement-breakpoint
 
+-- Sets who the rule's own functions read as, and says what was set before; given that back, puts it back. They call it at
+-- their start and end. An error undoes it with the rest of the save.
+CREATE FUNCTION app.onehr_read_ahead_scope(prior text[]) RETURNS text[] LANGUAGE plpgsql VOLATILE SET search_path=pg_catalog,pg_temp AS $$
+DECLARE was text[]:=ARRAY[coalesce(current_setting('app.user_id',true),''),coalesce(current_setting('app.roles',true),''),
+ coalesce(current_setting('app.grants',true),''),coalesce(current_setting('app.onehr_seat_rule',true),'')];
+ wanted text[]:=coalesce(prior,ARRAY['','hr_admin','[{"role":"hr_admin","companyId":null}]','on']);
+BEGIN
+ PERFORM set_config('app.user_id',wanted[1],true),set_config('app.roles',wanted[2],true),set_config('app.grants',wanted[3],true),
+  set_config('app.onehr_seat_rule',wanted[4],true);
+ RETURN was;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.onehr_read_ahead_scope(text[]) FROM PUBLIC;--> statement-breakpoint
+
 -- Whether an HOD still reviews a department (no HOD: no): not while the same person holds a leader's seat or calibrates a group,
 -- a unit's own calibration group included.
-CREATE FUNCTION app.onehr_read_ahead_hod_role(wanted_hod uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
- SET search_path=public,pg_temp SET app.user_id='' SET app.roles='hr_admin' SET app.grants='[{"role":"hr_admin","companyId":null}]' SET app.onehr_seat_rule='on' AS $$
+CREATE FUNCTION app.onehr_read_ahead_hod_role(wanted_hod uuid) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER
+ SET search_path=public,pg_temp AS $$
+DECLARE keep text[]:=app.onehr_read_ahead_scope(NULL); answer boolean;
+BEGIN
+ answer:=(
  WITH today AS (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS d),
  own AS (SELECT o.id FROM employment h JOIN employment o ON o.person_id=h.person_id AND o.tenant_id=h.tenant_id WHERE h.id=wanted_hod AND h.tenant_id=app.current_tenant_id())
  SELECT EXISTS(SELECT 1 FROM own)
   AND NOT EXISTS(SELECT 1 FROM performance_leader_seat st CROSS JOIN today WHERE st.tenant_id=app.current_tenant_id() AND st.holder_employment_id IN (SELECT id FROM own)
    AND st.valid_from<=today.d AND (st.valid_to IS NULL OR st.valid_to>today.d))
-  AND NOT EXISTS(SELECT 1 FROM performance_onehr_bu_group g WHERE g.tenant_id=app.current_tenant_id() AND g.calibrator_employment_id IN (SELECT id FROM own) AND g.retired_at IS NULL)
-$$;--> statement-breakpoint
+  AND NOT EXISTS(SELECT 1 FROM performance_onehr_bu_group g WHERE g.tenant_id=app.current_tenant_id() AND g.calibrator_employment_id IN (SELECT id FROM own) AND g.retired_at IS NULL));
+ PERFORM app.onehr_read_ahead_scope(keep);
+ RETURN answer;
+END $$;--> statement-breakpoint
 
 -- Is it this calibration session's turn for this person, read by this user? True or false, never null.
 -- The caller sets the tenant; who is signed in makes no difference to the answer.
-CREATE FUNCTION app.onehr_read_ahead_seat_turn(wanted_session uuid, wanted_review uuid, wanted_reader uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER
- SET search_path=public,pg_temp SET app.user_id='' SET app.roles='hr_admin' SET app.grants='[{"role":"hr_admin","companyId":null}]' SET app.onehr_seat_rule='on' AS $$
+CREATE FUNCTION app.onehr_read_ahead_seat_turn(wanted_session uuid, wanted_review uuid, wanted_reader uuid) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER
+ SET search_path=public,pg_temp AS $$
+DECLARE keep text[]:=app.onehr_read_ahead_scope(NULL); answer boolean;
+BEGIN
+ answer:=(
  WITH today AS (SELECT (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date AS d),
  subject AS (
   SELECT s.id AS session_id,s.tier,s.anchor_kind,s.anchor_employment_id,s.company_id AS scope_company,s.bu_group_id,
@@ -81,17 +102,23 @@ CREATE FUNCTION app.onehr_read_ahead_seat_turn(wanted_session uuid, wanted_revie
   AND NOT EXISTS(SELECT 1 FROM performance_assessment_release l WHERE l.review_id=x.review_id AND l.tenant_id=x.tenant_id
    AND coalesce(l.performance_released_at,l.performance_leader_released_at) IS NOT NULL)
   FROM subject x LEFT JOIN LATERAL (SELECT bg.id FROM performance_onehr_bu_group_member m JOIN performance_onehr_bu_group bg ON bg.id=m.group_id AND bg.tenant_id=m.tenant_id
-   WHERE m.employment_id=x.employment_id AND m.tenant_id=x.tenant_id AND m.ended_at IS NULL AND bg.retired_at IS NULL AND bg.company_id=x.company_id LIMIT 1) g ON true),false)
-$$;--> statement-breakpoint
+   WHERE m.employment_id=x.employment_id AND m.tenant_id=x.tenant_id AND m.ended_at IS NULL AND bg.retired_at IS NULL AND bg.company_id=x.company_id LIMIT 1) g ON true),false));
+ PERFORM app.onehr_read_ahead_scope(keep);
+ RETURN answer;
+END $$;--> statement-breakpoint
 
 -- The seats whose turn it is for one person now: what the timer queues. One row for each session and reader.
-CREATE FUNCTION app.onehr_read_ahead_seats_due(wanted_review uuid) RETURNS TABLE(session_id uuid,seat text,reader_user_id uuid) LANGUAGE sql STABLE SECURITY DEFINER
- SET search_path=public,pg_temp SET app.user_id='' SET app.roles='hr_admin' SET app.grants='[{"role":"hr_admin","companyId":null}]' SET app.onehr_seat_rule='on' AS $$
+CREATE FUNCTION app.onehr_read_ahead_seats_due(wanted_review uuid) RETURNS TABLE(session_id uuid,seat text,reader_user_id uuid) LANGUAGE plpgsql STABLE SECURITY DEFINER
+ SET search_path=public,pg_temp AS $$
+DECLARE keep text[]:=app.onehr_read_ahead_scope(NULL);
+BEGIN
+ RETURN QUERY
  SELECT s.id,s.tier,u.id FROM performance_onehr_calibration_entry en JOIN performance_onehr_calibration s ON s.id=en.session_id AND s.tenant_id=en.tenant_id
  CROSS JOIN LATERAL unnest(app.onehr_calibration_seat_users(s.id)) u(id)
  WHERE en.review_id=wanted_review AND en.tenant_id=app.current_tenant_id() AND app.onehr_read_ahead_seat_turn(s.id,en.review_id,u.id)
- ORDER BY array_position(ARRAY['hod','bu','bg'],s.tier),s.id,u.id
-$$;--> statement-breakpoint
+ ORDER BY array_position(ARRAY['hod','bu','bg'],s.tier),s.id,u.id;
+ PERFORM app.onehr_read_ahead_scope(keep);
+END $$;--> statement-breakpoint
 
 -- The same rule inside the reader's own transaction, asked about the signed-in reader alone.
 CREATE FUNCTION app.onehr_read_ahead_my_turn(wanted_session uuid, wanted_review uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$

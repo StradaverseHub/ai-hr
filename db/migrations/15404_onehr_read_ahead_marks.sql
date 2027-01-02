@@ -121,8 +121,11 @@ CREATE TRIGGER onehr_read_ahead_seat_account AFTER INSERT OR UPDATE OF person_id
 
 -- The people a wider mark is about, in the calibrations still running: a superset, since the seat rule decides for each.
 -- hod, bu and bg take a cycle and give everyone placed at that tier of it.
-CREATE FUNCTION app.onehr_read_ahead_marked_reviews(wanted_scope text, wanted_id uuid) RETURNS SETOF uuid LANGUAGE sql STABLE SECURITY DEFINER
- SET search_path=public,pg_temp SET app.user_id='' SET app.roles='hr_admin' SET app.grants='[{"role":"hr_admin","companyId":null}]' SET app.onehr_seat_rule='on' AS $$
+CREATE FUNCTION app.onehr_read_ahead_marked_reviews(wanted_scope text, wanted_id uuid) RETURNS SETOF uuid LANGUAGE plpgsql STABLE SECURITY DEFINER
+ SET search_path=public,pg_temp AS $$
+DECLARE keep text[]:=app.onehr_read_ahead_scope(NULL);
+BEGIN
+ RETURN QUERY
  WITH people AS MATERIALIZED (
   SELECT o.id FROM employment o WHERE o.tenant_id=app.current_tenant_id() AND o.person_id=(CASE wanted_scope
    WHEN 'employment' THEN (SELECT e.person_id FROM employment e WHERE e.id=wanted_id AND e.tenant_id=app.current_tenant_id())
@@ -146,13 +149,17 @@ CREATE FUNCTION app.onehr_read_ahead_marked_reviews(wanted_scope text, wanted_id
  )
  SELECT en.review_id FROM performance_onehr_calibration_entry en WHERE en.tenant_id=app.current_tenant_id() AND en.session_id IN (SELECT id FROM sessions)
  UNION SELECT r.review_id FROM performance_onehr_review r JOIN review_cycle rc ON rc.id=r.cycle_id AND rc.tenant_id=r.tenant_id AND rc.status IN ('open','calibration')
-  WHERE r.tenant_id=app.current_tenant_id() AND r.employment_id IN (SELECT id FROM subjects)
-$$;--> statement-breakpoint
+  WHERE r.tenant_id=app.current_tenant_id() AND r.employment_id IN (SELECT id FROM subjects);
+ PERFORM app.onehr_read_ahead_scope(keep);
+END $$;--> statement-breakpoint
 
 -- The cycles still running: what says whether a seat's part is open, and one short fingerprint of the settings that reach everyone
 -- in the cycle at once, so that a change to them is seen without a mark for each person.
-CREATE FUNCTION app.onehr_read_ahead_cycles() RETURNS TABLE(cycle_id uuid, policy jsonb, setup text) LANGUAGE sql STABLE SECURITY DEFINER
- SET search_path=public,pg_temp SET app.user_id='' SET app.roles='hr_admin' SET app.grants='[{"role":"hr_admin","companyId":null}]' SET app.onehr_seat_rule='on' AS $$
+CREATE FUNCTION app.onehr_read_ahead_cycles() RETURNS TABLE(cycle_id uuid, policy jsonb, setup text) LANGUAGE plpgsql STABLE SECURITY DEFINER
+ SET search_path=public,pg_temp AS $$
+DECLARE keep text[]:=app.onehr_read_ahead_scope(NULL);
+BEGIN
+ RETURN QUERY
  SELECT c.cycle_id,
   jsonb_build_object('kind',c.policy->'kind','modules',c.policy->'modules','windows',c.policy->'windows','opensByDate',c.policy->'opensByDate'),
   md5(jsonb_build_array(rc.status,c.min_job_grade,c.policy->'kind',c.policy->'modules',c.policy->'opensByDate',c.policy->'aBands',c.policy->'bBands',
@@ -161,14 +168,15 @@ CREATE FUNCTION app.onehr_read_ahead_cycles() RETURNS TABLE(cycle_id uuid, polic
    (SELECT jsonb_agg(jsonb_build_array(g.id,g.code) ORDER BY g.id) FROM job_grade g WHERE g.tenant_id=c.tenant_id),
    (SELECT jsonb_agg(jsonb_build_array(o.id,o.parent_company_id) ORDER BY o.id) FROM company o WHERE o.tenant_id=c.tenant_id AND o.parent_company_id IS NOT NULL))::text)
  FROM performance_onehr_cycle c JOIN review_cycle rc ON rc.id=c.cycle_id AND rc.tenant_id=c.tenant_id AND rc.status IN ('open','calibration')
- WHERE c.tenant_id=app.current_tenant_id()
-$$;--> statement-breakpoint
+ WHERE c.tenant_id=app.current_tenant_id();
+ PERFORM app.onehr_read_ahead_scope(keep);
+END $$;--> statement-breakpoint
 
 -- Queues the seats whose turn it is for these people, one job for each seat and reader, and says how many. `open_parts` holds
 -- "cycle:seat" for each part open now; empty asks for any. A job still waiting keeps its place.
 CREATE FUNCTION app.onehr_read_ahead_queue_seats(wanted_reviews uuid[], marked_ats timestamptz[], open_parts text[]) RETURNS integer LANGUAGE plpgsql SECURITY DEFINER
- SET search_path=public,pg_temp SET app.user_id='' SET app.roles='hr_admin' SET app.grants='[{"role":"hr_admin","companyId":null}]' SET app.onehr_seat_rule='on' AS $$
-DECLARE made integer;
+ SET search_path=public,pg_temp AS $$
+DECLARE keep text[]:=app.onehr_read_ahead_scope(NULL); made integer;
 BEGIN
  INSERT INTO onehr_read_ahead_job AS j (tenant_id, kind, review_id, context_id, reader_user_id, seat, due_at)
  SELECT app.current_tenant_id(), 'pm_calib', w.review_id, d.session_id, d.reader_user_id, d.seat, w.marked_at
@@ -182,6 +190,7 @@ BEGIN
   queued_at = CASE WHEN j.state = 'queued' THEN j.queued_at ELSE now() END,
   due_at = CASE WHEN j.state = 'queued' THEN least(j.due_at, EXCLUDED.due_at) ELSE EXCLUDED.due_at END, updated_at = now();
  GET DIAGNOSTICS made = ROW_COUNT;
+ PERFORM app.onehr_read_ahead_scope(keep);
  RETURN made;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION app.onehr_read_ahead_marked_reviews(text,uuid),app.onehr_read_ahead_cycles(),app.onehr_read_ahead_queue_seats(uuid[],timestamptz[],text[]) FROM PUBLIC;

@@ -5,10 +5,13 @@ ALTER TABLE public.onehr_read_ahead_job
 
 -- Holds one person's review row for the rest of the transaction. Called by the function below only.
 CREATE FUNCTION app.onehr_read_ahead_hold_review(wanted_review uuid) RETURNS boolean LANGUAGE plpgsql VOLATILE SECURITY DEFINER
- SET search_path=public,pg_temp SET app.user_id='' SET app.roles='hr_admin' SET app.grants='[{"role":"hr_admin","companyId":null}]' AS $$
+ SET search_path=public,pg_temp AS $$
+DECLARE keep text[]:=app.onehr_read_ahead_scope(NULL); held boolean;
 BEGIN
  PERFORM 1 FROM performance_onehr_review WHERE review_id=wanted_review AND tenant_id=app.current_tenant_id() FOR UPDATE;
- RETURN FOUND;
+ held:=FOUND;
+ PERFORM app.onehr_read_ahead_scope(keep);
+ RETURN held;
 END $$;--> statement-breakpoint
 
 -- The signed-in reader's turn, held until the transaction ends: the session first, then the person, in the order a calibrator's own

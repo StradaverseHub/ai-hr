@@ -3015,6 +3015,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_read_ahead_noted()',app:false},
    {fn:'app.onehr_read_ahead_comp_answers(jsonb)',app:false},
    {fn:'app.onehr_read_ahead_comp_noted()',app:false},
+   {fn:'app.onehr_read_ahead_scope(text[])',app:false},
    {fn:'app.onehr_read_ahead_hod_role(uuid)',app:false},
    {fn:'app.onehr_read_ahead_seat_turn(uuid,uuid,uuid)',app:false},
    {fn:'app.onehr_read_ahead_seats_due(uuid)',app:false},
@@ -3024,7 +3025,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.onehr_read_ahead_seat_noted()',app:false},
    {fn:'app.onehr_read_ahead_marked_reviews(text,uuid)',app:false},
    {fn:'app.onehr_read_ahead_cycles()',app:false},
-   {fn:'app.onehr_read_ahead_queue_seats(uuid[],timestamptz[],text[])',app:false},
+   {fn:'app.onehr_read_ahead_queue_seats(uuid[],timestamp with time zone[],text[])',app:false},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

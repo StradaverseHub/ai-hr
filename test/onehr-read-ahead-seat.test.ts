@@ -251,6 +251,36 @@ describe.each([['the superuser who owns the test storage', null], ['an owner wit
     expect(after).toEqual([true, user('T')]);
   });
 
+  it('leaves who is signed in, their roles and the rule\'s own switch as they were after every call', async () => {
+    const settings = async (tx: Tx) => Array.from(await tx.execute(sql`select current_setting('app.user_id', true) u, current_setting('app.roles', true) r, current_setting('app.grants', true) g, coalesce(current_setting('app.onehr_seat_rule', true), '') s`))[0];
+    const calls = {
+      hod_role: sql`select app.onehr_read_ahead_hod_role(${emp('M1')}::uuid)`,
+      seat_turn: sql`select app.onehr_read_ahead_seat_turn(${id.hod}::uuid, ${S}::uuid, ${user('M1')}::uuid)`,
+      seats_due: sql`select * from app.onehr_read_ahead_seats_due(${S}::uuid)`,
+      hold_review: sql`select app.onehr_read_ahead_hold_review(${S}::uuid)`,
+      marked_reviews: sql`select * from app.onehr_read_ahead_marked_reviews('employment', ${emp('M1')}::uuid)`,
+      cycles: sql`select * from app.onehr_read_ahead_cycles()`,
+      queue_seats: sql`select app.onehr_read_ahead_queue_seats(array[${S}]::uuid[], array[now()], null)`,
+    };
+    const changed = await trial(as, [], async (tx) => {
+      await tx.execute(sql`select set_config('app.user_id', ${user('T')}, true), set_config('app.roles', 'employee', true), set_config('app.grants', '[]', true), set_config('app.onehr_seat_rule', 'off', true)`);
+      const before = await settings(tx), out: string[] = [];
+      for (const [name, call] of Object.entries(calls)) {
+        // Each answers with a row, so each ran through to its end.
+        if (!Array.from(await tx.execute(call)).length) out.push(`${name} gave nothing`);
+        if (JSON.stringify(await settings(tx)) !== JSON.stringify(before)) out.push(name);
+      }
+      return out;
+    });
+    expect(changed).toEqual([]);
+  });
+
+  it('keeps the app\'s settings out of the functions\' headers, which only a superuser may put there', async () => {
+    const headers = await owner.db.execute<{ f: string; config: string[] | null }>(sql`select p.proname f, p.proconfig config from pg_proc p where p.proname ~ '^onehr_read_ahead_' order by 1`);
+    expect(headers.length).toBeGreaterThan(7);
+    expect(Array.from(headers).filter((x) => x.config?.some((c) => c.startsWith('app.'))).map((x) => x.f)).toEqual([]);
+  });
+
   it('tells a signed-in reader about their own turn, in the transaction they write in', async () => {
     const mine = (ctx: () => SessionContext, changes: SQL[] = []) => trial(null, changes, async (tx) => { await signedIn(tx, ctx()); return mySeatTurnTx(tx, id.hod, S); });
     expect([await mine(() => f.U.M1), await mine(() => f.U.A), await mine(() => f.a)]).toEqual([true, false, false]);
@@ -267,8 +297,8 @@ describe.each([['the superuser who owns the test storage', null], ['an owner wit
     })).toEqual([true, false]);
   });
   it('leaves the application\'s login with what it could read and call before', async () => {
-    const calls = await owner.db.execute<{ f: string; may: boolean }>(sql`select p.proname f, has_function_privilege('ai_hr_app', p.oid, 'execute') may from pg_proc p where p.proname ~ '^onehr_read_ahead_(hod_role|seat_turn|seats_due|my_turn)$' order by 1`);
-    expect(Array.from(calls)).toEqual([{ f: 'onehr_read_ahead_hod_role', may: false }, { f: 'onehr_read_ahead_my_turn', may: true }, { f: 'onehr_read_ahead_seat_turn', may: false }, { f: 'onehr_read_ahead_seats_due', may: false }]);
+    const calls = await owner.db.execute<{ f: string; may: boolean }>(sql`select p.proname f, has_function_privilege('ai_hr_app', p.oid, 'execute') may from pg_proc p where p.proname ~ '^onehr_read_ahead_(hod_role|seat_turn|seats_due|my_turn|scope)$' order by 1`);
+    expect(Array.from(calls)).toEqual([{ f: 'onehr_read_ahead_hod_role', may: false }, { f: 'onehr_read_ahead_my_turn', may: true }, { f: 'onehr_read_ahead_scope', may: false }, { f: 'onehr_read_ahead_seat_turn', may: false }, { f: 'onehr_read_ahead_seats_due', may: false }]);
     const seen = (on: string) => trial(null, [sql`insert into performance_assessment_release (tenant_id, review_id, performance_released_at) values (${f.b.tenantId}, ${S}, now())`], async (tx) => {
       await signedIn(tx, f.U.T);
       await tx.execute(sql`select set_config('app.onehr_seat_rule', ${on}, true)`);

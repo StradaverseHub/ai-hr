@@ -7,8 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 const hooks = vi.hoisted(() => ({ ahead: {} as Record<string, string> }));
 vi.mock('../lib/ai/provider-data-reviews', async (actual) => { const real = await actual<typeof import('../lib/ai/provider-data-reviews')>(); return { ...real, providerDataReviewStatus: (id: string) => id === 'performance_narrative_selection_v1' ? 'approved' : real.providerDataReviewStatus(id) }; });
 vi.mock('../lib/ai/onehr-read-ahead-approvals', async (actual) => ({ ...await actual<typeof import('../lib/ai/onehr-read-ahead-approvals')>(), readAheadReviewStatus: (kind: string) => hooks.ahead[kind] ?? 'pending' }));
-import { withTenant, type Db, type SessionContext } from '../db/client';
-import * as schema from '../db/schema';
+import { type Db, type SessionContext } from '../db/client';
 import { createCompany } from '../core/admin';
 import { setAppUserArchived } from '../core/auth';
 import { addPerformanceAttachment } from '../core/performance';
@@ -49,7 +48,7 @@ beforeAll(async () => {
   S = await reviewOf(f.cycleId, f.P.S);
   lines = ['Invented line', 'Another line', 'Third line', 'Fourth line'].map((title) => kpiLine({ title, moderator: emp('M0'), actual: 100, weightBp: 2500, setting: 'approved' }));
   holding = (await createCompany(f.a, { legalName: 'Invented Holding Sdn Bhd' })).id;
-  const t = f.b.tenantId, by = f.a.userId;
+  const t = f.b.tenantId;
   const session = (seat: Seat, kind: string, company: string | null, hod: string | null) => sql`insert into performance_onehr_calibration (id, tenant_id, cycle_id, name, tier, anchor_kind, company_id, anchor_employment_id, reviewer_user_ids)
     values (${id[seat]}, ${t}, ${f.cycleId}, ${`Invented ${seat}`}, ${seat}, ${kind}, ${company}, ${hod}, '{}')`;
   await raw(sql`update company set parent_company_id = ${holding} where id in (${f.b.companyId}, ${f.companyB})`, sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{windows}', '{}') where cycle_id = ${f.cycleId}`,
