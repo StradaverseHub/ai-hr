@@ -36,6 +36,7 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { seedCatalogs } from '../scripts/seed-catalogs';
 import {ensureDraftDiscardTestRoles,DRAFT_DISCARD_ROLE_FIXTURE_FINGERPRINT_INPUT} from './helpers/personnel-draft-discard-ci-role-fixture';
 import { FAKE_TODAY_ENV, fakeTodayFromEnv } from './fake-clock';
+import { handDatabaseToOwner, testOwnerRole } from './helpers/owner-rights-mode';
 
 /** Swap the database name on a postgres:// URL, preserving credentials, host, port and params. */
 export function withDatabase(url: string, dbName: string): string {
@@ -103,6 +104,10 @@ function templateFingerprint(): string {
     h.update(f).update(readFileSync(`db/migrations/${f}`));
   }
   for (const f of FINGERPRINT_EXTRA_FILES) h.update(f).update(readFileSync(f));
+  // Only when the opt-in is set, so an ordinary run keeps the template it already has.
+  const ownerRole = testOwnerRole();
+  if (ownerRole !== null) h.update(`owner:${ownerRole}`).update(readFileSync('test/helpers/installed-owner-projection.ts'))
+    .update(readFileSync('test/helpers/owner-rights-mode.ts'));
   return h.digest('hex');
 }
 
@@ -328,6 +333,9 @@ async function setupImpl({ provide }: { provide?: (k: string, v: unknown) => voi
     );
     await migrator.unsafe(`DELETE FROM ${FINGERPRINT_TABLE}`);
     await migrator.unsafe(`INSERT INTO ${FINGERPRINT_TABLE} (fingerprint) VALUES ($1)`, [fingerprint]);
+    // Before the clones are taken, so every worker database carries the same ownership.
+    const ownerRole = testOwnerRole();
+    if (ownerRole !== null) await handDatabaseToOwner(migrator, ownerRole);
   } finally {
     await migrator.end({ timeout: 10 });
   }
