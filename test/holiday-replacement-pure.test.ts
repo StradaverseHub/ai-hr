@@ -99,3 +99,37 @@ describe('from 01 Nov 2026 every public holiday on a rest day moves, whatever wa
   expect(from(sunday,['rest','full'],[off,own])).toMatchObject({status:'review',reason:'policy_unconfirmed'});
  });
 });
+describe('a public holiday that no version covers needs no decision, whatever is not known about its time (274894d1)',()=>{
+ // 04 Oct 2026 is a Sunday. The version every organisation has starts on 01 Nov 2026.
+ const early='2026-10-04',start:ReplacementPolicy={...policy,effectiveFrom:ALWAYS_ON_FROM},before={status:'review',date:null,policyId:null,reason:'policy_unconfirmed'};
+ const ask=(over:Partial<Parameters<typeof allocateReplacementHolidays>[0]>={},date=early)=>
+  plan([],{sources:[{...source('original'),date,companyId:'A'}],days:new Map([[date,'rest' as const],[addHolidayDays(date,1),'full' as const]]),policies:[start],...over})[0];
+ const noSchedule=new Map<string,ReplacementDayKind>(),company=(companyId:string|null,reason:string|null,date=early)=>new Map([[date,{companyId,reason}],[addHolidayDays(date,1),{companyId,reason}]]);
+ it('an unknown schedule or company does not ask HR',()=>{
+  expect(ask()).toMatchObject(before);
+  expect(ask({days:noSchedule})).toMatchObject(before);
+  expect(ask({days:noSchedule,scheduleUnknownReasons:new Map([[early,'historical_schedule_policy_unknown']])})).toMatchObject(before);
+  for(const coverage of [company(null,'assignment_missing'),company(null,'assignment_ambiguous'),company('B',null),new Map<string,{companyId:string|null;reason:string|null}>()])expect(ask({companyCoverage:coverage})).toMatchObject(before);
+ });
+ it('the day before the start and the start itself',()=>{
+  expect(ask({days:noSchedule},'2026-10-31')).toMatchObject(before);
+  expect(ask({days:noSchedule},'2026-11-01')).toMatchObject({status:'review',date:null,reason:'unknown_schedule'});
+  expect(ask({companyCoverage:company(null,'assignment_missing','2026-11-01')},'2026-11-01')).toMatchObject({status:'review',date:null,reason:'company_coverage_unknown'});
+ });
+ it('a version that covers the date still asks HR, switched on or off',()=>{
+  for(const confirmed of [true,false])expect(ask({days:noSchedule,policies:[start,{...policy,id:'earlier',effectiveFrom:'2026-10-01',confirmed}]})).toMatchObject({status:'review',policyId:'earlier',reason:'unknown_schedule'});
+  expect(ask({policies:[start,{...policy,id:'earlier',effectiveFrom:'2026-10-01'}]})).toMatchObject({status:'allocated',date:'2026-10-05',policyId:'earlier'});
+ });
+ it('with an unknown company it asks when a company the employee is recorded in had a rule, and only then',()=>{
+  const own:ReplacementPolicy={...policy,id:'own',companyId:'B',effectiveFrom:'2026-09-01'},unknown=company(null,'assignment_missing');
+  expect(ask({companyCoverage:unknown,policies:[start,own],recordedCompanies:new Set(['A','B'])})).toMatchObject({status:'review',reason:'company_coverage_unknown'});
+  expect(ask({companyCoverage:unknown,policies:[start,own],recordedCompanies:new Set(['A'])})).toMatchObject(before);
+  // The company is known, and it had no rule: the rule of another one says nothing.
+  expect(ask({companyCoverage:company('A',null),policies:[start,own],recordedCompanies:new Set(['A','B'])})).toMatchObject(before);
+ });
+ it('HR\u2019s own decision, a working day and an off day keep their answer',()=>{
+  expect(ask({days:noSchedule,retained:new Map([['original','2026-10-06']])})).toMatchObject({status:'allocated',date:'2026-10-06',reason:'manual_retained'});
+  expect(ask({days:noSchedule,retained:new Map([['original',null]])})).toMatchObject({status:'not_required',reason:'manual_waived'});
+  expect(ask({days:new Map([[early,'full' as const]])}).reason).toBe('original_working_day');expect(ask({days:new Map([[early,'off' as const]])}).reason).toBe('original_off_day');
+ });
+});

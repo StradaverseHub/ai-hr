@@ -327,6 +327,8 @@ export const LEAVE_SUMMARY_EXPLAIN_KEYS = [
   // Taken
   'takenNone',
   'takenLeave',
+  'takenWithoutBalance',
+  'takenNoLongerShared',
   'takenOtherIntro',
   'takenOtherItem',
   'takenOtherItemReason',
@@ -421,6 +423,12 @@ export function explainLeaveSummary(
      * nothing is wrong — and a guard made to fire, or made quiet, is worse than the contradiction it replaced.
      */
     entitlementFromPool?: string | null;
+    /**
+     * Leave Management only: the days that make Leave Taken and Share on the page (leave) differ from `takenThisCycle` (days off this
+     * balance): leave that did not use it, and days of it used by leave types that share it no longer. Given, the line says the page's figure and
+     * then these days; the records are still checked against the balance's own figure. Absent, every sentence stays as it was.
+     */
+    leaveYearUse?: { withoutBalance: number; noLongerShared: number } | null;
   },
 ): Record<LeaveSummaryLineKey, ExplainStep[]> {
   const d = f.derivation;
@@ -664,10 +672,12 @@ export function explainLeaveSummary(
   const taken: ExplainStep[] = [];
   const t = d.taken;
   const period = { start: date(f.cycleStart), asOf: date(f.asOf) };
-  if (t.leaveDays === 0 && t.other.length === 0) {
-    taken.push(...guarded(0, f.takenThisCycle, [{ key: 'takenNone', args: period }]));
+  const { withoutBalance, noLongerShared } = p.leaveYearUse ?? { withoutBalance: 0, noLongerShared: 0 };
+  const onLeave = r2(t.leaveDays + withoutBalance - noLongerShared);
+  if (onLeave === 0 && t.other.length === 0) {
+    taken.push(...guarded(t.leaveDays, f.takenThisCycle, [{ key: 'takenNone', args: period }]));
   } else {
-    const list: ExplainStep[] = [{ key: 'takenLeave', args: { days: days(t.leaveDays), ...period } }];
+    const list: ExplainStep[] = [{ key: 'takenLeave', args: { days: days(onLeave), ...period } }];
     if (t.other.length > 0) {
       list.push({ key: 'takenOtherIntro' });
       for (const o of t.other) {
@@ -680,10 +690,12 @@ export function explainLeaveSummary(
               : { key: 'takenOtherItemUnrecorded', args: base, item: true },
         );
       }
-      list.push({ key: 'addsUpTo', args: { total: days(f.takenThisCycle) } });
+      list.push({ key: 'addsUpTo', args: { total: days(r2(f.takenThisCycle + withoutBalance - noLongerShared)) } });
     }
     taken.push(...guarded(r2(t.leaveDays + sum(t.other)), f.takenThisCycle, list));
   }
+  if (withoutBalance !== 0) taken.push({ key: 'takenWithoutBalance', args: { days: days(withoutBalance) } });
+  if (noLongerShared !== 0) taken.push({ key: 'takenNoLongerShared', args: { days: days(noLongerShared) } });
   if (pool) taken.push({ key: 'takenPool', args: { types: { list: pool.contributingLeaveTypes } } });
   /**
    * 2a57a007 — THE SHARE COLUMN, BY LEAVE TYPE. `takenPool` above names the types that share the balance;

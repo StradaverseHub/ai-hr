@@ -1,6 +1,6 @@
-import type { SessionContext, Tx } from '@/db/client';
-import type { OwnLeaveInputs } from '@/core/own-leave-inputs';
-import { leaveBalances, leaveEntitlementBreakdown, leaveBalancesTx, leaveEntitlementBreakdownTx } from '@/core/read';
+import { withTenant, type SessionContext, type Tx } from '@/db/client';
+import { readManyOwnLeaveInputsTx, readOwnLeaveInputsTx, type DaysTaken, type OwnLeaveInputs } from '@/core/own-leave-inputs';
+import { leaveBalances, leaveEntitlementBreakdown, leaveBalancesTx, leaveEntitlementBreakdownTx, leaveBalancesOfManyTx, pickName } from '@/core/read';
 // r367 — the leave YEAR this row's figures belong to, as a WINDOW rather than as a four-digit label. The
 // Taken drill-down needs both ends of it (Employee Leave Record filters on a leave-date window), and
 // `leaveCycleEnd` is the one definition of where a cycle closes — see its header in core/leave.ts for the
@@ -107,9 +107,22 @@ export type EmployeeBalanceRow = {
    *  2a57a007 (r340) — and `entitlementFromPool`, the one fact the panel cannot derive for itself: for a
    *  borrower the breakdown it is handed IS the pool's, so the borrower's row and the pool's own row look
    *  identical from inside the panel. Structural mirror of `HrLeaveSummaryExplanation`
-   *  (components/leave/EntitlementBreakdown.tsx), which is where the consequence is documented. */
-  hrExplanation: { sharedBalance: SharedLeaveBalanceInfo | null; entitlementFromPool: string | null };
+   *  (components/leave/EntitlementBreakdown.tsx), which is where the consequence is documented.
+   *  `leaveYearUse`: what joins Leave Taken, which counts leave, and the days deducted from this balance (`LeaveYearUse`). */
+  hrExplanation: { sharedBalance: SharedLeaveBalanceInfo | null; entitlementFromPool: string | null; leaveYearUse?: { withoutBalance: number; noLongerShared: number } };
+  /** HR's rows only: the parts of this leave year's leave that keep Leave Taken and Share from being the days deducted from the balance. */
+  leaveYearUse?: LeaveYearUse;
+  /** HR's rows only: leave was taken under this leave type, or from its balance by another one, in whatever leave year. Leave Taken says
+   *  only the leave year shown, and a leave type whose leave is all in an earlier one still has records (`hasAnyFigure`). */
+  everTaken?: boolean;
 };
+
+/**
+ * THE LEAVE OF ONE LEAVE YEAR, AND THE BALANCE IT WAS DEDUCTED FROM. Leave Taken and Share count leave: also unpaid leave, leave without a balance,
+ * and leave that was deducted from another leave type's balance while the two were linked. The balance counts what was deducted from it: also
+ * what a leave type took that shares it no longer, or not for this employee. Leave Taken + Share - `withoutBalance` + `noLongerShared` is what was deducted.
+ */
+export type LeaveYearUse = { withoutBalance: DaysTaken[]; noLongerShared: { leaveTypeId: string; leaveType: string; days: number }[] };
 
 /**
  * r404 (42e55e2b) — WHO IS READING THE ROWS. `'hr'` is Employee Balances and its export, and is the default,
@@ -200,7 +213,176 @@ export function hasAnyFigure(hr: EmployeeBalanceRow): boolean {
     hr.forfeitedBf,
     hr.balance,
     hr.available,
-  ].some((v) => v != null && v !== 0);
+  ].some((v) => v != null && v !== 0) || hr.everTaken === true;
+}
+
+type BalanceRead = Awaited<ReturnType<typeof leaveBalancesTx>>[number];
+type BreakdownRead = NonNullable<Awaited<ReturnType<typeof leaveEntitlementBreakdownTx>>>;
+
+/** The leave taken by the date of the rows, and the name of a leave type, for the screens that print one that is not theirs. */
+type LeaveTakenRead = { days: readonly DaysTaken[]; nameOf?: (leaveTypeId: string) => string | undefined };
+
+/** The sum of some days, in the two decimals the columns store; never -0. */
+const daysIn = (parts: readonly { days: number }[]) => Math.round(parts.reduce((sum, part) => sum + part.days, 0) * 100) / 100 || 0;
+
+/**
+ * LEAVE TAKEN AND SHARE OF THE LEAVE YEAR SHOWN, for HR (the page, its details and explanation, Leave History and the file of leave balances).
+ * The balance read counts the leave of every leave year up to the date, which is what its other readers ask for; beside an entitlement of one
+ * leave year it was too much. The leave year is the breakdown's, so for a shared balance it is the leave year of the leave type that
+ * holds it, also in the rows of the ones that use it: their days are parts of that one balance.
+ */
+function ofLeaveYear(b: BalanceRead, bd: BreakdownRead, taken: LeaveTakenRead): { b: BalanceRead; use: LeaveYearUse } {
+  const inYear = taken.days.filter((part) => part.on >= bd.cycleStart);
+  const daysOf = (parts: readonly DaysTaken[], leaveTypeId: string) => daysIn(parts.filter((part) => part.filedTypeId === leaveTypeId));
+  const balanceTypeId = balanceStoryTypeId(b);
+  const contributions = b.sharedBalance?.contributions?.map((c) => ({ ...c, share: daysOf(inYear, c.leaveTypeId) }));
+  const sharing = new Set([balanceTypeId, ...(contributions ?? []).map((c) => c.leaveTypeId)]);
+  const own = daysOf(inYear, b.leaveTypeId);
+  const notSharing = inYear.filter((part) => part.balanceTypeId === balanceTypeId && !sharing.has(part.filedTypeId));
+  return {
+    b: {
+      ...b,
+      taken: own,
+      ...(b.sharedBalance ? {
+        sharedBalance: { ...b.sharedBalance, contributions },
+        share: b.leaveTypeId === balanceTypeId ? daysIn((contributions ?? []).map((c) => ({ days: c.share }))) : own,
+      } : {}),
+    },
+    use: {
+      withoutBalance: inYear.filter((part) => sharing.has(part.filedTypeId) && part.balanceTypeId !== balanceTypeId),
+      noLongerShared: [...new Set(notSharing.map((part) => part.filedTypeId))]
+        .map((leaveTypeId) => ({ leaveTypeId, leaveType: taken.nameOf?.(leaveTypeId) ?? '', days: daysOf(notSharing, leaveTypeId) }))
+        .filter((c) => c.days !== 0),
+    },
+  };
+}
+
+/** One row, as every surface that shows it has it. `bd` is the breakdown of `balanceStoryTypeId(b)`, as at the same date. `taken`: for HR, the
+ *  leave taken by that date, which is then counted for the leave year shown; without it Leave Taken and Share stay the balance read's own. */
+function balanceRowOf(read: BalanceRead, bd: BreakdownRead | null, taken?: LeaveTakenRead): EmployeeBalanceRow {
+  const { b, use } = taken && bd ? ofLeaveYear(read, bd, taken) : { b: read, use: undefined };
+  // r209 — a BORROWER's figures are the pool's, so its entitlement story must be the pool's too
+  // (`balanceStoryTypeId`). Reading its own empty breakdown here printed "YTD Entitled 0.00" and a red
+  // "create an entitlement table for it" beside a balance the employee can spend — on this screen, in
+  // its export, and in the side-sheet. Identity for every type that is not in a pool.
+  const row = deriveBalanceRow({ ...b, essView: {} }, bd);
+  /**
+   * 2a57a007 — A BORROWER'S DAYS ARE REPORTED UNDER SHARE, AND THEREFORE NOT ALSO UNDER TAKEN.
+   *
+   * 690d4400 and 39136455 between them made `taken` the days FILED UNDER THIS CODE, which was right and
+   * must not be reverted: before it, the Emergency Leave row printed the POOL's taken figure. But a
+   * borrower's `share` is the very same days seen from the pool's side, so the row printed one day twice —
+   * Taken 1.00 AND Share 1.00 — and a reader adding the columns found two days of Emergency Leave where
+   * one was taken. Pending Approval and Pending Share are the identical pair, one decision earlier.
+   *
+   * ⚠️ WHICH LAYER, AND WHY THIS ONE. The zero happens HERE, in the Employee Balances row builder, which
+   * is a DISPLAY layer shared by the screen and its export (so the downloaded file cannot disagree with
+   * the screen it exports — this file's header states that invariant). It deliberately does NOT happen in
+   * core/read.ts: `leaveBalances(...).taken` is `takenFiledBy`, still the honest answer to "how many days
+   * of Emergency Leave did this person take", and it is what the /me grid, the Explain panel's Taken line
+   * and every future consumer must keep reading. Nor in `deriveBalanceRow`, which is the pure mapping the
+   * employee's own grid shares: this is a decision about ONE screen's two adjacent columns, not about what
+   * a leave-balance row means.
+   *
+   * The POOL's row is untouched — its Taken is its own applications, and its Share is what it lent out.
+   */
+  const borrower = isPoolBorrower({ leaveTypeId: b.leaveTypeId, sharedBalance: row.sharedBalance });
+  /**
+   * 2a57a007 (r340) — THE POOL THIS ROW BORROWS FROM, NAMED ONCE AND READ THREE TIMES: the Entitlement
+   * caption on the grid, the same caption in the export, and the Explain panel's statement of whose
+   * figures it is showing (`hrExplanation` below). Null on the pool's own row and on every unpooled type.
+   */
+  const fromPool = borrower ? (row.sharedBalance?.sourceLeaveTypeName ?? null) : null;
+  return {
+    leaveTypeId: b.leaveTypeId,
+    leaveType: row.leaveType,
+    code: b.code ?? '',
+    entitlementYear: bd ? bd.cycleStart.slice(0, 4) : null,
+    cycleStart: bd ? bd.cycleStart : null,
+    cycleEnd: bd ? leaveCycleEnd(bd.cycleStart) : null,
+    /**
+     * 2a57a007 (r340) — A BORROWER'S ENTITLEMENT IS ITS OWN, AND IT IS NOTHING.
+     *
+     * `bd` above is the POOL's breakdown, deliberately (see `balanceStoryTypeId`, and read the r209 note
+     * it carries before touching that). But Entitlement and Earned to Date are statements about THIS
+     * leave type, and taking them off the pool's breakdown printed the reporter's screen: Emergency
+     * Leave 7.00 / 2.50, beside a Balance of 0.00, naming Annual Leave's entitlement table as if it were
+     * its own. Both of those cannot be true and the false one is the entitlement — `core/read.ts` already
+     * sets a borrower's `accrued` and `balance` to 0.00 for exactly this reason ("it has no entitlement
+     * and no balance of its own, which is the honest statement").
+     *
+     * r279's PROPERTY IS UNCHANGED AND IS WHY THE NON-BORROWER HALF READS `row.` AND NOTHING ELSE: one
+     * breakdown, one `deriveBalanceRow`, never a second resolver
+     * (test/r279-earned-and-full-entitlement.test.ts pins both halves of each expression by name — it was
+     * UPDATED for this item, because the decision it pinned is the one this item reverses).
+     *
+     * UNCONDITIONAL, not `row.x == null ? null : 0` like `taken` below, and the difference is deliberate:
+     * `taken`'s null is an ESS-HIDDEN figure, which must never become a 0.00 claim, whereas these two
+     * read null only when NO breakdown resolved — and a borrower's own entitlement is 0.00 whether or
+     * not the POOL resolved one. This builder empties `essView` (see the file header), so no ESS gate
+     * reaches here; if it ever gains an ESS-gated caller, gate these the way `taken` is gated.
+     */
+    ytdEntitled: borrower ? 0 : row.ytdEntitled,
+    fullEntitlement: borrower ? 0 : row.fullEntitlement,
+    share: row.share,
+    pendingShare: row.pendingShare,
+    entitlementStatus: row.entitlementStatus,
+    // 2a57a007 (r340) — and it does NOT name the pool's table. "Entitlement table: Executive Annual
+    // Leave" on the Emergency row claimed a table this type does not have and must never have; the
+    // caption `entitlementFromPool` drives says where the days actually come from instead.
+    entitlementTemplateName: borrower ? null : (bd?.entitlementTemplateName ?? null),
+    // 2a57a007 (r340) — the pool's NAME, which is the whole of what a borrower has to say about its own
+    // entitlement. Off `row.sharedBalance` (the descriptor `leaveBalances` attached), never re-derived.
+    entitlementFromPool: fromPool,
+    sharedBalance: row.sharedBalance,
+    broughtForward: row.broughtForward,
+    // 2a57a007 — see `borrower` above: a borrower's days print under Share / Pending Share only.
+    // `row.taken` (null) stays null — an ESS-hidden figure must not become a 0.00 claim.
+    taken: borrower ? (row.taken == null ? null : 0) : row.taken,
+    pending: borrower ? 0 : b.pending,
+    adjustment: row.adjustment,
+    overutilized: row.overutilized,
+    // What the yearly expiry should have taken is worked out with today's balance and leave, and both can change after it ran. For HR it is
+    // never less than what was really taken, in one entry or in several: the entries are what the details list under this figure.
+    forfeitedBf: bd ? (taken ? Math.max(bd.forfeited, bd.forfeitedThisCycle) : bd.forfeited) : null,
+    balance: row.balance,
+    // r242 — the SAME `bd` that produced every figure above, handed on rather than re-read.
+    breakdown: bd,
+    available: b.available,
+    visual: { color: b.color, icon: b.icon, code: b.code },
+    // 2a57a007 (r340) — AND THE PANEL IS TOLD THE SAME FACT, off the same local, because the panel is the
+    // plan's THIRD surface and it was reading the pool's Entitlement under a grid row that reads 0.00.
+    // See components/leave/LeaveDetailsPanel.tsx: the figures below the statement stay the POOL's whole
+    // closing column (zeroing them there would break the identity §1 adds up to and trip the explain
+    // module's sum-guards); what the panel gains is the borrower's own fact, said before they are read.
+    hrExplanation: {
+      sharedBalance: row.sharedBalance, entitlementFromPool: fromPool,
+      ...(use ? { leaveYearUse: { withoutBalance: daysIn(use.withoutBalance), noLongerShared: daysIn(use.noLongerShared) } } : {}),
+    },
+    ...(use ? { leaveYearUse: use, everTaken: read.taken !== 0 || read.share !== 0 } : {}),
+  };
+}
+
+/**
+ * 0c66303a — THE SAME ROWS FOR THE FILE OF LEAVE BALANCES: these leave types of each of these employees, every employee read together. The two
+ * reads behind a row are HR's own (the options below are the ones `employeeBalanceRows` gives them for HR), so the file and the Leave
+ * Entitlement tab cannot disagree about a figure. A file shows no working, so its rows do not hold on to the breakdown they came from.
+ */
+export async function employeeBalanceRowsOfManyTx(tx: Tx, ctx: SessionContext, typesOf: ReadonlyMap<string, readonly string[]>, asOf: string, locale: string): Promise<Map<string, EmployeeBalanceRow[]>> {
+  const out = new Map<string, EmployeeBalanceRow[]>();
+  const employmentIds = [...typesOf.keys()];
+  if (employmentIds.length === 0) return out;
+  const inputs = await readManyOwnLeaveInputsTx(tx, { employmentIds, leaveTypeIds: [...new Set([...typesOf.values()].flat())], asOf });
+  const readOf = await leaveBalancesOfManyTx(tx, ctx, employmentIds, locale, { includeHidden: true, includeArchived: true, includeIneligible: true }, inputs);
+  for (const [employmentId, typeIds] of typesOf) {
+    const { balances, breakdown } = await readOf(employmentId);
+    const wanted = balances.filter((b) => typeIds.includes(b.leaveTypeId));
+    const stories = new Map<string, BreakdownRead | null>();
+    for (const b of wanted) { const id = balanceStoryTypeId(b); if (!stories.has(id)) stories.set(id, await breakdown(id)); }
+    const taken = { days: inputs.of(employmentId).daysTaken(asOf) };
+    out.set(employmentId, wanted.map((b) => ({ ...balanceRowOf(b, stories.get(balanceStoryTypeId(b)) ?? null, taken), breakdown: null })));
+  }
+  return out;
 }
 
 export function employeeBalanceRows(
@@ -228,6 +410,11 @@ export async function employeeBalanceRows(
   opts: { audience?: BalanceAudience; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean; inputs?: OwnLeaveInputs; onTypesRead?: (leaveTypeIds: string[]) => void } = {},
 ): Promise<EmployeeBalanceRow[] | SelfBalanceRow[]> {
   const self = opts.audience === 'self';
+  const hrTx = self ? undefined : opts.tx;
+  if (!self && !hrTx) return withTenant(ctx, (tx) => employeeBalanceRows(ctx, employmentId, asOf, locale, filter, { ...opts, audience: 'hr', tx }));
+  // HR's Leave Taken and Share are those of the leave year shown, so HR's rows always have the dated leave behind them, in one statement that
+  // also answers the balance read below. The employee's own Leave Details explains the whole balance, earlier leave years included: it stays as it is.
+  const inputs = hrTx ? opts.inputs ?? await readOwnLeaveInputsTx(hrTx, employmentId, asOf) : undefined;
   // 994a5287: `includeHidden` — this is HR's own screen, so a leave type HR has hidden from EMPLOYEE
   // self-service must still be listed here. Without it the reporter's "some Leave Types may not appear"
   // reproduced exactly: a visible_to_employee=false type was absent from these rows. The eligible-but-
@@ -260,7 +447,7 @@ export async function employeeBalanceRows(
   // types that apply to the employee and names the ineligible ones that still hold days in a line under its table
   // instead. Omitted, HR reads exactly as above (Employee Balances and its export are unchanged).
   if (!self && opts.includeIneligible === false) balanceOptions.includeIneligible = false;
-  const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs) : await leaveBalances(ctx, employmentId, locale, balanceOptions);
+  const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, inputs) : await leaveBalances(ctx, employmentId, locale, balanceOptions);
   // 6c8fb705 — Leave Details offers the leave years of every type the employee may see, whatever is searched for and
   // whether or not it holds anything on this date. Told here rather than read again.
   opts.onTypesRead?.(balances.map((b) => b.leaveTypeId));
@@ -275,104 +462,12 @@ export async function employeeBalanceRows(
 
   const typeIds = filter.typeIds ?? [];
   const needle = filter.q?.trim().toLowerCase();
+  const taken = inputs && {
+    days: inputs.daysTaken(asOf),
+    nameOf: (leaveTypeId: string) => { const type = inputs.types.find((t) => t.id === leaveTypeId); return type && pickName(type.name, type.i18n, locale); },
+  };
   const rows = selectedBalances
-    .map((b): EmployeeBalanceRow => {
-      // r209 — a BORROWER's figures are the pool's, so its entitlement story must be the pool's too
-      // (`balanceStoryTypeId`). Reading its own empty breakdown here printed "YTD Entitled 0.00" and a red
-      // "create an entitlement table for it" beside a balance the employee can spend — on this screen, in
-      // its export, and in the side-sheet. Identity for every type that is not in a pool.
-      const bd = byType.get(balanceStoryTypeId(b)) ?? null;
-      const row = deriveBalanceRow({ ...b, essView: {} }, bd);
-      /**
-       * 2a57a007 — A BORROWER'S DAYS ARE REPORTED UNDER SHARE, AND THEREFORE NOT ALSO UNDER TAKEN.
-       *
-       * 690d4400 and 39136455 between them made `taken` the days FILED UNDER THIS CODE, which was right and
-       * must not be reverted: before it, the Emergency Leave row printed the POOL's taken figure. But a
-       * borrower's `share` is the very same days seen from the pool's side, so the row printed one day twice —
-       * Taken 1.00 AND Share 1.00 — and a reader adding the columns found two days of Emergency Leave where
-       * one was taken. Pending Approval and Pending Share are the identical pair, one decision earlier.
-       *
-       * ⚠️ WHICH LAYER, AND WHY THIS ONE. The zero happens HERE, in the Employee Balances row builder, which
-       * is a DISPLAY layer shared by the screen and its export (so the downloaded file cannot disagree with
-       * the screen it exports — this file's header states that invariant). It deliberately does NOT happen in
-       * core/read.ts: `leaveBalances(...).taken` is `takenFiledBy`, still the honest answer to "how many days
-       * of Emergency Leave did this person take", and it is what the /me grid, the Explain panel's Taken line
-       * and every future consumer must keep reading. Nor in `deriveBalanceRow`, which is the pure mapping the
-       * employee's own grid shares: this is a decision about ONE screen's two adjacent columns, not about what
-       * a leave-balance row means.
-       *
-       * The POOL's row is untouched — its Taken is its own applications, and its Share is what it lent out.
-       */
-      const borrower = isPoolBorrower({ leaveTypeId: b.leaveTypeId, sharedBalance: row.sharedBalance });
-      /**
-       * 2a57a007 (r340) — THE POOL THIS ROW BORROWS FROM, NAMED ONCE AND READ THREE TIMES: the Entitlement
-       * caption on the grid, the same caption in the export, and the Explain panel's statement of whose
-       * figures it is showing (`hrExplanation` below). Null on the pool's own row and on every unpooled type.
-       */
-      const fromPool = borrower ? (row.sharedBalance?.sourceLeaveTypeName ?? null) : null;
-      return {
-        leaveTypeId: b.leaveTypeId,
-        leaveType: row.leaveType,
-        code: b.code ?? '',
-        entitlementYear: bd ? bd.cycleStart.slice(0, 4) : null,
-        cycleStart: bd ? bd.cycleStart : null,
-        cycleEnd: bd ? leaveCycleEnd(bd.cycleStart) : null,
-        /**
-         * 2a57a007 (r340) — A BORROWER'S ENTITLEMENT IS ITS OWN, AND IT IS NOTHING.
-         *
-         * `bd` above is the POOL's breakdown, deliberately (see `balanceStoryTypeId`, and read the r209 note
-         * it carries before touching that). But Entitlement and Earned to Date are statements about THIS
-         * leave type, and taking them off the pool's breakdown printed the reporter's screen: Emergency
-         * Leave 7.00 / 2.50, beside a Balance of 0.00, naming Annual Leave's entitlement table as if it were
-         * its own. Both of those cannot be true and the false one is the entitlement — `core/read.ts` already
-         * sets a borrower's `accrued` and `balance` to 0.00 for exactly this reason ("it has no entitlement
-         * and no balance of its own, which is the honest statement").
-         *
-         * r279's PROPERTY IS UNCHANGED AND IS WHY THE NON-BORROWER HALF READS `row.` AND NOTHING ELSE: one
-         * breakdown, one `deriveBalanceRow`, never a second resolver
-         * (test/r279-earned-and-full-entitlement.test.ts pins both halves of each expression by name — it was
-         * UPDATED for this item, because the decision it pinned is the one this item reverses).
-         *
-         * UNCONDITIONAL, not `row.x == null ? null : 0` like `taken` below, and the difference is deliberate:
-         * `taken`'s null is an ESS-HIDDEN figure, which must never become a 0.00 claim, whereas these two
-         * read null only when NO breakdown resolved — and a borrower's own entitlement is 0.00 whether or
-         * not the POOL resolved one. This builder empties `essView` (see the file header), so no ESS gate
-         * reaches here; if it ever gains an ESS-gated caller, gate these the way `taken` is gated.
-         */
-        ytdEntitled: borrower ? 0 : row.ytdEntitled,
-        fullEntitlement: borrower ? 0 : row.fullEntitlement,
-        share: row.share,
-        pendingShare: row.pendingShare,
-        entitlementStatus: row.entitlementStatus,
-        // 2a57a007 (r340) — and it does NOT name the pool's table. "Entitlement table: Executive Annual
-        // Leave" on the Emergency row claimed a table this type does not have and must never have; the
-        // caption `entitlementFromPool` drives says where the days actually come from instead.
-        entitlementTemplateName: borrower ? null : (bd?.entitlementTemplateName ?? null),
-        // 2a57a007 (r340) — the pool's NAME, which is the whole of what a borrower has to say about its own
-        // entitlement. Off `row.sharedBalance` (the descriptor `leaveBalances` attached), never re-derived.
-        entitlementFromPool: fromPool,
-        sharedBalance: row.sharedBalance,
-        broughtForward: row.broughtForward,
-        // 2a57a007 — see `borrower` above: a borrower's days print under Share / Pending Share only.
-        // `row.taken` (null) stays null — an ESS-hidden figure must not become a 0.00 claim.
-        taken: borrower ? (row.taken == null ? null : 0) : row.taken,
-        pending: borrower ? 0 : b.pending,
-        adjustment: row.adjustment,
-        overutilized: row.overutilized,
-        forfeitedBf: bd ? bd.forfeited : null,
-        balance: row.balance,
-        // r242 — the SAME `bd` that produced every figure above, handed on rather than re-read.
-        breakdown: bd,
-        available: b.available,
-        visual: { color: b.color, icon: b.icon, code: b.code },
-        // 2a57a007 (r340) — AND THE PANEL IS TOLD THE SAME FACT, off the same local, because the panel is the
-        // plan's THIRD surface and it was reading the pool's Entitlement under a grid row that reads 0.00.
-        // See components/leave/LeaveDetailsPanel.tsx: the figures below the statement stay the POOL's whole
-        // closing column (zeroing them there would break the identity §1 adds up to and trip the explain
-        // module's sum-guards); what the panel gains is the borrower's own fact, said before they are read.
-        hrExplanation: { sharedBalance: row.sharedBalance, entitlementFromPool: fromPool },
-      };
-    })
+    .map((b) => balanceRowOf(b, byType.get(balanceStoryTypeId(b)) ?? null, taken))
     .filter((r) => (typeIds.length ? typeIds.includes(r.leaveTypeId) : true))
     // Search is on the leave CODE, with the type name folded in so searching "Annual" also works — a
     // code-only match would strand anyone who knows the type by name and not by its three letters.

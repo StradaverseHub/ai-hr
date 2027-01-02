@@ -525,6 +525,27 @@ describe('r303 — Pending Approval and Taken: the applications, bounded by the 
     expect(keysOf(lines, 'pendingApproval')).toEqual(['pendingIntro', 'pendingItem', 'pendingItemOneDay', 'addsUpTo']);
     expect(keysOf(lines, 'taken')).toEqual(['takenLeave']);
   });
+
+  it('on Leave Management, says the days the page counts and then the ones that were not this balance’s, and still checks the records', async () => {
+    await seedEntitlement(adminCtx(b), { leaveTypeId: b.annualLeaveTypeId, annualDays: 12, validFrom: '2025-01-01' });
+    const emp = await hire('2025-01-01', true);
+    await openLeaveYear(adminCtx(b), { year: 2026 });
+    const approved = await request(emp.employmentId, b.annualLeaveTypeId, 'approved', '2026-03-02', '2026-03-04', 3);
+    await post(emp.employmentId, b.annualLeaveTypeId, 'debit', -3, '2026-03-02', { sourceRequestId: approved });
+    await post(emp.employmentId, b.annualLeaveTypeId, 'debit', -0.5, '2026-04-01');
+    const bd = await hrRead(emp.employmentId, b.annualLeaveTypeId, '2026-08-04');
+    const said = (leaveYearUse?: { withoutBalance: number; noLongerShared: number }) => explainLeaveSummary(bd, { available: bd.totalAvailable, leaveYearUse }).taken;
+    // Nothing that differs: word for word the sentences of the personnel record.
+    expect(said({ withoutBalance: 0, noLongerShared: 0 })).toEqual(said());
+    // 3 days off this balance, 2 more that were unpaid, and 1 of the 3 taken by a leave type that shares it no longer.
+    const steps = said({ withoutBalance: 2, noLongerShared: 1 });
+    expect(steps.map((s) => s.key)).toEqual(['takenLeave', 'takenOtherIntro', 'takenOtherItemUnrecorded', 'addsUpTo', 'takenWithoutBalance', 'takenNoLongerShared']);
+    const daysOf = (list: ExplainStep[]) => list.filter((s) => !s.item).flatMap((s) => Object.values(s.args ?? {}).flatMap((v) => ('days' in v ? [v.days] : [])));
+    expect([daysOf(said()), daysOf(steps)]).toEqual([[3, 3.5], [4, 4.5, 2, 1]]);
+    // A working that does not match the balance is still refused, whatever the page adds to it.
+    const wrong = { ...bd, takenThisCycle: 9 };
+    expect(explainLeaveSummary(wrong, { available: bd.totalAvailable, leaveYearUse: { withoutBalance: 2, noLongerShared: 1 } }).taken.map((s) => s.key)).toContain('itemsDoNotAddUp');
+  });
 });
 
 describe('r303 — a shared pool: the sentences name the pool, and Available says why it differs', () => {

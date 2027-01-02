@@ -45,7 +45,7 @@ import type { SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import LeaveManagementPage from '../app/admin/leave-config/leave-management/page';
 import { leaveEntitlementOverviewTx } from '../app/admin/leave-config/leave-management/overview-data';
-import { inquiryBalancePage } from '../app/leave/balance-rows/inquiry-data';
+import { inquiryBalanceFile } from '../app/leave/balance-rows/inquiry-data';
 import { createEntitlementTemplate, setLeaveTypeDefaultTemplate } from '../core/entitlement-template';
 import { leaveInquirySnapshot } from '../core/leave-inquiry';
 import { leaveManagementTakenTx, reconcileLeaveTaken } from '../core/leave-management';
@@ -222,9 +222,9 @@ describe('639fc85c the employee\'s own leave types', () => {
   it('prints Employee Balances\' own figures for every leave type it lists', async () => {
     const { rows } = applicableOverview((await read(who.aina)).rows);
     const q = parseInquiryQuery({ emp: who.aina, asOf: TODAY, type: rows.map((r) => r.leaveTypeId) }, 'balances');
-    const balances = await leaveInquirySnapshot(ctx, [b.companyId], q, (tx, scope) => inquiryBalancePage(ctx, scope, q, 'en', q.pq, tx));
-    expect(balances.rows).toHaveLength(rows.length);
-    const theirs = new Map(balances.rows.map((r) => [r.leaveTypeId, r]));
+    const balances = await leaveInquirySnapshot(ctx, [b.companyId], q, (tx, scope) => inquiryBalanceFile(ctx, scope, q, 'en', tx));
+    expect(balances).toHaveLength(rows.length);
+    const theirs = new Map(balances.map((r) => [r.leaveTypeId, r]));
     for (const r of rows) for (const col of ['fullEntitlement', 'ytdEntitled', 'broughtForward', 'forfeitedBf', 'adjustment', 'taken', 'pending', 'available', 'overutilized', 'balance', 'share', 'pendingShare'] as const) {
       expect(r[col], `${r.code} ${col}`).toEqual(theirs.get(r.leaveTypeId)![col]);
     }

@@ -259,10 +259,10 @@ describe('ec991c2a — which surface asks for which answer, pinned across both f
     expect(read('../app/leave/balance-rows/rows.ts')).toContain('includeArchived: true');
     // e066cf54f (docs/adr/2026-11-07-leave-inquiry-presentation-read-frame.md) hydrates through a private
     // copy of the SAME session so the admitted snapshot cannot be mutated by its caller; it is still
-    // the canonical employeeBalanceRows owner, per employment, at the inquiry's as-at date.
+    // the canonical owner of these rows, at the inquiry's as-at date; 0c66303a reads every employee together.
     const inquiryData = read('../app/leave/balance-rows/inquiry-data.ts');
     expect(inquiryData).toContain('const hydrationContext=structuredClone(ctx);');
-    expect(inquiryData).toContain('await employeeBalanceRows(hydrationContext, employmentId, query.asOf,');
+    expect(inquiryData).toContain('await employeeBalanceRowsOfManyTx(tx, hydrationContext, typesOf, query.asOf, locale)');
     const personnel = read('../app/admin/personnel/[employmentId]/page.tsx');
     expect(personnel).not.toMatch(/\bleaveBalances\(/);
     expect(personnel).not.toContain('<EntitlementBreakdown');

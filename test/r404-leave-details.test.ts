@@ -6,7 +6,8 @@
  *  1. PARITY (load-bearing). For one employee and one As-at date, the rows this page prints are HR's rows —
  *     field for field, read under the EMPLOYEE's own session against HR's — narrowed only by the employee's
  *     visibility rule. Two dates, a pool borrower, an archived type holding days, a prorated mid-year hire,
- *     a brought-forward balance.
+ *     a brought-forward balance. HR's row also says what keeps its Leave Taken, which counts one leave year, from being the
+ *     days deducted; the employee's page explains the whole balance and has no use for that.
  *  2. SCOPE. No parameter — `emp`, `employmentId`, `personId`, `code`, in the page's address or the export's —
  *     makes the page or the file return anybody but the signed-in person, under an employee, a manager (whose
  *     direct report is the colleague tried) and an HR administrator. RLS does NOT confine the last two, which is
@@ -273,8 +274,12 @@ describe('r404 · 1. PARITY — the employee sees HR’s figures for the same em
         const hrById = byId(hr);
         for (const s of self) {
           // No ESS switch is off in this world, so the self row must be HR's row EXACTLY — every figure, the
-          // breakdown the Explain panel opens (derivation included), the captions' inputs.
-          expect(s, `${asOf} ${s.code}`).toEqual(hrById.get(s.leaveTypeId));
+          // breakdown the Explain panel opens (derivation included), the captions' inputs. No leave here is of an earlier leave year.
+          // The day of Emergency Leave stands on that leave type's own record: it did not use the Annual Leave it shares, and HR's rows of both say so.
+          const { leaveYearUse, everTaken, hrExplanation: { leaveYearUse: explained, ...hrExplanation }, ...theirs } = hrById.get(s.leaveTypeId)!;
+          const apart = who === w.aisyah && [w.types.AL, w.types.EL].includes(s.leaveTypeId) ? [{ balanceTypeId: w.types.EL, filedTypeId: w.types.EL, on: `${Y}-03-02`, days: 1 }] : [];
+          expect([leaveYearUse, typeof everTaken, explained], `${asOf} ${s.code}: HR's own facts`).toEqual([{ withoutBalance: apart, noLongerShared: [] }, 'boolean', { withoutBalance: apart.length, noLongerShared: 0 }]);
+          expect(s, `${asOf} ${s.code}`).toEqual({ ...theirs, hrExplanation });
           compared++;
         }
       }

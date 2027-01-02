@@ -5,7 +5,8 @@
  * serves this same function.
  *
  * HR administrators only, for the companies they have among those chosen at the top of the screen. Read-only. Rows come from the same
- * `employeeBalanceRows` as the Leave Entitlement tab, so the file and the screen cannot disagree about a figure.
+ * two reads and the same mapping as the Leave Entitlement tab (app/leave/balance-rows/rows.ts), so the file and the screen cannot disagree
+ * about a figure. Every employee is read together: the number of statements is the same for one employee and for 10,000 rows.
  */
 import { getLocale, getTranslations } from 'next-intl/server';
 import { LEAVE_FIGURE_LABEL_KEY, LEAVE_FIGURE_NS } from '@/lib/leave-figure-labels';
@@ -14,11 +15,11 @@ import { getSession } from '@/lib/session';
 import { isAdmin } from '@/lib/authz';
 import type { ReportData } from '@/lib/report-export';
 import { parseInquiryQuery, inquirySearchParams } from '@/lib/leave-inquiry-query';
-import { leaveInquirySnapshot, collectInquiryExport } from '@/packs/leave/service';
+import { leaveInquirySnapshot } from '@/packs/leave/service';
 import { formatDays } from '@/lib/day-format';
 import { pooledEntitlementCaption, isPoolBorrower, poolBadges } from '@/lib/shared-leave-balance';
 import { ENTITLEMENT_STATUS_LABEL_KEY } from '@/lib/entitlement-status';
-import { inquiryBalancePage } from '@/app/leave/balance-rows/inquiry-data';
+import { inquiryBalanceFile } from '@/app/leave/balance-rows/inquiry-data';
 import { leaveFileRefusal, leaveFileResponse } from '@/app/leave/leave-file';
 
 export async function GET(req: Request) {
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
   const tf = await getTranslations(LEAVE_FIGURE_NS);
 
   const { rows, selected } = await leaveInquirySnapshot(session, scopeIds, query, async (tx, inquiry) => ({
-    rows: await collectInquiryExport(window => inquiryBalancePage(session, inquiry, query, locale, window, tx)), selected: inquiry.selected,
+    rows: await inquiryBalanceFile(session, inquiry, query, locale, tx), selected: inquiry.selected,
   }));
 
   // 4a1abc4a: the export prints the same digits as the screen it exports, through the same formatter. The

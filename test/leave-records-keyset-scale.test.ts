@@ -1,10 +1,10 @@
 /** ADR 0181 decision 5 (Phase 4): a list of leave records pages by key and caps its total. Written for the screen Employee Leave Record; since
- * 0c66303a removed it, Leave Management › Leave History and the assistant's leave tool read these pages.
+ * 0c66303a removed it, Leave Management › Leave History, the assistant's leave tool and the file at its former address read these pages.
  *
  * On the fictional 71-company / 1,000-employment group (test/helpers/ai-centre-scale-fixture.ts) with ~1,500 invented
  * leave requests (shared application instants, shared dates, blank employee codes), for the group, company-by-company
  * and single-company administrators, it proves against the previous OFFSET reader (leaveInquiryRecordsPage, which the
- * export keeps):
+ * product no longer reads; the file at its former address goes by key since the leave corrections after 0c66303a):
  *  - equivalence: for every sortable column in both directions, walking Next to the end reads the previous reader's
  *    rows in its order (the column, then newest application, then id; blank codes last ascending, first descending),
  *    and Previous back from Last reads the same list;

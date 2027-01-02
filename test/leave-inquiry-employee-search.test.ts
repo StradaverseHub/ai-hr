@@ -67,15 +67,14 @@ describe('9949f91a: HR picks an employee in the SHARED PANEL', () => {
 
 describe('23e87eef: a file of leave is authorised and read in one snapshot', () => {
   it.each([
-    ['app/admin/leave-config/leave-management/export/route.ts', 'inquiryBalancePage(session, inquiry, query, locale, window, tx)'],
-    ['app/leave/employee-records/export/route.ts', 'leaveInquiryRecordsPageTx(tx, session, inquiry, query, window)'],
+    ['app/admin/leave-config/leave-management/export/route.ts', 'rows: await inquiryBalanceFile(session, inquiry, query, locale, tx)'],
+    ['app/leave/employee-records/export/route.ts', 'rows: await collectInquiryExport(page => leaveInquiryRecordsKeysetPageTx(tx, session, inquiry, query, page))'],
   ])('%s', (rel, reader) => {
     const src = code(read(rel));
     expect(src).toContain("if (!isAdmin(session)) return new Response('Forbidden', { status: 403 })");
     expect(src).toContain('await adminCompanyContextForPage(session)');
     expect(src).toContain('await leaveInquirySnapshot(session, scopeIds, query, async (tx, inquiry) => ({');
     expect(src).toContain('selected: inquiry.selected');
-    expect(src).toContain('collectInquiryExport(');
     expect(src).toContain(reader);
     expect(src).not.toContain('pickInquiryEmployee(');
   });

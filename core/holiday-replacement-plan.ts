@@ -12,7 +12,7 @@ import {Subquery,and,asc,getTableColumns,getTableName,inArray,isNull,or,sql} fro
 import type {Tx} from '../db/client';
 import {attendance,company,employment,replacementHoliday,replacementHolidayPolicy} from '../db/schema';
 import {todayInKualaLumpur} from '../lib/hr-date';
-import {addHolidayDays,allocateReplacementHolidays,policyOn,type OriginalHoliday,type ReplacementDayKind,type ReplacementDecision,type ReplacementPolicy,type SkippedReplacementDay} from '../lib/holiday-replacement';
+import {REPLACEMENT_BEFORE_START,addHolidayDays,allocateReplacementHolidays,policyOn,type OriginalHoliday,type ReplacementDayKind,type ReplacementDecision,type ReplacementPolicy,type SkippedReplacementDay} from '../lib/holiday-replacement';
 import {rawScheduleDayReaderTx,type RawScheduleDayFact,type RosterDayChanges} from '../packs/attendance/service';
 import {attendancePayrollHeldReaderTx} from '../packs/payroll/service';
 import {requirePackFor} from '../localization/registry';
@@ -195,7 +195,7 @@ export async function openReplacementPlannerTx(tx:Tx,input:ReplacementPlanInput)
     s.decisions=allocateReplacementHolidays({sources:sources.map(source=>({...source,companyId:source.companyId??e.companyId})),otherHolidays:new Set(all.map(h=>h.date)),policies,reserved,retained,existingDates,sourceContexts,
      days:{get:(date:string)=>read(date)?.kind} as unknown as ReadonlyMap<string,ReplacementDayKind>,
      scheduleUnknownReasons:{get:(date:string)=>facts.get(key(e.id,date))?.reason??undefined} as unknown as ReadonlyMap<string,string>,
-     companyCoverage:{get:(date:string)=>coverageOn(e.id,date)} as unknown as ReadonlyMap<string,{companyId:string|null;reason:string|null}>,
+     companyCoverage:{get:(date:string)=>coverageOn(e.id,date)} as unknown as ReadonlyMap<string,{companyId:string|null;reason:string|null}>,recordedCompanies:companiesOf(e),
      companyCountry:'',state:null,knownState:false,employmentFrom:e.hiredOn,employmentTo:e.terminatedOn});
     if(missing.size){
      for(const date of missing)for(let n=0;n<=(calendars.get(e.id)!.some(h=>h.date===date)&&inWindow(s,date)?0:ahead);n++){const next=addHolidayDays(date,n);if(e.terminatedOn&&next>e.terminatedOn&&n)break;asked.push({employmentId:e.id,date:next});}
@@ -236,11 +236,11 @@ export async function openReplacementPlannerTx(tx:Tx,input:ReplacementPlanInput)
    if(old?.manual){keep(old);continue;}
    if(!old&&decision.status==='not_required')continue;
    if(!old&&source.date<firstYear&&!(start&&source.date>=start&&policyOn(policies,source.date,sourceCompanyId))){
-    if(input.rosterDates&&decision.reason==='policy_unconfirmed')outcomes.push({source,sourceCompanyId,old:null,values:{companyId:sourceCompanyId,sourceDate:source.date,sourceName:source.name,policyId:decision.policyId,status:'review',replacementDate:null,proposedDate:null,reason:decision.reason},skipped:[],changed:false,unrecorded:true});
+    if(input.rosterDates&&decision.reason===REPLACEMENT_BEFORE_START&&facts.get(key(e.id,source.date))?.kind==='rest')outcomes.push({source,sourceCompanyId,old:null,values:{companyId:sourceCompanyId,sourceDate:source.date,sourceName:source.name,policyId:decision.policyId,status:'review',replacementDate:null,proposedDate:null,reason:decision.reason},skipped:[],changed:false,unrecorded:true});
     continue;
    }
    // The rule is off for this date: a day that was given stays, as long as it is still a working day (owner's coordinator, 31 Dec 2026).
-   if(old?.status==='allocated'&&old.replacementDate&&decision.reason==='policy_unconfirmed'&&old.sourceDate===source.date&&old.companyId===sourceCompanyId&&!holidays.has(old.replacementDate)
+   if(old?.status==='allocated'&&old.replacementDate&&decision.reason===REPLACEMENT_BEFORE_START&&old.sourceDate===source.date&&old.companyId===sourceCompanyId&&!holidays.has(old.replacementDate)
     &&['full','half'].includes(facts.get(key(e.id,old.replacementDate))?.kind??'')){keep(old);continue;}
    let {status,date,reason}=decision,proposedDate:string|null=null,sourceDate=source.date,sourceName=source.name,policyId=decision.policyId;
    if(status==='review'&&old?.replacementDate){proposedDate=date;date=old.replacementDate;}

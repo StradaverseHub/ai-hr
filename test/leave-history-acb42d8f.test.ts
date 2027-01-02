@@ -409,14 +409,14 @@ describe('the balance in the panel', () => {
 
   it('has the figures worked out by hand from the entries', async () => {
     // 10 - 3 left of 2025: 5 brought forward, 2 expired. 14 + 1.50 given; 2 + 3 taken, 1 used by the leave type that shares it; 2 waiting.
-    // Taken has no first day, here as on Leave Entitlement and in Leave Details (21d5254a): the 3 of 2025 are in it as well.
+    // Taken is the leave of this leave year, as on Leave Entitlement: the 3 of 2025 are in what was brought forward.
     const now = rowOf(await balanceOf('Badrul', 'carriedUnderWay', { year: '2026' }));
-    expect(now.row).toMatchObject({ broughtForward: 5, forfeitedBf: 2, adjustment: 1.5, taken: 8, pending: 2, balance: 14.5, available: 12.5, overutilized: 0 });
+    expect(now.row).toMatchObject({ broughtForward: 5, forfeitedBf: 2, adjustment: 1.5, taken: 5, pending: 2, balance: 14.5, available: 12.5, overutilized: 0 });
     expect(JSON.stringify(now.row.sharedBalance), 'who else uses it').toContain('Fictional Shared Leave');
     // Leave Taken counts the leave under way whole; 16 and 17 June are still to come.
     expect(now.notYetTaken).toBe(2);
     expect(rowOf(await balanceOf('Badrul', 'carriedLastYear', { year: '2025' }))).toMatchObject({ notYetTaken: null, row: { taken: 3, available: 7 } });
-    expect(rowOf(await balanceOf('Badrul', 'anniversaryNow'))).toMatchObject({ notYetTaken: null, row: { taken: 3, available: 8 } });
+    expect(rowOf(await balanceOf('Badrul', 'anniversaryNow'))).toMatchObject({ notYetTaken: null, row: { taken: 2, available: 8 } });
     expect(rowOf(await balanceOf('Badrul', 'tooMuch'))).toMatchObject({ unit: 'hour', row: { taken: 3, overutilized: 2, available: -2 } });
   });
 

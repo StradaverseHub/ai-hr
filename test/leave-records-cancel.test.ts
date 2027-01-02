@@ -182,7 +182,7 @@ describe('§2 canAdminCancelLeave mirrors adminCancelLeave’s gates', () => {
 describe('§3 the Requests subsection is REMOVED — where each of its six capabilities went', () => {
   it('1. HR reads every application on Application History; own History stays self-scoped', () => {
     expect(read('app/leave/application-status/page.tsx')).toContain('await scopedAdmin()');
-    // The readers of leave records stay for Leave Management › Leave History (by key) and the file (by offset). Both are handed a
+    // The readers of leave records stay for Leave Management › Leave History and the file at its former address. Both are handed a
     // freshly resolved scope inside one read-only snapshot, never a wider employee source.
     expect(read('app/leave/employee-records/export/route.ts')).toContain('leaveInquirySnapshot(');
     expect(read('core/leave-management.ts')).toContain('await leaveInquiryRecordsKeysetPageTx(tx, ctx, scope, p.records, p.page)');
