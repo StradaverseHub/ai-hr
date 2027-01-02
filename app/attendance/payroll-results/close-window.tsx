@@ -37,7 +37,7 @@ const LINES = ['ready', 'waiting', 'clock', 'other', 'closed'] as const;
 const LOST: CloseRefusal = {ok: false, code: 'lost', dates: []};
 /** A check that was left a moment ago may still be stopping, and only one runs for a person. */
 const RUNNING_TRIES = 5, RUNNING_WAIT_MS = 2000;
-/** For a list that is not counted to its end, and for a check that the bell leads to: at most so many can be checked at a time. */
+/** For a list that is not counted to its end, and for a check that the bell leads to: room for numbers of this length. */
 export const CLOSE_MOST = {employees: 10_000, days: 10_000 * CLOSE_RANGE_MAX_DAYS};
 /** The table of the result. On a phone its columns are close together, so that fewer lines break and more of them are in sight. */
 const cell = 'py-2 pr-3 max-sm:px-1!';
@@ -143,7 +143,7 @@ export function CloseWindow({work, titleId, leave, written, changed}: {
                     <tr key={line} data-close-line={line}>
                       <th scope="row" className={`${cell} text-left font-normal`}>{t(`window.line.${line}`)}</th>
                       <td className={`${cell} w-20 text-right tabular-nums`}>{number === null ? <span className="text-muted-foreground">-</span> : format.number(number)}</td>
-                      <td className={`${cell} text-right sm:w-36`}>{shows && <button type="button" onClick={() => setGroup(shows)} disabled={!number} className={`text-primary hover:underline ${number ? '' : 'invisible'}`}>{t(`window.show.${shows}`)}</button>}</td>
+                      <td className={`${cell} text-right sm:w-48`}>{shows && <button type="button" onClick={() => setGroup(shows)} disabled={!number} className={`text-right text-primary hover:underline ${number ? '' : 'invisible'}`}>{t(`window.show.${shows}`)}</button>}</td>
                     </tr>
                   );
                 })}
