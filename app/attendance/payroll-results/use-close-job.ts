@@ -5,8 +5,8 @@ import {bulkJobActive, type BulkJobProgress, type BulkJobWorkerStatus} from '@/l
 
 const POLL_MS = 2000, RETRY_MS = 5000;
 export type CloseJobReply = {job: BulkJobProgress; worker: BulkJobWorkerStatus; range: {from: string; to: string} | null};
-/** `no`: the last question was answered. `retrying`: no answer, it is asked again. `gone`: it is not there for this person any more. */
-export type CloseJobSeen<T> = {reply: T | null; lost: 'no' | 'retrying' | 'gone'};
+/** null: the last question was answered. `retrying`: no answer, it is asked again. `gone`: it is not there for this person any more. */
+export type CloseJobSeen<T> = {reply: T | null; lost: null | 'retrying' | 'gone'};
 
 /** Board 77cc26d7, step 2 — follows one check or closing until it has ended. An answer for another job is thrown away. */
 export function useCloseJob<T extends CloseJobReply>(path: 'checks' | 'closes', id: string | null): CloseJobSeen<T> {
@@ -23,7 +23,7 @@ export function useCloseJob<T extends CloseJobReply>(path: 'checks' | 'closes', 
         if (!response.ok) throw new Error(String(response.status));
         const reply = await response.json() as T;
         if (signal.aborted) return;
-        setSeen({id, reply, lost: 'no'});
+        setSeen({id, reply, lost: null});
         if (!bulkJobActive(reply.job.state)) return;
       } catch {
         if (signal.aborted) return;
@@ -35,5 +35,5 @@ export function useCloseJob<T extends CloseJobReply>(path: 'checks' | 'closes', 
     void ask();
     return () => {request.abort(); clearTimeout(timer);};
   }, [path, id]);
-  return seen && seen.id === id ? seen : {reply: null, lost: 'no'};
+  return seen && seen.id === id ? seen : {reply: null, lost: null};
 }
