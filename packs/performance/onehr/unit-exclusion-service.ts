@@ -24,8 +24,9 @@ import { actorOf, appendEvent } from '../../../db/events';
 import { assessmentUnitExclusion, company, department, onehrCycle, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { policySchema } from './model';
+import { chairState, reviewChairBarred } from './chair-state';
 import { archiveUnitExclusionPanelRowsTx, moveUnitExclusionKpiLinesTx } from './service';
-import { parseUnitExclusionFacts, planUnitExclusion, type UnitExclusionPlan } from './unit-exclusion-model';
+import { parseUnitExclusionFacts, planUnitExclusion, type UnitExclusionFacts, type UnitExclusionPlan } from './unit-exclusion-model';
 
 const uuid = z.uuid();
 const scopeSchema = z.object({ companyId: uuid, departmentId: uuid.nullable().optional().transform((v) => v ?? null) });
@@ -57,6 +58,20 @@ function grouped<T>(rows: readonly T[], key: (row: T) => string): [string, T[]][
   return [...map].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
+/** OneHR `_left_out_plan`: whoever `reviewChairBarred` names for a review leaves its lines before the move is worked out. */
+async function withoutBarredApprovers(tx: Tx, lines: UnitExclusionFacts['kpiLines']): Promise<UnitExclusionFacts['kpiLines']> {
+  const seat = await chairState(tx);
+  const team = new Set([seat.chair, seat.delegate].filter(Boolean));
+  const barred = new Map<string, string[]>(), out: UnitExclusionFacts['kpiLines'] = [];
+  for (const line of lines) {
+    if (!line.approvers.some((a) => team.has(a.employmentId))) { out.push(line); continue; }
+    const ids = barred.get(line.reviewId) ?? await reviewChairBarred(tx, line.reviewId);
+    barred.set(line.reviewId, ids);
+    out.push({ ...line, approvers: line.approvers.filter((a) => !ids.includes(a.employmentId)) });
+  }
+  return out;
+}
+
 /** THE plan function (preview and save): the facts projection with the proposed scope, then the pure model. */
 export async function unitExclusionPlanTx(tx: Tx, cycleId: string, scope: { companyId: string; departmentId: string | null }): Promise<{ plan: UnitExclusionPlan; revision: number }> {
   const [row] = await tx.execute<{ facts: unknown }>(sql`select app.assessment_unit_exclusion_facts(${cycleId}::uuid,${scope.companyId}::uuid,${scope.departmentId}::uuid) as facts`);
@@ -69,6 +84,7 @@ export async function unitExclusionPlanTx(tx: Tx, cycleId: string, scope: { comp
   if (facts.scope.headcount < 1) throw Error('Nobody works in this unit today. Choose a unit with people in it.');
   const [config] = await tx.select({ policy: onehrCycle.policy }).from(onehrCycle).where(eq(onehrCycle.cycleId, cycleId));
   if (!config) throw Error('Performance review cycle not found.');
+  facts.kpiLines = await withoutBarredApprovers(tx, facts.kpiLines);
   const { size } = await panelRulesTx(tx, cycleId);   // No maximum: a full panel is one that reaches the scoring minimum
   return { plan: planUnitExclusion(facts, { panelTarget: size ?? policySchema.parse(config.policy).minValid }), revision: facts.cycle.revision };
 }

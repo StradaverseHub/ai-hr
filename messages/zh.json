@@ -34810,7 +34810,7 @@
       "title": "Leaders",
       "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
       "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and calibration group chiefs.",
-      "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
+      "readOnly": "You can view the leaders here. Changes are made by an administrator with authority over the seat.",
       "joins": {
         "title": "Units calibrated together",
         "cycle": "Cycle",
@@ -34896,12 +34896,16 @@
         "bg_review_locked": "These people are locked in a [[groupRoot.oneLower]] calibration."
       },
       "overrideReason": "Reason for going ahead anyway",
-      "overrideHelp": "Only a group-wide HR administrator can go ahead past a block. The reason is recorded with the change.",
+      "overrideHelp": "Only a group-wide administrator can go ahead past a block. The reason is recorded with the change.",
       "warningsTitle": "Read before applying",
       "warnings": {
         "old_hod_decision_dropped": "Ratings already entered by the current HOD for these people will be dropped from that department calibration.",
         "former_hod_heads_nobody": "After this change these people will no longer head anyone.",
         "new_hod_review_closed": "The new HOD's department calibration window has closed.",
+        "new_hod_no_review_locked": "{count, plural, other {# 人}}将没有 Department Review，因为这位 HOD 的评审已锁定。重新开放后，请再次生成以加入他们。",
+        "new_hod_no_review_calibrator": "{count, plural, other {# 人}}将没有 Department Review，因为这位 HOD 的评审已锁定。只要这位 HOD 仍是校准人或 CEO，就无法重新开放，因此他们的等级将在下一级评审中确定。",
+        "new_hod_cannot_rate_locked": "Department Review 已锁定，重新开放之前，这位 HOD 无法为{count, plural, other { # 人}}完成评级。",
+        "new_hod_cannot_rate_calibrator": "Department Review 已锁定，这位 HOD 无法为{count, plural, other { # 人}}评级。只要这位 HOD 仍是校准人或 CEO，就无法重新开放，因此他们的等级将在下一级评审中确定。",
         "import_overwrites": "A later leader import can overwrite this change.",
         "future_dated_sessions_not_moved": "This change starts later, so open department calibrations are not moved now."
       },
@@ -34948,6 +34952,14 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "leftOut": {
+        "locked_department_review": "{count, plural, other {# 人}}没有 Department Review，因为其 HOD 的评审已锁定。请重新开放评审，然后再次生成。",
+        "locked_calibrator_review": "{count, plural, other {# 人}}没有 Department Review，因为其 HOD 的评审已锁定。只要该 HOD 仍是校准人或 CEO，就无法重新开放。请在下一级评审中确定他们的等级；或者结束该角色，重新开放评审，然后再次生成。",
+        "no_department_review": "{leaders, plural, other {# 位 HOD }}是校准人或 CEO，因此没有 Department Review。其下属的等级在下一级评审中确定。",
+        "outside_your_companies": "{leaders, plural, other {# 个评审}}超出您管理的公司范围，因此未添加任何内容。集团级管理员可以生成。",
+        "already_placed": "{leaders, plural, other {# 位领导}}没有新的评审，因为其下属已在其他评审中。",
+        "notShown": "另有{count, plural, other { # 人}}不在您管理的公司范围内。"
       },
       "seatConfirmTitle": "Change this seat?",
       "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",
@@ -35092,7 +35104,15 @@
         "lockOpen": "Open",
         "save": "Save",
         "cancel": "Cancel",
-        "remove": "Remove"
+        "remove": "Remove",
+        "filters": "Group Talent Box 的筛选条件",
+        "filtersAbout": "您勾选的每一项，会在他选择业务集团后显示在 Talent Box 上方。勾选之前全部关闭。筛选只会缩小他原本可见的范围。",
+        "filterNames": {
+          "dept": "部门",
+          "jg": "职级",
+          "cc": "成本中心",
+          "branch": "分行"
+        }
       }
     },
     "resultRelease": {
@@ -35351,7 +35371,65 @@
       "talentFilter": "人才状态",
       "filterCompany": "[[legalEntity.one]]",
       "filterDepartment": "部门",
-      "all": "全部"
+      "all": "全部",
+      "history": {
+        "title": {
+          "team": "您的人员的结果",
+          "dept": "您部门的结果",
+          "bu": "您的[[legalEntity.oneLower]]的结果",
+          "bg": "您的[[groupRoot.oneLower]]的结果"
+        },
+        "sub": {
+          "team": "直接下属 · 由 Group People 发布",
+          "dept": "周期关闭时的部门 · 由 Group People 发布",
+          "bu": "周期关闭时的[[legalEntity.one]] · 由 Group People 发布",
+          "bg": "周期关闭时的[[groupRoot.one]] · 由 Group People 发布"
+        },
+        "closed": "已于 {date} 关闭 · 只读",
+        "cycle": "已关闭的周期",
+        "tabsLabel": "按角色查看历史",
+        "tab": "{label} · {count}",
+        "tabs": {
+          "team": "团队",
+          "dept": "部门",
+          "bu": "[[legalEntity.one]]",
+          "bg": "[[groupRoot.one]]"
+        },
+        "showAs": "显示方式",
+        "view": {
+          "grid": "Talent Box",
+          "list": "表格"
+        },
+        "released": "已发布 {released}/{total}",
+        "share": "{count} · {pct}%",
+        "box": "{category}，{count, plural, other {# 人}}",
+        "back": "返回 Talent Box",
+        "performance": {
+          "low": "低绩效",
+          "mid": "中绩效",
+          "high": "高绩效"
+        },
+        "potential": {
+          "Low": "低潜力",
+          "Mid": "中潜力",
+          "High": "高潜力"
+        },
+        "status": "状态",
+        "all": "全部",
+        "state": {
+          "waiting": "尚未发布",
+          "none": "无结果"
+        },
+        "search": "按姓名或部门搜索",
+        "shown": "显示 {shown}/{total}",
+        "finalPerformance": "最终绩效",
+        "noPotential": "无潜力结果",
+        "noPotentialCycle": "本周期无潜力评估",
+        "moves": "{count, plural, =0 {无调整} other {# 次调整}}",
+        "noMatch": "没有符合的人员。",
+        "nobody": "没有可显示的人员。",
+        "more": "再显示 {count} 人"
+      }
     },
     "unitExclusion": {
       "title": "Units not taking part",
@@ -35497,7 +35575,6 @@
       },
       "titleNarrowed": "{title}（限您的集团或单位）",
       "sub": {
-        "bu-people": "",
         "lm-reports": "其档案中的直属经理是 {subject}。",
         "hod-people": "其档案中的部门主管是 {subject}，不限业务集团。",
         "ready-no-lm": "参与人员中没有在职直属经理的人。",
@@ -36467,6 +36544,58 @@
         "kpiBand": "KPI band",
         "potentialBand": "Potential band",
         "talentStatus": "Talent status"
+      },
+      "offlineTag": "由 Group People 线下评定",
+      "filters": {
+        "hint": "选择一个业务集团，即可按{names}筛选。",
+        "names": {
+          "dept": "部门",
+          "jg": "职级",
+          "cc": "成本中心",
+          "branch": "分行"
+        },
+        "lower": {
+          "dept": "部门",
+          "jg": "职级",
+          "cc": "成本中心",
+          "branch": "分行"
+        },
+        "several": {
+          "dept": "{n} 个部门",
+          "jg": "{n} 个职级",
+          "cc": "{n} 个成本中心",
+          "branch": "{n} 个分行"
+        },
+        "none": {
+          "dept": "无部门",
+          "jg": "无职级",
+          "cc": "无成本中心",
+          "branch": "无分行"
+        },
+        "notSet": "未设置",
+        "grade": "JG {band}",
+        "gradeUp": "JG {from} 及以上",
+        "otherGrade": "其他"
+      },
+      "yearEnd": {
+        "title": "年终",
+        "sub": "您的部分：360 评估和您的领导的 Talent Box",
+        "unavailable": "暂时无法显示您的领导的 Talent Box。",
+        "steps": "已完成 {done}/{n} 个步骤",
+        "opens": "年终时开放",
+        "ratings": "您的 360 评分",
+        "leaders": "您的领导的 Talent Box",
+        "results": "向领导公布结果",
+        "doneOf": "已完成 · {done}/{n}",
+        "ratedOf": "已评 {done}/{n}",
+        "noRatings": "没有需要评分的人",
+        "locked": "已锁定",
+        "opensOn": "{date} 开放",
+        "notOpen": "尚未开放",
+        "noLeaders": "还没有领导",
+        "placed": "已安排 {done}/{n}",
+        "released": "{date} 已公布",
+        "notYet": "尚未"
       }
     }
   },

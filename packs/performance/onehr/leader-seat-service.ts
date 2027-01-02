@@ -25,6 +25,7 @@ import { calibrationGroup, calibrationGroupMember, company, hodAssignment, leade
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { onehrLabel } from './person-labels';
+import { departmentReviewShut } from './department-review';
 import { onehrAssignment, onehrEmployment } from './employment-projection';
 import { calibrationAssignableCycleTx } from './service';
 import { hodCandidateRefusal, seatChangeRefusal } from './access-rules';
@@ -38,8 +39,8 @@ import { GROUP_STALE_MSG, groupFrozen, groupFrozenMsg, groupRules, joiners, join
 import { policySchema } from './model';
 import {ORGANISATION_NAME_DEFAULTS} from '../../../lib/organisation-names';
 import {
-  HOD_BLOCKER_ORDER, HOD_WARNING_ORDER, LEADER_SEAT_TYPES, canonicalIssues, hodPlanFingerprint, isoDate, mapLeaderImport, partitionHodPlan,
-  type HodBlocker, type HodPlanRow, type HodWarning, type LeaderImportInput, type LeaderImportPlan, type LeaderSeatType,
+  HOD_BLOCKER_ORDER, HOD_WARNING_ORDER, LEADER_SEAT_TYPES, LEFT_OUT_REASONS, canonicalIssues, hodPlanFingerprint, isoDate, mapLeaderImport, partitionHodPlan,
+  type HodBlocker, type HodPlanRow, type HodWarning, type LeaderImportInput, type LeaderImportPlan, type LeaderSeatType, type LeftOutReason, type LeftOutView, type SkipReason,
 } from './leader-seat-model';
 
 const uuid = z.uuid();
@@ -316,6 +317,29 @@ export async function placedTx(tx: Tx, cycleId: string, tier: 'hod' | 'bu' | 'bg
   return tx.execute<Placed>(sql`select * from app.onehr_calibration_placed(${cycleId}::uuid,${tier}::text) order by review_id, session_id`);
 }
 
+/**
+ * Which of these reviews a department review of this company does not reach: people of another business group.
+ */
+async function outsideScopeTx(tx: Tx, companyId: string | null, reviewIds: string[]): Promise<string[]> {
+  if (!companyId || !reviewIds.length) return [];
+  return (await tx.select({ id: onehrReview.reviewId }).from(onehrReview).where(and(inArray(onehrReview.reviewId, reviewIds),
+    sql`${onehrReview.companyId}<>${companyId}::uuid and not app.is_company_descendant(${onehrReview.companyId},${companyId}::uuid)`)).orderBy(asc(onehrReview.reviewId))).map((r) => r.id);
+}
+/**
+ * An HOD may lead people of another business group: their department review then belongs to no one company. Lifts it
+ * out of its company when any of these reviews needs that, and audits it. A locked review keeps its company: returns
+ * the reviews it cannot take, for the caller to leave out while everyone else goes on.
+ */
+async function widenDepartmentReviewTx(tx: Tx, ctx: SessionContext, scopeId: string, reviewIds: string[]): Promise<Set<string>> {
+  const [scope] = await tx.select().from(onehrCalibration).where(eq(onehrCalibration.id, scopeId)).for('update');
+  const outside = await outsideScopeTx(tx, scope?.companyId ?? null, reviewIds);
+  if (!scope || !outside.length) return new Set();
+  if (scope.lockedAt || scope.performanceLockedAt || scope.potentialLockedAt) return new Set(outside);
+  await tx.update(onehrCalibration).set({ companyId: null }).where(eq(onehrCalibration.id, scopeId));
+  await appendEvent(tx, { tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: scopeId, eventType: 'onehr.calibration-widened', actor: actorOf(ctx), payload: { fromCompanyId: scope.companyId, reviewIds: outside } });
+  return new Set();
+}
+
 /** One plan function shared by preview and apply, so apply refuses anything the preview did not show. */
 async function hodPlanTx(tx: Tx, ctx: SessionContext, p: HodChangeInput, source: 'admin' | 'import', now = new Date()): Promise<HodPlan> {
   const today = todayInKualaLumpur(now), validFrom = p.validFrom ?? today;
@@ -362,7 +386,7 @@ async function hodPlanTx(tx: Tx, ctx: SessionContext, p: HodChangeInput, source:
       if (!reviews.length) continue;
       const reviewOf = new Map(reviews.map((r) => [r.employmentId, r.reviewId]));
       const [hod, bu, bg] = [await placedTx(tx, cycle.id, 'hod'), await placedTx(tx, cycle.id, 'bu'), await placedTx(tx, cycle.id, 'bg')];
-      const anchored = await tx.select({ id: onehrCalibration.id, hod: onehrCalibration.anchorEmploymentId, lockedAt: onehrCalibration.lockedAt, performanceLockedAt: onehrCalibration.performanceLockedAt, potentialLockedAt: onehrCalibration.potentialLockedAt })
+      const anchored = await tx.select({ id: onehrCalibration.id, hod: onehrCalibration.anchorEmploymentId, companyId: onehrCalibration.companyId, lockedAt: onehrCalibration.lockedAt, performanceLockedAt: onehrCalibration.performanceLockedAt, potentialLockedAt: onehrCalibration.potentialLockedAt })
         .from(onehrCalibration).where(and(eq(onehrCalibration.cycleId, cycle.id), eq(onehrCalibration.anchorKind, 'hod')));
       const sessionOfHod = new Map(anchored.map((s) => [s.hod!, s]));
       const hodWindowClosed = calibrationWindowState(cycle.policy, 'hod', false, now).window === 'closed';
@@ -373,8 +397,15 @@ async function hodPlanTx(tx: Tx, ctx: SessionContext, p: HodChangeInput, source:
         if (oldEntries.some((e) => e.session_locked)) blockers.push({ code: 'old_hod_review_submitted', employmentIds: [r.subjectEmploymentId] });
         else if (oldEntries.some((e) => e.decided)) warnings.push({ code: 'old_hod_decision_dropped', employmentIds: [r.subjectEmploymentId] });
         const target = r.nextHodEmploymentId ? sessionOfHod.get(r.nextHodEmploymentId) : undefined;
-        if (target && (target.lockedAt || target.performanceLockedAt || target.potentialLockedAt)) blockers.push({ code: 'new_hod_review_submitted', employmentIds: [r.subjectEmploymentId] });
-        else if (target && hodWindowClosed) warnings.push({ code: 'new_hod_review_closed', employmentIds: [r.subjectEmploymentId] });
+        if (target && (target.lockedAt || target.performanceLockedAt || target.potentialLockedAt)) {
+          blockers.push({ code: 'new_hod_review_submitted', employmentIds: [r.subjectEmploymentId] });
+          // What applying it anyway means for this person. Someone who keeps another department review, or takes no part, loses nothing.
+          const keeps = hod.some((e) => e.review_id === reviewId && !oldEntries.includes(e));
+          if (!keeps && await flag(tx, sql`app.assessment_review_participates(${reviewId}::uuid)`)) {
+            const none = (await outsideScopeTx(tx, target.companyId, [reviewId])).length > 0, calibrator = await departmentReviewShut(tx, target.id);
+            warnings.push({ code: none ? (calibrator ? 'new_hod_no_review_calibrator' : 'new_hod_no_review_locked') : (calibrator ? 'new_hod_cannot_rate_calibrator' : 'new_hod_cannot_rate_locked'), employmentIds: [r.subjectEmploymentId] });
+          }
+        } else if (target && hodWindowClosed) warnings.push({ code: 'new_hod_review_closed', employmentIds: [r.subjectEmploymentId] });
         if (bu.some((e) => e.review_id === reviewId && (e.entry_locked || e.session_locked))) blockers.push({ code: 'bu_review_locked', employmentIds: [r.subjectEmploymentId] });
         if (bg.some((e) => e.review_id === reviewId && (e.entry_locked || e.session_locked))) blockers.push({ code: 'bg_review_locked', employmentIds: [r.subjectEmploymentId] });
       }
@@ -428,9 +459,11 @@ export async function previewHodChange(ctx: SessionContext, raw: unknown) {
   });
 }
 
-type HodApplyResult = { changed: number; retired: number; added: number; keptInPlace: number };
+/** `leftOut`: people the new HOD's locked review could not take, so they are in no department review. */
+type HodLeftOut = { employmentId: string; hodIsCalibrator: boolean };
+type HodApplyResult = { changed: number; retired: number; added: number; keptInPlace: number; leftOut: HodLeftOut[] };
 async function applyHodPlanTx(tx: Tx, ctx: SessionContext, plan: HodPlan, opts: { sourceRef: string | null; overrideReason: string | null }): Promise<HodApplyResult> {
-  const result: HodApplyResult = { changed: 0, retired: 0, added: 0, keptInPlace: 0 };
+  const result: HodApplyResult = { changed: 0, retired: 0, added: 0, keptInPlace: 0, leftOut: [] };
   for (const r of plan.rows) {
     const [current] = await tx.select().from(hodAssignment)
       .where(and(eq(hodAssignment.subjectEmploymentId, r.subjectEmploymentId), live(hodAssignment.validFrom, hodAssignment.validTo, plan.validFrom))).for('update');
@@ -482,6 +515,11 @@ async function applyHodPlanTx(tx: Tx, ctx: SessionContext, plan: HodPlan, opts: 
       if (!target) continue;
       if (placed.some((e) => e.review_id === reviewId)) { result.keptInPlace++; continue; }
       if (!(await flag(tx, sql`app.assessment_review_participates(${reviewId}::uuid)`))) continue;
+      // Locked: the HOD changes, the review stays as it was locked, and the person is returned as left out.
+      if ((await widenDepartmentReviewTx(tx, ctx, target, [reviewId])).size) {
+        if (!result.leftOut.some((l) => l.employmentId === r.subjectEmploymentId)) result.leftOut.push({ employmentId: r.subjectEmploymentId, hodIsCalibrator: await departmentReviewShut(tx, target) });
+        continue;
+      }
       await tx.insert(onehrCalibrationEntry).values({ tenantId: ctx.tenantId, sessionId: target, reviewId, employmentId: r.subjectEmploymentId });
       result.added++;
     }
@@ -867,7 +905,8 @@ const anchorKindOf: Record<GeneratedTier, 'hod' | 'bu_ceo' | 'bg_ceo' | 'group_c
 export type GeneratedScopes = {
   created: { id: string; tier: GeneratedTier; anchorId: string; name: string; people: number }[];
   extended: { id: string; tier: GeneratedTier; anchorId: string; added: number }[];
-  skipped: { tier: GeneratedTier; anchorId: string; reason: 'outside_your_companies' | 'already_placed' }[];
+  /** `employmentIds`: the people it leaves out of a review at this tier. */
+  skipped: { tier: GeneratedTier; anchorId: string; reason: SkipReason; employmentIds: string[] }[];
 };
 
 /**
@@ -875,7 +914,9 @@ export type GeneratedScopes = {
  * only people newly in scope. Population comes from the leaders registry: HOD from live HOD assignments,
  * BU from the review's company, BG from the company's group node, Group from live group membership.
  * Reviewer grants are empty: the live seat decides who calibrates. Hand-built scopes are left as they are,
- * never anchored, and a person already placed at a tier stays where they are.
+ * never anchored, and a person already placed at a tier stays where they are. An HOD who is a calibrator has no
+ * department review, so none is made or extended; an HOD of people in another business group gets a scope of no one company,
+ * unless theirs is locked: those people are then left out and named as skipped.
  */
 export async function generateCalibrationScopes(ctx: SessionContext, cycleId: string, raw: unknown = {}): Promise<GeneratedScopes> {
   uuid.parse(cycleId);
@@ -899,6 +940,8 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
       // anchor id → { companyId of the scope, name, reviews }
       type Scope = { companyId: string | null; name: string; buGroupId: string | null; reviewIds: string[]; employmentOf: Map<string, string> };
       const scopes = new Map<string, Scope>();
+      type Hod = { hod: string; reviews: boolean; across: boolean; scope: string | null };
+      const hodFacts = new Map<string, Hod>(tier === 'hod' ? [...await tx.execute<Hod>(sql`select * from app.onehr_department_review_hods(${cycleId}::uuid)`)].map((h) => [h.hod, h]) : []);
       const add = (anchorId: string, companyId: string | null, name: string, r: (typeof reviews)[number], buGroupId: string | null = null) => {
         const scope: Scope = scopes.get(anchorId) ?? { companyId, name, buGroupId, reviewIds: [], employmentOf: new Map<string, string>() };
         scope.reviewIds.push(r.reviewId); scope.employmentOf.set(r.reviewId, r.employmentId); scopes.set(anchorId, scope);
@@ -913,7 +956,7 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
            (select l.full_name from app.onehr_person_labels(array[e.id]) l) as name, (select l.employee_code from app.onehr_person_labels(array[e.id]) l) as code
           from app.onehr_employment e where e.id = any(${ids(hods)}) and e.tenant_id=app.current_tenant_id()`) : [];
         const headOf = new Map(heads.map((h) => [h.id, h]));
-        for (const r of reviews) { const h = hodOf.get(r.employmentId), head = h ? headOf.get(h) : undefined; if (h && head) add(h, head.node, head.name ?? head.code ?? h, r); }
+        for (const r of reviews) { const h = hodOf.get(r.employmentId), head = h ? headOf.get(h) : undefined; if (h && head) add(h, hodFacts.get(h)?.across ? null : head.node, head.name ?? head.code ?? h, r); }
       } else if (tier === 'bu') {
         // Units calibrated together share the lead unit's scope, named for all of them.
         const joins = await tx.select().from(onehrUnitJoin).where(eq(onehrUnitJoin.cycleId, cycleId));
@@ -945,14 +988,23 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
         .map((g) => [g.id, { mode: g.mode as 'after' | 'replace' | 'blend', bgWeight: g.bgWeight }]) : []);
       const placed = new Set((await placedTx(tx, cycleId, tier)).map((e) => e.review_id));
       for (const [anchorId, scope] of [...scopes.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-        const kind = scope.buGroupId ? 'bu_group' as const : anchorKindOf[tier];
+        const kind = scope.buGroupId ? 'bu_group' as const : anchorKindOf[tier], facts = hodFacts.get(anchorId);
+        let fresh = scope.reviewIds.filter((id) => !placed.has(id));
+        const skip = (reason: SkipReason, reviewIds = fresh) => out.skipped.push({ tier, anchorId, reason, employmentIds: reviewIds.map((id) => scope.employmentOf.get(id)!).sort() });
+        if (facts && !facts.reviews) { skip('no_department_review'); continue; }
         const inScope = await flag(tx, scope.companyId ? sql`app.onehr_admin(${scope.companyId}::uuid)` : sql`app.onehr_admin(null)`);
-        if (!inScope) { out.skipped.push({ tier, anchorId, reason: 'outside_your_companies' }); continue; }
-        const fresh = scope.reviewIds.filter((id) => !placed.has(id));
-        const [existing] = await tx.select({ id: onehrCalibration.id }).from(onehrCalibration)
+        if (!inScope) { skip('outside_your_companies'); continue; }
+        const [existing] = await tx.select({ id: onehrCalibration.id, companyId: onehrCalibration.companyId }).from(onehrCalibration)
           .where(and(eq(onehrCalibration.cycleId, cycleId), eq(onehrCalibration.anchorKind, kind),
             sql`coalesce(${onehrCalibration.anchorEmploymentId},${onehrCalibration.calibrationGroupId},${onehrCalibration.buGroupId},${onehrCalibration.companyId})=${anchorId}::uuid`));
-        if (!fresh.length) { if (!existing) out.skipped.push({ tier, anchorId, reason: 'already_placed' }); continue; }
+        if (!fresh.length) { if (!existing) skip('already_placed'); continue; }
+        if (!existing && facts?.scope) { skip('outside_your_companies'); continue; }
+        if (existing && facts?.across) {
+          const left = await widenDepartmentReviewTx(tx, ctx, existing.id, fresh);
+          if (left.size) skip('locked_department_review', [...left]);
+          fresh = fresh.filter((id) => !left.has(id));
+          if (!fresh.length) continue;
+        }
         let sessionId = existing?.id;
         if (!sessionId) {
           const [created] = await tx.insert(onehrCalibration).values({
@@ -970,6 +1022,21 @@ export async function generateCalibrationScopes(ctx: SessionContext, cycleId: st
     }
     return out;
   }));
+}
+
+/** One view a reason, in the listed order: how many people, and the names of those the caller administers for OneHR. */
+export async function explainLeftOut(ctx: SessionContext, left: readonly { reason: LeftOutReason; employmentIds: readonly string[] }[]): Promise<LeftOutView[]> {
+  if (!left.length) return [];
+  return withPerformanceTenant(ctx, async (tx) => {
+    const views: LeftOutView[] = [];
+    for (const reason of LEFT_OUT_REASONS) {
+      const of = left.filter((l) => l.reason === reason), people = [...new Set(of.flatMap((l) => l.employmentIds))];
+      if (!of.length) continue;
+      const names = people.length ? [...await tx.execute<LeftOutView['names'][number]>(sql`select l.full_name as name, l.employee_code as "employeeCode" from app.onehr_person_labels(${ids(people)}) l order by l.full_name, l.employment_id`)] : [];
+      views.push({ reason, leaders: of.length, count: people.length, names });
+    }
+    return views;
+  });
 }
 
 // ── Leader import ───────────────────────────────────────────────────────────────────────────────────────
@@ -1023,10 +1090,10 @@ export async function importLeaders(ctx: SessionContext, raw: LeaderImportInput,
     if (o.fingerprint !== fingerprint) throw Error('This import was previewed against different data. Preview it again.');
     if (warnings.length && !o.acknowledged) throw Error('Confirm that you have read the warnings before applying this import.');
     const overrideReason = await admitOverride(tx, blockers.length > 0, o.overrideReason);
-    const result = { applied: true as const, hod: { changed: 0, retired: 0, added: 0, keptInPlace: 0 }, seats: { appointed: 0, ended: 0, unchanged: 0 } };
+    const result = { applied: true as const, hod: { changed: 0, retired: 0, added: 0, keptInPlace: 0, leftOut: [] as HodLeftOut[] }, seats: { appointed: 0, ended: 0, unchanged: 0 } };
     for (const h of hod) {
       const r = await applyHodPlanTx(tx, ctx, h, { sourceRef: 'import', overrideReason: h.blockers.length ? overrideReason : null });
-      result.hod.changed += r.changed; result.hod.retired += r.retired; result.hod.added += r.added; result.hod.keptInPlace += r.keptInPlace;
+      result.hod.changed += r.changed; result.hod.retired += r.retired; result.hod.added += r.added; result.hod.keptInPlace += r.keptInPlace; result.hod.leftOut.push(...r.leftOut);
     }
     const today = todayInKualaLumpur();
     for (const s of plan.seats) {

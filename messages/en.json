@@ -34810,7 +34810,7 @@
       "title": "Leaders",
       "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
       "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and calibration group chiefs.",
-      "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
+      "readOnly": "You can view the leaders here. Changes are made by an administrator with authority over the seat.",
       "joins": {
         "title": "Units calibrated together",
         "cycle": "Cycle",
@@ -34896,12 +34896,16 @@
         "bg_review_locked": "These people are locked in a [[groupRoot.oneLower]] calibration."
       },
       "overrideReason": "Reason for going ahead anyway",
-      "overrideHelp": "Only a group-wide HR administrator can go ahead past a block. The reason is recorded with the change.",
+      "overrideHelp": "Only a group-wide administrator can go ahead past a block. The reason is recorded with the change.",
       "warningsTitle": "Read before applying",
       "warnings": {
         "old_hod_decision_dropped": "Ratings already entered by the current HOD for these people will be dropped from that department calibration.",
         "former_hod_heads_nobody": "After this change these people will no longer head anyone.",
         "new_hod_review_closed": "The new HOD's department calibration window has closed.",
+        "new_hod_no_review_locked": "{count, plural, one {# person} other {# people}} will have no Department Review, because this HOD's review is locked. Once it is reopened, generate again to add them.",
+        "new_hod_no_review_calibrator": "{count, plural, one {# person} other {# people}} will have no Department Review, because this HOD's review is locked. It can't be reopened while the HOD is a calibrator or CEO, so their band is set at the next review.",
+        "new_hod_cannot_rate_locked": "This HOD can't rate {count, plural, one {# person} other {# people}} in full until the Department Review is reopened, because it is locked.",
+        "new_hod_cannot_rate_calibrator": "This HOD can't rate {count, plural, one {# person} other {# people}}, because the Department Review is locked. It can't be reopened while the HOD is a calibrator or CEO, so their band is set at the next review.",
         "import_overwrites": "A later leader import can overwrite this change.",
         "future_dated_sessions_not_moved": "This change starts later, so open department calibrations are not moved now."
       },
@@ -34948,6 +34952,14 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "leftOut": {
+        "locked_department_review": "{count, plural, one {# person has} other {# people have}} no Department Review because their HOD's review is locked. Reopen it, then generate again.",
+        "locked_calibrator_review": "{count, plural, one {# person has} other {# people have}} no Department Review because their HOD's review is locked. It can't be reopened while the HOD is a calibrator or CEO. Set their band at the next review, or end that role, reopen the review and generate again.",
+        "no_department_review": "{leaders, plural, one {# HOD is a calibrator or CEO, so has} other {# HODs are calibrators or CEOs, so have}} no Department Review. Their people's bands are set at the next review.",
+        "outside_your_companies": "{leaders, plural, one {# review reaches} other {# reviews reach}} beyond the companies you administer, so nothing was added. A group-wide administrator can generate {leaders, plural, one {it} other {them}}.",
+        "already_placed": "{leaders, plural, one {# leader} other {# leaders}} got no new review, because their people are already in another one.",
+        "notShown": "{count, plural, one {# more person is} other {# more people are}} outside the companies you administer."
       },
       "seatConfirmTitle": "Change this seat?",
       "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",
@@ -35092,7 +35104,15 @@
         "lockOpen": "Open",
         "save": "Save",
         "cancel": "Cancel",
-        "remove": "Remove"
+        "remove": "Remove",
+        "filters": "Filters on the Group Talent Box",
+        "filtersAbout": "Each one you tick shows above the box once he picks a business group. None is on until you tick it. A filter only narrows what he already sees.",
+        "filterNames": {
+          "dept": "Department",
+          "jg": "Job grade",
+          "cc": "Cost centre",
+          "branch": "Branch"
+        }
       }
     },
     "resultRelease": {
@@ -35351,7 +35371,65 @@
       "talentFilter": "Talent status",
       "filterCompany": "[[legalEntity.one]]",
       "filterDepartment": "Department",
-      "all": "All"
+      "all": "All",
+      "history": {
+        "title": {
+          "team": "Your people's results",
+          "dept": "Your department's results",
+          "bu": "Your [[legalEntity.oneLower]]'s results",
+          "bg": "Your [[groupRoot.oneLower]]'s results"
+        },
+        "sub": {
+          "team": "Direct reports · released by Group People",
+          "dept": "Department when it closed · released by Group People",
+          "bu": "[[legalEntity.one]] when it closed · released by Group People",
+          "bg": "[[groupRoot.one]] when it closed · released by Group People"
+        },
+        "closed": "Closed {date} · read-only",
+        "cycle": "Closed cycle",
+        "tabsLabel": "History by role",
+        "tab": "{label} · {count}",
+        "tabs": {
+          "team": "Team",
+          "dept": "Department",
+          "bu": "[[legalEntity.one]]",
+          "bg": "[[groupRoot.one]]"
+        },
+        "showAs": "Show as",
+        "view": {
+          "grid": "Talent Box",
+          "list": "Table"
+        },
+        "released": "{released} of {total} released",
+        "share": "{count} · {pct}%",
+        "box": "{category}, {count, plural, one {# person} other {# people}}",
+        "back": "Back to Talent Box",
+        "performance": {
+          "low": "Low performance",
+          "mid": "Mid performance",
+          "high": "High performance"
+        },
+        "potential": {
+          "Low": "Low potential",
+          "Mid": "Mid potential",
+          "High": "High potential"
+        },
+        "status": "Status",
+        "all": "All",
+        "state": {
+          "waiting": "Not released",
+          "none": "No result"
+        },
+        "search": "Search a name or department",
+        "shown": "{shown} of {total} shown",
+        "finalPerformance": "Final performance",
+        "noPotential": "No potential result",
+        "noPotentialCycle": "No potential this cycle",
+        "moves": "{count, plural, =0 {No moves} one {# move} other {# moves}}",
+        "noMatch": "No one matches.",
+        "nobody": "No one to show.",
+        "more": "Show {count} more"
+      }
     },
     "unitExclusion": {
       "title": "Units not taking part",
@@ -35497,7 +35575,6 @@
       },
       "titleNarrowed": "{title} in your group or units",
       "sub": {
-        "bu-people": "",
         "lm-reports": "Their line manager on file is {subject}.",
         "hod-people": "{subject} is their HOD on file, in any business group.",
         "ready-no-lm": "Taking part, with no line manager who is still here.",
@@ -36467,6 +36544,58 @@
         "kpiBand": "KPI band",
         "potentialBand": "Potential band",
         "talentStatus": "Talent status"
+      },
+      "offlineTag": "Rated offline by Group People",
+      "filters": {
+        "hint": "Pick a business group to filter by {names}.",
+        "names": {
+          "dept": "Department",
+          "jg": "Job grade",
+          "cc": "Cost centre",
+          "branch": "Branch"
+        },
+        "lower": {
+          "dept": "department",
+          "jg": "job grade",
+          "cc": "cost centre",
+          "branch": "branch"
+        },
+        "several": {
+          "dept": "{n} departments",
+          "jg": "{n} job grades",
+          "cc": "{n} cost centres",
+          "branch": "{n} branches"
+        },
+        "none": {
+          "dept": "No department",
+          "jg": "No job grade",
+          "cc": "No cost centre",
+          "branch": "No branch"
+        },
+        "notSet": "Not set",
+        "grade": "JG {band}",
+        "gradeUp": "JG {from} and above",
+        "otherGrade": "Other"
+      },
+      "yearEnd": {
+        "title": "Year-End",
+        "sub": "Your part: the 360 and your leaders' Talent Box",
+        "unavailable": "Can't show your leaders' Talent Box right now.",
+        "steps": "{done} of {n} steps done",
+        "opens": "Opens at Year-End",
+        "ratings": "Your 360 ratings",
+        "leaders": "Your leaders' Talent Box",
+        "results": "Results to leaders",
+        "doneOf": "Done · {done} of {n}",
+        "ratedOf": "{done} of {n} rated",
+        "noRatings": "No one to rate",
+        "locked": "Locked",
+        "opensOn": "Opens {date}",
+        "notOpen": "Not open yet",
+        "noLeaders": "No leaders yet",
+        "placed": "{done} of {n} placed",
+        "released": "Released {date}",
+        "notYet": "Not yet"
       }
     }
   },

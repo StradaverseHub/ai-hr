@@ -34810,7 +34810,7 @@
       "title": "Leaders",
       "description": "Who heads each department, [[legalEntity.oneLower]], [[groupRoot.oneLower]] and calibration group. Calibration scopes are built from these seats.",
       "listHint": "Heads of department, [[role.legalEntityCeo]]s, [[groupRoot.one]] CEOs and calibration group chiefs.",
-      "readOnly": "You can view the leaders here. Changes are made by an HR administrator with authority over the seat.",
+      "readOnly": "You can view the leaders here. Changes are made by an administrator with authority over the seat.",
       "joins": {
         "title": "Units calibrated together",
         "cycle": "Cycle",
@@ -34896,12 +34896,16 @@
         "bg_review_locked": "These people are locked in a [[groupRoot.oneLower]] calibration."
       },
       "overrideReason": "Reason for going ahead anyway",
-      "overrideHelp": "Only a group-wide HR administrator can go ahead past a block. The reason is recorded with the change.",
+      "overrideHelp": "Only a group-wide administrator can go ahead past a block. The reason is recorded with the change.",
       "warningsTitle": "Read before applying",
       "warnings": {
         "old_hod_decision_dropped": "Ratings already entered by the current HOD for these people will be dropped from that department calibration.",
         "former_hod_heads_nobody": "After this change these people will no longer head anyone.",
         "new_hod_review_closed": "The new HOD's department calibration window has closed.",
+        "new_hod_no_review_locked": "{count, plural, other {# người}} sẽ không có Department Review vì phần đánh giá của HOD này đã khóa. Sau khi mở lại, hãy tạo lại để thêm họ.",
+        "new_hod_no_review_calibrator": "{count, plural, other {# người}} sẽ không có Department Review vì phần đánh giá của HOD này đã khóa. Không thể mở lại khi HOD này còn là người hiệu chỉnh hoặc CEO, nên mức xếp loại của họ được chốt ở bước đánh giá tiếp theo.",
+        "new_hod_cannot_rate_locked": "HOD này không thể đánh giá đầy đủ cho {count, plural, other {# người}} cho đến khi Department Review được mở lại, vì phần này đã khóa.",
+        "new_hod_cannot_rate_calibrator": "HOD này không thể đánh giá cho {count, plural, other {# người}} vì Department Review đã khóa. Không thể mở lại khi HOD này còn là người hiệu chỉnh hoặc CEO, nên mức xếp loại của họ được chốt ở bước đánh giá tiếp theo.",
         "import_overwrites": "A later leader import can overwrite this change.",
         "future_dated_sessions_not_moved": "This change starts later, so open department calibrations are not moved now."
       },
@@ -34948,6 +34952,14 @@
         "help": "Creates one calibration scope for each HOD, [[role.legalEntityCeo]], [[groupRoot.one]] CEO and calibration group chief. Running it again only adds people who are new to a scope.",
         "leadersLink": "Manage leaders",
         "result": "{created} created, {extended} extended, {people} people placed, {skipped} skipped."
+      },
+      "leftOut": {
+        "locked_department_review": "{count, plural, other {# người}} không có Department Review vì phần đánh giá của HOD đã khóa. Hãy mở lại, rồi tạo lại.",
+        "locked_calibrator_review": "{count, plural, other {# người}} không có Department Review vì phần đánh giá của HOD đã khóa. Không thể mở lại khi HOD còn là người hiệu chỉnh hoặc CEO. Hãy chốt mức xếp loại của họ ở bước đánh giá tiếp theo, hoặc kết thúc vai trò đó, mở lại phần đánh giá rồi tạo lại.",
+        "no_department_review": "{leaders, plural, other {# HOD}} là người hiệu chỉnh hoặc CEO nên không có Department Review. Mức xếp loại của nhân sự thuộc họ được chốt ở bước đánh giá tiếp theo.",
+        "outside_your_companies": "{leaders, plural, other {# phần đánh giá}} vượt ngoài các công ty bạn quản trị nên không có gì được thêm. Quản trị viên cấp tập đoàn có thể tạo.",
+        "already_placed": "{leaders, plural, other {# lãnh đạo}} không có phần đánh giá mới vì nhân sự của họ đã ở trong phần đánh giá khác.",
+        "notShown": "Còn {count, plural, other {# người}} ngoài các công ty bạn quản trị."
       },
       "seatConfirmTitle": "Change this seat?",
       "seatConfirmReplace": "{incoming} comes in and {outgoing} leaves the seat.",
@@ -35092,7 +35104,15 @@
         "lockOpen": "Open",
         "save": "Save",
         "cancel": "Cancel",
-        "remove": "Remove"
+        "remove": "Remove",
+        "filters": "Bộ lọc trên Group Talent Box",
+        "filtersAbout": "Mỗi mục bạn đánh dấu sẽ hiện phía trên hộp khi ông ấy chọn một nhóm kinh doanh. Không mục nào bật cho đến khi bạn đánh dấu. Bộ lọc chỉ thu hẹp những gì ông ấy đã được xem.",
+        "filterNames": {
+          "dept": "Phòng ban",
+          "jg": "Cấp bậc công việc",
+          "cc": "Trung tâm chi phí",
+          "branch": "Chi nhánh"
+        }
       }
     },
     "resultRelease": {
@@ -35351,7 +35371,65 @@
       "talentFilter": "Trạng thái nhân tài",
       "filterCompany": "[[legalEntity.one]]",
       "filterDepartment": "Phòng ban",
-      "all": "Tất cả"
+      "all": "Tất cả",
+      "history": {
+        "title": {
+          "team": "Kết quả của người của bạn",
+          "dept": "Kết quả của phòng ban của bạn",
+          "bu": "Kết quả của [[legalEntity.oneLower]] của bạn",
+          "bg": "Kết quả của [[groupRoot.oneLower]] của bạn"
+        },
+        "sub": {
+          "team": "Cấp dưới trực tiếp · do Group People công bố",
+          "dept": "Phòng ban khi chu kỳ đóng · do Group People công bố",
+          "bu": "[[legalEntity.one]] khi chu kỳ đóng · do Group People công bố",
+          "bg": "[[groupRoot.one]] khi chu kỳ đóng · do Group People công bố"
+        },
+        "closed": "Đã đóng {date} · chỉ xem",
+        "cycle": "Chu kỳ đã đóng",
+        "tabsLabel": "Lịch sử theo vai trò",
+        "tab": "{label} · {count}",
+        "tabs": {
+          "team": "Nhóm",
+          "dept": "Phòng ban",
+          "bu": "[[legalEntity.one]]",
+          "bg": "[[groupRoot.one]]"
+        },
+        "showAs": "Hiển thị dạng",
+        "view": {
+          "grid": "Talent Box",
+          "list": "Bảng"
+        },
+        "released": "Đã công bố {released}/{total}",
+        "share": "{count} · {pct}%",
+        "box": "{category}, {count, plural, other {# người}}",
+        "back": "Quay lại Talent Box",
+        "performance": {
+          "low": "Hiệu suất thấp",
+          "mid": "Hiệu suất trung bình",
+          "high": "Hiệu suất cao"
+        },
+        "potential": {
+          "Low": "Tiềm năng thấp",
+          "Mid": "Tiềm năng trung bình",
+          "High": "Tiềm năng cao"
+        },
+        "status": "Trạng thái",
+        "all": "Tất cả",
+        "state": {
+          "waiting": "Chưa công bố",
+          "none": "Không có kết quả"
+        },
+        "search": "Tìm theo tên hoặc phòng ban",
+        "shown": "Hiển thị {shown}/{total}",
+        "finalPerformance": "Hiệu suất cuối cùng",
+        "noPotential": "Không có kết quả tiềm năng",
+        "noPotentialCycle": "Chu kỳ này không có tiềm năng",
+        "moves": "{count, plural, =0 {Không thay đổi} other {# thay đổi}}",
+        "noMatch": "Không có ai phù hợp.",
+        "nobody": "Không có ai để hiển thị.",
+        "more": "Hiển thị thêm {count}"
+      }
     },
     "unitExclusion": {
       "title": "Units not taking part",
@@ -35497,7 +35575,6 @@
       },
       "titleNarrowed": "{title} trong tập đoàn hoặc đơn vị của bạn",
       "sub": {
-        "bu-people": "",
         "lm-reports": "Quản lý trực tiếp của họ trong hồ sơ là {subject}.",
         "hod-people": "Trưởng bộ phận của họ trong hồ sơ là {subject}, ở bất kỳ khối kinh doanh nào.",
         "ready-no-lm": "Đang tham gia nhưng không có quản lý trực tiếp còn làm việc.",
@@ -36467,6 +36544,58 @@
         "kpiBand": "KPI band",
         "potentialBand": "Potential band",
         "talentStatus": "Talent status"
+      },
+      "offlineTag": "Group People đánh giá ngoại tuyến",
+      "filters": {
+        "hint": "Chọn một nhóm kinh doanh để lọc theo {names}.",
+        "names": {
+          "dept": "Phòng ban",
+          "jg": "Cấp bậc công việc",
+          "cc": "Trung tâm chi phí",
+          "branch": "Chi nhánh"
+        },
+        "lower": {
+          "dept": "phòng ban",
+          "jg": "cấp bậc công việc",
+          "cc": "trung tâm chi phí",
+          "branch": "chi nhánh"
+        },
+        "several": {
+          "dept": "{n} phòng ban",
+          "jg": "{n} cấp bậc công việc",
+          "cc": "{n} trung tâm chi phí",
+          "branch": "{n} chi nhánh"
+        },
+        "none": {
+          "dept": "Không có phòng ban",
+          "jg": "Không có cấp bậc công việc",
+          "cc": "Không có trung tâm chi phí",
+          "branch": "Không có chi nhánh"
+        },
+        "notSet": "Chưa đặt",
+        "grade": "JG {band}",
+        "gradeUp": "JG {from} trở lên",
+        "otherGrade": "Khác"
+      },
+      "yearEnd": {
+        "title": "Cuối năm",
+        "sub": "Phần của bạn: 360 và Talent Box của các lãnh đạo thuộc bạn",
+        "unavailable": "Hiện chưa thể hiển thị Talent Box của các lãnh đạo thuộc bạn.",
+        "steps": "Xong {done}/{n} bước",
+        "opens": "Mở vào cuối năm",
+        "ratings": "Đánh giá 360 của bạn",
+        "leaders": "Talent Box của các lãnh đạo thuộc bạn",
+        "results": "Kết quả gửi lãnh đạo",
+        "doneOf": "Xong · {done}/{n}",
+        "ratedOf": "Đã đánh giá {done}/{n}",
+        "noRatings": "Không có ai cần đánh giá",
+        "locked": "Đã khóa",
+        "opensOn": "Mở ngày {date}",
+        "notOpen": "Chưa mở",
+        "noLeaders": "Chưa có lãnh đạo nào",
+        "placed": "Đã xếp {done}/{n}",
+        "released": "Đã công bố ngày {date}",
+        "notYet": "Chưa"
       }
     }
   },

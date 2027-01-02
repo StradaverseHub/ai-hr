@@ -8,6 +8,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '../messages/en.json';
+import ms from '../messages/ms.json';
+import ta from '../messages/ta.json';
+import th from '../messages/th.json';
+import vi_ from '../messages/vi.json';
+import zh from '../messages/zh.json';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock('../app/performance/leaders/actions', () => ({
@@ -16,12 +21,15 @@ vi.mock('../app/performance/leaders/actions', () => ({
   addCalibrationGroupMembersAction: vi.fn(), endCalibrationGroupMemberAction: vi.fn(), generateCalibrationScopesAction: vi.fn(),
 }));
 
-import { LeadersAdmin } from '../app/performance/leaders/leaders-admin';
+import { HodPreview, LeadersAdmin } from '../app/performance/leaders/leaders-admin';
 import { GenerateCalibrationScopes } from '../app/performance/leaders/generate-scopes';
+import { LeftOut } from '../app/performance/leaders/left-out';
+import { HOD_BLOCKER_ORDER, HOD_WARNING_ORDER, LEFT_OUT_REASONS, SKIP_REASONS } from '../packs/performance/onehr/leader-seat-model';
 import type { HodPreviewView, LeadersData } from '../app/performance/leaders/model';
 import { applyHodChangeAction, appointLeaderSeatAction, generateCalibrationScopesAction, previewHodChangeAction } from '../app/performance/leaders/actions';
 
 const L = en.onehr.leaders;
+const catalogs = { en, ms, zh, ta, th, vi: vi_ };
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const GROUP = id(900), UNIT_A = id(901), UNIT_B = id(902);
 const person = (n: number, name: string, companyId: string, dept: string) => ({ employmentId: id(n), name, employeeCode: `E${n}`, companyId, departmentId: id(800 + dept.length), departmentName: dept });
@@ -38,6 +46,8 @@ function fixture(write: boolean): LeadersData {
     seats: [{ id: id(700), seatType: 'bu_ceo', companyId: UNIT_A, calibrationGroupId: null, holderEmploymentId: id(1), holderName: 'Aida Hod', holderEmployeeCode: 'E1' }],
     groups: [{ id: id(600), name: 'Senior leaders', members: 3, chief: null }],
     canWriteHod: write, canWriteGroupChief: write,
+    canWriteLine: false, needsLineManager: [], noLineManager: [], unitJoins: [], unitGroups: [], switches: null, chair: null, openCompanyIds: [],
+    board: { canWrite: false, units: [], groups: [] },
   };
 }
 const show = (data: LeadersData) => render(<NextIntlClientProvider locale="en" messages={en}><LeadersAdmin data={data} /></NextIntlClientProvider>);
@@ -55,7 +65,7 @@ const preview = (over: Partial<HodPreviewView> = {}): HodPreviewView => ({
 
 beforeEach(() => {
   vi.mocked(previewHodChangeAction).mockReset();
-  vi.mocked(applyHodChangeAction).mockReset().mockResolvedValue({ ok: true, data: { changed: 1 } });
+  vi.mocked(applyHodChangeAction).mockReset().mockResolvedValue({ ok: true, data: { changed: 1, leftOut: [] } });
   vi.mocked(appointLeaderSeatAction).mockReset().mockResolvedValue({ ok: true, data: { unchanged: false } });
 });
 afterEach(cleanup);
@@ -166,10 +176,54 @@ describe('Leaders screen', () => {
   });
 
   it('generates calibration scopes for a cycle and shows the counts', async () => {
-    vi.mocked(generateCalibrationScopesAction).mockResolvedValue({ ok: true, data: { created: 3, extended: 1, added: 2, skipped: 1, people: 14 } });
+    vi.mocked(generateCalibrationScopesAction).mockResolvedValue({ ok: true, data: { created: 3, extended: 1, added: 2, skipped: 1, people: 14, leftOut: [] } });
     render(<NextIntlClientProvider locale="en" messages={en}><GenerateCalibrationScopes cycleId={id(500)} /></NextIntlClientProvider>);
     fireEvent.click(screen.getByRole('button', { name: L.generate.button }));
     expect(vi.mocked(generateCalibrationScopesAction)).toHaveBeenCalledWith(id(500));
     expect(await screen.findByText('3 created, 1 extended, 14 people placed, 1 skipped.')).toBeTruthy();
+  });
+
+  it('names who generate left out under each reason, and says how many it cannot name', async () => {
+    vi.mocked(generateCalibrationScopesAction).mockResolvedValue({ ok: true, data: { created: 0, extended: 0, added: 0, skipped: 3, people: 0, leftOut: [
+      { reason: 'locked_department_review', leaders: 1, count: 3, names: [{ name: 'Ben Staff', employeeCode: 'E2' }, { name: 'Chen Staff', employeeCode: null }] },
+      { reason: 'no_department_review', leaders: 1, count: 2, names: [] },
+      { reason: 'already_placed', leaders: 1, count: 0, names: [] },
+    ] } });
+    render(<NextIntlClientProvider locale="en" messages={en}><GenerateCalibrationScopes cycleId={id(500)} /></NextIntlClientProvider>);
+    fireEvent.click(screen.getByRole('button', { name: L.generate.button }));
+    const said = await screen.findByText("3 people have no Department Review because their HOD's review is locked. Reopen it, then generate again.");
+    expect(within(said.parentElement!).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['E2 · Ben Staff', 'Chen Staff']);
+    expect(within(said.parentElement!).getByText('1 more person is outside the companies you administer.')).toBeTruthy();
+    const count = screen.getByText("1 HOD is a calibrator or CEO, so has no Department Review. Their people's bands are set at the next review.");
+    expect(within(count.parentElement!).queryAllByRole('listitem')).toEqual([]);
+    expect(screen.getByText('1 leader got no new review, because their people are already in another one.')).toBeTruthy();
+  });
+
+  it('warns before an HOD change who will have no Department Review, and hands on who was left out', async () => {
+    const leftOut = [{ reason: 'locked_calibrator_review' as const, leaders: 1, count: 1, names: [{ name: 'Ben Staff', employeeCode: 'E2' }] }];
+    vi.mocked(previewHodChangeAction).mockResolvedValue({ ok: true, data: preview({ warnings: [{ code: 'new_hod_no_review_locked', employmentIds: [id(2)] }, { code: 'new_hod_cannot_rate_locked', employmentIds: [id(2), id(3)] }] }) });
+    vi.mocked(applyHodChangeAction).mockResolvedValue({ ok: true, data: { changed: 1, leftOut } });
+    const onApplied = vi.fn();
+    render(<NextIntlClientProvider locale="en" messages={en}><HodPreview data={fixture(true)} change={{ subjectEmploymentIds: [id(2)], hodEmploymentId: id(4) }} onClose={vi.fn()} onApplied={onApplied} /></NextIntlClientProvider>);
+    expect((await screen.findByText(/^1 person will have no Department Review/)).textContent).toContain('(E2 · Ben Staff)');
+    expect(screen.getByText(/^This HOD can't rate 2 people in full until the Department Review is reopened/)).toBeTruthy();
+    for (const tick of screen.getAllByRole('checkbox', { name: L.readIt })) fireEvent.click(tick);
+    fireEvent.click(screen.getByRole('button', { name: L.apply }));
+    await waitFor(() => expect(onApplied).toHaveBeenCalledWith(1, leftOut));
+  });
+
+  it('every reason, warning and blocker has its own message in every language', () => {
+    expect(LEFT_OUT_REASONS).toEqual(expect.arrayContaining([...SKIP_REASONS]));
+    for (const [locale, catalog] of Object.entries(catalogs)) {
+      const m = catalog.onehr.leaders;
+      const lists: [string, Record<string, string>, readonly string[]][] = [['leftOut', m.leftOut, LEFT_OUT_REASONS], ['warnings', m.warnings, HOD_WARNING_ORDER], ['blockers', m.blockers, HOD_BLOCKER_ORDER]];
+      for (const [name, of, codes] of lists) for (const code of codes) expect(of[code], `${locale} ${name}.${code}`).toBeTruthy();
+      if (locale !== 'en') for (const code of LEFT_OUT_REASONS) expect(m.leftOut[code], `${locale} ${code}`).not.toBe(L.leftOut[code]);
+      const errors: unknown[] = [];
+      const view = render(<NextIntlClientProvider locale={locale} messages={catalog} onError={(e) => errors.push(e)}><LeftOut items={LEFT_OUT_REASONS.map((reason) => ({ reason, leaders: 2, count: 3, names: [{ name: 'Ben Staff', employeeCode: 'E2' }] }))} /></NextIntlClientProvider>);
+      expect(errors, locale).toEqual([]);
+      expect(view.container.textContent, locale).not.toMatch(/onehr\.leaders|\{|\bHR\b/);
+      view.unmount();
+    }
   });
 });

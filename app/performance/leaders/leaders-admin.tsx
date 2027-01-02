@@ -26,6 +26,8 @@ import { GroupsTab } from './groups-tab';
 import { UnitJoins } from './unit-joins';
 import { UnitGroupsTab } from './unit-groups-tab';
 import { ListPanel, type ListPanelRow } from '@/components/list-panel';
+import { LeftOut } from './left-out';
+import type { LeftOutView } from '@/packs/performance/onehr/leader-seat-model';
 import { departmentRows, hodCards, inCompany, leaderGaps, type HodPreviewView, type LeaderSeatKind, type LeadersData, type LeadersSeat } from './model';
 
 type Tab = 'hod' | 'bu' | 'bg' | 'chair' | 'lines' | 'switches' | 'groups' | 'unitGroups';
@@ -171,12 +173,13 @@ function HodTab({ data, company }: { data: LeadersData; company: string }) {
   const [view, setView] = useState<'byHod' | 'byDepartment'>('byHod');
   const [change, setChange] = useState<Change | null>(null);
   const [notice, setNotice] = useState('');
+  const [leftOut, setLeftOut] = useState<LeftOutView[]>([]);
   return (
     <div className="space-y-4">
       <Segmented label={t('viewLabel')} value={view} onChange={setView} options={[{ value: 'byHod', label: t('byHod') }, { value: 'byDepartment', label: t('byDepartment') }]} />
-      {notice && <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>}
-      {change && <HodPreview data={data} change={change} onClose={() => setChange(null)} onApplied={(n) => { setChange(null); setNotice(t('applied', { count: n })); }} />}
-      {view === 'byHod' ? <ByHod data={data} company={company} onPreview={(c) => { setNotice(''); setChange(c); }} /> : <ByDepartment data={data} company={company} onPreview={(c) => { setNotice(''); setChange(c); }} />}
+      {notice && <div role="status" className="space-y-2"><p className="text-sm text-emerald-700 dark:text-emerald-400">{notice}</p><LeftOut items={leftOut} /></div>}
+      {change && <HodPreview data={data} change={change} onClose={() => setChange(null)} onApplied={(n, left) => { setChange(null); setNotice(t('applied', { count: n })); setLeftOut(left); }} />}
+      {view === 'byHod' ? <ByHod data={data} company={company} onPreview={(c) => { setNotice(''); setLeftOut([]); setChange(c); }} /> : <ByDepartment data={data} company={company} onPreview={(c) => { setNotice(''); setLeftOut([]); setChange(c); }} />}
     </div>
   );
 }
@@ -271,7 +274,7 @@ function ByDepartment({ data, company, onPreview }: { data: LeadersData; company
   );
 }
 
-export function HodPreview({ data, change, onClose, onApplied }: { data: LeadersData; change: Change; onClose: () => void; onApplied: (changed: number) => void }) {
+export function HodPreview({ data, change, onClose, onApplied }: { data: LeadersData; change: Change; onClose: () => void; onApplied: (changed: number, leftOut: LeftOutView[]) => void }) {
   const t = useTranslations('onehr.leaders');
   const router = useRouter();
   const { label } = usePeople(data);
@@ -288,6 +291,7 @@ export function HodPreview({ data, change, onClose, onApplied }: { data: Leaders
     return () => { live = false; };
   }, [key]);
   const nameOf = (id: string) => { const row = preview?.rows.find((r) => r.subjectEmploymentId === id); return row ? employeeLabel(row.subjectEmployeeCode, row.subjectName ?? '') : label(id); };
+  const namesOf = (ids: string[]) => { const names = ids.map(nameOf).filter(Boolean); return names.length > 0 && <span className="text-muted-foreground">{t('concerns', { names: names.join(', ') })}</span>; };
   const blocked = !!preview && preview.blockers.length > 0;
   const allTicked = !!preview && preview.warnings.every((w) => ticked.has(w.code));
   const canApply = !!preview && preview.rows.length > 0 && allTicked && (!blocked || reason.trim().length > 0) && !pending;
@@ -296,7 +300,7 @@ export function HodPreview({ data, change, onClose, onApplied }: { data: Leaders
     const r = await applyHodChangeAction({ ...change, fingerprint: preview.fingerprint, acknowledged: preview.warnings.length > 0 && allTicked, overrideReason: blocked ? reason : undefined });
     if ('error' in r) { setError(r.error); return; }
     router.refresh();
-    onApplied(r.data.changed);
+    onApplied(r.data.changed, r.data.leftOut);
   });
   return (
     <Card className="min-w-0 space-y-4 p-4" aria-label={t('previewTitle')} role="region">
@@ -319,7 +323,7 @@ export function HodPreview({ data, change, onClose, onApplied }: { data: Leaders
         {blocked && (
           <div className="space-y-2 rounded-md border border-destructive/40 p-3">
             <h4 className="text-sm font-medium text-destructive">{t('blockersTitle')}</h4>
-            <ul className="list-disc space-y-1 pl-5 text-sm">{preview.blockers.map((b) => <li key={b.code}>{t(`blockers.${b.code}`)} <span className="text-muted-foreground">{t('concerns', { names: b.employmentIds.map(nameOf).join(', ') })}</span></li>)}</ul>
+            <ul className="list-disc space-y-1 pl-5 text-sm">{preview.blockers.map((b) => <li key={b.code}>{t(`blockers.${b.code}`)} {namesOf(b.employmentIds)}</li>)}</ul>
             <Field label={t('overrideReason')}><textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={2} className={inputCls} /></Field>
             <p className="text-xs text-muted-foreground">{t('overrideHelp')}</p>
           </div>
@@ -328,7 +332,7 @@ export function HodPreview({ data, change, onClose, onApplied }: { data: Leaders
           <div className="space-y-2 rounded-md border border-amber-500/40 p-3">
             <h4 className="text-sm font-medium">{t('warningsTitle')}</h4>
             <ul className="space-y-3 text-sm">{preview.warnings.map((w) => <li key={w.code} className="space-y-1">
-              <p>{t(`warnings.${w.code}`)} <span className="text-muted-foreground">{t('concerns', { names: w.employmentIds.map(nameOf).join(', ') })}</span></p>
+              <p>{t(`warnings.${w.code}`, { count: w.employmentIds.length })} {namesOf(w.employmentIds)}</p>
               <label className="flex min-h-9 items-center gap-2"><input type="checkbox" checked={ticked.has(w.code)} onChange={() => setTicked((s) => { const n = new Set(s); if (n.has(w.code)) n.delete(w.code); else n.add(w.code); return n; })} />{t('readIt')}</label>
             </li>)}</ul>
           </div>

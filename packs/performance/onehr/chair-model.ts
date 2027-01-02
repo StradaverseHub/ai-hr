@@ -6,6 +6,10 @@ export const CHAIR_TICKS = ['moderate', 'behalf', 'competency', 'plan'] as const
 export type ChairTick = (typeof CHAIR_TICKS)[number];
 export const isChairTick = (key: string): key is ChairTick => (CHAIR_TICKS as readonly string[]).includes(key);
 
+/** The filters his Talent Box may offer, in the order they show (`CHAIR_TB_FILTERS`). None until the super admin ticks them. */
+export const CHAIR_FILTERS = ['dept', 'jg', 'cc', 'branch'] as const;
+export type ChairFilter = (typeof CHAIR_FILTERS)[number];
+
 export type ChairKind = 'gc' | 'senior';
 export const CHAIR_KIND_LABEL: Readonly<Record<ChairKind, string>> = { gc: 'Group Chief', senior: 'Senior leader' };
 export const CHAIR_PILL_LABEL: Readonly<Record<ChairKind, string>> = { gc: 'Group Chiefs', senior: 'Senior leaders' };
@@ -84,6 +88,7 @@ export const CHAIR_WORDS = {
   locked: (cycle: string) => `His Talent Box is locked for ${cycle} and his decision is final, so nobody can be added, moved or taken out now.`,
   kind: 'Choose Group Chief or Senior leader.',
   ticks: 'Choose his abilities from the list.',
+  filters: 'Choose his Talent Box filters from the list.',
   pick: (what: string) => `Pick the ${what} from the list.`,
   left: (name: string, what: string) => `${name} has left -- pick someone active as the ${what}.`,
   isChair: (name: string) => `${name} is the Executive Chairman: he places his leaders, not himself.`,
@@ -103,6 +108,7 @@ export type ChairBox = {
   /** Who is saved, and whether they still hold it: someone who has left leaves the seat vacant. */
   saved: ChairPerson | null; holds: boolean;
   ticks: Record<ChairTick, boolean>;
+  filters: ChairFilter[];
   direct: (ChairPerson & { bgCeo: boolean; groupChief: boolean })[];
   added: (ChairPerson & { kind: ChairKind; state: 'left' | 'in' | 'out' })[];
   cycle: string | null; locked: boolean;

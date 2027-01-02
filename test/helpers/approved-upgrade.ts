@@ -1236,6 +1236,19 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:23436,when:1795495020036,tag:'20036_onehr_chair_talent_last'},
  {idx:23437,when:1795495020037,tag:'20037_onehr_submitted_counts'},
  {idx:23438,when:1795495020038,tag:'20038_onehr_led_cycle_lines'},
+ {idx:23439,when:1795495020039,tag:'20039_onehr_led_by_todays_leaders'},
+ {idx:23440,when:1795495020040,tag:'20040_onehr_closed_cycle_history'},
+ {idx:23441,when:1795495020041,tag:'20041_onehr_led_list_speed'},
+ {idx:23442,when:1795495020042,tag:'20042_onehr_calibrator_no_hod_role'},
+ {idx:23443,when:1795495020043,tag:'20043_onehr_led_one_cycle_first'},
+ {idx:23444,when:1795495020044,tag:'20044_onehr_cycle_closed_day'},
+ {idx:23445,when:1795495020045,tag:'20045_onehr_led_tabs_grade_h'},
+ {idx:23446,when:1795495020046,tag:'20046_onehr_leader_result_open'},
+ {idx:23447,when:1795495020047,tag:'20047_onehr_calibrator_live_group'},
+ {idx:23448,when:1795495020048,tag:'20048_onehr_hod_seat_readers'},
+ {idx:23449,when:1795495020049,tag:'20049_onehr_hod_seat_scopes'},
+ {idx:23450,when:1795495020050,tag:'20050_onehr_led_one_person'},
+ {idx:23451,when:1795495020051,tag:'20051_onehr_chair_offline_filters'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -2155,6 +2168,19 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '20036_onehr_chair_talent_last':'b0c8c830a8a3038117dbfd75bec9af524c7ad0e4600f02231729eb1bef970351',
  '20037_onehr_submitted_counts':'a8e8f90afe8a650d574b76d75649969a8c9c2554dda8579fec6b843a88c72b6b',
  '20038_onehr_led_cycle_lines':'d10692490f939ac245d21f50451a4ea9823f41690552d19c4668cfd0a41b1505',
+ '20039_onehr_led_by_todays_leaders':'753be772e33b9321dcd859337fb5835e0ef195cf31f6e36845f3060d386ed019',
+ '20040_onehr_closed_cycle_history':'eb77314865efef349aabf8369001a8719dd95954f6ae00f1e878f93188216a68',
+ '20041_onehr_led_list_speed':'62019602b1c122cb8a0305c30ed5370909e45bbf7d77ec03ed10ec78773c5b07',
+ '20042_onehr_calibrator_no_hod_role':'aef61b4b10b5f9d361717fe4fb28ef5b8c20cc0bba901abc8188773b2e0f7dd1',
+ '20043_onehr_led_one_cycle_first':'5f35ac4b4bf2b7e36522e0b2afcbe3e9683360edca611f8c760ee065e915c342',
+ '20044_onehr_cycle_closed_day':'e06be5105718b8f03e573b2e2ff8ac4419bc83339fd1c637553588a6130d0ceb',
+ '20045_onehr_led_tabs_grade_h':'e1ebf1a8b0b1b5812c996e740aeb7731ace58a2c82f967467e303f5edafece5d',
+ '20046_onehr_leader_result_open':'5427b0e48a22287e810e5a409ae20e39614e3f8ddc2a1d86c07b5dfe65ac7b73',
+ '20047_onehr_calibrator_live_group':'87bb5944c3716a9b31ca54a369e1afd5a530df8717b6401bb11b8b502932a947',
+ '20048_onehr_hod_seat_readers':'5c936cec13c250bbe5aeb39635110c64cf3b96622c71b62641bc3f26dee39c28',
+ '20049_onehr_hod_seat_scopes':'a2af536f24883ee6904efcb378a2e68856829691375d128a9247266a5f8901e0',
+ '20050_onehr_led_one_person':'8d017c183b75edd7d113438b91e3747116fb7dc19c1c254972c4cc969235eaec',
+ '20051_onehr_chair_offline_filters':'029c364a3227d6cebadb6f3d7429a8b79b1cf1c5a948e8404da52c5a9867f66a',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

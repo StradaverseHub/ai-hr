@@ -86,7 +86,7 @@ export function calcTestUrl(): string {
   url.username = 'ai_hr_ye_calc'; url.password = CALC_TEST_PASSWORD;
   return url.toString();
 }
-export async function truncateYearend(): Promise<void> { await owner.db.execute(sql.raw(`TRUNCATE ${names()} RESTART IDENTITY`)); }
+export async function truncateYearend(): Promise<void> { await owner.db.execute(sql.raw(`TRUNCATE ${names()} RESTART IDENTITY CASCADE`)); }
 
 /** Insert OneHR-shaped rows (snake_case keys; a column the table doesn't have is dropped). */
 export async function load(tenantId: string, name: string, rows: readonly WorldRow[]): Promise<void> {

@@ -102,7 +102,7 @@ export function YearendTalentBox({ unit, title = 'Talent Box Calibration', nav, 
         <span>
           <span className="block text-sm">{p.name}</span>
           <span className="block text-xs text-muted-foreground">
-            {[p.company, p.placed ? talentCategory(p.pm.band, p.pot.band) : 'Not placed yet', moved(p) ? 'Moved' : null,
+            {[p.company, p.placed ? p.category ?? talentCategory(p.pm.band, p.pot.band) : 'Not placed yet', p.tag, moved(p) ? 'Moved' : null,
               p.pm.setByGroupPeople || p.pot.setByGroupPeople ? 'Group People set this band' : null,
               p.reason !== null && someOpen ? 'Closed' : null].filter(Boolean).join(' · ')}
           </span>

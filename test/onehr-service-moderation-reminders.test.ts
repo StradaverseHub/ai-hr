@@ -8,13 +8,14 @@ import { parseCsv,toCsv } from '../lib/csv';
 import { randomUUID } from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { hireEmployee, setReportingLine } from '../core/org';
 import { setCompensation } from '../core/comp';
 import * as perf from '../packs/performance/service';
 import {assessmentDevelopmentContext} from '../packs/performance/onehr/development-suggestion-service';
+import { PM_CHAIR_UNMOD_WHY } from '../packs/performance/onehr/midyear-moderation-model';
 import { defaultPolicy, type KPI } from '../packs/performance/onehr/model';
 import framework from '../packs/performance/onehr/framework.json';
 import sourceGolden from './fixtures/onehr/source-golden.json';
@@ -774,6 +775,37 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     expect((await view()).managerPerformance).toBe('AE');
   });
 
+  describe('a direct report of the Executive Chairman',()=>{
+    const raw=(q:SQL)=>owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);await tx.execute(q);});
+    const moderates=(on:boolean)=>raw(sql`insert into performance_chair_team(tenant_id,moderate,delegate_employment_id) values (${b.tenantId},${on},${peers[1].employmentId}) on conflict (tenant_id) do update set moderate=excluded.moderate`);
+    const line=()=>({id:randomUUID(),title:'Delivery',description:'',weightBp:10000,unit:'units',scoring:{mechanism:'A',method:'more',rates:[0,1,2,3,4]},moderatorEmploymentId:manager.employmentId});
+    const agreed=async(kpi:ReturnType<typeof line>)=>{
+      await perf.saveOnehrKpis(self,reviewId,(await view(self)).revision,[kpi],true);
+      await perf.approveOnehrScorecard(mgr,reviewId,(await view()).revision,true,'Agreed');
+    };
+    const sendResults=async(id:string)=>perf.submitOnehrResults(self,reviewId,(await view(self)).revision,[{id,actual:2,note:'Delivered'}],'Completed agreed delivery.');
+    beforeEach(async()=>{
+      vi.stubEnv('ONEHR_CHAIR','1');
+      await raw(sql`insert into performance_chair_seat(tenant_id,holder_employment_id,valid_from,created_by) values (${b.tenantId},${manager.employmentId},(now() at time zone 'Asia/Kuala_Lumpur')::date,${a.userId})`);
+    });
+    it('is moderated by him as by any line manager while his Moderate tick is on',async()=>{
+      await moderates(true);const kpi=line();await agreed(kpi);await sendResults(kpi.id);
+      const answer=[{id:kpi.id,actual:3,note:'Verified additional delivery'}],remark='Verified delivery above the agreed expectation.';
+      for(const other of [self,peers[1].ctx,peers[0].ctx,a])await expect(perf.submitAssessmentModeration(other,reviewId,(await view()).revision,answer,remark)).rejects.toThrow();
+      await perf.submitAssessmentModeration(mgr,reviewId,(await view()).revision,answer,remark);
+      expect((await view()).kpis[0]).toMatchObject({locked:true,approvedActual:3});
+      expect((await view()).managerPerformance).toBe('AE');
+    });
+    it('has no moderator while it is off: not him, not his delegate, and nobody can be named',async()=>{
+      await moderates(true);const kpi=line();await agreed(kpi);await sendResults(kpi.id);await moderates(false);
+      const answer=[{id:kpi.id,actual:3,note:'Verified additional delivery'}],remark='Verified delivery above the agreed expectation.',{revision}=await view(a);
+      await expect(perf.submitAssessmentModeration(mgr,reviewId,revision,answer,remark)).rejects.toThrow(PM_CHAIR_UNMOD_WHY);
+      await expect(perf.submitAssessmentModeration(peers[1].ctx,reviewId,revision,answer,remark)).rejects.toThrow();
+      await expect(perf.assignAssessmentKpiModerator(a,reviewId,revision,kpi.id,peers[0].employmentId)).rejects.toThrow(PM_CHAIR_UNMOD_WHY);
+      expect((await view(a)).kpis[0]).toMatchObject({moderatorEmploymentId:null,locked:false});
+      expect((await view(a)).managerPerformance).toBeNull();
+    });
+  });
   it('grounds IDP fit in shared plans and the owners private competency and KPI drafts only',async()=>{
     const id=randomUUID();await perf.saveOnehrKpis(self,reviewId,(await view(self)).revision,[{id,title:'Service delivery',description:'',weightBp:10000,unit:'units',scoring:{mechanism:'A',method:'more',rates:[0,1,2,3,4]},moderatorEmploymentId:manager.employmentId}],true);
     await perf.approveOnehrScorecard(mgr,reviewId,(await view()).revision,true,'');await perf.submitOnehrResults(self,reviewId,(await view(self)).revision,[{id,actual:2,note:'Completed delivery.'}],'Completed delivery.');

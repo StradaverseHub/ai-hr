@@ -13,6 +13,7 @@ import { calibrationWindowState } from './calibration-list-model';
 import { chairLeavesUnmoderated } from './chair-model';
 import { chairState } from './chair-state';
 import { partWindow } from './cycle-window-model';
+import { trackedScope } from './department-review';
 import { kpiSchema, policySchema, ratedPerformance, type Tier } from './model';
 
 export type Sheet = { name: string; head: string[]; rows: string[][] };
@@ -33,7 +34,7 @@ export async function lockStatusSheets(tx: Tx, ctx: SessionContext, cycleId: str
   const policy = policySchema.parse(cycle!.policy), pm = ratedPerformance(policy), pot = !!policy.modules.tm;
   const found = await tx.select({ session: onehrCalibration, entry: onehrCalibrationEntry }).from(onehrCalibration)
     .innerJoin(onehrCalibrationEntry, eq(onehrCalibrationEntry.sessionId, onehrCalibration.id))
-    .where(and(eq(onehrCalibration.cycleId, cycleId), inArray(onehrCalibration.tier, ['hod', 'bu', 'bg'])));
+    .where(and(eq(onehrCalibration.cycleId, cycleId), inArray(onehrCalibration.tier, ['hod', 'bu', 'bg']), trackedScope(cycle!.status === 'closed')));
   type Session = typeof found[number]['session'];
   type Entry = typeof found[number]['entry'];
   const locked = (s: Session, e?: Entry) => ({

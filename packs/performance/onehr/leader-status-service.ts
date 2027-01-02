@@ -81,8 +81,10 @@ export async function getLeaderStatus(ctx: SessionContext, cycleId?: string): Pr
   return withPerformanceTenant(ctx, async (tx) => {
     let wanted = cycleId ?? null;
     if (!wanted) {
-      const cycles = await tx.execute<{ cycle_id: string; status: string }>(sql`select cycle_id, status from app.onehr_led_cycles()`);
-      wanted = (cycles.find((c) => c.status === 'open' || c.status === 'calibration') ?? cycles[0])?.cycle_id ?? null;
+      const running = await tx.execute<{ cycle_id: string }>(sql`select cycle_id from app.onehr_led_cycles() where status in ('open', 'calibration') limit 1`);
+      // A past cycle only through an open tab, as What you led lists it; a running one shows where the work stands, never a result.
+      const [cycle] = running.length ? running : await tx.execute<{ cycle_id: string }>(sql`select cycle_id from app.onehr_led_open_cycles() limit 1`);
+      wanted = cycle?.cycle_id ?? null;
     }
     if (!wanted) return null;
     const [row] = await tx.execute<{ status: unknown }>(sql`select app.onehr_leader_status(${wanted}::uuid) as status`);
