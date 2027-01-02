@@ -33,6 +33,9 @@ const refused=(reason:ChangeCardRefusal,href?:string):ChangeCardResult=>Object.f
 /** The page each contract's change is checked on, for a refusal the person should look into there. */
 const PAGE:Readonly<Record<string,string>>=Object.freeze({'leave.apply':'/leave','leave.cancel_own_request':'/leave','leave.request_cancellation':'/leave',
  'leave.decide_request':'/approvals'});
+/** The owner refuses the answer the person chose, not the change, by its code: what the card then says. Anything else is the
+ * owner's plain refusal. */
+const ANSWER_REFUSED:Readonly<Record<string,ChangeCardRefusal>>=Object.freeze({replaces_annual_leave:'openApprovals'});
 
 /** Only the card's own human inputs, as the person typed them: trimmed, empty left out, bounded. A decision is one of
  * the two answers; a rejection needs the person's reason. Anything else posted is ignored. */
@@ -97,11 +100,15 @@ export async function confirmChatChange(supplied:SessionContext,token:unknown,hu
    }
   }
   if(result.outcome==='busy')return refused('busy',page);
+  // Nothing is recorded and the card stays open: the person may still give the other answer here.
+  if(result.outcome==='answer_refused')return refused((result.code&&ANSWER_REFUSED[result.code])||'ownerRefused',page);
   // Slice S4: the card shows another preview than the one recorded while the change itself still matches the record (a
   // card the person was never given: prepare shows exactly the recorded preview). Nothing is recorded; ask again.
   if(result.outcome==='reopen')return refused('changed');
   // Slice S4: a daily, monthly or concurrent AI limit. Nothing is recorded and the record stays open; the page works.
   if(result.outcome==='try_later')return refused('aiStopped',page);
+  // A new outcome fails the type check until it has its own answer here.
+  result satisfies never;
   return refused('unavailable');
  }catch(error){
   if(error instanceof ChangeReviewError){

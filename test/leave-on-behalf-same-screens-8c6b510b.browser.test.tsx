@@ -93,6 +93,8 @@ function waiting(): LeaveOnBehalfApprovals {
     ],
     requestTotal: 4, cancellations: [cancellation], cancellationTotal: 1,
     dates: new Map([[BY_DATE, ['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14'].map((leaveDate, i) => ({ id: id(41 + i), leaveDate, days: '1.00', status: 'pending', rejectReason: null }))]]),
+    // a57a182b: what approving the Medical Leave takes out of approved Annual Leave stands under its row.
+    replacements: new Map([[MEDICAL, { overlaps: [{ annualStart: '2027-01-04', annualEnd: '2027-01-07', dates: ['2027-01-05', '2027-01-06'], days: 2, unpaidDays: 0, block: null }], closedYear: null }]]),
     earlierApplications: new Map(), unpaidTypeName: undefined,
   } as unknown as LeaveOnBehalfApprovals;
 }

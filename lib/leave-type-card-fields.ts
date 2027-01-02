@@ -60,6 +60,7 @@ const TYPE_MARKERS: readonly (readonly [marker: string, fields: readonly string[
   ['cancelApproved', ['employee_cancel_approved', 'cancel_notice_days', 'cancel_auto_approve', 'cancel_notify']],
   ['followRlCredit', ['follow_replacement_credit']],
   ['halfShift', ['half_shift_full_deduction']],
+  ['replacesAnnual', ['replaces_annual_leave']],
   ['approvalWorkflow', ['approval_template_id']],
 ];
 /** The settings a card writes only when it also posted this field. */

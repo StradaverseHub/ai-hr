@@ -97,7 +97,8 @@ export function changeUndoUsable(contract:ToolContract,preview:Readonly<{subject
  return (undo.with??[]).every(name=>toolByName(name)?.change?.steps==='bound');
 }
 const asPathPreview=(contract:ToolContract,preview:ToolChangePreview):ChangePreview=>{
- if(!preview.allowed)return Object.freeze({allowed:false as const,companyId:preview.companyId,subject:preview.subject,code:preview.code});
+ if(!preview.allowed)return Object.freeze({allowed:false as const,companyId:preview.companyId,subject:preview.subject,code:preview.code,
+  ...(preview.answerOnly?{answerOnly:true as const}:{})});
  const live={...(preview.live??{}),...(contract.facts?.undo.possible&&!changeUndoUsable(contract,preview)?{cannotUndo:true as const}:{})};
  return Object.freeze({allowed:true as const,reviewedDigest:preview.reviewedDigest,companyId:preview.companyId,subject:preview.subject,review:preview.review,
   ...(Object.keys(live).length?{live:Object.freeze(live)}:{})});

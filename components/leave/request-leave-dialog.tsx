@@ -125,6 +125,7 @@ export function RequestLeaveDialog({
       showDocumentFields
       employeeOptions={employeeOptions}
       ownEmploymentId={ownEmploymentId}
+      forSomeoneElse={onBehalf}
       eligibleTypeIdsByEmployment={eligibleTypeIdsByEmployment}
       action={previewAction}
       summaryAction={summaryAction}

@@ -1,13 +1,16 @@
 import { Check, X } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { DecideButtons } from '@/app/approvals/decide-buttons';
 import { DecisionButton, DecisionForm } from '@/app/approvals/decision-gate';
 import { LeaveRequestDecision, leaveTableTexts } from '@/app/approvals/leave-tables';
+import { AnnualReplacementBox } from '@/components/leave/annual-replacement-box';
 import { ApplicationDecision, CancelReason } from '@/components/leave/application-status-decision';
 import { Badge } from '@/components/ui';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
 import { formatDays } from '@/lib/day-format';
+import { replacementNote } from '@/lib/leave-annual-replacement-words';
 import { approverKindText, durationText, leaveDatesText, levelLines, type ProgressLine, type StatusTextDeps } from '@/lib/leave-application-status';
 import { leaveDisplaySplit } from '@/lib/leave-split';
 import { actingDeciderName } from '@/lib/my-leave-history';
@@ -22,12 +25,17 @@ const TONE = { pending: 'warning', approved: 'success', rejected: 'danger', canc
 export async function ApplicationStatusWord({ row, inline = false }: { row: ApplicationStatusRow; inline?: boolean }) {
   const t = await getTranslations('leaveApplicationStatus');
   const tStatus = await getTranslations('leave.status');
+  const tReplaced = await getTranslations('leave.annualReplacement');
+  const replaced = replacementNote(row.replacement, (key, values) => tReplaced(key, values));
   const note = row.status === 'pending' ? (!inline && row.approvedLevels === 0 ? t('notStarted') : t('approvedOf', { done: row.approvedLevels, total: row.levels }))
     : row.cancelling ? t('cancellationWaiting') : null;
   return (
     <span className={inline ? 'flex flex-wrap items-center gap-2' : 'block'}>
       <Badge variant={row.partial ? 'warning' : TONE[row.status]} className="normal-case">{row.partial ? t('partiallyApproved') : tStatus(row.status)}</Badge>
+      {replaced?.adjusted && <Badge className={cn('normal-case', inline ? '' : 'ml-1.5')} data-testid="leave-adjusted">{replaced.adjusted}</Badge>}
       {note && <span className={cn('text-xs text-muted-foreground', inline ? '' : 'mt-1 block')}>{note}</span>}
+      {/* a57a182b — what approved Sick Leave did, in the list; the panel says it with links to the other leave. */}
+      {replaced && !inline && <span className="mt-1 block text-xs text-muted-foreground" data-testid="leave-replacement">{replaced.text}</span>}
     </span>
   );
 }
@@ -80,9 +88,13 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
  * Rendered on the server from the page's own snapshot. At its foot HR decides what waits: a pending application, its dates, or a
  * request to cancel approved leave (46df174c), and cancels a pending or approved application for the employee (0c66303a).
  */
-export async function ApplicationDetails({ details, text }: { details: ApplicationStatusDetails; text: StatusTextDeps }) {
+export async function ApplicationDetails({ details, text, hrefOf }: { details: ApplicationStatusDetails; text: StatusTextDeps;
+  /** The address of this list with another application's panel open (a57a182b). */
+  hrefOf: (requestId: string) => string }) {
   const t = await getTranslations('leaveApplicationStatus');
   const { row, rejection, perDateOutcome: outcome, cancellation, cancelled, decision } = details;
+  const tReplaced = await getTranslations('leave.annualReplacement');
+  const replaced = replacementNote(row.replacement, (key, values) => tReplaced(key, values));
   const now = new Date();
   const dates = (list: readonly string[]) => list.map(formatDmy).join(', ');
   const datesAndReasons = (list: readonly { date: string; reason: string | null }[]) => list.map((d) => (d.reason ? `${formatDmy(d.date)}: ${d.reason}` : formatDmy(d.date))).join('\n');
@@ -129,6 +141,15 @@ export async function ApplicationDetails({ details, text }: { details: Applicati
   return (
     <div className="space-y-5" data-testid="application-status-details" data-request-id={row.id}>
       <ApplicationStatusWord row={row} inline />
+      {replaced && (
+        <p className="text-sm text-muted-foreground" data-testid="leave-replacement">
+          {wholeDates(replaced.text)}
+          {replaced.others.map((other) => (
+            <span key={other.id}>{' · '}<Link href={hrefOf(other.id)} scroll={false} prefetch={false} className="font-medium text-primary underline underline-offset-4"
+              aria-label={tReplaced('viewLabel', { type: tReplaced(row.replacement?.replacedBy ? 'approvedLeave' : 'annualLeave'), period: other.period })}>{tReplaced('view')}</Link></span>
+          ))}
+        </p>
+      )}
       <Facts rows={facts} />
       <section className="space-y-3">
         <h3 className={heading}>{t('panel.progress')}</h3>
@@ -146,6 +167,8 @@ export async function ApplicationDetails({ details, text }: { details: Applicati
           {cancellation && <Progress lines={levelLines(cancellation.levels, cancellation.requestedAt, true, now, text)} />}
         </section>
       )}
+      {/* Above the buttons, as the sketch: what an approval takes out of approved Annual Leave, or what stops it. */}
+      <AnnualReplacementBox preview={details.annualReplacement} typeName={row.leaveType} audience={!row.turn?.barred ? 'approver' : row.turn.barred === 'own' ? 'own' : 'other'} last={row.approvedLevels + 1 >= row.levels} />
       {(row.turn || details.cancellable) && (
         // One after the other: while one of them is on its way no other is sent.
         <ApplicationDecision key={row.id}>
@@ -198,6 +221,8 @@ async function CancelLeave({ row, gives: { days, leaveType } }: { row: Applicati
       <p className="text-sm">
         {days > 0 ? tCancel('back', { days, leaveType: leaveType ?? row.leaveType }) : tCancel('none')}
         {row.emergencyPart && ` ${tCancel('part')}`}
+        {/* a57a182b, owner decision D3. */}
+        {(row.replacement?.replaced.length ?? 0) > 0 && ` ${tCancel('annualLeave')}`}
       </p>
       <DecisionForm action={cancelLeaveApplicationAction} className="space-y-3">
         <input type="hidden" name="id" value={row.id} />

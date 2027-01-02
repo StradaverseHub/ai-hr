@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import type { LeaveHistoryLine } from '@/packs/leave/service';
 import { LeaveHistoryDrawer, LeaveHistoryFilter, LeaveHistoryLink } from './history-client';
 import type { HistoryTabData } from './history-data';
-import { HistoryDetails, LeaveHistoryStatusPill } from './history-details';
+import { HistoryDetails, LeaveHistoryStatusOf } from './history-details';
 import { historyWords } from './history-words';
 import { hrefWith, type Base } from './report-tabs';
 
@@ -39,6 +39,7 @@ const actionHeadCls = cn(lastCls, '@3xl:bg-[color-mix(in_srgb,var(--muted)_50%,v
 export async function HistoryTab({ data, base, employee }: { data: HistoryTabData; base: Base; employee: { name: string; code: string | null } }) {
   const t = await getTranslations('admin.leaveManagement.history');
   const ts = await getTranslations('leaveApplicationStatus');
+  const tReplaced = await getTranslations('leave.annualReplacement');
   const words = historyWords({ t: (key, values) => t(key, values), ts: (key, values) => ts(key, values), locale: await getLocale() });
   const { page, year, keyset } = data;
   const view = { year: String(year), type: data.typeId ?? undefined };
@@ -103,7 +104,7 @@ export async function HistoryTab({ data, base, employee }: { data: HistoryTabDat
                       <StackedTd label={t('colAppliedOn')}><span className={tableDateCls}>{spacedDate(line.appliedOn)}</span></StackedTd>
                       {/* Our own references stay on one line; a long one from an import may still break. */}
                       <StackedTd label={t('colReference')}><span className="inline-block min-w-[10ch] font-mono text-xs [overflow-wrap:anywhere]" data-testid="leave-history-reference">{line.reference}</span></StackedTd>
-                      <StackedTd label={t('colStatus')} role="aside" hideLabel><LeaveHistoryStatusPill status={line.status} label={t(`status_${line.status}`)} /></StackedTd>
+                      <StackedTd label={t('colStatus')} role="aside" hideLabel><LeaveHistoryStatusOf line={line} label={t(`status_${line.status}`)} adjusted={tReplaced('adjusted')} /></StackedTd>
                       <StackedTd label={t('colRemarks')}>
                         {line.hasRemark
                           ? <LeaveHistoryLink requestId={line.requestId} href={hrefOf(line.requestId)} label={t('viewRemarkOf', about)} testId="leave-history-remark-link">{t('viewRemark')}</LeaveHistoryLink>
@@ -136,7 +137,7 @@ export async function HistoryTab({ data, base, employee }: { data: HistoryTabDat
         closeHref={hrefOf()}
         closeLabel={ts('panel.close')}
       >
-        {data.open?.details && <HistoryDetails details={data.open.details} words={words} retryHref={hrefOf(data.open.requestId)} />}
+        {data.open?.details && <HistoryDetails details={data.open.details} words={words} retryHref={hrefOf(data.open.requestId)} hrefOf={hrefOf} />}
       </LeaveHistoryDrawer>
     </div>
   );

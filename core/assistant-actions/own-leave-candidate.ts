@@ -110,7 +110,7 @@ export async function readOwnLeaveCandidateTx(
   const preview = await previewLeaveDeduction(ctx, { employmentId: subject.employmentId,
     leaveTypeId: type.id, startDate: intent.date, endDate: intent.date, durationType: 'full_day',
     includeAvailableBalance: true, includeHolidayWarnings: true, today }, tx);
-  if (!Number.isFinite(preview.days) || preview.days <= 0 || preview.isEmergencySplit
+  if (!Number.isFinite(preview.days) || preview.days <= 0 || preview.isEmergencySplit || preview.annualReplacement
     || (preview.unpaidDays ?? 0) > 0 || (preview.overrides?.length ?? 0) > 0
     || !Number.isFinite(preview.availableBalance) || !Number.isFinite(preview.availableAfter)
     || preview.availableBalance === undefined || preview.availableAfter === undefined

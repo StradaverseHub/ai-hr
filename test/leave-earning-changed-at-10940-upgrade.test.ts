@@ -18,6 +18,7 @@ import { expect, it } from 'vitest';
 import { createDb, type SessionContext, type Tx } from '../db/client';
 import { earningNotInUse, earnsOverYear, type LeaveEarningRow } from '../lib/leave-earning';
 import { changedBy10950, minimumAfter10950 } from './helpers/leave-minimum-10950';
+import { tickedBy11220 } from './helpers/leave-replaces-annual-11220';
 
 const TAG = '10940_leave_earning_changed_at';
 type Row = Record<string, unknown>;
@@ -91,9 +92,10 @@ it('records no change for any leave type that exists, and changes nothing else',
       const is = now.get(ids.get(t.code)!)!, was = oldTypes.get(ids.get(t.code)!)!;
       expect(is.earning_changed_at, t.code).toBeNull();
       // The rule version included: 10940 writes no row. 10950 (the second part of 54667f1a), in the same run, gives each type the
-      // minimum days per application that stands for its durations, which moves the rule version once.
+      // minimum days per application that stands for its durations, which moves the rule version once. 11220 (a57a182b), in the
+      // same run too, ticks the sick one, which moves it once more.
       expect(changedBy10950(was), t.code).toBe(true);
-      expect(Object.fromEntries(Object.keys(was).map((key) => [key, is[key]])), t.code).toEqual({ ...was, min_days_per_application: minimumAfter10950(was), rule_version: Number(was.rule_version) + 1 });
+      expect(Object.fromEntries(Object.keys(was).map((key) => [key, is[key]])), t.code).toEqual({ ...was, min_days_per_application: minimumAfter10950(was), rule_version: Number(was.rule_version) + 1 + (tickedBy11220(was) ? 1 : 0) });
       expect({ earns: earnsOverYear(facts(is)), notInUse: earningNotInUse(facts(is)) }, t.code).toEqual({ earns: t.earns, notInUse: t.notInUse });
     }
     expect(await kept()).toEqual(old);

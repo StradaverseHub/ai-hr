@@ -654,6 +654,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:14590,version:'7',when:1795495011190,tag:'11190_payroll_history_effective_steady_plan',breakpoints:true},
  // 2 Jan 2027 (board 274894d1 revision 2, 11200, PROVISIONAL) — replacement public holidays are always on: every organisation without a switched-on version on the start date gets one in replacement_holiday_policy (which queues its employees), the index of the organisation's versions also names confirmed, app.replacement_holiday_cases is restated, and the kind replacement_holiday_effect leaves bulk_job_kind with its finished calculations. No case, attendance, payroll or leave row changes.
  {idx:14600,version:'7',when:1795495011200,tag:'11200_replacement_holidays_always_on',breakpoints:true},
+ // 2 Jan 2027 (board a57a182b, 11220, PROVISIONAL) — approved Sick Leave takes its dates out of approved Annual Leave: leave_type.replaces_annual_leave (not null, default false; on for the sick, hospitalization and maternity roles, and for a type without a role whose code is SICK, HOSPITALIZATION, MATERNITY or MC, one system leave-type.updated event each), leave_request.replaced_by_request_id (null on every existing row) with a self key on the (tenant, employment, id) key of 10580, a CHECK and a partial index, and one new read-only definer for an approver outside the reporting line. No other row, policy, grant, trigger or function changes.
+ {idx:14620,version:'7',when:1795495011220,tag:'11220_leave_replaces_annual_leave',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -2603,6 +2605,9 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
    {fn:'app.replacement_holiday_leave(uuid[])',app:true},
    {fn:'app.replacement_holiday_cases(text,uuid[],text,date,date,uuid,boolean,integer)',app:true},
    {fn:'app.replacement_holiday_check_progress()',app:true},
+   // 11220 (board a57a182b): the approved Annual Leave that the leave waiting for an approver outside the reporting line would replace: its dates and
+   // days, for exactly the requests 10430 opens to the caller (PUBLIC revoked, ai_hr_app executes).
+   {fn:'app.leave_replacement_waiting_outside(uuid)',app:true},
   ];
   //6610 deliberately removes the old unchecked template writer from application execution.
   // Canonical legacy/shared writer retains its combined-release ACL; the deferred protocol guard prevents v2 metadata loss.

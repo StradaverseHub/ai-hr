@@ -28,6 +28,7 @@ import { leaveTypeScheduleView } from '@/core/leave-type-schedule';
 import { leaveTypeScreenSettings } from '@/core/leave-type-screen';
 import type { LeaveTypeScreenIdentity } from '@/core/read';
 import type { SessionContext } from '@/db/client';
+import { replacesAnnualLeaveRefusedFor } from '@/lib/leave-annual-replacement';
 import { entitlementTableHref } from '@/lib/leave-configuration-tabs';
 import { earningNeedsConfirming, earningNotInUse, earningRefusedFor } from '@/lib/leave-earning';
 import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
@@ -152,6 +153,8 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
     hasApplications: rule.hasApplications,
     // c3d7050f: the half-day shift rule.
     halfShiftFullDeduction: rule.halfShiftFullDeduction,
+    // a57a182b: null where the box is not drawn, because the leave type cannot have it.
+    replacesAnnualLeave: replacesAnnualLeaveRefusedFor(lt) === null ? rule.replacesAnnualLeave : null,
     perDateApproval: lt.perDateApproval ?? false,
     // 54667f1a: the Emergency Leave box of Minimum Advance Notice, drawn only where the save takes it.
     offersEmergencyLeave:

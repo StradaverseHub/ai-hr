@@ -179,8 +179,12 @@ function answered(result:ChangeConfirmed):AgentRunCardAnswer{
    }
   case 'busy':return refusedAs('busy');
   case 'reopen':return refusedAs('changed');
+  // The owner refuses the answer, not the change. A helper's card asks no decision (agents.ts NEVER_AN_AGENT_SKILL), so there is no
+  // other answer to send the person to here, as the chat's card does (core/change-cards/confirm.ts).
+  case 'answer_refused':return refusedAs('ownerRefused');
   case 'try_later':return refusedAs('tryLater');
-  default:return refusedAs('unavailable');
+  // A new outcome fails the type check until it has its own answer here.
+  default:result satisfies never;return refusedAs('unavailable');
  }
 }
 function answerError(error:unknown):AgentRunCardAnswer|null{

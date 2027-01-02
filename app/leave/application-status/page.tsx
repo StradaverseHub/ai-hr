@@ -200,7 +200,7 @@ export default async function LeaveApplicationStatusPage({ searchParams }: { sea
         closeHref={view}
         closeLabel={t('panel.close')}
       >
-        {query.requestId ? (details ? <ApplicationDetails details={details} text={text} /> : <p className="text-sm text-muted-foreground" data-testid="application-status-unavailable">{t('panel.unavailable')}</p>) : null}
+        {query.requestId ? (details ? <ApplicationDetails details={details} text={text} hrefOf={(requestId) => applicationStatusHref(query, { requestId })} /> : <p className="text-sm text-muted-foreground" data-testid="application-status-unavailable">{t('panel.unavailable')}</p>) : null}
       </ApplicationStatusDrawer>
     </ApplicationSelection>
   );

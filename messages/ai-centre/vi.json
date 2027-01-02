@@ -1030,6 +1030,7 @@
           "changed": "Đã có thay đổi kể từ khi thẻ này được chuẩn bị, nên chưa có gì được lưu. Hãy hỏi lại để nhận thẻ mới.",
           "aiStopped": "Trung tâm AI hiện đang tạm dừng hoặc bị giới hạn, nên chưa có gì được lưu. Hãy dùng trang thay thế.",
           "ownerRefused": "Quy định nghỉ phép hiện không cho phép việc này, nên chưa có gì được lưu. Hãy kiểm tra trên trang của nó.",
+          "openApprovals": "Hãy mở Phê duyệt để duyệt đơn này, vì việc duyệt cũng thay thế Nghỉ phép năm đã duyệt trong cùng ngày. Chưa có gì được lưu. Bạn vẫn có thể từ chối tại đây.",
           "busy": "Một thay đổi liên quan đang được lưu. Hãy thử lại sau giây lát.",
           "reasonRequired": "Hãy nhập lý do bạn từ chối.",
           "decisionRequired": "Hãy chọn Phê duyệt hoặc Từ chối.",

@@ -24,6 +24,7 @@ import { companyInstallersFor } from './module-activation';
 import { CrossCompanyError } from './org';
 import { isLeaveColorToken, isLeaveIconKey } from '@/lib/leave-visual-keys';
 import { isLeaveCategory, type LeaveCategory } from '../lib/leave-category';
+import { leaveTypeStartsReplacingAnnualLeave, replacesAnnualLeaveRefusedFor, type ReplacesAnnualLeaveRefusal } from '../lib/leave-annual-replacement';
 import { isCurrencyCode } from '../lib/currencies';
 import { ORGANISATION_NAME_DEFAULTS } from '../lib/organisation-names';
 import { pgErrorChain, pgSqlState, isDatabaseError } from '../lib/db-error';
@@ -203,6 +204,13 @@ export class InUseError extends Error {
     this.name = 'InUseError';
   }
 }
+
+/** a57a182b — why a leave type cannot replace approved Annual Leave (lib/leave-annual-replacement.ts). */
+const REPLACES_ANNUAL_REFUSAL: Record<ReplacesAnnualLeaveRefusal, string> = {
+  annual: 'Annual Leave cannot replace itself.',
+  emergency: 'Emergency Leave is split into other leave types. Set “Replace approved Annual Leave on the same dates” on those.',
+  noBalance: 'A No Balance leave type cannot replace approved Annual Leave.',
+};
 
 /** A rule value the operator supplied is outside what the engine (and the 0325 CHECK constraints) accept.
  *  Separate from DuplicateError so the caller can distinguish "you typed something impossible" from
@@ -913,6 +921,8 @@ export async function createLeaveType(
         employeeCancelApproved: false,
         // 54667f1a (D8) — a new type starts with a minimum of 1 day, so it allows full days only (lib/leave-durations.ts).
         minDaysPerApplication: NEW_LEAVE_TYPE_MINIMUM,
+        // a57a182b (D1) — sick, hospitalization and maternity leave replace approved Annual Leave, by the code: a new type has no role.
+        replacesAnnualLeave: leaveTypeStartsReplacingAnnualLeave({ role: null, code }),
         yearCycleOverride: newTypeCycle,
         ...(active ? {} : { archivedAt: sql`now()` }),
       })
@@ -3822,6 +3832,8 @@ export async function updateLeaveType(
     // c3d7050f: "Allow Full-Day Deduction for Half-Day Shifts", its OWN tri-state (undefined = column untouched). Read by
     // core/leave.ts for a type that counts working days; stored, and without effect, for one that counts calendar days.
     halfShiftFullDeduction?: boolean;
+    // a57a182b: "Replace approved Annual Leave on the same dates", its OWN tri-state (undefined = column untouched).
+    replacesAnnualLeave?: boolean;
     // Supporting-document config (claims-style flat signature; each is tri-state — undefined = leave column).
     requiresDocument?: boolean;
     mandatoryAfterDays?: number | null;
@@ -4112,6 +4124,7 @@ export async function updateLeaveType(
   const touchCounting = p.counting !== undefined;
   // c3d7050f: the half-day shift rule, its own tri-state: only the card that shows it names it.
   const touchHalfShift = p.halfShiftFullDeduction !== undefined;
+  const touchReplacesAnnual = p.replacesAnnualLeave !== undefined;
   // ba72bef2: the leave type's own approval workflow, its own tri-state. Who may choose is asked before the transaction, so
   // nobody else waits for or holds the configuration lock.
   const touchApprovalWorkflow = p.approvalTemplateId !== undefined;
@@ -4467,6 +4480,8 @@ export async function updateLeaveType(
         durations: leaveType.durations,
         // c3d7050f: selected for the before/after audit diff.
         halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
+        // a57a182b: for its check and the audit diff.
+        replacesAnnualLeave: leaveType.replacesAnnualLeave,
         requiresDocument: leaveType.requiresDocument,
         mandatoryAfterDays: leaveType.mandatoryAfterDays,
         allowedMimeTypes: leaveType.allowedMimeTypes,
@@ -4556,6 +4571,11 @@ export async function updateLeaveType(
     const noBalanceBefore = leaveTypeHasNoBalance(before);
     const noBalanceAfter = p.entitlementType !== undefined ? leaveTypeHasNoBalance(p) : noBalanceBefore;
     const entitlementTypeChanged = !!before && noBalanceAfter !== noBalanceBefore;
+    // a57a182b — the tick is not on the screen of a leave type that cannot have it, so this answers a page opened before a change.
+    if (p.replacesAnnualLeave === true && before && !before.replacesAnnualLeave) {
+      const refused = replacesAnnualLeaveRefusedFor({ role: before.role, code: before.code, entitlementType: noBalanceAfter ? 'none' : 'balance' });
+      if (refused) throw new LeaveTypeRuleError(REPLACES_ANNUAL_REFUSAL[refused]);
+    }
     // d5444f97 — Allow Unpaid Leave as this save leaves it: the box HR ticked or cleared; else, when the Entitlement Type changes,
     // the box as it was. Undefined writes neither column. `paid` and `allowUnpaidLeave` alone (an older page, the services that
     // set one of them) mean the box too where the leave type has no balance, so the two columns can never disagree there.
@@ -4859,6 +4879,7 @@ export async function updateLeaveType(
     mergeLeaveTypeUpdateValues(probationSet);
     mergeLeaveTypeUpdateValues((nextDurations !== undefined ? { durations: nextDurations } : {}));
     mergeLeaveTypeUpdateValues((touchHalfShift ? { halfShiftFullDeduction: p.halfShiftFullDeduction } : {}));
+    mergeLeaveTypeUpdateValues((touchReplacesAnnual ? { replacesAnnualLeave: p.replacesAnnualLeave } : {}));
     mergeLeaveTypeUpdateValues((approvalWorkflow ? { approvalTemplateId: approvalWorkflow.after?.id ?? null } : {}));
     mergeLeaveTypeUpdateValues(docSet);
     mergeLeaveTypeUpdateValues(leaveReasonChange?.columns ?? {});
@@ -4985,6 +5006,7 @@ export async function updateLeaveType(
           ...(touchMinDays ? { minDaysPerApplication: before?.minDaysPerApplication ?? null } : {}),
           ...(touchCounting ? { counting: before?.counting ?? null } : {}),
           ...(touchHalfShift ? { halfShiftFullDeduction: before?.halfShiftFullDeduction ?? null } : {}),
+          ...(touchReplacesAnnual ? { replacesAnnualLeave: before?.replacesAnnualLeave ?? null } : {}),
           ...(approvalWorkflow ? { approvalWorkflow: approvalWorkflow.before?.name ?? null } : {}),
           // df384f3d: the setting and the ticked reasons by name, whenever the Reason field was saved.
           ...(leaveReasonChange?.before ?? {}),
@@ -5071,6 +5093,7 @@ export async function updateLeaveType(
           ...(touchMinDays ? { minDaysPerApplication: nextMinDays ?? null } : {}),
           ...(touchCounting ? { counting: p.counting ?? null } : {}),
           ...(touchHalfShift ? { halfShiftFullDeduction: p.halfShiftFullDeduction ?? null } : {}),
+          ...(touchReplacesAnnual ? { replacesAnnualLeave: p.replacesAnnualLeave ?? null } : {}),
           ...(approvalWorkflow ? { approvalWorkflow: approvalWorkflow.after?.name ?? null } : {}),
           ...(leaveReasonChange?.after ?? {}),
           ...(touchPartial ? { perDateApproval: p.perDateApproval ?? before?.perDateApproval ?? null } : {}),

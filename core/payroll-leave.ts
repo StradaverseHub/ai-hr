@@ -15,7 +15,9 @@ export class LeavePayrollBusyError extends Error {
 export class LeavePayrollClosedError extends Error {
   constructor() { super('This leave change affects a closed payroll period. Closed pay must be reviewed by Payroll HR first.'); this.name = 'LeavePayrollClosedError'; }
 }
-type SourceAction = 'approval' | 'charged_import' | 'cancellation' | 'paid_setting';
+/** a57a182b — 'replacement': approved leave takes dates out of other approved leave. The employee is on leave on them before and
+ *  after, so nothing that asks whether they were absent changes. What was unpaid does, and a closed run stops it. */
+type SourceAction = 'approval' | 'charged_import' | 'cancellation' | 'paid_setting' | 'replacement';
 type Coverage = {
   request_id: string; employment_id: string; batch_id: string; company_id: string;
   status: 'processed' | 'closed'; pay_period: string; policy_config: PayrollPolicyConfig | null;
@@ -104,15 +106,15 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
     if (request.status === 'approved' && schedule.frequency !== 'monthly' && schedule.periods.length > 1 && !paidWithoutBalance && (!request.paid || request.allowance === false || p.prospectivePaid === false || (leaveTypeHasNoBalance(request) && Number(request.unpaidDays ?? 0) > 0))) {
       for (const date of starts) if (schedule.periods.some(period => date >= period.start && date <= period.end)) affected.add(date);
     }
-    if (p.action !== 'paid_setting' && request.duration === 'full_day' && row.policy_config?.leave?.deductAbsentDays === true) {
+    if (p.action !== 'paid_setting' && p.action !== 'replacement' && request.duration === 'full_day' && row.policy_config?.leave?.deductAbsentDays === true) {
       for (const date of changedDates) if (inside(date)) affected.add(date);
     }
     if (affected.size) hits.push({ requestId: request.id, employmentId: row.employment_id, batchId: row.batch_id, status: row.status, dates: [...affected].sort() });
   }
-  if ((p.action === 'cancellation' || p.action === 'paid_setting') && hits.some(hit => hit.status === 'closed')) throw new LeavePayrollClosedError();
+  if ((p.action === 'cancellation' || p.action === 'paid_setting' || p.action === 'replacement') && hits.some(hit => hit.status === 'closed')) throw new LeavePayrollClosedError();
   // 9f9e4adb — and the runs whose Late In, Early Out or Absent deduction the leave changes. Asked only where a Schedule Group
   // has such a setting: nobody else's leave decision reads more than before.
-  if (p.action !== 'paid_setting' && coverage[0]?.attendance_deductions) {
+  if (p.action !== 'paid_setting' && p.action !== 'replacement' && coverage[0]?.attendance_deductions) {
     const extra = await attendanceDeductionLeaveHitsTx(tx, {
       tenantId: requests[0].tenantId, cancelled: p.action === 'cancellation',
       runs: coverage.map(row => ({ requestId: row.request_id, employmentId: row.employment_id, batchId: row.batch_id, status: row.status, payPeriod: row.pay_period, policyConfig: row.policy_config })),
@@ -129,9 +131,11 @@ export async function lockPayrollForLeaveChangeTx(tx: Tx, p: {
 
 /** Called before the Leave transaction commits, so an effect failure rolls the decision back. */
 export async function applyLeavePayrollEffectsTx(tx: Tx, hits: readonly LeavePayrollHit[], action: SourceAction, sourceRevision = 'completed') {
+  // The database knows a replacement as what it is to the run: leave that was taken out of it.
+  const recorded = action === 'replacement' ? 'cancellation' : action;
   for (const hit of hits) {
     try {
-      await tx.execute(sql`select app.record_leave_payroll_effect(${hit.requestId}::uuid,${hit.batchId}::uuid,${action},${JSON.stringify(hit.dates)}::jsonb,${sourceRevision})`);
+      await tx.execute(sql`select app.record_leave_payroll_effect(${hit.requestId}::uuid,${hit.batchId}::uuid,${recorded},${JSON.stringify(hit.dates)}::jsonb,${sourceRevision})`);
     } catch (error) {
       if (postgresCode(error) === '55P03') throw new LeavePayrollBusyError();
       throw error;

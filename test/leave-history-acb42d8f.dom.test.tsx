@@ -152,6 +152,15 @@ describe('the table', () => {
     expect(new Set(screen.getAllByTestId('leave-history-details-link').map((a) => a.getAttribute('aria-label'))).size).toBeGreaterThan(3);
   });
 
+  // a57a182b: it stays Approved; the label says that approved Sick Leave took some of its dates.
+  it('says Adjusted beside the status of an application that lost dates, in the list and in the panel', async () => {
+    const adjusted = line({ adjusted: true });
+    await show(data({ open: { requestId: 'r1', details: details({ line: adjusted }) } }, { lines: [adjusted, LINES[3]![0]] }));
+    await screen.findByRole('dialog', { name: 'Leave Details' });
+    expect(screen.getAllByTestId('leave-adjusted').map((label) => [text(label), label.closest('[data-fact]') !== null])).toEqual([['Adjusted', false], ['Adjusted', true]]);
+    expect(fact('status')).toBe('ApprovedAdjusted');
+  });
+
   it('has no figure boxes, no total and no comparison with Leave Entitlement', async () => {
     const page = await show();
     expect(text(page.container)).not.toMatch(/total|deducted|leave entitlement|by leave type/i);
@@ -305,6 +314,10 @@ const EVERY: HistoryEntry[] = [
   entry({ kind: 'cancellation', who: 'Aina Rahman', dates: ['2026-08-10', '2026-08-11', '2026-08-12'] }),
   entry({ kind: 'cancellation', who: 'Aina Rahman', dates: ['2026-08-12'], decided: { outcome: 'rejected', who: null, at: null, automatic: false } }),
   entry({ kind: 'cancellation', who: 'Aina Rahman', dates: ['2026-08-12'], decided: { outcome: 'closed', who: 'Mei Ling', at: '2026-08-07T00:00:00.000Z', automatic: false } }),
+  // a57a182b: approved Sick Leave took dates of approved Annual Leave; each of the two leads to the other.
+  entry({ kind: 'cancellation', who: 'Aina Rahman', dates: ['2026-08-12'], decided: { outcome: 'overtaken', who: null, at: '2026-08-07T00:00:00.000Z', automatic: true } }),
+  entry({ kind: 'replaced', automatic: true, dates: ['2026-08-11', '2026-08-12'], replacement: { otherId: 'r8', otherType: 'Medical Leave', reasonCode: 'sick_leave_approved', dates: ['2026-08-11', '2026-08-12'], returnedDays: 2 } }),
+  entry({ kind: 'replacedAnnual', automatic: true, dates: ['2026-08-10', '2026-08-11', '2026-08-12'], replacement: { otherId: 'r9', otherType: null, reasonCode: null, dates: ['2026-08-10', '2026-08-11', '2026-08-12'], returnedDays: 0 } }),
 ];
 
 describe('the approval history', () => {
@@ -332,7 +345,12 @@ describe('the approval history', () => {
       ['Request to cancel 10 Aug 2026 to 12 Aug 2026: waiting for approval', aina],
       ['Request to cancel 12 Aug 2026: rejected', aina, 'Rejected by Not recorded'],
       ['Request to cancel 12 Aug 2026: closed, because HR cancelled the leave', aina, 'Mei Ling · 07 Aug 2026, 08:00'],
+      ['Request to cancel 12 Aug 2026: closed, because another approved leave replaced some of its dates', aina, 'Automatic · 07 Aug 2026, 08:00'],
+      ['11 Aug 2026, 12 Aug 2026 replaced', `Automatic · ${at}`, 'Automatically replaced by approved Sick Leave2.00 days went back to Annual Leave.View'],
+      ['Replaced Annual Leave on 10 Aug 2026 to 12 Aug 2026', `Automatic · ${at}`, 'View'],
     ]);
+    expect([...document.querySelectorAll('[data-part="replacement"] a')].map((a) => [a.getAttribute('href'), a.getAttribute('aria-label')])).toEqual([
+      [`${LIST}&year=2026&open=r8`, 'View Medical Leave, 11 Aug 2026, 12 Aug 2026'], [`${LIST}&year=2026&open=r9`, 'View Annual Leave, 10 Aug 2026 to 12 Aug 2026']]);
     expect(text(screen.getByTestId('leave-history-imported'))).toBe('Imported from a previous system, which passed on no approval history.');
     expect(text(section('approval'))).not.toMatch(/leave-request|a_kind_from_later/);
   });

@@ -84,7 +84,7 @@ export async function readOwnLeaveApplyFormCandidate(supplied:SessionContext,inp
  if(!Number.isFinite(preview.days)||preview.days<=0)return unavailable;
  const available=preview.availableBalance,after=preview.availableAfter;
  const covered=typeof available==='number'&&Number.isFinite(available)&&available>=preview.days&&(preview.unpaidDays??0)===0
-  &&(preview.overrides?.length??0)===0&&!preview.isEmergencySplit;
+  &&(preview.overrides?.length??0)===0&&!preview.isEmergencySplit&&!preview.annualReplacement;
  // 559b2b0e — an application with too little notice is counted as the Emergency Leave it is submitted as: that leave type's
  // balance is not shown beside the name of the one the person asked for. The form they confirm on says both.
  const converted=(preview.overrides??[]).some(rule=>rule.action==='convert_to_emergency');

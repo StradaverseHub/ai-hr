@@ -46,7 +46,7 @@ import { listReviews, pendingManagerReviewsFor } from '@/core/employment-review'
 // facade (a core/ file may not import a pack implementation; this page reads the facade like every other
 // leave surface does). The service and its decide half have existed since 296fc027 with NO caller: the
 // section below is the caller they were missing, and the reason production held zero credits.
-import { leaveResubmissionNotes, listPendingReplacementLeaveRequests } from '@/packs/leave/service';
+import { annualReplacementsForApprovals, leaveResubmissionNotes, listPendingReplacementLeaveRequests } from '@/packs/leave/service';
 import { decideReplacementLeaveRequestAction } from '@/app/leave/actions';
 import { myOwnEmploymentSubjects } from '@/core/read';
 import {listPendingTasks} from '@/core/approvals-inbox';
@@ -328,6 +328,8 @@ export default async function ApprovalsPage({
   // c507f512: how the earlier application of a resubmission ended, one read for the rows that are one, under the viewer's
   // own access. A row that waits for them from outside their reporting line carries the reference only (outside-rows.ts).
   const earlierApplications = await leaveResubmissionNotes(s, visible('leave') ? allSortedLeave.filter((r) => r.resubmittedFromId).map((r) => r.id) : []);
+  // a57a182b: the approved Annual Leave a request takes dates from. Asked only when a listed leave type has the setting.
+  const replacements = await annualReplacementsForApprovals(s, visible('leave') ? { requestIds: listedLeave.filter((r) => r.replacesAnnualLeave).map((r) => r.id), outside: outsideLeave.length > 0 } : { requestIds: [], outside: false });
   const leaveFilterPassing = !focus && leaveFilter === 'passing' && passing.size > 0;
   const sortedLeave = leaveFilterPassing ? allSortedLeave.filter((r) => passing.has(r.id)) : allSortedLeave;
   const recommendationRecordId = (id: string) => {
@@ -435,7 +437,7 @@ export default async function ApprovalsPage({
           // Header actions row (09cda965): Sort dropdown sits top-right. The bulk-approval item (fb99474b)
           // drops its global "Select all" toggle INTO this same flex row, to the LEFT of the sort control.
           actions={
-            <div className="flex items-center gap-3" data-approvals-header-actions>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-approvals-header-actions>
               <BulkSelectAllToggle />
               <ApprovalsSortControl value={sort} labels={sortLabels} />
             </div>
@@ -449,8 +451,8 @@ export default async function ApprovalsPage({
           Approved / Rejected / Cancelled from decidedStatusCounts, updating with the selected category. */}
       {!focus&&<div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {summaryCards.map((c) => (
-          <Card key={c.key} className="p-5">
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
+          <Card key={c.key} className="p-5 sm:max-lg:px-3">
+            <div className="break-words text-xs font-medium uppercase tracking-wide text-muted-foreground">{c.label}</div>
             <div className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">{c.value}</div>
           </Card>
         ))}
@@ -485,6 +487,8 @@ export default async function ApprovalsPage({
           texts={leaveTexts}
           unpaidTypeName={unpaidTypeName}
           earlierApplications={earlierApplications}
+          replacements={replacements}
+          readAs={(r) => (mine(r.personId) ? 'own' : decidesLeave(r.id) ? 'approver' : 'other')}
           selectable={leaveBulkActionable}
           action={(r) => mine(r.personId) ? (
             <span className="flex justify-end text-xs text-muted-foreground">{decideLabels.yourRequest}</span>

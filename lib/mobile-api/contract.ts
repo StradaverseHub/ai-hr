@@ -203,7 +203,12 @@ export const LeaveOptionsResponse=z.object({employmentId:z.string().uuid().nulla
 export type LeaveOptionsResponse=z.infer<typeof LeaveOptionsResponse>;
 export const LeaveRequestsResponse=z.object({employmentId:z.string().uuid().nullable(),total:z.number().int().nonnegative(),items:z.array(z.object({id:z.string().uuid(),type:z.string(),from:isoDate,to:isoDate,status:z.string(),partial:z.boolean()}))});
 export type LeaveRequestsResponse=z.infer<typeof LeaveRequestsResponse>;
-export const LeavePreviewResponse=z.object({days:z.number().nullable(),unpaidDays:z.number().nullable(),emergencySplit:z.boolean(),overrides:z.array(z.object({consentToken:z.string(),needsConsent:z.boolean(),action:z.string(),fromTypeName:z.string().nullable(),toTypeName:z.string().nullable().optional(),daysInAdvance:z.number().optional(),minAdvanceDays:z.number().nullable().optional(),minAdvanceDayType:z.string().optional(),paidDays:z.number().optional(),unpaidDays:z.number().optional()}))});
+/** a57a182b — approved Annual Leave on the same dates, in the words the web prints, in the reader's language. */
+export const AnnualReplacementText=z.object({stop:z.boolean(),heading:z.string().max(300),lines:z.array(z.string().max(4000)).max(60)});
+export type AnnualReplacementText=z.infer<typeof AnnualReplacementText>;
+export const LeavePreviewResponse=z.object({days:z.number().nullable(),unpaidDays:z.number().nullable(),emergencySplit:z.boolean(),overrides:z.array(z.object({consentToken:z.string(),needsConsent:z.boolean(),action:z.string(),fromTypeName:z.string().nullable(),toTypeName:z.string().nullable().optional(),daysInAdvance:z.number().optional(),minAdvanceDays:z.number().nullable().optional(),minAdvanceDayType:z.string().optional(),paidDays:z.number().optional(),unpaidDays:z.number().optional()})),
+ /** Absent from an older server, null when no approved Annual Leave is on the same dates. */
+ annualReplacement:AnnualReplacementText.nullable().optional()});
 export type LeavePreviewResponse=z.infer<typeof LeavePreviewResponse>;
 export const LeaveResult=z.discriminatedUnion('outcome',[
  z.object({outcome:z.literal('accepted'),id:z.string().uuid(),days:z.number(),maternityAllowanceWarning:z.boolean(),holidayWarning:z.boolean()}),

@@ -6,11 +6,13 @@
  * What each row says: core/read.ts and core/leave-resubmission.ts, under the caller's own row security.
  *
  * READ COST: one read-only transaction and at most ten statements after it opens, whatever the number of rows or companies.
+ * Up to five more when a listed leave type replaces approved Annual Leave (a57a182b), again for all rows together.
  */
 import { withTenant, type SessionContext } from '../db/client';
 import {
   LEAVE_ON_BEHALF_QUEUE_LIMIT, leaveOnBehalfApproverTx, leaveOnBehalfCompaniesTx, leaveOnBehalfWaitingTx, type LeaveOnBehalfWaitingRow,
 } from './leave-on-behalf';
+import { annualReplacementsForRequestsTx } from './leave';
 import { leaveResubmissionNotesTx } from './leave-resubmission';
 import { leaveRequestDateBreakdownsTx, leaveRequestListTx, listLeaveTypes, listPendingLeaveCancellationsTx } from './read';
 
@@ -35,6 +37,8 @@ export function leaveOnBehalfApprovals(ctx: SessionContext, approverEmploymentId
       /** The dates of each request that is decided date by date. */
       dates: await leaveRequestDateBreakdownsTx(tx, ids),
       earlierApplications: await leaveResubmissionNotesTx(tx, requests.filter((r) => r.resubmittedFromId).map((r) => r.id)),
+      /** a57a182b — the approved Annual Leave each of them takes dates from once it is approved, by request. */
+      replacements: await annualReplacementsForRequestsTx(tx, requests.filter((r) => r.replacesAnnualLeave).map((r) => r.id)),
       /** The tenant's own name for unpaid leave, for a request part of which is unpaid. */
       unpaidTypeName: ids.length ? (await listLeaveTypes(ctx, {}, tx)).find((type) => type.code === 'UNPAID')?.name : undefined,
     };

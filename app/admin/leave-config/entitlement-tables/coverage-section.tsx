@@ -124,7 +124,8 @@ export function EmployeeCoverage({
             {hasOwnEligibility ? <p className="text-sm text-muted-foreground" data-testid="coverage-own-eligibility">{t('ownEligibility')}</p> : null}
           </div>
 
-          {/* Above the panel below, so an open filter list is drawn over it. */}
+          {/* 1deea391: an open filter list counts inside this box only, so to the rest of the page it stands at 10, as high as the
+              table's heading. The table's box is isolated, which keeps its heading inside it, under the list. */}
           <div className="@container relative z-10">
             <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-[minmax(0,1.5fr)_repeat(5,minmax(0,1fr))]" data-testid="coverage-filters">
               <label className="flex min-w-0 flex-col gap-1.5 text-xs font-medium text-muted-foreground">
@@ -159,6 +160,7 @@ export function EmployeeCoverage({
                   clearAllLabel={tSelection('filterClearAll')}
                   selectedCount={(n) => tSelection('filterSelectedCount', { count: n })}
                   triggerClassName="w-full"
+                  listClassName="report-scroll"
                   panelClassName={name === 'table' || name === 'status' ? '@5xl:left-auto @5xl:right-0' : undefined}
                 />
               ))}
@@ -184,7 +186,7 @@ export function EmployeeCoverage({
             </button>
           </div>
 
-          <div className="@container overflow-hidden rounded-md border border-border">
+          <div className="@container isolate overflow-hidden rounded-md border border-border">
             <div className="@container relative h-[36rem] overflow-auto" aria-busy={list.busy} data-testid="coverage-panel" tabIndex={0} role="group" aria-label={t('title')}>
               {list.error !== null ? (
                 <p role="alert" className="border-b border-border px-3 py-3 text-sm text-destructive">
