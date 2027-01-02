@@ -1242,6 +1242,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:23442,when:1795495020743,tag:'20743_onehr_gradeh_lm_pass_used'},
  {idx:23443,when:1795495020744,tag:'20744_onehr_gradeh_reminder_appraisers'},
  {idx:23444,when:1795495020745,tag:'20745_onehr_gradeh_appraisee_names'},
+ {idx:23445,when:1795495020746,tag:'20746_onehr_bg_admin_email_once'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -2167,6 +2168,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '20743_onehr_gradeh_lm_pass_used':'886d3cdae243225d1802411c53fa1f3969420fdf0a604b8063bb79a63d081a5a',
  '20744_onehr_gradeh_reminder_appraisers':'6f99096b4304b4d7391df008c544aa16999e8273e033b97a2cca142200f7a5e2',
  '20745_onehr_gradeh_appraisee_names':'8f838ba31307cd37c6b353cd5fc2a530a04468ce7756caf2b5974652b8860de6',
+ '20746_onehr_bg_admin_email_once':'0c25a18f2b8fab281466a523bc8969c711d304d4d7d693f34e1202740c56e585',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

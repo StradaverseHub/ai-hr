@@ -71,6 +71,9 @@ export async function bgAdminCandidates(tx: Tx, tenantId: string, companies: Com
     .map((r) => ({ userId: r.user_id, address: r.address, groupId: r.company_id, name: r.name ?? '', shut: r.shut }));
 }
 
+/** One entry: a person, a business group and an address, the address in lower case, as the queue's once-a-day key has it. */
+const entry = (userId: string, groupId: string, address: string | null) => `${userId} ${groupId} ${address?.toLowerCase()}`;
+
 /** The one reason kept for someone left out of more than one of their groups: the first of these. */
 const BG_ADMIN_REASONS: readonly LeftOutReason[] = ['left', 'sign_in_blocked', 'already_sent', 'part_closed', 'no_email', 'nothing_to_do'];
 
@@ -83,11 +86,15 @@ export function chooseBgAdmins(candidates: readonly BgAdminCandidate[], state: {
 }): { recipients: Admin[]; leftOut: LeftOut[] } {
   const recipients: Admin[] = [];
   const passed = new Map<string, LeftOutReason[]>();
+  const taken = new Set<string>();
   for (const c of candidates) {
     const reason: LeftOutReason | null = c.shut ?? (state.had(c) ? 'already_sent' : !state.open ? 'part_closed'
       : !state.reports(c.groupId) ? 'nothing_to_do' : c.address === null ? 'no_email' : null);
     if (reason) passed.set(c.userId, [...passed.get(c.userId) ?? [], reason]);
-    else recipients.push({ userId: c.userId, address: c.address!, groupId: c.groupId, name: c.name });
+    else if (!taken.has(entry(c.userId, c.groupId, c.address))) {
+      taken.add(entry(c.userId, c.groupId, c.address));
+      recipients.push({ userId: c.userId, address: c.address!, groupId: c.groupId, name: c.name });
+    }
   }
   const sent = new Set(recipients.map((r) => r.userId));
   const leftOut = [...passed].filter(([userId]) => !sent.has(userId))
@@ -132,7 +139,7 @@ export type BgAdminPick = EmailPick<Admin> & { world: LpWorld | null; companies:
 
 /**
  * Who gets one cycle's BG admin email at `now` and who is left out: the sender and the day's count both read this.
- * `day` marks the addresses already sent it that day.
+ * `day` marks the entries already sent it that day.
  */
 export async function bgAdminPick(tx: Tx, tenantId: string, cycle: Cycle, day: string | null, now: Date): Promise<BgAdminPick> {
   await requireYearendSuper(tx, tenantId, 'who gets the BG admin progress email');
@@ -140,13 +147,14 @@ export async function bgAdminPick(tx: Tx, tenantId: string, cycle: Cycle, day: s
   const parts = liveParts(cycle.policy, LP_PARTS, date);
   const companies = await companiesOf(tx);
   const candidates = await bgAdminCandidates(tx, tenantId, companies, date);
-  // The queue holds one BG admin email a person a day, so a row for the day counts as sent to them.
-  const had = new Set(!day ? [] : [...await tx.execute<{ id: string }>(sql`SELECT recipient_user_id AS id FROM public.onehr_email_queue
-    WHERE tenant_id = ${tenantId} AND kind = ${BG_ADMIN_KIND} AND detail->>'day' = ${day}`)].map((r) => r.id));
+  const had = new Set(!day ? [] : [...await tx.execute<{ id: string; group_id: string; address: string }>(sql`
+    SELECT recipient_user_id AS id, detail->>'groupId' AS group_id, to_address AS address FROM public.onehr_email_queue
+    WHERE tenant_id = ${tenantId} AND kind = ${BG_ADMIN_KIND} AND detail->>'day' = ${day}`)]
+    .map((r) => entry(r.id, r.group_id, r.address)));
   const world = candidates.length && parts.length ? await loadLpWorld(tx, tenantId, cycle.id, date) : null;
   const choice = chooseBgAdmins(candidates, {
     open: parts.length > 0,
-    had: (c) => had.has(c.userId),
+    had: (c) => had.has(entry(c.userId, c.groupId, c.address)),
     reports: (groupId) => !!world && !!adminSection(world, groupId, companies, parts).section,
   });
   const on = (await emailSettings(tx, tenantId)).some((s) => s.kind === BG_ADMIN_KIND && s.on);

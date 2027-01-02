@@ -175,6 +175,65 @@ describe('the pick on a database', () => {
     expect(again.recipients).toEqual([]);
     expect(reason(again, 'Admin')).toBe('already_sent');
   });
+
+  /** A second group with someone in it, on Admin's role too. */
+  const secondGroup = async () => {
+    const [group] = await owner.db.insert(schema.company).values({ tenantId: b.tenantId, legalName: 'Example Second Group' }).returning();
+    const [dept] = await owner.db.insert(schema.department).values({ tenantId: b.tenantId, companyId: group!.id, name: 'Example Department' }).returning();
+    const e = await hireEmployee(a, { person: { fullName: 'Example Other', primaryEmail: `${randomUUID()}@onehr.test` }, companyId: group!.id, departmentId: dept!.id, employmentType: 'full_time', hiredOn: `${year - 2}-01-01` });
+    await owner.db.execute(sql`update employment set grade_id = (select grade_id from employment where id = ${who.Member!.employmentId}::uuid) where id = ${e.employmentId}::uuid`);
+    await owner.db.execute(sql`insert into onehr_admin_role_scope (tenant_id, app_user_id, company_id) values (${b.tenantId}::uuid, ${who.Admin!.userId}::uuid, ${group!.id}::uuid)`);
+    return group!.id;
+  };
+  const sendDay = async () => {
+    const schedule = await run((tx) => datedSchedule(tx, b.tenantId));
+    const cycle = await theCycle();
+    const goes = (d: string) => emailsOn(cycle.policy, schedule, d, null).find((e) => e.email === 'bga');
+    const day = Array.from({ length: 14 }, (_, i) => addDays(today, i)).find((d) => goes(d))!;
+    return { day, cycle, now: new Date(`${day}T${goes(day)!.time}:00+08:00`) };
+  };
+  const sweep = (now: Date) => run((tx) => bgAdminMailSweep(tx, b.tenantId, starter.userId!, now));
+  const queuedEntries = async () => [...await owner.db.execute<{ entry: string }>(sql`
+    select recipient_user_id || ' ' || (detail->>'groupId') || ' ' || lower(to_address) as entry
+    from onehr_email_queue where tenant_id = ${b.tenantId}::uuid`)].map((r) => r.entry).sort();
+  const entriesOf = (pick: Awaited<ReturnType<typeof pickOn>>) =>
+    pick.recipients.map((r) => `${r.userId} ${r.groupId} ${r.address.toLowerCase()}`).sort();
+
+  it('queues each address of each group once, as many as the pick and the count, however often it is run', async () => {
+    const second = await secondGroup();
+    // The same address saved again in capitals is one address.
+    await address('Admin', 'ADMIN@onehr.test');
+    const { day, cycle, now } = await sendDay();
+    const pick = await pickOn(day, day);
+    const admin = who.Admin!.userId;
+    expect(entriesOf(pick)).toEqual([b.companyId, second].flatMap((group) =>
+      [`${admin} ${group} admin.second@onehr.test`, `${admin} ${group} admin@onehr.test`]).sort());
+    expect(await run((tx) => bgAdminCounts(tx, b.tenantId, cycle, now, day))).toEqual({ people: 4, noEmail: 1 });
+    expect(await sweep(now)).toEqual({ queued: 4 });
+    expect(await queuedEntries()).toEqual(entriesOf(pick));
+    expect(await sweep(now)).toEqual({ queued: 0 });
+    expect(await queuedEntries()).toHaveLength(4);
+  });
+  it('still sends an address added after the day\'s run, and that one only', async () => {
+    const { day, cycle, now } = await sendDay();
+    expect(await sweep(now)).toEqual({ queued: 2 });
+    await address('Admin', 'admin.third@onehr.test');
+    const pick = await pickOn(day, day);
+    expect(addresses(pick, 'Admin')).toEqual(['admin.third@onehr.test']);
+    expect(reason(pick, 'Admin')).toBeUndefined();
+    expect(await run((tx) => bgAdminCounts(tx, b.tenantId, cycle, now, day))).toEqual({ people: 1, noEmail: 1 });
+    expect(await sweep(now)).toEqual({ queued: 1 });
+    expect(await queuedEntries()).toHaveLength(3);
+  });
+  it('queues each entry once when two runs come at once', async () => {
+    await secondGroup();
+    const { now } = await sendDay();
+    const [one, two] = await Promise.all([sweep(now), sweep(now)]);
+    expect(one.queued + two.queued).toBe(4);
+    const queued = await queuedEntries();
+    expect(queued).toHaveLength(4);
+    expect(new Set(queued).size).toBe(4);
+  });
   it('is read by the tenant-wide super admin only', async () => {
     const cycle = await theCycle();
     await expect(withTenant(a, (tx) => bgAdminPick(tx, b.tenantId, cycle, null, at(today)))).rejects.toThrow(/who gets the BG admin progress email can be read/);
