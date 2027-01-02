@@ -108,6 +108,6 @@ it('both export routes pass the same explicit snapshot through membership and ca
   expect(records).toContain('leaveInquiryRecordsPageTx(tx, session, inquiry, query, window)');
   expect(hydration).toContain('leaveInquiryBalancePairsTx(tx, ctx, scope, query, locale, window)');
   expect(hydration).toContain('{ requestedTypeIds, tx }');
-  expect(rows).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions)');
+  expect(rows).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs)');
   expect(rows).toContain('leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true })');
 });

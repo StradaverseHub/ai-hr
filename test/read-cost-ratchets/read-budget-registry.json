@@ -166,6 +166,7 @@
  "app/admin/users/invitations/batch/actions.ts#startInvitationBatchAction": "test/account-invitation-batch-read-budget.test.ts",
  "app/admin/users/invitations/batch/page.tsx": "test/account-invitation-batch-read-budget.test.ts",
  "app/api/assistant/turn-stream/route.ts": "test/teras-turn-stream.test.ts",
+ "app/api/leave/inquiry/leave-types/route.ts": "test/leave-management-read-budget-73772a36.test.ts",
  "app/approvals/page.tsx": "test/route-read-budget.test.ts",
  "app/assistant/change-card-actions.ts#confirmChangeCardAction": "test/change-cards-db.test.ts",
  "app/assistant/change-card-actions.ts#discardChangeCardAction": "test/change-cards-db.test.ts",

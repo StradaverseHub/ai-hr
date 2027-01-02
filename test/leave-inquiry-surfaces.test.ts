@@ -181,7 +181,7 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
     // asking for the per-line working HR's Explain panel prints (`derivation: true`). Still ONE read.
     // Inquiry exports pass an explicit snapshot tx; both branches retain the same options/owners.
     expect(rowsHelper).toContain('leaveBalances(ctx, employmentId, locale, balanceOptions)');
-    expect(rowsHelper).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions)');
+    expect(rowsHelper).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs)');
     expect(rowsHelper).toContain('leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })');
     expect(rowsHelper).toContain('leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true })');
     expect(rowsHelper).toContain('deriveBalanceRow(');

@@ -4,7 +4,8 @@
  *
  *  · Leave Management: Export Balances stands at the right of the title, in its row, on one line, at 1280, 1366, 1440, 1920, 768 and 375,
  *    in English and Tamil, with and without an employee, and does not move when one is chosen. Its window is whole inside the screen,
- *    gives a file, says why there is none without moving, and works with the keyboard.
+ *    gives a file, says why there is none without moving, and works with the keyboard. Its leave types are read when it is opened, and
+ *    nothing of it moves while they are on their way, when they cannot be read, or when they arrive.
  *  · Leave Entitlement shows the Replacement Leave message, and Adjustment History the entitlement recalculations.
  *  · Application History: Export beside Filters, at the same widths; its box lies over the list and moves nothing, and gives a file.
  *  · View Details says which days are unpaid, and cancels an approved leave: the days are back, the filters are kept.
@@ -25,7 +26,7 @@ import { UI_THEME_COOKIE } from '../lib/ui-theme';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
 import { closeAll, ledgerBalance, migrateTestDb, owner, resetDb } from './harness';
-import { moved, placesSeen, watchPlaces } from './helpers/holds-still';
+import { moved, placesSeen, stillSeen, watchPlaces, watchStill } from './helpers/holds-still';
 import { outsideApproverFixture } from './helpers/outside-approver-fixture';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 import { canDraw } from './helpers/script-fonts';
@@ -234,6 +235,51 @@ it('HR finds every part of Employee Leave Inquiry in its new place', async ({ si
       checks['file of balances'] = got;
       expect.soft([got.head.length, got.rows.map((row) => [row[1], row[2], row[4]])]).toEqual([23, expect.arrayContaining([['Nurul Aina', 'Contoh Retail Sdn Bhd', 'ANNUAL'], ['Daniel Lim', 'Contoh Logistics Sdn Bhd', 'ANNUAL']])]);
       await window_(page).waitFor({ state: 'hidden' });
+      await page.context().close();
+    }
+
+    // Its leave types: held back, refused, asked for again, and given. On every frame of it each part stands where it stood.
+    for (const [width, height, colours] of [[1440, 900, 'light'], [768, 1024, 'dark'], [375, 812, 'light']] as const) {
+      const page = await visit({ width, height, colours }), where = `${width}-${colours}`, words = en.components.pagedSearch;
+      let asked = 0, next: (how: 'refuse' | 'give') => void = () => {};
+      await page.route('**/api/leave/inquiry/leave-types', async (route) => {
+        asked += 1;
+        const how = await new Promise<'refuse' | 'give'>((done) => { next = done; });
+        await (how === 'refuse' ? route.fulfill({ status: 503, json: { error: 'unavailable' } }) : route.continue());
+      });
+      await open(page, MANAGEMENT, 'leave-balances-export');
+      expect.soft(asked, `${where}: looking at the page reads no leave types`).toBe(0);
+      await balances(page).click();
+      const trigger = window_(page).getByRole('button', { name: en.admin.leaveManagement.exportBalances.type, exact: true });
+      await trigger.click();
+      const at = `[id="${await trigger.getAttribute('aria-controls')}"]`, panel = page.locator(at), dialog = '[data-testid="leave-balances-export-dialog"]';
+      await panel.getByText(words.loading).waitFor();
+      await page.waitForTimeout(300);
+      await shot(page, `types-loading-${where}`);
+      const fits = { loading: await whole(panel), failed: [] as string[], ready: [] as string[] };
+      await watchStill(page, `${dialog}, ${dialog} button:not([role="status"] button), ${at}, ${at} input[type="text"]`, dialog);
+      await expect.poll(() => asked).toBe(1);
+      next('refuse');
+      await panel.getByText(words.failed).waitFor();
+      await page.waitForTimeout(300);
+      fits.failed = await whole(panel);
+      await shot(page, `types-failed-${where}`);
+      await panel.getByRole('button', { name: words.retry }).click();
+      await expect.poll(() => asked).toBe(2);
+      await page.waitForTimeout(300);
+      next('give');
+      await panel.getByRole('checkbox', { name: 'Annual Leave' }).waitFor();
+      await page.waitForTimeout(300);
+      const seen = await stillSeen(page), held = moved(seen.places);
+      fits.ready = await whole(panel);
+      await shot(page, `types-ready-${where}`);
+      checks[`leave types ${where}`] = { asked, frames: seen.frames, parts: Object.keys(seen.places).length, held, fits };
+      save();
+      expect.soft(seen.frames, where).toBeGreaterThan(20);
+      expect.soft(Object.keys(seen.places).length, `${where}: the box, its buttons, the menu and its search field were watched`).toBeGreaterThanOrEqual(9);
+      expect.soft(held, `${where}: nothing of the box moves`).toEqual([]);
+      expect.soft(fits, `${where}: the menu is whole`).toEqual({ loading: [], failed: [], ready: [] });
+      expect.soft(await page.evaluate((menu) => document.activeElement === document.querySelector(`${menu} input[type="text"]`), at), `${where}: the keyboard is on the search field`).toBe(true);
       await page.context().close();
     }
 

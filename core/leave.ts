@@ -6,7 +6,7 @@ import type {AssignedApprovalMetadata} from '../lib/assigned-work';
  */
 // `isNotNull` and `ne` left with the expireAgedLeave sweep (c459bff9) — it was the only caller of either.
 import {INFORMATION_LEAVE_FIELDS} from '../lib/information-correction';
-import { aliasedTable, and, asc, desc, eq, getTableColumns, gt, gte, inArray, isNull, like, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gt, gte, inArray, isNull, like, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { randomUUID, createHash } from 'node:crypto';
 import {cancellationSplitGroupSql} from './leave-group-origin-sql';
 import { splitSpanForCancellation, type WeightedDate } from '../lib/leave-span-split';
@@ -22,6 +22,7 @@ import { lockAccessConfigurationTx, lockAccessConfigurationWriteTx } from './acc
 import { assertLeaveDependenciesOwnedTx, lockLeaveDependenciesTx, lockLeaveDependenciesWaitTx, lockLeaveDependencyReadConfigurationTx, LeaveDependencyUnavailable } from './leave-dependency-lock';
 import { dailyLeaveScheduleSql, dailyScheduleSince, type DailyLeaveSchedule } from './leave-daily-schedule';
 import { leaveProrationRulesSql } from './leave-proration-rules';
+import { entitlementRecalcAuditRows, entitlementRecalcAuditSql, type EntitlementRecalcAuditRow } from './leave-recalc-audit';
 import { daysEmployedBetween, leaveYearShareRule, proratedDays, prorationMethodApplies, prorationRulesWithCycle, type LeaveShareEmployee, type LeaveYearShareRule } from '../lib/leave-proration';
 import { appendEvent, actorOf, type Actor } from '../db/events';
 import { administersCompanySql, adminStandingTx, adminStandingsTx, assertCanDecide, assertAssignedWorkPrincipalTx, canDecideSql, decideByRoleForKnownSubject, decideSelfSql, isApprovalDecisionRefusal, isCallerOwnEmploymentSql, subjectPersonIdsTx, type AdministersSql, type AdminStanding, type TaskCallerSql } from './approvals';
@@ -15600,94 +15601,21 @@ export async function reprojectEntitlementForLeaveTypeCohort(
  * the leave-type name for display. Read-only (RLS: tenant-read), no events.
  *
  * 9e2a89e9 — it now also answers WHICH GRADES the change moved between and WHEN THAT CHANGE TOOK EFFECT.
- * Both grade joins are LEFT joins and the id is returned beside the name: the audit row carries no
- * foreign key (a grade may be archived or deleted, and a history that tidying the catalogue can erase is
- * not a history), so "the grade is gone" must render as an em dash rather than dropping the whole row —
- * which an inner join would do, silently, to exactly the oldest records.
  *
  * `tookEffectOn` is the one date a screen should print: the change's own effective date where the writer
  * knew it, otherwise the date the correction was posted. Both are returned so a reader can tell which it
  * got, and `effectiveOn` keeps its original meaning for every row ever written.
+ *
+ * 0c66303a — the rows and their order are core/leave-recalc-audit.ts, which Adjustment History reads in its own statement.
  */
 export async function listEntitlementRecalcAudit(
   ctx: SessionContext,
   employmentId: string,
   existingTx?: Tx,
-): Promise<
-  {
-    id: string;
-    leaveTypeId: string;
-    leaveTypeName: string;
-    previousEntitlement: number;
-    newEntitlement: number;
-    delta: number;
-    reason: string;
-    effectiveOn: string;
-    /** 9e2a89e9 — when the underlying change took effect, or null where the writer had no such date. */
-    changeEffectiveOn: string | null;
-    /** `changeEffectiveOn ?? effectiveOn` — what the "Took effect" column prints. */
-    tookEffectOn: string;
-    previousGradeId: string | null;
-    newGradeId: string | null;
-    /** Null when no grade pair was recorded, AND when the grade has since left the catalogue. */
-    previousGradeName: string | null;
-    newGradeName: string | null;
-    /** True when this row records a grade change at all — the two names may still be null (deleted). */
-    gradeChanged: boolean;
-    createdAt: string;
-  }[]
-> {
+): Promise<EntitlementRecalcAuditRow[]> {
   return withLeaveTx(ctx, existingTx, async (tx) => {
-    const previousGrade = aliasedTable(jobGrade, 'previous_grade');
-    const newGrade = aliasedTable(jobGrade, 'new_grade');
-    const rows = await tx
-      .select({
-        id: leaveEntitlementRecalcAudit.id,
-        leaveTypeId: leaveEntitlementRecalcAudit.leaveTypeId,
-        leaveTypeName: leaveType.name,
-        previousEntitlement: leaveEntitlementRecalcAudit.previousEntitlement,
-        newEntitlement: leaveEntitlementRecalcAudit.newEntitlement,
-        delta: leaveEntitlementRecalcAudit.delta,
-        reason: leaveEntitlementRecalcAudit.reason,
-        effectiveOn: leaveEntitlementRecalcAudit.effectiveOn,
-        changeEffectiveOn: leaveEntitlementRecalcAudit.changeEffectiveOn,
-        previousGradeId: leaveEntitlementRecalcAudit.previousGradeId,
-        newGradeId: leaveEntitlementRecalcAudit.newGradeId,
-        previousGradeName: previousGrade.name,
-        newGradeName: newGrade.name,
-        createdAt: leaveEntitlementRecalcAudit.createdAt,
-      })
-      .from(leaveEntitlementRecalcAudit)
-      .innerJoin(leaveType, eq(leaveType.id, leaveEntitlementRecalcAudit.leaveTypeId))
-      .leftJoin(previousGrade, eq(previousGrade.id, leaveEntitlementRecalcAudit.previousGradeId))
-      .leftJoin(newGrade, eq(newGrade.id, leaveEntitlementRecalcAudit.newGradeId))
-      .where(
-        and(
-          eq(leaveEntitlementRecalcAudit.tenantId, ctx.tenantId),
-          eq(leaveEntitlementRecalcAudit.employmentId, employmentId),
-        ),
-      )
-      .orderBy(desc(leaveEntitlementRecalcAudit.createdAt));
-    return rows.map((r) => ({
-      id: r.id,
-      leaveTypeId: r.leaveTypeId,
-      leaveTypeName: r.leaveTypeName,
-      previousEntitlement: Number(r.previousEntitlement),
-      newEntitlement: Number(r.newEntitlement),
-      delta: Number(r.delta),
-      reason: r.reason,
-      effectiveOn: r.effectiveOn,
-      changeEffectiveOn: r.changeEffectiveOn ?? null,
-      tookEffectOn: r.changeEffectiveOn ?? r.effectiveOn,
-      previousGradeId: r.previousGradeId ?? null,
-      newGradeId: r.newGradeId ?? null,
-      previousGradeName: r.previousGradeName ?? null,
-      newGradeName: r.newGradeName ?? null,
-      // A grade CHANGE was recorded when either id is present. "From no grade to GRADE 16" is a real
-      // change and its `previousGradeId` is legitimately null, so presence of either is the test.
-      gradeChanged: r.previousGradeId != null || r.newGradeId != null,
-      createdAt: r.createdAt.toISOString(),
-    }));
+    const [read] = await tx.execute<{ recalculations: unknown }>(sql`select ${entitlementRecalcAuditSql(ctx.tenantId, employmentId)} as recalculations`);
+    return entitlementRecalcAuditRows(read?.recalculations);
   });
 }
 

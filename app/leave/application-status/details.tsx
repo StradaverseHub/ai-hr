@@ -214,21 +214,21 @@ async function Decision({ details: { row, reason, remark, dates, cancellation },
  * days go back. Every rule is asked again when it is sent (core/leave.ts adminCancelLeave): closed payroll, for example, is only known there.
  */
 async function CancelLeave({ row, gives: { days, leaveType } }: { row: ApplicationStatusRow; gives: NonNullable<ApplicationStatusDetails['cancellable']> }) {
-  const t = await getTranslations('leaveApplicationStatus.cancel');
+  const tCancel = await getTranslations('leaveApplicationStatus.cancel');
   return (
     <section className="space-y-3 border-t border-border pt-4" data-testid="application-status-cancel">
-      <h3 className="text-sm font-semibold">{t('title')}</h3>
+      <h3 className="text-sm font-semibold">{tCancel('title')}</h3>
       <p className="text-sm">
-        {days > 0 ? t('back', { days, leaveType: leaveType ?? row.leaveType }) : t('none')}
-        {row.emergencyPart && ` ${t('part')}`}
+        {days > 0 ? tCancel('back', { days, leaveType: leaveType ?? row.leaveType }) : tCancel('none')}
+        {row.emergencyPart && ` ${tCancel('part')}`}
         {/* a57a182b, owner decision D3. */}
-        {(row.replacement?.replaced.length ?? 0) > 0 && ` ${t('annualLeave')}`}
+        {(row.replacement?.replaced.length ?? 0) > 0 && ` ${tCancel('annualLeave')}`}
       </p>
       <DecisionForm action={cancelLeaveApplicationAction} className="space-y-3">
         <input type="hidden" name="id" value={row.id} />
-        <CancelReason label={t('reason')} placeholder={t('placeholder')} />
+        <CancelReason label={tCancel('reason')} placeholder={tCancel('placeholder')} />
         {/* Beside Approve it is not the first thing to press. */}
-        <DecisionButton variant={row.turn && !row.turn.barred ? 'outline' : 'default'} className="ml-auto flex">{t('button')}</DecisionButton>
+        <DecisionButton variant={row.turn && !row.turn.barred ? 'outline' : 'default'} className="ml-auto flex">{tCancel('button')}</DecisionButton>
       </DecisionForm>
     </section>
   );

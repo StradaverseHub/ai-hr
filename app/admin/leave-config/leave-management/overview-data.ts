@@ -1,4 +1,6 @@
 import type { SessionContext, Tx } from '@/db/client';
+import { isReplacementLeaveType } from '@/core/ess-view';
+import { readOwnLeaveInputsTx } from '@/core/own-leave-inputs';
 import { leaveBalancesTx } from '@/core/read';
 import { leaveYearCycleBack, offeredLeaveYears, resolveSelectedLeaveYear } from '@/core/my-leave';
 import type { InquiryQuery } from '@/lib/leave-inquiry-query';
@@ -67,6 +69,10 @@ type TypeRow = Parameters<typeof balanceStoryTypeId>[0];
  * Inside the Leave Inquiry snapshot only (`tx`), after `verifiedInquirySelectionTx`: the same employee, companies
  * and refusal as the header and as Employee Balances.
  *
+ * 0c66303a — THE EMPLOYEE'S LEAVE ROWS ARE READ ONCE, in one statement (core/own-leave-inputs.ts, as My Leave reads them), and
+ * both balance reads, the year inputs and the years are answered from them, figure for figure what each read by itself. So is
+ * `hasReplacementLeave`: whether the customer has an active Replacement Leave type at all.
+ *
  * ⚠️ 639fc85c — EVERY ROW COMES BACK, also those of leave types no entitlement table gives this employee. The page lists only
  * the employee's own (`applicableOverview`) and counts the ones it leaves out.
  */
@@ -76,24 +82,25 @@ export async function leaveEntitlementOverviewTx(
   scope: LeaveInquiryContext,
   query: InquiryQuery,
   opts: { today: string; rawYear: string | undefined; locale: string },
-): Promise<LeaveEntitlementOverview> {
+): Promise<LeaveEntitlementOverview & { hasReplacementLeave: boolean }> {
   const { today, rawYear, locale } = opts;
   const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
   const employmentId = selection.employmentId;
+  const inputs = await readOwnLeaveInputsTx(tx, employmentId, today);
   const currentYear = Number(today.slice(0, 4));
   const hrRows = (asOf: string, requestedTypeIds?: string[]) =>
-    employeeBalanceRows(ctx, employmentId, asOf, locale, {}, { tx, includeIneligible: false, ...(requestedTypeIds ? { requestedTypeIds } : {}) });
+    employeeBalanceRows(ctx, employmentId, asOf, locale, {}, { tx, inputs, includeIneligible: false, ...(requestedTypeIds ? { requestedTypeIds } : {}) });
 
   // An absent, malformed or current-year choice IS the current year before anything is read (My Leave's
   // `leaveYearAsOfWithoutReading`), so the common case reads its rows once, as of today.
   const currentUnread = rawYear == null || !/^\d{4}$/.test(rawYear) || Number(rawYear) === currentYear;
   let todayRows: EmployeeBalanceRow[] | null = currentUnread ? await hrRows(today) : null;
   const typeRows: TypeRow[] = todayRows
-    ?? (await leaveBalancesTx(tx, ctx, employmentId, locale, { includeHidden: true, includeArchived: true, includeIneligible: false, asOf: today }));
+    ?? (await leaveBalancesTx(tx, ctx, employmentId, locale, { includeHidden: true, includeArchived: true, includeIneligible: false, asOf: today }, inputs));
 
   const storyIds = [...new Set(typeRows.map((r) => balanceStoryTypeId(r)))];
-  const { hiredOn, cycleByType, perEventTypeIds } = await leaveManagementYearInputsTx(tx, ctx, scope, query, storyIds);
-  const years = hiredOn && storyIds.length > 0 ? await offeredLeaveYears(ctx, employmentId, today, hiredOn, cycleByType, tx) : [currentYear];
+  const { hiredOn, cycleByType, perEventTypeIds } = await leaveManagementYearInputsTx(tx, selection, storyIds, inputs);
+  const years = hiredOn && storyIds.length > 0 ? await offeredLeaveYears(ctx, employmentId, today, hiredOn, cycleByType, tx, inputs) : [currentYear];
   const selectedYear = resolveSelectedLeaveYear(rawYear, years, currentYear);
 
   let rows: LeaveEntitlementOverviewRow[];
@@ -126,23 +133,24 @@ export async function leaveEntitlementOverviewTx(
 
   // The ineligible types: same employee, same date, every flag HR's screen uses — minus the ones listed above.
   const listed = new Set(typeRows.map((r) => r.leaveTypeId));
-  const everyType = await leaveBalancesTx(tx, ctx, employmentId, locale, { includeHidden: true, includeArchived: true, includeIneligible: true, asOf });
+  const everyType = await leaveBalancesTx(tx, ctx, employmentId, locale, { includeHidden: true, includeArchived: true, includeIneligible: true, asOf }, inputs);
   const ineligible = everyType.filter(
     (b) => !listed.has(b.leaveTypeId) && [b.balance, b.taken, b.pending, b.accrued].some((v) => Number(v) !== 0),
   );
   const ineligibleWithDays = ineligible.length;
   const ineligibleTypes = ineligible.map((b) => ({ name: b.leaveType, balance: Number(b.balance) }));
 
-  return { employmentId, currentYear, selectedYear, years, asOf, rows, ineligibleWithDays, ineligibleTypes };
+  const hasReplacementLeave = inputs.types.some((type) => type.archivedAt === null && isReplacementLeaveType(type));
+  return { employmentId, currentYear, selectedYear, years, asOf, rows, ineligibleWithDays, ineligibleTypes, hasReplacementLeave };
 }
 
 /**
  * 0c66303a — whether this employee may ask for Replacement Leave today, and why not: what the notice over the table says to HR (it stood on
- * Employee Balances). The answer is the one the employee's own screen gets. In a savepoint: the database refuses to say which overtime
+ * Employee Balances). The answer is the one the employee's own screen gets, from the same service. It is for the employee whose
+ * overview has just been read, whom that read admitted. In a savepoint: the database refuses to say which overtime
  * template applies to somebody it may not be asked about, and that answer is "could not be checked" and not a page that fails.
  */
-export async function replacementAvailabilityTx(tx: Tx, ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery, today: string): ReturnType<typeof replacementRequestAvailability> {
-  const { employmentId } = await verifiedInquirySelectionTx(tx, ctx, scope, query);
+export async function replacementAvailabilityTx(tx: Tx, ctx: SessionContext, { employmentId }: Pick<LeaveEntitlementOverview, 'employmentId'>, today: string): ReturnType<typeof replacementRequestAvailability> {
   try {
     return await tx.transaction((savepoint) => replacementRequestAvailability(ctx, employmentId, today, savepoint));
   } catch (error) {
