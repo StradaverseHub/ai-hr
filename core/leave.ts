@@ -15656,6 +15656,51 @@ export function reconstructCarry(p: {
   return { carried, unconsumedCarry, forfeitable };
 }
 
+/** What expireCarriedLeave reads of one employee's ledger for one leave year. */
+type CarryExpiryFacts = {
+  /** The balance at the end of the year before, and what the opening of this year cut from it. */
+  priorBalance: number; cut: number;
+  /** Leave taken from the first day of the year up to the expiry date. */
+  debitsInWindow: number;
+  /** What this job took for the year so far, also under an expiry date that was changed since. */
+  expired: number;
+  /** Other adjustments dated on the expiry date (negative takes days away). */
+  correctionsOnDate: number[];
+  /** Once the next leave year is open: the balance at the end of this year, and what that opening cut. */
+  next: { priorBalance: number; cut: number } | null;
+};
+async function carryExpiryFactsTx(tx: Tx, p: { employmentId: string; leaveTypeId: string; year: number; expiryDate: string }): Promise<CarryExpiryFacts> {
+  const on = leaveLedger.effectiveOn, yearStart = `${p.year}-01-01`, yearEnd = `${p.year}-12-31`, nextStart = `${p.year + 1}-01-01`, nextEnd = `${p.year + 1}-12-31`;
+  const sum = (where: SQL | undefined) => sql<number>`coalesce(sum(${leaveLedger.days}) filter (where ${where}), 0)::float8`;
+  const forfeited = (reason: string, from: string, to: string) => and(eq(leaveLedger.entryType, 'adjustment'), eq(leaveLedger.reason, reason), gte(on, from), lte(on, to));
+  const [row] = await tx
+    .select({
+      prior: sum(lt(on, yearStart)),
+      cut: sum(forfeited(CARRY_FORFEIT_REASON_CAP, yearStart, yearEnd)),
+      taken: sum(and(eq(leaveLedger.entryType, 'debit'), gte(on, yearStart), lte(on, p.expiryDate))),
+      expired: sum(forfeited(CARRY_FORFEIT_REASON_EXPIRY, yearStart, yearEnd)),
+      corrections: sql<number[]>`coalesce(jsonb_agg(${leaveLedger.days}) filter (where ${leaveLedger.entryType} = 'adjustment' and ${on} = ${p.expiryDate}
+        and ${leaveLedger.reason} is distinct from ${CARRY_FORFEIT_REASON_EXPIRY}), '[]'::jsonb)`,
+      nextOpen: sql<boolean>`coalesce(bool_or(${yearOpenMarkerCond(nextStart, nextEnd)}), false)`,
+      nextPrior: sum(lt(on, nextStart)),
+      nextCut: sum(forfeited(CARRY_FORFEIT_REASON_CAP, nextStart, nextEnd)),
+    })
+    .from(leaveLedger)
+    .where(and(eq(leaveLedger.employmentId, p.employmentId), eq(leaveLedger.leaveTypeId, p.leaveTypeId)));
+  return {
+    priorBalance: round2(row.prior), cut: round2(-row.cut), debitsInWindow: round2(-row.taken), expired: round2(-row.expired),
+    correctionsOnDate: row.corrections.map(Number), next: row.nextOpen ? { priorBalance: round2(row.nextPrior), cut: round2(-row.nextCut) } : null,
+  };
+}
+/** The carried days of one leave year that have expired and that nobody took yet: not used in time, not taken by an earlier run, and
+ *  not cut when the next year was opened. Never more than that opening really carried on, so no day of the next year goes. */
+function carryStillToExpire(p: CarryExpiryFacts & { carried: number }): number {
+  // `carried` is what the rules allow; the opening cannot have carried more than it left.
+  const carried = Math.min(p.carried, Math.max(0, p.priorBalance - p.cut));
+  const missing = Math.max(0, carried - p.debitsInWindow) - p.expired - (p.next?.cut ?? 0);
+  return round2(Math.max(0, p.next ? Math.min(missing, p.next.priorBalance - p.next.cut) : missing));
+}
+
 /**
  * Carry-forward-report feature — the per-employment carry/expiry/forfeit computation shared by
  * `leaveEntitlementBreakdown` (core/read.ts) and the new `carryForwardReport` (core/analytics.ts).
@@ -15741,11 +15786,15 @@ export function resolveCarryBreakdown(p: {
  *    the reconstruction window is bounded to [yearStart, expiryDate] of the cycle being expired, so prior
  *    years are not retroactively swept. No backfill of legacy carry.
  *
- * Idempotency: the forfeit `adjustment` is dated at the YEAR-QUALIFIED expiry date of the cycle being
- * swept (not just month/day) so consecutive years (each ending e.g. 03-31) forfeit independently. We
- * compute the intended forfeit first and only treat an existing adjustment at that exact date as the
- * prior sweep when there would otherwise be something to forfeit — so a manual unrelated adjustment on
- * the same date does not suppress the real sweep.
+ * ONCE PER EXPIRED DAY, however often it runs (2 January 2027). The forfeit `adjustment` is dated at the YEAR-QUALIFIED expiry date of
+ * the cycle being swept, so consecutive years (each ending e.g. 03-31) forfeit independently, and it carries
+ * CARRY_FORFEIT_REASON_EXPIRY. A later run adds up those rows of the leave year and takes only what is still missing: nothing after
+ * leave was taken, and just the days that came back after leave was cancelled. It never gives a day back. It used to know its own
+ * row by the amount alone, so a run after the balance changed took the whole amount again, out of the current year's days.
+ *
+ * A YEAR THAT WAS MISSED: when the next leave year is open already, its opening cut part of the expired days with the rest and carried
+ * the others on as days of the new year. Only those others are still to be taken (carryStillToExpire), and they leave the new
+ * year's carried days with that, so the balance ends where a job that ran in time leaves it.
  *
  * SYSTEM context (cron path): the negative-adjustment ledger inserts follow the deliberate-skip
  * convention in openLeaveYear/accrueEarnedLeave (ledger rows are the per-item audit). One summary
@@ -15897,53 +15946,21 @@ export async function expireCarriedLeave(ctx: SessionContext, p: { today: string
           const carryMax = pol!.carryMax;
           const carryPercent = pol!.carryPercent ?? null;
           if (!carryConfigured({ carryMax, carryPercent })) continue; // nothing could have carried
-          const [priorRow] = await tx
-            .select({ bal: sql<string>`coalesce(sum(${leaveLedger.days}), 0)` })
-            .from(leaveLedger)
-            .where(and(eq(leaveLedger.employmentId, e.employmentId), eq(leaveLedger.leaveTypeId, t.id), lt(leaveLedger.effectiveOn, yearStart)));
-          const priorYearEndBalance = Number(priorRow?.bal ?? 0);
-          if (carryAllowanceFrom({ balance: priorYearEndBalance, carryMax, carryPercent }) <= 0) continue;
-          // Annual debits inside [yearStart, expiryDate] reduce the still-unconsumed carry. (Weaker rule:
-          // no ordering claim — just "how much of the window's leave could have eaten the carry".)
-          const [debitRow] = await tx
-            .select({ taken: sql<string>`coalesce(-sum(${leaveLedger.days}), 0)` })
-            .from(leaveLedger)
-            .where(
-              and(
-                eq(leaveLedger.employmentId, e.employmentId),
-                eq(leaveLedger.leaveTypeId, t.id),
-                eq(leaveLedger.entryType, 'debit'),
-                gte(leaveLedger.effectiveOn, yearStart),
-                lte(leaveLedger.effectiveOn, expiryDate),
-              ),
-            );
-          const debitsInWindow = Number(debitRow?.taken ?? 0);
-          // Cap at what is actually still in the balance now — never tax fresh entitlement / re-forfeit.
-          const currentBalance = await leaveBalance(tx, e.employmentId, t.id);
-          const { unconsumedCarry, forfeitable: forfeit } = reconstructCarry({
-            priorYearEndBalance,
-            carryMax,
-            carryPercent,
-            debitsInWindow,
-            currentBalance,
+          const facts = await carryExpiryFactsTx(tx, { employmentId: e.employmentId, leaveTypeId: t.id, year: y, expiryDate });
+          if (carryAllowanceFrom({ balance: facts.priorBalance, carryMax, carryPercent }) <= 0) continue;
+          // What the window's leave left of the carried days. (Weaker rule: no ordering claim — just "how much of the window's
+          // leave could have eaten the carry".)
+          const { carried } = reconstructCarry({
+            priorYearEndBalance: facts.priorBalance, carryMax, carryPercent, debitsInWindow: facts.debitsInWindow, currentBalance: 0,
           });
-          if (unconsumedCarry <= 0) continue;
+          const missing = carryStillToExpire({ ...facts, carried });
+          if (missing <= 0) continue;
+          // Cap at what is actually still in the balance now — never tax fresh entitlement / re-forfeit.
+          const forfeit = round2(Math.min(missing, Math.max(0, await leaveBalance(tx, e.employmentId, t.id))));
           if (forfeit <= 0) continue;
-          // Idempotency (year-qualified): if a forfeit adjustment of this magnitude already sits at exactly
-          // this expiry date, this year was already swept — skip. A manual unrelated adjustment of a
-          // DIFFERENT amount does not match, so the real sweep still fires.
-          const priorSweeps = await tx
-            .select({ days: leaveLedger.days })
-            .from(leaveLedger)
-            .where(
-              and(
-                eq(leaveLedger.employmentId, e.employmentId),
-                eq(leaveLedger.leaveTypeId, t.id),
-                eq(leaveLedger.entryType, 'adjustment'),
-                eq(leaveLedger.effectiveOn, expiryDate),
-              ),
-            );
-          if (priorSweeps.some((r) => Number(r.days) === -forfeit)) continue;
+          // A correction HR dated on the expiry date, of just the amount that expires, stands for it. Any other amount is a correction
+          // of its own. Only before this job took anything for the year: after that, its own rows say what was taken.
+          if (facts.expired === 0 && facts.correctionsOnDate.some((days) => days === -forfeit || days === -missing)) continue;
           await tx.insert(leaveLedger).values({
             tenantId: ctx.tenantId,
             employmentId: e.employmentId,
