@@ -111,6 +111,10 @@ export async function EntitlementDetails({
     return { ...item, record: found };
   });
   const system = dv?.adjustments.system ?? [];
+  // Days over the limit or expired that no entry took yet. HR's own adjustment of just that amount on the expiry date stands for the
+  // entry, as it does for the yearly expiry (expireCarriedLeave).
+  const expiredUntaken = Math.round((bd.forfeited - bd.forfeitedThisCycle) * 100) / 100;
+  const stillCounted = manual.some((m) => m.effectiveOn === bd.carryForwardExpiryDate && m.days === -expiredUntaken) ? 0 : expiredUntaken;
 
   // ── B. a4c7243d stage 3: Earned to Date in its own method's words, and earned-by-rule beside credited ──
   // The kernel's own operands and result (derivation.earned.byRule); nothing is worked out here. A pooled
@@ -355,7 +359,7 @@ export async function EntitlementDetails({
                 : table_([t('colDate'), t('colDays'), t('colReason')], dv!.forfeited.map((f, i) => (
                   <tr key={`${f.effectiveOn}-${i}`} data-kind={f.kind}><td className={td}>{f.effectiveOn}</td><td className={tdNum}>{formatDays(f.days)}</td><td className={td}>{t(`forfeit_${f.kind}`)}</td></tr>
                 )), 'leave-details-forfeits')}
-              {bd.forfeited > bd.forfeitedThisCycle && <p className="text-muted-foreground" data-testid="leave-details-forfeit-counted">{t('forfeitStillCounted', { days: formatDays(bd.forfeited - bd.forfeitedThisCycle) })}</p>}
+              {stillCounted > 0 && <p className="text-muted-foreground" data-testid="leave-details-forfeit-counted">{t('forfeitStillCounted', { days: formatDays(stillCounted) })}</p>}
             </>
           ))}
           {movement('adjustment', '+', tMe('leaveBalanceTable.colAdjustment'), ofBalance(row.adjustment), borrower ? null : (

@@ -3,7 +3,8 @@
  * year shown. Against a real database, with the screen's own components:
  *  - for every kind of leave type, in an earlier leave year, in the middle of one, at its end and far ahead, the lines as they are printed
  *    add up to the balance as it is printed; a few of them are worked out by hand, line by line;
- *  - the page, its explanation and the file of leave balances say the same about Leave Taken, and so does Leave History;
+ *  - carried days that expired in two entries on one date are both counted, listed and in the file;
+ *  - the page, its explanation and the file of leave balances say the same about Leave Taken, and so do Leave History and My Leave;
  *  - "Fully used" and the list of leave types do not lose anybody by it;
  *  - My Leave > Leave Details and the balance read behind My Team, the personnel record, the assistant and settlement stay as they are.
  *
@@ -44,7 +45,9 @@ import { EntitlementDetails } from '../app/admin/leave-config/leave-management/e
 import { readHistoryTabTx } from '../app/admin/leave-config/leave-management/history-data';
 import { leaveEntitlementDetailsTx, leaveEntitlementOverviewTx, type LeaveEntitlementOverviewRow } from '../app/admin/leave-config/leave-management/overview-data';
 import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
+import { CARRY_FORFEIT_REASON_EXPIRY } from '../core/leave';
 import { leaveInquirySnapshot } from '../core/leave-inquiry';
+import { myLeaveDashboard } from '../core/my-leave';
 import { leaveBalances } from '../core/read';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
@@ -93,7 +96,8 @@ beforeAll(async () => {
   await type('FULL', 'Full Leave');
   await type('LENT', 'Lent Leave');
   await type('LENTB', 'Lent Borrower Leave', { balanceSourceTypeId: w.types.LENT });
-  for (const code of ['FULL', 'LENT']) {
+  await type('KEPT', 'Kept Leave', { carryForwardEnabled: true, carryForwardMax: '5.00', carryForwardExpiryMode: 'date', carryForwardExpiryMonth: 3, carryForwardExpiryDay: 31 });
+  for (const code of ['FULL', 'LENT', 'KEPT']) {
     const { lineageId } = await createEntitlementTemplate(w.hr, { leaveTypeId: w.types[code]!, name: `${code} table`, serviceBands: [{ fromYears: 0, toYears: null, days: 14 }], validFrom: '2020-01-01' });
     await createEligibilityRule(w.hr, { name: `${code} rule`, templateLineageId: lineageId, criteria: { companyIds: [b.companyId] }, validFrom: '2020-01-01' });
   }
@@ -116,6 +120,20 @@ beforeAll(async () => {
   await record(w.of('history', 2), [given('FULL', 2025), { type: 'FULL', on: '2025-07-01', days: -14, as: 'FULL' }, given('FULL', 2026), { type: 'FULL', on: '2026-07-01', days: -14, as: 'FULL' }]);
   await record(w.of('history', 3), [given('FULL', 2026), withdrawn]);
   await record(w.of('history', 0), [given('LENT', 2025, 2), { type: 'LENT', on: '2025-07-01', days: -2, as: 'LENT' }, given('LENT', 2026, 2), { type: 'LENT', on: '2026-07-01', days: -2, as: 'LENTB' }]);
+  // Leave of two leave years, all of it paid by its own balance.
+  await record(w.of('earned', 1), [given('FULL', 2025), { type: 'FULL', on: '2025-07-01', days: -4, as: 'FULL' }, given('FULL', 2026), { type: 'FULL', on: '2026-08-03', days: -3, as: 'FULL' }]);
+
+  // Two entries of the yearly expiry on one date: 5 days brought forward, 2 of them used in February, so 3 expired; then the leave of February was
+  // cancelled and the 2 days that came back expired as well. Afterwards one of the three took 11 days, and for one HR took the days by hand instead.
+  const expired = (days: number): Entry => ({ type: 'KEPT', on: '2026-03-31', days, entry: 'adjustment', reason: CARRY_FORFEIT_REASON_EXPIRY });
+  for (const copy of [1, 2]) {
+    const who = w.of('recalculated', copy);
+    await record(who, [given('KEPT', 2025, 5), given('KEPT', 2026), { type: 'KEPT', on: '2026-02-10', days: -2, as: 'KEPT' }, expired(-3), expired(-2)]);
+    const [cancelled] = await owner.db.update(schema.leaveRequest).set({ status: 'cancelled' }).where(and(eq(schema.leaveRequest.employmentId, who.employmentId), eq(schema.leaveRequest.leaveTypeId, w.types.KEPT!))).returning({ id: schema.leaveRequest.id });
+    await owner.db.insert(schema.leaveLedger).values({ tenantId: b.tenantId, employmentId: who.employmentId, leaveTypeId: w.types.KEPT!, entryType: 'debit', days: '2.00', effectiveOn: '2026-02-10', sourceRequestId: cancelled!.id });
+  }
+  await record(w.of('recalculated', 2), [{ type: 'KEPT', on: '2026-05-04', days: -11, as: 'KEPT' }]);
+  await record(w.of('recalculated', 3), [given('KEPT', 2025, 5), given('KEPT', 2026), { type: 'KEPT', on: '2026-03-31', days: -5, entry: 'adjustment', reason: 'Fictional: carried days expired' }]);
 }, 300_000);
 afterAll(closeAll);
 
@@ -128,17 +146,20 @@ const overview = (who: Member, today: string, year?: string) => {
 const codeOf = (row: LeaveEntitlementOverviewRow) => Object.entries(w.types).find(([, id]) => id === row.leaveTypeId)![0];
 
 type Line = { key: string; sign: string; label: string; figure: string };
-type Panel = { lines: Line[]; available: string; explained: { from: string; to: string; days: string } | null; text: string };
+type Panel = { html: string; lines: Line[]; available: string; explained: { from: string; to: string; days: string } | null; text: string };
 /** One leave type's details, as the browser gets them. */
 async function drawn(row: LeaveEntitlementOverviewRow, who: Member): Promise<Panel> {
   const html = renderToStaticMarkup(await EntitlementDetails({ details: { open: true, row, records: null }, employmentId: who.employmentId, retryHref: '/retry' }));
   const lines = [...html.matchAll(/data-testid="leave-details-movement-(\w+)"><div[^>]*><span[^>]*><span aria-hidden="true"[^>]*>([^<]*)<\/span>(?:<span class="sr-only">[^<]*<\/span>)?([^<]*)<\/span><span[^>]*data-figure="\w+">([^<]*)</g)]
     .map(([, key, sign, label, figure]) => ({ key: key!, sign: sign!, label: label!, figure: figure! }));
-  const available = /data-field="available".*?<dd[^>]*>([^<]*)<\/dd>/s.exec(html)?.[1] ?? 'not a figure';
+  const available = /data-field="available"[\s\S]*?<dd[^>]*>([^<]*)<\/dd>/.exec(html)?.[1] ?? 'not a figure';
   const text = html.slice(html.indexOf('data-testid="explanation"'), html.indexOf('data-testid="leave-details-section-movement"')).replaceAll(/<[^>]+>/g, '\n').replaceAll(/\n+/g, '\n');
   const said = /(Approved|No) leave taken from (\S+) to (\d{4}-\d\d-\d\d)(?:: (-?\d+\.\d\d))?\.\n/.exec(text);
-  return { lines, available, text, explained: said && { from: said[2]!, to: said[3]!, days: said[1] === 'No' ? '0.00' : said[4]! } };
+  return { html, lines, available, text, explained: said && { from: said[2]!, to: said[3]!, days: said[1] === 'No' ? '0.00' : said[4]! } };
 }
+/** The rows of a table in the drawn details, cell by cell, as text. */
+const tableIn = (html: string, id: string) => [...(new RegExp(`data-testid="${id}"[\\s\\S]*?<tbody[^>]*>([\\s\\S]*?)</tbody>`).exec(html)?.[1] ?? '').matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)]
+  .map(([, row]) => [...row!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(([, cell]) => cell!.replaceAll(/<[^>]+>/g, '')));
 const figureOf = (panel: Panel, key: string) => Number(panel.lines.find((line) => line.key === key)?.figure ?? 0);
 const cents = (v: number) => Math.round(v * 100);
 /** What the reader gets by adding the printed lines, in hundredths of a day. */
@@ -149,8 +170,8 @@ async function file(asOf: string) {
   const res = await GET(new Request(`http://leave.test/file?asOf=${asOf}`));
   expect(res.status).toBe(200);
   const [head, ...rows] = parseCsv(await res.text());
-  expect([head![4], head![10], head![13]]).toEqual(['Leave Code', 'Taken', 'Share']);
-  return new Map(rows.map((row) => [`${row[0]}|${row[4]}`, { taken: row[10], share: row[13] }]));
+  expect([4, 9, 10, 13, 18, 19].map((i) => head![i])).toEqual(['Leave Code', 'Brought Forward', 'Taken', 'Share', 'Forfeited BF', 'Balance']);
+  return new Map(rows.map((row) => [`${row[0]}|${row[4]}`, { brought: row[9], taken: row[10], share: row[13], expired: row[18], balance: row[19] }]));
 }
 
 const TIMES = [['the end of the leave year', END, undefined], ['the leave year before', END, '2025'], ['the middle of a leave year', MIDDLE, undefined], ['a day far ahead', AHEAD, undefined]] as const;
@@ -213,17 +234,47 @@ describe('the printed lines of Balance Movement', () => {
     });
     if (!details?.open) throw new Error('The details are open.');
     const html = renderToStaticMarkup(await EntitlementDetails({ details, employmentId: who.employmentId, retryHref: '/retry' }));
-    const table = (id: string) => [...(new RegExp(`data-testid="${id}".*?<tbody[^>]*>(.*?)</tbody>`, 's').exec(html)?.[1] ?? '').matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)].map(([, row]) => [...row!.matchAll(/<td[^>]*>(.*?)<\/td>/gs)].map(([, cell]) => cell!.replaceAll(/<[^>]+>/g, '')));
+    const table = (id: string) => tableIn(html, id);
     expect(table('leave-details-shared-use')).toEqual([['Emergency Leave', '1.00'], ['Family Care Leave', '2.00']]);
     expect(table('leave-details-pending-shared')).toEqual([['Emergency Leave', '1.00']]);
     expect(table('leave-details-without-balance')).toEqual([['2026-05-04', '0.50']]);
     // The limit is said with the days it let through, and the history of the year starts with the same balance as the lines.
-    expect(/data-testid="leave-details-bf".*?<\/dl>/s.exec(html)![0].replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ')).toContain('Within the limit 5.00');
+    expect(/data-testid="leave-details-bf"[\s\S]*?<\/dl>/.exec(html)![0].replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' ')).toContain('Within the limit 5.00');
     const history = entitlementTransactionHistory(details.row.breakdown!, details.records, { borrower: false });
     expect([historyTotal(history, ['carry_forward']), historyTotal(history, ['forfeit'])]).toEqual([6, -3]);
     const monthly = (await overview(w.of('earned'), END)).rows.find((row) => codeOf(row) === 'MONTHLY')!;
     // 14.04 - 7 - 4.04 + 12.87, and the day of September, which the records read would list.
     expect(historyTotal(entitlementTransactionHistory(monthly.breakdown!, null, { borrower: false }), ['carry_forward', 'forfeit', 'credit', 'adjustment', 'system_adjustment', 'other_deduction'])).toBe(15.87);
+  }, 60_000);
+});
+
+describe('the carried days that expired', () => {
+  const BROUGHT = 'Brought Forward', EARNED = 'Earned to Date', EXPIRED = 'Expired Brought Forward';
+  it.each<[string, number, [string, string, string][], string, string]>([
+    ['whose leave before the expiry was cancelled after it', 1, [['', EARNED, '14.00'], ['+', BROUGHT, '5.00'], ['−', EXPIRED, '5.00']], '0.00', '14.00'],
+    ['who took most of the other days afterwards', 2, [['', EARNED, '14.00'], ['+', BROUGHT, '5.00'], ['−', EXPIRED, '5.00'], ['−', 'Leave Taken', '11.00']], '11.00', '3.00'],
+  ])('two entries on one date are both counted, listed and written in the file, of somebody %s', async (_, copy, want, taken, balance) => {
+    const who = w.of('recalculated', copy), q = parseInquiryQuery({ emp: who.employmentId, asOf: END }, 'balances');
+    const details = await leaveInquirySnapshot(w.hr, [b.companyId], q, async (tx, scope) => {
+      const view = await leaveEntitlementOverviewTx(tx, w.hr, scope, q, { today: END, rawYear: undefined, locale: 'en' });
+      return leaveEntitlementDetailsTx(tx, w.hr, scope, q, view, w.types.KEPT);
+    });
+    if (!details?.open) throw new Error('The details are open.');
+    const { row, records } = details, panel = await drawn(row, who);
+    expect(row.forfeitedBf).toBe(5); // beside the name on the overview, and in Leave History
+    expect(panel.lines.filter((line) => Number(line.figure) !== 0).map(({ sign, label, figure }) => [sign, label, figure])).toEqual(want);
+    expect([panel.available, added(panel)]).toEqual([balance, cents(Number(balance))]);
+    expect(tableIn(panel.html, 'leave-details-forfeits').sort()).toEqual([['2026-03-31', '2.00', 'Expired'], ['2026-03-31', '3.00', 'Expired']]);
+    expect(panel.html).not.toContain('leave-details-forfeit-counted');
+    const history = entitlementTransactionHistory(row.breakdown!, records, { borrower: false });
+    expect(history.entries.filter((entry) => entry.kind === 'forfeit').map((entry) => entry.days).sort()).toEqual([-2, -3]);
+    expect((await file(END)).get(`${who.code}|KEPT`)).toEqual({ brought: '5.00', taken, share: '0.00', expired: '5.00', balance });
+  }, 120_000);
+
+  it('days that HR took by hand on that date are not said to count still', async () => {
+    const who = w.of('recalculated', 3), panel = await drawn((await overview(who, END)).rows.find((row) => codeOf(row) === 'KEPT')!, who);
+    expect([panel.available, added(panel)]).toEqual(['14.00', 1400]);
+    expect(panel.html).not.toContain('leave-details-forfeit-counted');
   }, 60_000);
 });
 
@@ -263,6 +314,13 @@ describe('Leave Taken is the leave of the leave year shown', () => {
     const said = await drawn((await overview(w.of('pool'), END)).rows.find((row) => codeOf(row) === 'ANNUAL')!, w.of('pool'));
     expect(said.text).toContain('Approved leave taken from 2026-01-01 to 2026-12-31: 6.50.\n0.50 of these days did not use this balance.\n');
     expect(said.text).toContain('Emergency Leave: 1.00\nFamily Care Leave: 2.00\nTogether: 3.00.\n');
+  }, 120_000);
+
+  it.each([['2026', END, 3], ['2025', '2025-12-31', 4]] as const)('on Leave Management, in the file and on My Leave alike, for leave of two leave years: %s', async (year, asOf, taken) => {
+    const who = w.of('earned', 1);
+    const row = (await overview(who, END, year)).rows.find((r) => codeOf(r) === 'FULL')!;
+    const card = (await myLeaveDashboard(w.hr, who.employmentId, { today: END, year, locale: 'en' })).cards.find((c) => c.leaveTypeId === w.types.FULL)!;
+    expect({ page: row.taken, file: Number((await file(asOf)).get(`${who.code}|FULL`)!.taken), mine: card.taken }).toEqual({ page: taken, file: taken, mine: taken });
   }, 120_000);
 
   it('and in Leave History, beside an application of that year', async () => {

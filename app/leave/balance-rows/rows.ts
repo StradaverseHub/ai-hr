@@ -342,7 +342,9 @@ function balanceRowOf(read: BalanceRead, bd: BreakdownRead | null, taken?: Leave
     pending: borrower ? 0 : b.pending,
     adjustment: row.adjustment,
     overutilized: row.overutilized,
-    forfeitedBf: bd ? bd.forfeited : null,
+    // What the yearly expiry should have taken is worked out with today's balance and leave, and both can change after it ran. For HR it is
+    // never less than what was really taken, in one entry or in several: the entries are what the details list under this figure.
+    forfeitedBf: bd ? (taken ? Math.max(bd.forfeited, bd.forfeitedThisCycle) : bd.forfeited) : null,
     balance: row.balance,
     // r242 — the SAME `bd` that produced every figure above, handed on rather than re-read.
     breakdown: bd,
