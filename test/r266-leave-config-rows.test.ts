@@ -13,7 +13,7 @@
  *       row's tabs, has no group captions, and renders nothing for a single-screen row;
  *   §C  every page's heading is its ROW's `nav.*` label, read through one helper, and the row's
  *       description is one sentence per row, none of them the Leave types sentence;
- *   §D  the moves: header links gone, Run earned accrual on Generate, pointers left behind, eligibility
+ *   §D  the moves: header links gone, Run Earned Accrual removed (ea0042b0), eligibility
  *       rules still under Entitlements (Company rules only points), routes unchanged;
  *   §E  the six-locale strings this item minted or renamed.
  *
@@ -104,6 +104,8 @@ const RETIRED_STUBS = {
 const IMPORT_ALIASES = {
   'app/admin/leave-config/history-import/page.tsx': 'history',
 } as const;
+/** ea0042b0 — Run Earned Accrual is gone; its address asks for an administrator and opens Generate Entitlement. */
+const EARNED_ACCRUAL_STUB = 'app/admin/leave-config/earned-accrual/page.tsx';
 const SETTINGS_HUB = 'app/admin/leave-config/settings/page.tsx';
 /**
  * d2736b4c — the Approval Workflow row's template pages (Add, View, Edit; Copy is Add with ?copyFrom=).
@@ -150,6 +152,7 @@ const PAGES = pages().filter(
     p !== ASSIGNMENT_STUB &&
     !(p in RETIRED_STUBS) &&
     !(p in IMPORT_ALIASES) &&
+    p !== EARNED_ACCRUAL_STUB &&
     !TEMPLATE_SUB_SCREENS.includes(p) &&
     !SHARED_GROUP_SUB_SCREENS.includes(p) &&
     !ADJUSTMENT_SUB_SCREENS.includes(p) &&
@@ -209,7 +212,8 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     // 75bdb706 — FIFTEEN: Replacement Credit Configuration took its row (a Leave > Settings card) and its group in the
     // same commit; it was the Rules tab of the Leave Credit row.
     // a708233b — THIRTEEN: Company Rules and Special Setting left, each with its group.
-    expect(ROWS).toHaveLength(13);
+    // ea0042b0 — TWELVE: Run Earned Accrual left, with its group.
+    expect(ROWS).toHaveLength(12);
   });
 
   it('no child is without a map group, and the last rows stand in their order', () => {
@@ -239,7 +243,7 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
     const subScreenRoutes = [...SHARED_GROUP_SUB_SCREENS, ...ADJUSTMENT_SUB_SCREENS, ...CREDIT_SUB_SCREENS, ...GENERATE_SUB_SCREENS].map(routeOf);
     for (const r of subScreenRoutes) expect(leaveConfig.routes, `${r} is on the screen key`).toContain(r);
     for (const r of leaveConfig.routes) {
-      expect(onMap.filter((h) => h === r), r).toHaveLength(r === '/admin/leave-config/settings' || r === LEAVE_CONFIG_RECORDS_HREF || subScreenRoutes.includes(r) || Object.keys(IMPORT_ALIASES).some((p) => p.replace(/^app/, '').replace(/\/page\.tsx$/, '') === r) ? 0 : 1);
+      expect(onMap.filter((h) => h === r), r).toHaveLength(r === '/admin/leave-config/settings' || r === LEAVE_CONFIG_RECORDS_HREF || subScreenRoutes.includes(r) || [...Object.keys(IMPORT_ALIASES), EARNED_ACCRUAL_STUB].some((p) => p.replace(/^app/, '').replace(/\/page\.tsx$/, '') === r) ? 0 : 1);
     }
     expect(leaveConfig.routes).toContain(LEAVE_CONFIG_RECORDS_HREF);
     expect(read(ADJUSTMENT_LIST)).toContain('<Link href={LEAVE_CONFIG_RECORDS_HREF}');
@@ -259,8 +263,7 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       // r378's canonical importer stood here; 67ecc50f moved its row to the end (a Leave > Settings card).
       '/admin/leave-config/leave-credit',
       '/admin/leave-config/generate',
-      // r281 — its row is directly after Generate Entitlement, so its screen is directly after it here.
-      '/admin/leave-config/earned-accrual',
+      // ea0042b0 — Run Earned Accrual stood here and is gone.
       '/admin/leave-config/approval-chains',
       // a708233b — Company Rules and Special Setting stood here and are gone.
       // f03e1456 — Leave Reasons, after Approval Workflow as its Settings card is.
@@ -288,6 +291,10 @@ describe('§A · the map is the submenu rows, in the submenu\'s order', () => {
       expect(redirect, `${rel} redirects after its guard`).toBeGreaterThan(guard);
       expect(alias).not.toContain('<LeaveConfigMap');
     }
+    const accrual = stripComments(read(EARNED_ACCRUAL_STUB));
+    expect(accrual.indexOf('await requireAdmin()'), 'the old address keeps its guard').toBeGreaterThan(-1);
+    expect(accrual.indexOf("redirect('/admin/leave-config/generate')"), 'and redirects after it').toBeGreaterThan(accrual.indexOf('await requireAdmin()'));
+    expect(accrual).not.toMatch(/<[A-Z]/);
     const sub = read(SUB_SCREEN);
     expect(sub).toContain('requireAdmin()');
     expect(sub).not.toContain('<LeaveConfigMap');
@@ -455,7 +462,8 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // 565e61c4 — NINETEEN, with Leave Configuration's `leaveApplicationRules` tab.
       // a708233b — SEVENTEEN: `companyRules` and `specialSetting` left the map with their pages.
       // d5444f97 — SIXTEEN: `leavePayrollImpact` left the map.
-      expect(ids).toHaveLength(16);
+      // ea0042b0 — FIFTEEN: `earnedAccrual` left the map.
+      expect(ids).toHaveLength(15);
     for (const id of ids) {
       const group = leaveConfigGroupOf(id);
       const header = await leaveConfigPageHeader(id);
@@ -525,11 +533,6 @@ describe('§C · every page\'s heading is its submenu row, and its description i
       // 3fb1a611 (r299) — its own namespace, the house shape.
       leaveCredit: 'admin.leaveConfigLeaveCredit.pageDescription',
       generate: 'admin.leaveConfigGenerate.pageDescription',
-        // r281 (09386e29) — its own namespace, the house shape (`admin.leaveConfig<Row>.pageDescription`),
-        // so the row that TOPS UP earned entitlement describes itself in its own words instead of
-        // borrowing the sentence belonging to the row that CREATES entitlement — which is exactly the
-        // confusion this item exists to end.
-        earnedAccrual: 'admin.leaveConfigEarnedAccrual.pageDescription',
       approval: 'admin.leaveConfigApprovalChains.pageDescription',
         // 73772a36 — its own namespace: the workspace describes itself (find an employee, review their leave).
         leaveManagement: 'admin.leaveManagement.pageDescription',
@@ -564,11 +567,11 @@ describe('§C · every page\'s heading is its submenu row, and its description i
     // 623cd002 — UPDATED: the reporter now asks for "Import Carry Forward" (values only; keys unchanged).
     expect(en.nav.leaveBfImport).toBe('Import Carry Forward');
     expect(en.nav.leaveGenerate).toBe('Generate Entitlement');
-    expect(en.nav.leaveEarnedAccrual).toBe('Run Earned Accrual');
     expect(en.nav.leaveApprovalWorkflow).toBe('Approval Workflow');
     // a708233b — the names of the two retired rows, their tabs and their pages are pruned in every language.
     for (const [loc, cat] of Object.entries(CATALOGUES)) {
-      for (const gone of ['nav.leaveCompanyRules', 'nav.leaveSpecialSetting', 'admin.leaveConfigMap.item.companyRules', 'admin.leaveConfigMap.item.specialSetting',
+      for (const gone of ['nav.leaveEarnedAccrual', 'admin.leaveConfigMap.item.earnedAccrual', 'admin.leaveConfigEarnedAccrual', 'admin.leave.entitlementStep.accrualMovedPointer',
+        'nav.leaveCompanyRules', 'nav.leaveSpecialSetting', 'admin.leaveConfigMap.item.companyRules', 'admin.leaveConfigMap.item.specialSetting',
         'admin.leaveConfigMap.item.replacementLeave', 'admin.leaveConfigMap.item.payrollImpact', 'admin.leaveConfigCompanyRules', 'admin.leaveConfigSpecialSetting']) {
         expect(getPath(cat, gone), `${loc} ${gone}`).toBeUndefined();
       }
@@ -605,35 +608,10 @@ describe('§D · the moves, and what deliberately did not move', () => {
       expect(getPath(cat, 'admin.leave.employeeBalancesAction'), `${loc}: the caption must be pruned`).toBeUndefined();
   });
 
-  it('r281 — Run earned accrual is on its OWN page, once, and tab 3 still points at it', () => {
-    // r281 (09386e29) — UPDATED, NOT LOOSENED, and the subject of this case is unchanged: the tool is
-    // mounted in exactly ONE place, the leave type tab that lost it keeps a pointer, and the tool's five
-    // inputs are untouched so nothing about the calculation moved with the mount. What changed is WHICH
-    // one place. r266 put it on Generate Entitlement; that screen CREATES a leave year's entitlement and
-    // this one tops up what was already earned, so filing the second inside the first put an operator one
-    // scroll from the operation it must never be confused with. It has a row and a page of its own now.
-    const accrual = read('app/admin/leave-config/earned-accrual/page.tsx');
-    const generate = read('app/admin/leave-config/generate/page.tsx');
-    // 10581fd1 — what the steps are drawn from has a file of its own beside the page.
-    const types = ['page.tsx', 'leave-type-settings.tsx'].map((file) => read(`app/admin/leave-config/types/${file}`)).join('\n');
-    const tabs = read('app/admin/leave-config/types/leave-type-tabs.tsx');
-    expect(accrual.match(/<EarnedAccrualDialog/g)).toHaveLength(1);
-    // ONE PLACE, NOT TWO: a half-done move that leaves a second mount behind fails here.
-    expect(generate.match(/<EarnedAccrualDialog/g) ?? []).toHaveLength(0);
-    expect(types.match(/<EarnedAccrualDialog/g) ?? []).toHaveLength(0);
-    expect(types).toContain("leaveConfigScreenHref('earnedAccrual')");
-    expect(types, 'the pointer must not still name the screen the tool left').not.toContain(
-      "leaveConfigScreenHref('generateEntitlement')",
-    );
-    expect(types).toContain("t('entitlementStep.accrualMovedPointer')");
-    expect(tabs).toContain('{accrualPointer}');
-    // …AND THE SENTENCE MOVED WITH THE HREF. It read "Run earned accrual is under Generate Entitlement"
-    // — a signpost that had already gone stale once — so repointing the link alone would have left a
-    // caption that says one thing and does another (the r270 defect). It names no parent screen now.
-    expect(en.admin.leave.entitlementStep.accrualMovedPointer).not.toMatch(/Generate Entitlement/);
-    // The dialog's inputs are unchanged (the same five props), so the tool itself did not change.
-    for (const prop of ['companies=', 'grades=', 'leaveTypes=', 'leaveYears=', 'defaultYear='])
-      expect(accrual.slice(accrual.indexOf('<EarnedAccrualDialog'))).toContain(prop);
+  it('ea0042b0 — Run Earned Accrual is on no page, and Leave Policy has no line that points at it', () => {
+    const screens = ['generate/page.tsx', 'types/page.tsx', 'types/leave-type-settings.tsx', 'types/leave-type-tabs.tsx'].map((file) => read(`app/admin/leave-config/${file}`)).join('\n');
+    expect(screens.length).toBeGreaterThan(1000);
+    expect(screens).not.toMatch(/EarnedAccrualDialog|accrualPointer|accrualMovedPointer|leaveConfigScreenHref\('earnedAccrual'\)/);
   });
 
   it('eligibility rules stay under Entitlements, and each editor is on exactly one screen', () => {
@@ -714,12 +692,6 @@ describe('§E · the strings, six locales', () => {
     'admin.leaveConfigTypes.rowDescription',
     'admin.leaveConfigAdjustments.pageDescription',
     'admin.leaveConfigGenerate.pageDescription',
-    'admin.leave.entitlementStep.accrualMovedPointer',
-    // r281 (09386e29) — Run earned accrual's own row: the nav label, the map item label and the row
-    // description. Pinned here because every one of them can ship English-only behind a green 200.
-    'nav.leaveEarnedAccrual',
-    'admin.leaveConfigMap.item.earnedAccrual',
-    'admin.leaveConfigEarnedAccrual.pageDescription',
     'admin.entitlementArchive.pageDescription',
     // 3f15ffdb (r362) — Leave History Data Import's own row: the nav label, the map item label and the
     // row description, PLUS the RENAMED label of its sibling tab. Every one of them can ship

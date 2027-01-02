@@ -11,7 +11,8 @@ const sidebar = leavePack.navNodes!.find(node => node.group === 'admin')!;
 // 50d9b809 — Shared Leave Groups joined the cards directly after Entitlements (it was a pop-up on that screen).
 const expectedSettings = [
   '/admin/leave-config/types', '/admin/leave-config/shared-groups', '/admin/leave-config/balance-health', '/admin/leave-config/generate',
-  '/admin/leave-config/earned-accrual', '/admin/leave-config/approval-chains',
+  // ea0042b0 — Run Earned Accrual stood after Generate Entitlement and is gone (its address only redirects).
+  '/admin/leave-config/approval-chains',
   // a708233b — Company Rules and Special Setting stood here and are gone (their addresses only redirect).
   // f03e1456 — Leave Reasons, after Approval Workflow.
   '/admin/leave-config/reasons',

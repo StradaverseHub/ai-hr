@@ -167,6 +167,8 @@ export const FORWARD_STUBS:ReadonlySet<string>=new Set(['/control-tower','/contr
  '/admin/leave-config/assignment',
  // Board a708233b: Company Rules and Special Setting are removed; the half-day deduction is on Leave Configuration.
  '/admin/leave-config/company-rules','/admin/leave-config/special-setting',
+ // Board ea0042b0: Run Earned Accrual is removed; its address keeps its guard and forwards to Generate Entitlement.
+ '/admin/leave-config/earned-accrual',
  // Board 0c66303a: Employee Leave Inquiry is removed; its two addresses forward to Leave Management and Application History.
  '/leave/employee-balances','/leave/employee-records',
  // Board 6e7d2d2f revision 2: the review list is /payroll/transaction-submission, the settings /payroll/setup/transaction-submission.
@@ -296,7 +298,7 @@ export const LINKABLE_PAGES:readonly PageRow[]=Object.freeze(([
  ['/admin/leave-approval','admin',null],['/admin/leave-config/adjustments','admin',null],['/admin/leave-config/adjustments/history','admin',null],['/admin/leave-config/adjustments/new','admin',null],['/admin/leave-config/approval-chains','admin',null],['/admin/leave-config/approval-chains/new','admin',null],
  ['/admin/leave-config/balance-health','admin',null],['/admin/leave-config/bf-import','admin',null],
  ['/admin/leave-config/data-import','admin',null],
- ['/admin/leave-config/earned-accrual','admin',null],['/admin/leave-config/entitlement-tables','admin',null],
+ ['/admin/leave-config/entitlement-tables','admin',null],
  ['/admin/leave-config/generate','admin',null],['/admin/leave-config/generate/history','admin',null],['/admin/leave-config/history-import','admin',null],['/admin/leave-config/import','admin',null],
  ['/admin/leave-config/leave-credit','admin',null],['/admin/leave-config/leave-credit/new','admin',null],['/admin/leave-config/leave-credit/rules','admin','toil'],
  ['/admin/leave-config/leave-management','admin',null],['/admin/leave-config/policy','admin',null],

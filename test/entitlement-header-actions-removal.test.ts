@@ -21,8 +21,6 @@ const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
 const entitlementsPage = read('/app/admin/leave-config/types/page.tsx');
 const generatePage = read('/app/admin/leave-config/generate/page.tsx');
-/** r281 (09386e29) — the page Run earned accrual moved to when it stopped being a section of Generate. */
-const accrualPage = read('/app/admin/leave-config/earned-accrual/page.tsx');
 
 /**
  * a6fe37fc ROUND 5 (cutover) — RE-POINTED, NOT DELETED. The leave TYPE screen is
@@ -92,31 +90,17 @@ describe('962077a8 → 5ca446db: the PageHeader carries no tool, and the way in 
   });
 });
 
-describe('962077a8 → 10b59703 → r281: Run Accrual is mounted exactly once, on its own screen, and in no header', () => {
-  it('EarnedAccrualDialog mounts once on earned-accrual/page.tsx, and on neither screen it has left', () => {
-    // r281 (09386e29) — UPDATED, NOT LOOSENED. 962077a8's rule is "mounted exactly once, and never in a
-    // PageHeader actions cluster", and that is what is still asserted. What moved is the one screen. r266
-    // put the tool on Generate Entitlement, between the wizard and the run log; that page CREATES a leave
-    // year's entitlement while this tool posts only what was already earned, so filing the second inside
-    // the first put an operator one scroll from the operation it must never be confused with. The
-    // ORDERING assertion (wizard → accrual → run log) retires with the arrangement it described: there is
-    // nothing left to order on that page, and what replaced it is the stronger claim that the mount is
-    // gone from it entirely.
-    expect(accrualPage.match(/<EarnedAccrualDialog/g)).toHaveLength(1);
-    expect(generatePage.match(/<EarnedAccrualDialog/g) ?? []).toHaveLength(0);
-    expect(entitlementsPage.match(/<EarnedAccrualDialog/g) ?? []).toHaveLength(0);
-    // Same page-level data prep both earlier screens fed it — nothing moved into a client component.
-    expect(accrualPage).toContain('leaveYears={earnedLeaveYears}');
-    expect(accrualPage).toContain('companies={accrualCompanies}');
-    // Not in a header either: 962077a8's rule holds on the page the tool moved to.
-    const accrualHeader = accrualPage.slice(accrualPage.indexOf('<PageHeader'), accrualPage.indexOf('<LeaveConfigMap'));
-    expect(accrualHeader).not.toContain('EarnedAccrualDialog');
+describe('962077a8 → ea0042b0: Run Accrual is on no screen', () => {
+  it('neither screen that once held it mounts it or points at it, and Generate Entitlement keeps the wizard', () => {
+    // ea0042b0 — CHANGED ON THE APPROVED PLAN: it was mounted once, on a page of its own. That page is gone; its address opens
+    // Generate Entitlement, which adds the same days.
+    const settings = read('/app/admin/leave-config/types/leave-type-settings.tsx');
+    for (const page of [generatePage, entitlementsPage, settings]) expect(page).not.toMatch(/EarnedAccrualDialog|accrualPointer/);
     // fed8129b revision 2 — UPDATED ON PURPOSE: Generate Entitlement keeps the wizard, and the run log has a page of its own.
     expect(generatePage).toContain('<GenerateForm');
     expect(generatePage).not.toContain('<GenerateRecords');
-    // The step it left keeps the pointer where the button was (10581fd1: its content is prepared in leave-type-settings.tsx).
+    // 10581fd1: what the steps of a leave type show is prepared in leave-type-settings.tsx.
     expect(entitlementsPage).toContain('await leaveTypeSettingsDraw(s, type)');
-    expect(read('/app/admin/leave-config/types/leave-type-settings.tsx')).toMatch(/\n      accrualPointer,\n/);
   });
 
   // 6e9a126e RELEASE THREE — LeaveRulePreviewDialog and components/leave-rule-preview.tsx are DELETED.

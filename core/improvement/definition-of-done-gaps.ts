@@ -109,7 +109,7 @@ export const DEFINITION_OF_DONE_GAPS:Readonly<Record<string,readonly string[]>>=
  'page:/admin/attendance/settings/overtime-patterns','page:/admin/audit','page:/admin/claims','page:/admin/claims/limits',
  'page:/admin/claims/mileage','page:/admin/claims/reimbursements','page:/admin/holidays','page:/admin/leave-config/adjustments',
  'page:/admin/leave-config/approval-chains','page:/admin/leave-config/balance-health',
- 'page:/admin/leave-config/earned-accrual','page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
+ 'page:/admin/leave-config/generate','page:/admin/leave-config/leave-credit',
  'page:/admin/leave-config/leave-credit/rules',
  // 73772a36 (owner decision, 17 Dec 2026, "List beside siblings"): Leave Management. acb42d8f: the leave guide links and explains
  // it, closing its guide gap; its semantic read would be a new AI guidance purpose, outside this change.

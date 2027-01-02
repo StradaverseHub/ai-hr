@@ -94,7 +94,7 @@
  *   surface when the admin actions are themselves pack-partitioned.
  * - **Client widgets** (cannot use the SERVER facade — it drags db/client into the client bundle):
  *   `components/leave-type-panel.tsx`, `components/benefit-scheme-config.tsx`,
- *   `components/leave-rule-preview.tsx`, `components/earned-accrual-card.tsx`. They consume the pure
+ *   `components/leave-rule-preview.tsx`. They consume the pure
  *   client-safe `leave-compute`/`leave-formula` helpers; they migrate to a client-safe pack entry
  *   (the rung-5b `localization/my/client.ts` pattern), not the server facade.
  * - **Overnight sweeps + seed:** `scripts/accrue-earned.ts`, `scripts/expire-carry.ts`,
@@ -120,7 +120,6 @@ import {
   HeartPulse,
   Layers,
   ListChecks,
-  Play,
   Settings2,
   SlidersHorizontal,
   UserCheck,
@@ -361,20 +360,8 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // child href to be a registered route with a real page, and a menu row pointing at a stub is a row
     // that reaches its screen through a wasted hop.
     { href: '/admin/leave-config/generate', labelKey: 'leaveGenerate', icon: CalendarPlus },
-    // r281 (09386e29) — RUN EARNED ACCRUAL, AND ITS POSITION IS THE ANSWER.
-    //
-    // It was a card filed underneath the generation wizard on the row above. Generate Entitlement CREATES
-    // a leave year's entitlement; this tops up what has already been EARNED and not yet posted, and must
-    // never be mistaken for the other. Filing one inside the other put the operator one scroll away from
-    // the wrong operation, on a tool they run regularly rather than once a year.
-    //
-    // DIRECTLY AFTER GENERATE ENTITLEMENT, not at the bottom: the two are neighbours in an operator's day
-    // and reading them side by side is what makes the difference between them legible. A row rather than a
-    // second tab of Generate Entitlement, because a tab strip would put them back on one screen.
-    //
-    // NO `ownedSubpaths`: the page has no tabs and no sub-screen, so there is nothing for the row to stay
-    // lit on beyond its own href.
-    { href: '/admin/leave-config/earned-accrual', labelKey: 'leaveEarnedAccrual', icon: Play },
+    // ea0042b0 — RUN EARNED ACCRUAL (`/admin/leave-config/earned-accrual`) STOOD HERE and is DELIBERATELY GONE: the row above adds
+    // the same days. Its address opens that row's page.
     // a6fe37fc ROUND 5 (cutover) — the destination moved, the row did not. The label key still says
     // `leaveApprovalWorkflow` rather than `leaveApproval` for the reason stated above: `nav.leaveApproval`
     // labels the SCREEN in lib/permissions.ts, and reusing it here would silently rename that column.
@@ -457,7 +444,7 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
 /** 010fdbec: partition the existing destinations; their paths and guards remain authoritative. */
 // 50d9b809 — `leaveSharedGroups` joins the Settings cards (its page used to be a pop-up on Entitlements).
 const LEAVE_SETTINGS_KEYS = new Set([
-  'leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth', 'leaveGenerate', 'leaveEarnedAccrual',
+  'leaveEntitlements', 'leaveSharedGroups', 'leaveBalanceHealth', 'leaveGenerate',
   'leaveApprovalWorkflow', 'leaveReasons',
   // 75bdb706 — the replacement credit rules, moved here from Leave > HR > Replacement Credit.
   'replacementCreditConfig',

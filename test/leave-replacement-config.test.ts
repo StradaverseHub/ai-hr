@@ -120,7 +120,8 @@ describe('296fc027 · Replacement Leave configuration page', () => {
     // 50d9b809 — Shared Leave Groups is a Settings card directly after Entitlements.
     expect(LEAVE_SETTINGS_DESTINATIONS.map(c => c.href)).toEqual([
       '/admin/leave-config/types', '/admin/leave-config/shared-groups', '/admin/leave-config/balance-health',
-      '/admin/leave-config/generate', '/admin/leave-config/earned-accrual',
+      // ea0042b0 — Run Earned Accrual stood after Generate Entitlement and is gone.
+      '/admin/leave-config/generate',
       // a708233b — Company Rules and Special Setting stood after Approval Workflow and are gone.
       '/admin/leave-config/approval-chains',
       // f03e1456 — Leave Reasons, after Approval Workflow.

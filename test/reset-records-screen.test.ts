@@ -306,12 +306,7 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       // r378 consolidated the importer rows; 67ecc50f moved that row to the end (a Leave > Settings card).
       '/admin/leave-config/leave-credit',
       '/admin/leave-config/generate',
-      // r281 (09386e29) — UPDATED, NOT LOOSENED, and for the third time for the same reason. A later,
-      // unrelated item gave Run earned accrual a row of its own, directly after Generate Entitlement (it
-      // was a card filed INSIDE that page, beside the one operation it must not be confused with). This
-      // case's property is untouched — 7f69bd71 added no fly-out row and the Reset records sub-screen is
-      // still reached only from a link — so the list is restated exactly rather than turned into a count.
-      '/admin/leave-config/earned-accrual',
+      // ea0042b0 — Run Earned Accrual stood here (r281) and is gone, named here as each change is.
       '/admin/leave-config/approval-chains',
       // a708233b — Company Rules and Special Setting stood here and are gone, named here as each change is.
       // f03e1456 — Leave Reasons, the Leave > Settings reason list, named here as each addition is.
@@ -340,13 +335,12 @@ describe('7f69bd71 — one foot link on Leave Adjustments, below the list (864b2
     expect(count(code, 'LEAVE_CONFIG_RECORDS_HREF'), 'one link (one import, one use)').toBe(2);
   });
 
-  it('Import, Entitlements, Entitlement tables, Generate, Earned Accrual and Approval carry no link to the records', () => {
+  it('Import, Entitlements, Entitlement tables, Generate and Approval carry no link to the records', () => {
     for (const rel of [
       'app/admin/leave-config/import/page.tsx',
       'app/admin/leave-config/types/page.tsx',
       'app/admin/leave-config/entitlement-tables/page.tsx',
       'app/admin/leave-config/generate/page.tsx',
-      'app/admin/leave-config/earned-accrual/page.tsx',
       'app/admin/leave-config/approval-chains/page.tsx',
     ]) {
       const code = withoutComments(read(rel));

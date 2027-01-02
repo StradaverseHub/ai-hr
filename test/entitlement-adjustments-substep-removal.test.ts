@@ -1,22 +1,9 @@
 /**
- * 38f1fd40 — the Entitlement step's Adjustments sub-step is removed, and Run Earned Accrual is re-homed.
+ * 38f1fd40 — the Entitlement step's Adjustments sub-step is removed, and nothing of it is left behind.
  *
- * THE TRAP THIS EXISTS FOR. The sub-step held TWO tools, and the ticket only named one. Besides the
- * One-Off / Festive Leave Grant it also hosted **Run Earned Accrual** — the button that generates earned
- * leave days for a leave year — parked there because it was treated as an entitlement adjustment. After
- * 962077a8 cleared the page header, that sub-step became its ONLY reachable mount. Deleting the sub-step
- * as literally requested would have taken the only way to generate earned leave with it, silently: no
- * type error, no failing test, and a green render, because a slot that is never rendered looks exactly
- * like a slot that has nothing to show. Same class as the trap 4b0e76ae hit.
- *
- * So this file asserts REACHABILITY, not merely existence — the r106 lesson: a service test passes
- * happily while nothing renders the button.
- *
- * The second guard here is the persisted-UI-state one, and it is the only regression in this change that
- * NOTHING else can see. `entitlementSubStep` lives in localStorage under `leaveTypeCards:<id>`. A browser
- * sitting on 'adjustments' when this ships would fail key validation and snap back to sub-step 1 with no
- * explanation. It is per-browser, so no test and no render can observe a user stranded by its absence —
- * only this assertion stands between them and that.
+ * The sub-step held two tools: the One-Off / Festive Leave Grant, which went, and Run Earned Accrual, which this file then held
+ * reachable on the screen it moved to. ea0042b0 — Run Earned Accrual is gone too, on an approved plan: Generate Entitlement adds
+ * the same days (test/ea0042b0-generate-covers-run-accrual-db.test.ts). So no screen mounts it or prepares a list for it any more.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,10 +34,6 @@ describe('38f1fd40 — the Adjustments sub-step is gone', () => {
   // Tables plus Run Earned Accrual, so ENTITLEMENT_SUB_STEP_KEYS is gone with the sub-flow. Asserting the
   // shape of a bar that does not render would be asserting an implementation that no longer exists.
 
-
-  // 6e9a126e RELEASE THREE — Run Earned Accrual is still reachable and still mounted exactly once, but no
-  // longer 'inside the SERVICE sub-step' because that sub-step is gone with the Entitlement sub-flow.
-  // Pinning it to a removed branch would pin the wrong thing.
 
   it('the page header is STILL clear — 962077a8 is not undone by re-homing the button', () => {
     // The header was deliberately emptied at the reporter's request. Putting the accrual button back
@@ -103,46 +86,15 @@ describe('38f1fd40 — the Adjustments sub-step is gone', () => {
     }
   });
 
-  it('what the removal must NOT have taken with it', () => {
-    const page = stripComments(read(PAGE));
-    // festiveCompanies / canGroupWide feed EarnedAccrualDialog; companyNameById names benefit-scheme
-    // companies. All three merely LOOK festive-grant-shaped and are consumed elsewhere.
-    // 6e9a126e RELEASE THREE — NARROWED FROM THREE SYMBOLS TO TWO, and the reason is in this test's
-    // OWN comment above: companyNameById "names benefit-scheme companies". Release three drops
-    // benefit_scheme, so its only consumer left with it (0 occurrences in the page now). The other
-    // two still feed EarnedAccrualDialog, which is still mounted — so the guard still bites where
-    // it matters. Removing the whole case would have dropped that.
-    // a6fe37fc ROUND 5 — the two survivors are named by the page that mounts EarnedAccrualDialog, which
-    // is the new leave TYPE screen. The old page is a redirect stub and prepares nothing at all, so the
-    // "must survive" half of this case follows the consumer; the "must be gone" half above still reads
-    // both files, so a festive-grant symbol reappearing on either fails.
-    // 10b59703 (r266) — the dialog moved to Generate Entitlement, and the guard follows the consumer
-    // again: the group-aware company list is prepared on the page that mounts the dialog, by the same
-    // two names. The leave type screen keeps neither (a list prepared for a dialog it no longer mounts
-    // would be the e4238594 leftover this file exists to catch), only the pointer.
-    // r281 (09386e29) — the dialog moved ONCE MORE, to a page of its own, and the guard follows the
-    // consumer for the third time. Generate Entitlement CREATES a leave year's entitlement while Run
-    // earned accrual posts only what was already earned, so the second could not stay filed inside the
-    // first. The property is untouched: whichever screen mounts the dialog prepares the group-aware
-    // company list for it, by the same two names, and no screen it has left keeps a list for a dialog it
-    // no longer mounts (which is the e4238594 leftover this file exists to catch).
-    const liveScreen = stripComments(read('app/admin/leave-config/earned-accrual/page.tsx'));
-    // `festiveCompanies` was the name the OLD page gave the list it fed EarnedAccrualDialog; the new
-    // screen calls the same list `accrualCompanies`, gated by the same `canGroupWide`. The rename is not
-    // the removal this case guards against — what matters is that the dialog is still fed a group-aware
-    // company list, and both halves of that are asserted by name.
-    for (const kept of ['canGroupWide', 'accrualCompanies', '<EarnedAccrualDialog']) {
-      expect(liveScreen.includes(kept), `${kept} must survive — it feeds Run Earned Accrual`).toBe(true);
-    }
-    for (const rel of ['app/admin/leave-config/types/page.tsx', 'app/admin/leave-config/generate/page.tsx']) {
-      const leftBehind = stripComments(read(rel));
-      for (const gone of ['canGroupWide', 'accrualCompanies', '<EarnedAccrualDialog']) {
-        expect(leftBehind.includes(gone), `${gone} must leave ${rel} with the dialog`).toBe(false);
+  it('ea0042b0 — no leave screen mounts Run Earned Accrual, points at it, or prepares a company list for it', () => {
+    // A list prepared for a dialog that is not mounted is the e4238594 leftover this file exists to catch.
+    for (const rel of ['earned-accrual/page.tsx', 'types/page.tsx', 'types/leave-type-settings.tsx', 'types/leave-type-tabs.tsx', 'generate/page.tsx']) {
+      const source = stripComments(read(`app/admin/leave-config/${rel}`));
+      expect(source.length, rel).toBeGreaterThan(50);
+      for (const gone of ['canGroupWide', 'accrualCompanies', 'EarnedAccrualDialog', 'accrualPointer']) {
+        expect(source.includes(gone), `${rel} still carries ${gone}`).toBe(false);
       }
     }
-    // 10581fd1 — what the steps of a leave type show is prepared in one place beside its page.
-    const typeScreen = stripComments(read('app/admin/leave-config/types/leave-type-settings.tsx'));
-    expect(typeScreen).toContain('accrualPointer');
   });
 
   it('locale keys: the retired ones go, the Leave Balance Summary line STAYS', () => {

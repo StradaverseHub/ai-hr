@@ -30,9 +30,8 @@
  *   §7  FIX PASS — a stranded LEGACY method (`earned_quarterly`) can be replaced: the service accepts None and
  *       Not configured from it (the form half is test/r288-earned-sweep-warning.dom.test.tsx §D).
  *
- * The RENDERED halves are test/r293-earned-accrual-picker.dom.test.tsx (the picker) and
- * test/r288-earned-sweep-warning.dom.test.tsx (the switch and the earning method), both rewritten for this
- * round rather than deleted.
+ * The RENDERED half is test/r288-earned-sweep-warning.dom.test.tsx (the switch and the earning method). ea0042b0 — the other one,
+ * the picker of Run Earned Accrual, is gone with that page.
  *
  * ⚠️ EVERY ENGINE ARM CARRIES A POSITIVE CONTROL in the same test, because "breakdown is empty" is just as
  * true of an engine that can never produce anything.
@@ -602,21 +601,13 @@ describe('§4 Leave Balance Health — the stranded method is a BLOCKING finding
 describe('§5 the screens derive from the predicate — they do not restate it', () => {
   it('no screen, card or picker reads STANDING_LEAVE_CODES any more', () => {
     for (const rel of [
-      'app/admin/leave-config/earned-accrual/page.tsx',
+      'app/admin/leave-config/generate/page.tsx',
       'app/admin/leave-config/types/page.tsx',
       'app/admin/leave-config/types/leave-type-settings.tsx',
       'app/admin/leave-config/types/leave-type-sub-forms.tsx',
-      'components/earned-accrual-card.tsx',
-      'components/leave/earned-accrual-dialog.tsx',
     ]) {
       expect(codeOf(read(rel)), rel).not.toContain('STANDING_LEAVE_CODES');
     }
-  });
-
-  it('Run Earned Accrual: one boolean per option, and the names of the types it covers, from the predicate', () => {
-    const page = read('app/admin/leave-config/earned-accrual/page.tsx');
-    expect(page).toContain('swept: creditRunCovers(lt),');
-    expect(page).toContain('const sweptLeaveTypeNames = accrualTypes');
   });
 
   it('the leave type editor: whether it is Annual Leave, from the server', () => {

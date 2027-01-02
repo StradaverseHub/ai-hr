@@ -57,15 +57,12 @@ import {
   LeaveTypeRuleError,
 } from '@/core/admin';
 import {
-  accrueEarnedLeave,
-  asOfForLeaveYear,
   // bc36c768 — the leave-type counterpart of the scheme cohort, fired after an earning-method save clears
   // the NOT-CONFIGURED marker.
   reprojectEntitlementForLeaveTypeCohort,
   todayInKualaLumpur,
   DAY_TYPE_INCLUSION_KEYS,
   type DayTypeInclusion,
-  type EarnedAccrualGroup,
   // 8fec719e — one row of the custom rounding table, parsed out of the editor's single JSON field.
   type RoundingBand,
   type ServiceBand,
@@ -77,7 +74,7 @@ import { isLeaveEntitlementType, type LeaveEntitlementType } from '@/lib/leave-e
 // the grant sweep THROUGH core/leave-generation.ts, which calls it and writes the processing log, so the
 // engine has one entry point from the app layer instead of two.
 import type { LeaveGenerationRequest } from '@/packs/leave/service';
-import { createEarnedAccrualJob, createLeaveGenerationJob, createLeaveRecalcJob, LEAVE_COHORT_ALREADY_RUNNING, LEAVE_GENERATION_OTHER_RUNNING } from '@/core/leave-cohort-job';
+import { createLeaveGenerationJob, createLeaveRecalcJob, LEAVE_COHORT_ALREADY_RUNNING, LEAVE_GENERATION_OTHER_RUNNING } from '@/core/leave-cohort-job';
 import type { LeaveCohortJobProgress } from '@/lib/leave-cohort-job';
 import { orgCriteriaFromFields } from '@/core/org-criteria';
 import { setAttendancePolicy } from '@/packs/attendance/service';
@@ -1104,69 +1101,6 @@ function leaveTypeRulesFromForm(formData: FormData): Parameters<typeof setLeaveT
  * a later round retires grade-level entitlement outright.
  */
 
-
-/** feedback 2c7c6385 (Run Earned Accrual button): the scope the HR admin picked in the review card. An
- *  empty array on any axis ⇒ "all" on that axis (matches countEmployeesInScope). `year` selects the leave
- *  year → asOf (asOfForLeaveYear: current=to-date, past/future=full cycle). */
-export type EarnedAccrualScope = {
-  year: number;
-  companyIds: string[];
-  gradeIds: string[];
-  leaveTypeIds: string[];
-};
-
-/**
- * feedback 2c7c6385 — PREVIEW (dry-run) for the "Run Earned Accrual" review card. Computes the EXACT same
- * grouped breakdown a real run would, WITHOUT writing anything (no ledger rows, no audit event). RLS scopes
- * the underlying reads to the session's visible companies, so a group admin cannot preview outside their
- * companies even if they hand-craft a companyId. READ-ONLY (the dryRun engine appends no event).
- */
-export async function previewEarnedAccrualAction(
-  scope: EarnedAccrualScope,
-): Promise<{ rows?: EarnedAccrualGroup[]; asOf?: string; error?: string }> {
-  // r301 (parent hand-fix) — requireAdmin, not getSession: the page is admin-only but a server action is its own
-  // endpoint, and accrueEarnedLeave carries no admin check. The same hole 4b0e76ae closed on openLeaveYearAction.
-  const s = await requireAdmin();
-  try {
-    const asOf = asOfForLeaveYear(scope.year, todayInKualaLumpur());
-    const { breakdown } = await accrueEarnedLeave(s, {
-      asOf,
-      companyIds: scope.companyIds,
-      gradeIds: scope.gradeIds,
-      leaveTypeIds: scope.leaveTypeIds,
-      dryRun: true,
-    });
-    return { rows: breakdown, asOf };
-  } catch (e) {
-    return { error: publicErrorMessage(e) };
-  }
-}
-
-/** ADR-0040 (2D-1) + feedback 2c7c6385: top earned policies up to the accrued amount for the selected leave
- *  year, narrowed to the chosen scope. Idempotent — admins can run it any time; a re-run grants nothing more
- *  (the monthly cron scripts/accrue-earned.ts calls the same engine unscoped). Returns {granted, forfeits}
- *  so the review card can surface "N generated" (a 2nd run visibly shows 0). No redirect — the client card
- *  toasts + refreshes — the pattern grantAdHocLeaveAction used before 38f1fd40 retired it. */
-export async function runEarnedAccrualAction(
-  scope: EarnedAccrualScope,
-): Promise<{ job?: LeaveCohortJobProgress; error?: string }> {
-  const s = await requireAdmin();
-  try {
-    const asOf = asOfForLeaveYear(scope.year, todayInKualaLumpur());
-    // Runs in the background (core/leave-cohort-worker.ts), one batch of employees per short transaction; the card
-    // follows the job and shows the same "{granted} generated, {forfeits} forfeits" toast when it finishes.
-    const job = await createEarnedAccrualJob(s, {
-      asOf,
-      companyIds: scope.companyIds,
-      gradeIds: scope.gradeIds,
-      leaveTypeIds: scope.leaveTypeIds,
-    });
-    return { job };
-  } catch (e) {
-    if (e instanceof Error && e.message === LEAVE_COHORT_ALREADY_RUNNING) return { error: (await getTranslations('admin.leave.processingJob'))('alreadyRunning') };
-    return { error: publicErrorMessage(e) };
-  }
-}
 
 // 1e4eb8af — setCompanyLeaveCycleAction is GONE with the Application Rules tab that hosted its only form.
 // The per-COMPANY calendar-vs-anniversary card was a second place to decide the same thing the per-TYPE

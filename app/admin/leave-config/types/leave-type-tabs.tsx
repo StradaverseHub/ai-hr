@@ -294,13 +294,6 @@ export type LeaveTypeStepProps = {
   conditionsLine?: ReactNode;
   /** ea12f4c1 — asks the server whether No Balance can be chosen, and how many employees still have a balance. */
   checkNoBalanceAction: CheckNoBalance;
-  /** 10b59703 — WHERE Run Earned Accrual WENT. The tool itself is out of the leave type entirely (it runs
-   *  a calculation over employees rather than defining one type's rules); this slot carries the one-line
-   *  pointer the page composes, so the tab still opens the tool in one click. Server-composed like the
-   *  other slots.
-   *  r281 (09386e29) — the pointer's target moved again, to the tool's own fly-out row and page; the page
-   *  resolves it through the map, so nothing here names an address. */
-  accrualPointer?: ReactNode;
   /** ba72bef2 — the Approval section's one field, decided on the server: the workflows this leave type can choose, the one it
    *  chose, and whether this administrator may change it. Null on the tabs that do not draw the section. */
   approvalWorkflow?: ApprovalWorkflowFieldData | null;
@@ -333,7 +326,6 @@ export function LeaveTypeStep({
   view: shownView,
   type,
   sweep,
-  accrualPointer,
   approvalWorkflow,
   checkWorkflowAction,
   payItems = NO_PAY_ITEMS,
@@ -792,10 +784,6 @@ export function LeaveTypeStep({
                   </PolicyBox>
                 ) : null}
               </div>
-              {/* F12 — Run Earned Accrual USED TO MOUNT HERE (R64). 10b59703 moved it off the leave
-                    type, because it processes entitlement rather than defining it, and r281 gave it a menu
-                    row of its own; what sits last here is the pointer to it, where the button was. */}
-              {shows.earning && <div>{accrualPointer}</div>}
             </div>
           </section>
           </CardContent>

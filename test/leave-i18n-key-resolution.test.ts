@@ -85,12 +85,8 @@ const FILES = [
   // 3ac01b97 — the tab's one save bar and its cards read admin.leave and admin.leaveConfigTypes.saveBar.
   path.join(ROOT, 'app/admin/leave-config/types/tab-save.tsx'),
   path.join(ROOT, 'components/leave-sub-step-bar.tsx'),
-  // 38f1fd40 — this file was NOT in the original list, and the repo's own i18n-coverage guard caught what
-  // that omission let through: deleting the festive key block also deleted three generic multi-select
-  // labels this SURVIVING card happened to share. Anything reading the admin.leave namespace belongs here.
-  path.join(ROOT, 'components/earned-accrual-card.tsx'),
-  // The leave processing job panel reads admin.leave too. It sits beside earned-accrual-card.tsx, outside
-  // components/leave/, because its job-completion toasts are not leave-submission toasts (test/leave-submit-single-toast).
+  // The leave processing job panel reads admin.leave too. It sits outside components/leave/, because its job-completion toasts
+  // are not leave-submission toasts (test/leave-submit-single-toast). ea0042b0 — the Run Earned Accrual card stood here and is gone.
   path.join(ROOT, 'components/leave-cohort-job-panel.tsx'),
 ].filter((f) => fs.existsSync(f));
 

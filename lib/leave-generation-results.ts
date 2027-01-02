@@ -67,7 +67,6 @@ export const notIncludedVerdict = (reason: NotIncludedReason): string => (reason
 export const GENERATION_FIX_LINKS = {
   entitlementTables: '/admin/leave-config/entitlement-tables',
   leaveTypes: '/admin/leave-config/types',
-  earnedAccrual: '/admin/leave-config/earned-accrual',
   leaveAdjustments: '/admin/leave-config/adjustments/new',
 } as const;
 export type GenerationFixLink = keyof typeof GENERATION_FIX_LINKS;

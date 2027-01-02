@@ -657,7 +657,7 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
       expect(newScreen, gone).not.toContain(gone);
   });
 
-  it('F11 the entitlement tables have one home, the Entitlement Table step; F12 run accrual left a pointer behind', () => {
+  it('F11 the entitlement tables have one home, the Entitlement Table step; F12 run accrual is gone', () => {
     // IA §2.3: a second implementation of the tables is what this item exists to remove. 4a310717 — the second MOUNT is gone
     // too: Leave Policy says how the leave type works, and the step after it says who receives which table.
     expect(pageSrc).not.toContain('<EntitlementTablesBlock');
@@ -665,22 +665,9 @@ describe('a6fe37fc R2 · nothing on the leave type screen was dropped in the mov
     expect(settingsSrc).not.toContain('<EntitlementTablesBlock');
     expect(read('app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx').match(/<EntitlementTablesBlock/g)).toHaveLength(1);
     expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<EntitlementTablesBlock');
-    // 10b59703 — F12 moved OFF the leave type (it runs a calculation over employees); the tab keeps a
-    // one-line pointer in the slot the button occupied, resolved through the map. IA §3.1 F12 carries the
-    // dates. r281 (09386e29) — UPDATED, NOT LOOSENED: the tool moved once more, from Generate Entitlement
-    // to a page of its own, because that screen CREATES a leave year's entitlement and this one tops up
-    // what was already earned. This case's property — the tab has no dialog and DOES have a live pointer
-    // to wherever the tool is — is unchanged; the target is re-derived through the map, as before.
-    for (const src of [pageSrc, settingsSrc]) expect(src).not.toContain('<EarnedAccrualDialog');
-    expect(settingsSrc).toContain("leaveConfigScreenHref('earnedAccrual')");
-    expect(settingsSrc).toContain("t('entitlementStep.accrualMovedPointer')");
-    expect(settingsSrc).toMatch(/\n      accrualPointer,\n/);
-    expect(tabsSrc).toContain('{accrualPointer}');
-    expect(tabsSrc).not.toContain('{accrualSection}');
-    // THE SCREEN IT MOVED TO — asserted here so this case can never go green on a tab that simply lost
-    // its pointer's destination.
-    expect(read('app/admin/leave-config/earned-accrual/page.tsx')).toContain('<EarnedAccrualDialog');
-    expect(read('app/admin/leave-config/generate/page.tsx')).not.toContain('<EarnedAccrualDialog');
+    // F12 — Run Earned Accrual moved off the leave type (10b59703) and left a line that opened its page. ea0042b0 removed the
+    // page, and the line with it: Generate Entitlement adds the same days.
+    for (const src of [pageSrc, settingsSrc, tabsSrc]) expect(src).not.toMatch(/<EarnedAccrualDialog|accrualPointer|accrualMovedPointer|accrualSection/);
   });
 
   it('F2 the health derivation is read, not recomputed — and the full LISTING is on its own screen now', () => {

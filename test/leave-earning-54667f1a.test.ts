@@ -138,7 +138,6 @@ describe('§6 one owner', () => {
   it('every place that shows or gives earned days asks lib/leave-earning.ts', () => {
     expect(files.length).toBeGreaterThan(1000);
     expect(using(/\b(earnsOverYear|creditRunCovers|earningNotInUse|earningRefusedFor|earningNeedsConfirming)\(|filter\(earnsOverYear\)/)).toEqual([
-      'app/admin/leave-config/earned-accrual/page.tsx',
       'app/admin/leave-config/types/leave-type-list-screen.tsx',
       'app/admin/leave-config/types/leave-type-settings.tsx',
       'core/admin.ts',

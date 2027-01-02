@@ -169,7 +169,8 @@ const setTypeColumns = (patch: Partial<typeof schema.leaveType.$inferInsert>, id
  */
 const setLeaveTypeRulesActionSrc = (): string => {
   const start = actionsSrc.indexOf('export async function setLeaveTypeRulesAction');
-  const end = actionsSrc.indexOf('export async function previewEarnedAccrualAction');
+  // ea0042b0 — the next marker after it: the action that followed it, the Run Earned Accrual preview, is gone.
+  const end = actionsSrc.indexOf('// 1e4eb8af — setCompanyLeaveCycleAction is GONE');
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
   return actionsSrc.slice(start, end);

@@ -1,7 +1,7 @@
 /**
  * 2449fbb7 — Standardize multi-select dropdown auto-close: the shared MultiSelectPopover's FORM CONTRACT.
  *
- * The Run Earned Accrual pickers and the Festive Grant company picker are consolidated into
+ * The Run Earned Accrual pickers and the Festive Grant company picker (both gone since) were consolidated into
  * components/ui/multi-select-popover.tsx, which closes on outside click via a document mousedown
  * listener (no <label> wrapper, no full-viewport backdrop — see the component docblock for the
  * label-activation root cause).
@@ -23,14 +23,12 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (rel: string) => readFileSync(root + rel, 'utf8');
 
 const POPOVER = 'components/ui/multi-select-popover.tsx';
-// 38f1fd40 — FESTIVE ('components/festive-grant-card.tsx') retired with the Adjustments sub-step. The
-// contract this file guards is NOT retired with it: EARNED is a surviving consumer of the same popover,
-// which is exactly why the plan said to check for a non-festive case before deleting the file.
-const EARNED = 'components/earned-accrual-card.tsx';
+// 38f1fd40 and ea0042b0 — the two cards the component was made for, Festive Grant and Run Earned Accrual, are gone. The contract is
+// not: the notice form posts its chosen employees through the same hidden inputs.
+const NOTICE = 'components/notice/notice-form.tsx';
 
 describe('2449fbb7 · MultiSelectPopover form contract', () => {
   const popover = read(POPOVER);
-  const earned = read(EARNED);
 
   it('the shared component exists and is a client leaf', () => {
     expect(popover.trimStart().startsWith("'use client'")).toBe(true);
@@ -51,17 +49,12 @@ describe('2449fbb7 · MultiSelectPopover form contract', () => {
     );
   });
 
-  // 38f1fd40 — the 'FestiveGrantCard wires the posted field name' case is retired with that card. Its
-  // promise is not lost: the surviving consumer below makes the same one, and the popover-side assertions
-  // above (hidden inputs outside the open guard) were always the load-bearing half.
-
-  it('both cards consume the shared component (the two local copies are gone)', () => {
-    expect(earned).toMatch(/import \{ MultiSelectPopover \} from '\.\/ui\/multi-select-popover'/);
-    expect(earned).not.toMatch(/function MultiSelect\(/);
-    // Earned Accrual posts a plain JS scope object (not FormData), so nothing in the card carries a
-    // form field name — in particular no name prop on its popovers (stray hidden inputs would be
-    // harmless today but would misdocument the contract).
-    expect(earned).not.toMatch(/\bname=/);
+  it('a form that posts its choice names the field, and nothing keeps a picker of its own beside the shared one', () => {
+    const notice = read(NOTICE);
+    const picker = notice.slice(notice.indexOf('<MultiSelectPopover'));
+    expect(picker.length).toBeGreaterThan(100);
+    expect(picker.slice(0, picker.indexOf('/>'))).toMatch(/\bname="employmentIds"/);
+    expect(notice).not.toMatch(/function MultiSelect\(/);
   });
 
   it('keeps caller-authored empty messages and a translated default', () => {

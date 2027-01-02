@@ -131,7 +131,6 @@ export default async function LeaveConfigGeneratePage({
         criteriaSections={criteriaSections}
         again={again}
       />
-      {/* r281 — Run Earned Accrual is a page of its own, directly after this one, and is never mounted here. */}
       <GenerateRunPanel rows={endedRuns} readRun={readGenerationRunAction} readAdded={readGenerationRunAddedAction} readPeople={readGenerationRunEmployeesAction} readFailed={readGenerationRunFailedAction} />
     </div>
   );

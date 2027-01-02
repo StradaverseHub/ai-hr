@@ -183,15 +183,8 @@ describe('f12d77e5 · the Grade Groups editor is off the Entitlement screen', ()
     expect(
       stripComments(fs.readFileSync(path.join(ROOT, 'app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx'), 'utf8')),
     ).toContain('<EntitlementTablesBlock');
-    // 10b59703 (r266) — Run earned accrual moved to Generate Entitlement; what this screen keeps is the
-    // pointer to it. The assertion follows the mount rather than being dropped, for the reason above.
-    expect(entitlementsCode).toContain('accrualPointer');
-    expect(entitlementsCode).not.toContain('<EarnedAccrualDialog');
-    // r281 (09386e29) — re-pointed: Run earned accrual has a page of its own now (it was a card filed
-    // inside Generate Entitlement, beside the one operation it must not be confused with). The property
-    // is unchanged — the dialog is mounted SOMEWHERE real, so the "not here" half above cannot go green
-    // on a tool that simply vanished.
-    expect(stripComments(fs.readFileSync(path.join(ROOT, 'app/admin/leave-config/earned-accrual/page.tsx'), 'utf8'))).toContain('<EarnedAccrualDialog');
+    // ea0042b0 — Run Earned Accrual, which this screen once held and then pointed at, is gone with its page.
+    expect(entitlementsCode).not.toMatch(/accrualPointer|<EarnedAccrualDialog/);
   });
 
   it('its reads are named, not matched by their order, and none is one the editors that left had', () => {

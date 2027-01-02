@@ -5,9 +5,8 @@
  * THE COMPOSITION. Making Add and Edit pop-ups in all three payroll sections puts a ConfirmSubmit — a
  * Radix AlertDialog whose Confirm calls `closest('form').requestSubmit()` — INSIDE a FamilyFormDialog,
  * a Radix Dialog that portals its body to document.body. A modal over a modal, with the form that has to
- * be found sitting between them. components/leave/earned-accrual-dialog.tsx names this as "the
- * ConfirmSubmit requestSubmit-in-portal caveat" and sidesteps it by having no <form> at all; Basic Salary
- * cannot, because the confirm-before-save on a salary revision is a real guard and stays. Nothing about
+ * be found sitting between them. The Run Earned Accrual pop-up (gone, ea0042b0) sidestepped it by having no
+ * <form> at all; Basic Salary cannot, because the confirm-before-save on a salary revision is a real guard and stays. Nothing about
  * this fails tsc, the suite or `next build`: if the focus scope or the layer stack swallowed the click,
  * or if `closest('form')` found nothing through the portal, the button would simply do nothing.
  *

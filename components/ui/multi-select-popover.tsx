@@ -4,7 +4,7 @@
  * MultiSelectPopover (2449fbb7 — standardize multi-select dropdown auto-close).
  *
  * One shared searchable multi-select popover, extracted from two near-identical copies: the local
- * `MultiSelect` in components/earned-accrual-card.tsx and the inline company picker in
+ * `MultiSelect` of the Run Earned Accrual card (removed, ea0042b0) and the inline company picker in
  * components/festive-grant-card.tsx. Both copies rendered their outside-click backdrop as a DOM
  * descendant of <Field> (a <label>): the backdrop click closed the panel, then the label's activation
  * behaviour forwarded a synthetic click to its first labelable descendant — the trigger button — whose
@@ -51,8 +51,8 @@
  * boundary with plain strings and builds the functions on the client side of it).
  *
  * ── r293 — A THIRD OPT-IN PROP, SAME CONTRACT: `optionNote` ───────────────────────────────────────────
- * Omit it and this component behaves EXACTLY as it did for every earlier call site. Run Earned Accrual
- * offers every ACTIVE leave type, but `accrueEarnedLeave` filters `code IN STANDING_LEAVE_CODES` before
+ * Omit it and this component behaves EXACTLY as it did for every earlier call site. Run Earned Accrual (removed, ea0042b0)
+ * offered every ACTIVE leave type, but `accrueEarnedLeave` filters `code IN STANDING_LEAVE_CODES` before
  * it reads a single employment — so the list has always contained rows that can never produce a day, and
  * the only signal was an empty preview AFTER the operator picked one and pressed Preview. The note marks
  * them where the choice is made. It is a MARKER, not a filter: hiding the row would replace one silence
@@ -62,8 +62,8 @@
  * `optionDisabled` returns true for a row that must stay LISTED but cannot be ticked: its checkbox is disabled,
  * Select all skips it, and a click on its label does nothing. `optionNote` returns `{ label, tone }` so the two tags the
  * reporter's mockup draws can differ ("Earned accrual" in the positive tone, "Entitlement-based" in the neutral one).
- * Omit both props and this component behaves EXACTLY as it did for every other call site; the accrual card is still the
- * only caller.
+ * Omit both props and this component behaves EXACTLY as it did for every other call site. What they do is held by
+ * test/multi-select-popover-rows.dom.test.tsx.
  *
  * ── 29246f3d — THREE OPT-IN PROPS FOR A CHOICE THAT OPENS A PAGE ─────────────────────────────────────────
  * Replacement Credit Configuration opens on the companies ticked here, so ticking must not open it box by box: `footer` draws

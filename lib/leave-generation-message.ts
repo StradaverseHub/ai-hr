@@ -74,7 +74,7 @@ export function leaveGenerationMessages(
   return { toast: parts.join(' '), error };
 }
 
-/** What was not added, and what adds it: the same month again, which Run Earned Accrual does not know. */
+/** What was not added, and what adds it: Generate Entitlement again, until the same month where one was chosen. */
 const failed = (t: GenerationTranslate, year: number, acc: NonNullable<LeaveGenerationResult['accrual']>): string =>
   acc.failedLeaveTypes
     ? t('generateToastAccrualFailedMonth', { year, types: acc.failedLeaveTypes.join(', '), reason: acc.error ?? '' })

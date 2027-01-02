@@ -183,11 +183,10 @@ describe('entitlementYearOptions — the ONE computed year list', () => {
     expect(entitlementYearOptions(2026)).toEqual([2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032]);
   });
 
-  it('REACHES BACK three years — a forward-only range would silently remove past-year earned accrual', () => {
-    // The Run Earned Accrual selector previously built currentYear..+6 and leaned on the configured
-    // leave_year_config records for anything earlier. Those records are gone, so if this range did not
-    // reach back, a tenant that ran accrual for a past year could no longer do so. That is the whole
-    // reason the range is asymmetric, and it is the assertion most likely to be "tidied" away.
+  it('REACHES BACK three years — a forward-only range would silently remove a past year from Generate Entitlement', () => {
+    // Generate Entitlement is the list's one user (ea0042b0 removed the other, Run Earned Accrual). HR opens last year for an
+    // employee it missed, and adds last year's earned days there, so the range reaches back. It is the assertion most likely
+    // to be "tidied" away.
     const years = entitlementYearOptions(2026);
     expect(Math.min(...years)).toBe(2023);
     expect(Math.max(...years)).toBe(2032);

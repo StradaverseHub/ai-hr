@@ -6,8 +6,7 @@
  * by the order they are EMITTED into the stylesheet — not by the order they appear in the class attribute.
  * Reading the source concluded the width was set. So did every unit test, because none of them applied CSS.
  *
- * `${inputCls} w-28` is still the live idiom across ~133 files (components/earned-accrual-card.tsx:158 is
- * one), so this is a regression test for a pattern in daily use, not a museum piece.
+ * `${inputCls} w-28` is still the live idiom across ~133 files, so this is a regression test for a pattern in daily use, not a museum piece.
  *
  * Real Chromium, real compiled Tailwind, real getComputedStyle.
  */

@@ -465,12 +465,13 @@ describe('§5 an accrual failure leaves the generation committed and is returned
       expect(await eventCount('leave.earned-accrual.run')).toBe(0);
       // No Annual Leave line was reached, so none carries an earned verdict.
       expect(commit.lines.filter((l) => l.leaveTypeId === al).every((l) => l.earnedAccrual === null)).toBe(true);
-      // The message: the generation sentence as a toast, the failure as the error — naming where to run it.
+      // The message: the generation sentence as a toast, the failure as the error — naming where to run it (ea0042b0: here again).
       const en = createTranslator({ locale: 'en', messages: msgs('en'), namespace: 'admin.leave' });
       const m = leaveGenerationMessages(en as unknown as GenerationTranslate, commit);
       expect(m.toast).toContain(`Leave year ${PAST}`);
       expect(m.error).toContain(commit.accrual!.error!);
-      expect(m.error).toContain('Run Earned Accrual');
+      expect(m.error).toContain('Generate Entitlement');
+      expect(m.error).not.toContain('Run Earned Accrual');
     } finally {
       await owner.db.execute(sql.raw('drop trigger if exists r301_refuse_accrual on leave_ledger; drop function if exists r301_refuse_accrual();'));
     }
@@ -521,22 +522,6 @@ describe('§5 an accrual failure leaves the generation committed and is returned
     const tail = code.slice(accrueAt, code.indexOf('const accruedBy'));
     expect(tail).toMatch(/catch \(e\) \{\s*accrual\.error = /);
     expect(tail.includes('throw')).toBe(false);
-  });
-});
-
-describe('§5b the Run Earned Accrual actions require an administrator', () => {
-  it('preview and run call requireAdmin, not a bare session (the 4b0e76ae hole on openLeaveYearAction)', () => {
-    const reasonSrc = read('app/admin/leave-config/earned-accrual/actions.ts');
-    expect(reasonSrc, 'the preview the Run Earned Accrual screen actually calls').toContain('await requireAdmin()');
-    expect(reasonSrc).not.toContain('getSession(');
-    const src = read('app/admin/actions.ts');
-    for (const name of ['previewEarnedAccrualAction', 'runEarnedAccrualAction']) {
-      const at = src.indexOf(`export async function ${name}(`);
-      expect(at, name).toBeGreaterThan(0);
-      const head = src.slice(at, src.indexOf('try {', at));
-      expect(head, `${name} must gate on requireAdmin`).toContain('await requireAdmin()');
-      expect(head).not.toContain('await getSession()');
-    }
   });
 });
 

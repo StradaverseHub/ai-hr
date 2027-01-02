@@ -31,7 +31,8 @@ export const BULK_JOB_NOTICES:Record<string,{messages:string;linkPath:string}>={
  personnel_details_export:{messages:'personnelDetailsExport',linkPath:'/admin/personnel/exports'},
  leave_ledger:{messages:'leaveImport',linkPath:'/admin/leave-config/import'},
  leave_generation:{messages:'leaveGeneration',linkPath:'/admin/leave-config/generate'},
- leave_accrual:{messages:'leaveProcessing',linkPath:'/admin/leave-config/earned-accrual'},
+ // ea0042b0: the page that started these is gone; a run queued before that still finishes and its notice opens the page that replaces it.
+ leave_accrual:{messages:'leaveProcessing',linkPath:'/admin/leave-config/generate'},
  roster_bulk:{messages:'roster',linkPath:'/roster'},
  schedule_group_bulk:{messages:'scheduleGroup',linkPath:'/admin/attendance/schedule-assignment/bulk'},
  clocking_import:{messages:'clockingImport',linkPath:'/attendance/import/logs'},

@@ -174,11 +174,7 @@ describe('a6fe37fc — the leave configuration map', () => {
     expect(LEAVE_CONFIG_MAP.map((g) => g.items[0].href)).toEqual(rows.map((r) => r.href));
     expect(children.filter((c) => !rows.includes(c)), 'a destination outside the module needs a word here').toEqual([]);
     // r279 (3fbf7a02) — UPDATED, NOT LOOSENED: `balanceHealth` is SECOND, because its row is second.
-    // r281 (09386e29) — UPDATED, NOT LOOSENED: `earnedAccrual` sits immediately after `generate`. Run
-    // earned accrual was a card filed INSIDE Generate Entitlement, which is the one operation it must not
-    // be confused with (that one creates a leave year's entitlement; this tops up what was already
-    // earned). The position is the answer, so it is pinned as a position in this exact list rather than
-    // as membership.
+    // ea0042b0 — `earnedAccrual` stood immediately after `generate`; its row is gone, and so is the group.
     expect(LEAVE_CONFIG_MAP.map((g) => g.id)).toEqual([
       'entitlements',
       // 50d9b809 — UPDATED, NOT LOOSENED: `sharedGroups` sits immediately after `entitlements`, because its
@@ -199,7 +195,6 @@ describe('a6fe37fc — the leave configuration map', () => {
       // now and points here). One screen since 75bdb706 (asserted below).
       'leaveCredit',
       'generate',
-      'earnedAccrual',
       'approval',
       // a708233b — `companyRules` and `specialSetting` stood here; their two rows are gone, and so are the groups.
       // f03e1456 — Leave Reasons, after Approval Workflow as its row (a Leave > Settings card) is.
@@ -231,7 +226,7 @@ describe('a6fe37fc — the leave configuration map', () => {
     expect(byGroup.sharedGroups).toEqual<LeaveConfigScreenId[]>(['sharedGroups']);
     // 864b2f2d — one screen, so no tab row is drawn for it: the balance import is a button at its top.
     expect(byGroup.adjustments).toEqual<LeaveConfigScreenId[]>(['adjustments']);
-    // 3f15ffdb (r362) — one screen, so no tab row is drawn for it (the Balance Health / earned-accrual
+    // 3f15ffdb (r362) — one screen, so no tab row is drawn for it (the Balance Health
     // shape). A SECOND TAB of `adjustments` would have been the wrong shape.
     expect(byGroup.leaveDataImport).toEqual<LeaveConfigScreenId[]>(['leaveDataImport']);
     // db55d08a (r369) — one screen, so no tab row is drawn for it. A SECOND TAB of `leaveHistoryImport`
@@ -250,14 +245,13 @@ describe('a6fe37fc — the leave configuration map', () => {
     expect(byGroup.leaveCredit).toEqual<LeaveConfigScreenId[]>(['leaveCredit']);
     expect(byGroup.replacementCreditConfig).toEqual<LeaveConfigScreenId[]>(['leaveCreditRules']);
     expect(byGroup.generate).toEqual<LeaveConfigScreenId[]>(['generateEntitlement']);
-    // r281 — one screen, so no tab row is drawn for it. A SECOND TAB of `generate` would have been the
-    // wrong shape and is the whole point of the item: it would put the two operations back on one screen.
-    expect(byGroup.earnedAccrual).toEqual<LeaveConfigScreenId[]>(['earnedAccrual']);
     expect(byGroup.approval).toEqual<LeaveConfigScreenId[]>(['approvalChain']);
     // a708233b — Company Rules and Special Setting are gone: neither address is a screen of any group.
     const hrefs = LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href));
     expect(hrefs).not.toContain('/admin/leave-config/company-rules');
     expect(hrefs).not.toContain('/admin/leave-config/special-setting');
+    // ea0042b0 — nor is Run Earned Accrual.
+    expect(hrefs).not.toContain('/admin/leave-config/earned-accrual');
     // 73772a36 — one screen (the workspace draws its own four tabs inside the page, not a map tab row).
     expect(byGroup.leaveManagement).toEqual<LeaveConfigScreenId[]>(['leaveManagement']);
     // f03e1456 — one screen, so no tab row is drawn.

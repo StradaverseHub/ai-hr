@@ -943,7 +943,6 @@
     "test/r291-detached-deploy.test.ts": 57487,
     "test/r292-anomaly-threshold-disclosure.test.ts": 9229,
     "test/r293-approval-builder.test.ts": 50630,
-    "test/r293-earned-accrual-picker.test.ts": 14175,
     "test/r296-entitlement-alarm.test.ts": 17499,
     "test/r298-holiday-memo.test.ts": 8154,
     "test/r298-payroll-sections-gate.test.ts": 12426,

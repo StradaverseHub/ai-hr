@@ -12,8 +12,6 @@ import 'server-only';
  *
  * Guard: the page's `requireAdmin()`; the session is the caller's.
  */
-import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
 import { leaveConfigScreenHref } from '@/components/leave-config-map';
 // r288, r299, 54667f1a — what the Earning Method card is decided on: the earned-method family, the ONE predicate for
 // "is this the Annual Leave", and the owner of "may this type earn over the year" (lib/leave-earning.ts). Asked on the
@@ -52,7 +50,6 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
   const [read, setup] = await Promise.all([leaveTypeScreenSettings(s, { leaveTypeId: type.id }), replacementSetupOf(type)]);
   if (!read) return null;
   const { type: lt, types, rule } = read;
-  const t = await getTranslations('admin.leave');
 
   /** The engine's earned-method family, handed over verbatim rather than respelled in the editor. */
   const earnedMethods = [...EARNED_METHODS];
@@ -90,15 +87,6 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
   const scheduleView = leaveTypeScheduleView(s, lt, rule.schedule);
   const schedule = scheduleView && (scheduleView.enabled || (ownDays && !scheduleHidden(scheduleView.block))) ? scheduleView : null;
   const proration = ownDays ? rule.proration : null;
-  // 10b59703, r281 (09386e29) — Run Earned Accrual works across employees, so it is a page of its own in the menu; Leave Policy keeps
-  // one line that leads there, resolved through the map so the two cannot name different places.
-  const accrualPointer = (
-    <p className="border-t border-border pt-3 text-xs text-muted-foreground">
-      <Link href={leaveConfigScreenHref('earnedAccrual')} className="font-medium text-primary hover:underline">
-        {t('entitlementStep.accrualMovedPointer')} →
-      </Link>
-    </p>
-  );
   // 54667f1a — the Emergency Leave type a short-notice application can be offered as; from the read above, so no other query.
   const emergencyType = activeEmergencyTypeOf(types);
 
@@ -210,7 +198,6 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
         needsConfirming: earningNeedsConfirming(lt),
         notInUse: earningNotInUse(lt),
       },
-      accrualPointer,
       approvalWorkflow,
       checkWorkflowAction: checkLeaveTypeWorkflowAction,
       leaveReasonsHref: leaveConfigScreenHref('leaveReasons'),

@@ -855,15 +855,8 @@ export const SCREENS: readonly ScreenEntry[] = [
       '/admin/leave-config/generate',
       // fed8129b (revision 2): History Log, the list of runs that stood below the steps, a page of its own. Same guard, same key.
       '/admin/leave-config/generate/history',
-      // r281 (09386e29) — RUN EARNED ACCRUAL's own address. It was a card filed underneath the generation
-      // wizard on `/admin/leave-config/generate`, which is the one operation it must not be confused with
-      // (that one CREATES a leave year's entitlement; this tops up what was already earned). It has a
-      // fly-out row and a page of its own now. Same admin surface behind the same `requireAdmin` guard as
-      // every other `/admin/leave-config/` screen, so it is a ROUTE on this screen key rather than a new
-      // one, and NO new permission is created: anybody who could open Generate Entitlement could already
-      // run it, because it WAS a section of Generate Entitlement.
-      // REGISTERING IT IS NOT PAPERWORK: test/function-access.test.ts fails BOTH ways — a guarded
-      // page.tsx absent from REGISTERED_ROUTES, and a registered route with no page on disk.
+      // ea0042b0 — Run Earned Accrual is gone; its old address asks the same guard and opens Generate Entitlement. It stays
+      // registered because test/function-access.test.ts wants every page with a guard here.
       '/admin/leave-config/earned-accrual',
       '/admin/leave-config/adjustments',
       // 864b2f2d: Add Adjustment and View History, each a page of its own under the row above. Same guard, same key.
