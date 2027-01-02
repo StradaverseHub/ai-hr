@@ -2,17 +2,18 @@
  * Board ef42c78b — THE ENTITLEMENT TABLE STEP RENDERED in a real browser against the real pages (Turbopack preview, test
  * database, a fictional company of 61 employees). Screenshots go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
- *  · The four figures add up, each opens exactly its own employees.
+ *  · 45febbb2: one line above the list says how many employees no table reaches, or how many only the default table reaches while a
+ *    detail of their profile is missing, and opens exactly them. Nothing else is there about employees until HR asks.
  *  · THE PAGE HOLDS STILL, on a desktop of 1280 and on a phone of 390: the place and size of everything on it is read before
- *    and after a figure, a filter, a page of the list, an employee, the carry method and its expiry, and must be the same to
- *    half a pixel. Opening a table's ranges moves only what is under them, down. The browser draws real scrollbars here, so a
- *    panel that took one away would show.
+ *    and after Employee Coverage and a table open over it, and in their drawers before and after a filter, a page of the list, the
+ *    carry method and its expiry, and must be the same to half a pixel. Opening a table's ranges moves only what is under them,
+ *    down. The browser draws real scrollbars here, so a drawer that took one away would show.
  *  · All ten columns of the table list, Edit and Stop included, are on the screen at 1440 and at 1280, every row starts level at
  *    its top, and the icon of Employees Covered stands on the line of its last word.
  *  · The form posts what the old form posted; saving it unchanged stores exactly what was stored, the carry forward days and
  *    maximum balance of each range included; and Save keeps its width while it saves.
- *  · The keyboard: a figure, an employee and back to their row, where the page has not scrolled.
- *  · The address of the employees without a table, and a link to one table, bring HR to that part of the page.
+ *  · The keyboard: the line, an employee, back to their row and back to the line, where nothing has scrolled.
+ *  · The address of the employees without a table opens them, also as it was written before; a link to one table brings HR to it.
  *  · Old Employee Assignment addresses open the same employee on the same day.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -46,35 +47,39 @@ afterAll(async () => {
 const soon = <T,>(read: () => T | Promise<T>, options = { timeout: 30_000 }) => expect.poll(read, options);
 
 type Rects = Record<string, number[]>;
-/** What a figure, a filter or a page of the list is about: the rows themselves. Everything else keeps its place. */
+/** What a filter or a page of the list is about: the rows themselves. Everything else keeps its place. */
 const LIST_ROWS = '[data-testid="coverage-panel"] *';
 /** Their words say what changed, so it is where they stand that counts. */
 const WORDS = ['coverage-count', 'coverage-shown'];
+/** As high as the rows in them. */
+const HOLD_ROWS = ['coverage-panel', 'employee-coverage'];
+/** Measured in the page itself; in the page from the window, for a drawer that opens over it; or in the open drawer. */
+type Where = 'page' | 'window' | 'drawer';
 
 /** Every animation that ends by itself has ended. The line under the page header follows the scroll, not the clock. */
 const AT_REST = () => document.getAnimations().every((a) => a.playState !== 'running' || !(a.timeline instanceof DocumentTimeline) || a.effect?.getComputedTiming().iterations === Infinity);
 
 /**
  * Where everything HR can see or press on the page is, once it has drawn and no animation runs. Measured from the top of what
- * scrolls, and in the bar that stays from the bar, so a scroll is not a move; `onScreen` measures from the window
- * instead, for a panel over the page.
+ * scrolls, and in the bar that stays from the bar, so a scroll is not a move.
  */
-async function positions(page: Page, onScreen = false): Promise<Rects> {
+async function positions(page: Page, where: Where = 'page'): Promise<Rects> {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await page.waitForFunction(AT_REST);
   return page.evaluate(
-    ({ rows, words, onScreen }) => {
+    ({ rows, words, holdRows, where }) => {
       const out: Record<string, number[]> = {};
       const seen: Record<string, number> = {};
-      const main = document.querySelector('main')!;
+      const onScreen = where === 'window';
+      const main = where === 'drawer' ? document.querySelector('[role="dialog"]')! : document.querySelector('main')!;
       const start = main.getBoundingClientRect();
       const content = onScreen ? { left: 0, top: 0 } : { left: start.left, top: start.top - main.scrollTop };
       // 10581fd1 — the tables scroll in a part of their own, below the name, the bar and the steps (on a phone with the page).
-      const body = main.querySelector('[data-testid="leave-type-scroll-body"]')!;
+      const body = main.querySelector(where === 'drawer' ? '[data-drawer-body]' : '[data-testid="leave-type-scroll-body"]')!;
       const tables = onScreen ? content : { left: start.left, top: body.getBoundingClientRect().top - body.scrollTop };
       for (const el of main.querySelectorAll<HTMLElement>(':is([data-testid], input:not([type="hidden"]), select, button, a, tr, p, h1, h2, h3, h4)')) {
-        // 10581fd1 — what the bar says and the dots on the steps come and go, each in a place of its own.
-        if (el.matches(rows) || el.closest('[data-testid="tab-save-says"], [data-testid^="step-marker"]')) continue;
+        // 10581fd1 — what the bar says and the dots on the steps come and go, each in a place of its own; so does what a drawer's foot says.
+        if (el.matches(rows) || el.closest('[data-testid="tab-save-says"], [data-testid^="step-marker"], [data-testid="entitlement-drawer-says"]')) continue;
         const r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
         const pinned = onScreen ? null : el.closest('[data-testid="tab-save-bar"]');
@@ -85,11 +90,11 @@ async function positions(page: Page, onScreen = false): Promise<Rects> {
         const base = el.dataset.testid ?? `${el.closest<HTMLElement>('[data-testid]')?.dataset.testid ?? 'page'} ${el.tagName.toLowerCase()}:${called}`;
         seen[base] = (seen[base] ?? 0) + 1;
         const at = [r.left - zero.left, r.top - zero.top];
-        out[`${base}#${seen[base]}`] = words.includes(base) || /^H\d$/.test(el.tagName) ? at : [...at, r.width, r.height];
+        out[`${base}#${seen[base]}`] = words.includes(base) || /^H\d$/.test(el.tagName) ? at : holdRows.includes(base) ? [...at, r.width] : [...at, r.width, r.height];
       }
       return out;
     },
-    { rows: LIST_ROWS, words: WORDS, onScreen },
+    { rows: LIST_ROWS, words: WORDS, holdRows: HOLD_ROWS, where },
   );
 }
 /** How far below the top of the part that scrolls, which ends under the steps, a part of the page starts. */
@@ -131,7 +136,7 @@ const notLevel = (page: Page) =>
     return out;
   });
 
-it('the page holds still, says one number everywhere, and the form stores what it always stored', async ({ signal }) => {
+it('the page holds still, says one number everywhere, and a table stores what it always stored', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
   expect(database.pathname).toMatch(/test/);
@@ -211,23 +216,33 @@ it('the page holds still, says one number everywhere, and the form stores what i
     await page.getByTestId('coverage-row').or(page.getByTestId('coverage-empty')).first().waitFor();
   };
   const count = () => page.getByTestId('coverage-count').innerText();
-  const card = (name: string) => page.getByTestId(`coverage-card-${name}`);
+  const line = page.getByTestId('coverage-line');
+  const names = page.getByTestId('coverage-line-see');
+  const dialog = page.getByRole('dialog');
+  const closed = async () => {
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+  };
   /** Does something, and says what else moved. */
-  const still = async (what: string, act: () => Promise<unknown>, onScreen = false) => {
-    const before = await positions(page, onScreen);
-    expect(Object.keys(before).length, `${what}: something was measured`).toBeGreaterThan(30);
+  const still = async (what: string, act: () => Promise<unknown>, where: Where = 'page') => {
+    const before = await positions(page, where);
+    expect(Object.keys(before).length, `${what}: something was measured`).toBeGreaterThan(where === 'drawer' ? 15 : 30);
     await act();
-    checks[`moved: ${what}`] = moved(before, await positions(page, onScreen));
+    checks[`moved: ${what}`] = moved(before, await positions(page, where));
+  };
+  const drawerSideways = () => page.locator('[data-drawer-body]').evaluate((el) => el.scrollWidth - el.clientWidth);
+  /** One of the filters of Employee Coverage, with one choice pressed. */
+  const filterBy = async (filter: string, choice: string) => {
+    await page.getByTestId('coverage-filters').getByRole('button', { name: filter }).click();
+    await page.getByRole('checkbox', { name: choice }).click();
+    await page.keyboard.press('Escape');
   };
 
-  // ── The step: four figures that add up, and ten columns on the screen. ──
+  // ── The step: one line, and ten columns on the screen. ──
   await open(TABLES);
-  for (const [name, n] of [['covered', COVERED], ['uncovered', UNCOVERED], ['review', REVIEW], ['tables', 4]] as const) expect(await card(name).innerText(), name).toMatch(new RegExp(`(^|\\s)${n}(\\s|$)`));
-  expect(await page.getByTestId('coverage-sum').innerText()).toContain('30 + 25 + 6 = 61 active employees');
+  expect(await line.innerText()).toBe(`${UNCOVERED} employees receive no table. ${c.line.see}`);
+  expect([await dialog.count(), await page.getByTestId('coverage-panel').count()], 'no employees before HR asks').toEqual([0, 0]);
   await shot('00-top-1440');
-  await page.getByTestId('employee-coverage').scrollIntoViewIfNeeded();
-  await listed();
-  await shot('01-step-1440');
   for (const width of [1440, 1280]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const name of ['Edit', 'Stop']) {
@@ -240,56 +255,59 @@ it('the page holds still, says one number everywhere, and the form stores what i
     checks[`${width}: the page scrolls sideways by`] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     checks[`${width}: not level in the table list`] = await notLevel(page);
     checks[`${width}: words outside their cell in the table list`] = await outsideTheirCell(page, 'entitlement-table-list');
-    checks[`${width}: words outside their cell in the coverage list`] = await outsideTheirCell(page, 'coverage-table');
     await shot(`02-tables-${width}`);
+    await names.click();
+    await listed();
+    checks[`${width}: words outside their cell in the coverage list`] = await outsideTheirCell(page, 'coverage-table');
+    checks[`${width}: Employee Coverage slides sideways by`] = await drawerSideways();
+    await shot(`01-coverage-${width}`);
+    await closed();
   }
   const eligibility = await page.locator(`#table-${executives}`).innerText();
   expect(eligibility, 'the hire date limit is in the words of the selection').toContain('01-Jan-1990');
   expect(await page.locator(`#table-${type.tables['Long Service Table']}`).innerText(), 'and the years of service limit').toMatch(/: 10\b/);
 
-  // ── A desktop of 1280: figures, filters, pages, an employee and ranges. ──
-  await still('1280, the Uncovered figure', async () => {
-    await card('uncovered').click();
+  // ── A desktop of 1280: the line by the keyboard, filters, pages, an employee and ranges. ──
+  await names.focus();
+  const scrolled = () => page.evaluate(() => [window.scrollY, document.querySelector('main')!.scrollTop, document.querySelector('[data-testid="leave-type-scroll-body"]')!.scrollTop, document.querySelector('[data-drawer-body]')?.scrollTop ?? 0]);
+  const pageAt = await scrolled();
+  await still('1280, Employee Coverage opens over the page', async () => {
+    await page.keyboard.press('Enter');
     await soon(count).toBe('25 employees');
     await listed();
-  });
+  }, 'window');
   expect(here()).toEqual({ view: 'tables', leaveType: type.id, coverage: '1', status: 'uncovered' });
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe('employee-coverage');
+  expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null), 'the keyboard is in the drawer').toBe(true);
   await shot('03-uncovered');
   await still('1280, a filter', async () => {
-    const filter = page.getByTestId('coverage-filters').getByRole('button', { name: c.filter.status });
-    await filter.click();
-    await page.getByRole('checkbox', { name: c.status.uncovered }).click();
-    await page.keyboard.press('Escape');
+    await filterBy(c.filter.status, c.status.uncovered);
     await soon(count).toBe('61 employees');
     await listed();
-  });
+  }, 'drawer');
   await still('1280, the next page', async () => {
     await page.getByRole('button', { name: c.nextPage }).click();
     await soon(() => page.getByTestId('coverage-row').count()).toBe(11);
     await listed();
-  });
+  }, 'drawer');
   await still('1280, a search nobody matches', async () => {
     await page.getByRole('searchbox', { name: c.search }).fill('nobody has this name');
     await page.getByTestId('coverage-empty').waitFor();
     await listed();
-  });
+  }, 'drawer');
   await page.getByRole('button', { name: c.clearFilters }).click();
   await soon(count).toBe('61 employees');
 
-  await card('review').focus();
-  await page.keyboard.press('Enter');
-  await soon(count).toBe('6 employees');
+  await filterBy(c.filter.status, c.status.review);
+  await soon(count).toBe(`${REVIEW} employees`);
   await listed();
   const third = page.getByTestId('coverage-row').nth(2).getByRole('button');
   await third.focus();
-  const scrolled = () => page.evaluate(() => [window.scrollY, document.querySelector('main')!.scrollTop, document.querySelector('[data-testid="leave-type-scroll-body"]')!.scrollTop]);
   const at = await scrolled();
-  const dialog = page.getByRole('dialog');
-  await still('1280, an employee\'s panel opens', async () => {
+  await still('1280, an employee is read in the same drawer', async () => {
     await page.keyboard.press('Enter');
     await dialog.getByTestId('coverage-drawer-result').waitFor();
-  }, true);
+    expect(await dialog.count()).toBe(1);
+  }, 'window');
   const why = await dialog.getByTestId('coverage-drawer-why').innerText();
   expect(why).toContain(c.why.several);
   expect(why).toMatch(/also matches, by /);
@@ -297,22 +315,26 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await dialog.getByRole('table').waitFor();
   expect(await dialog.innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
   await shot('04-employee-panel');
-  await still('1280, the panel closes', async () => {
-    await page.keyboard.press('Escape');
-    await dialog.waitFor({ state: 'detached' });
-  }, true);
+  await page.keyboard.press('Escape');
+  await dialog.getByTestId('coverage-drawer-result').waitFor({ state: 'detached' });
   expect(await third.evaluate((el) => el === document.activeElement), 'the keyboard is back on the row').toBe(true);
-  expect(await scrolled(), 'and the page has not scrolled').toEqual(at);
+  expect([await scrolled(), await count()], 'nothing has scrolled, and the list is as it was').toEqual([at, `${REVIEW} employees`]);
+  await still('1280, Employee Coverage closes', closed, 'window');
+  await soon(() => names.evaluate((el) => el === document.activeElement)).toBe(true);
+  expect([here(), await scrolled()], 'the page is where it was').toEqual([{ view: 'tables', leaveType: type.id }, pageAt]);
 
   // Employees Covered lists exactly the employees it counts.
   const covered = page.getByTestId(`entitlement-table-employees-${executives}`);
   const counted = Number(await covered.innerText());
   await covered.click();
   await soon(count).toBe(`${counted} employees`);
+  await listed();
+  expect(await dialog.innerText()).toContain('Executives Table');
+  await closed();
 
   const row = page.locator(`#table-${executives}`);
   const before = await positions(page);
-  const line = await row.evaluate((el) => {
+  const under = await row.evaluate((el) => {
     const body = el.closest('[data-testid="leave-type-scroll-body"]')!;
     return el.getBoundingClientRect().bottom - body.getBoundingClientRect().top + body.scrollTop;
   });
@@ -321,44 +343,52 @@ it('the page holds still, says one number everywhere, and the form stores what i
   const added = Object.keys(after).filter((k) => !before[k]);
   expect(added.some((k) => k.startsWith('entitlement-tiers-')), 'the ranges are there').toBe(true);
   checks['moved: ranges open, gone'] = Object.keys(before).filter((k) => !after[k]);
-  const shifts = Object.keys(before).filter((k) => after[k]).map((k) => ({ k, below: before[k][1] >= line - 1, dx: after[k][0] - before[k][0], dy: after[k][1] - before[k][1], dw: (after[k][2] ?? 0) - (before[k][2] ?? 0) }));
+  const shifts = Object.keys(before).filter((k) => after[k]).map((k) => ({ k, below: before[k][1] >= under - 1, dx: after[k][0] - before[k][0], dy: after[k][1] - before[k][1], dw: (after[k][2] ?? 0) - (before[k][2] ?? 0) }));
   checks['moved: ranges open, above them'] = shifts.filter((x) => !x.below && (Math.abs(x.dy) > 0.5 || Math.abs(x.dx) > 0.5 || Math.abs(x.dw) > 0.5)).map((x) => x.k);
   const down = shifts.filter((x) => x.below);
   expect(down.length).toBeGreaterThan(5);
   checks['moved: ranges open, below them, other than straight down together'] = down.filter((x) => Math.abs(x.dx) > 0.5 || Math.abs(x.dw) > 0.5 || Math.abs(x.dy - down[0].dy) > 0.5).map((x) => x.k);
   await shot('05-ranges');
 
-  // ── The form: today's fields, and nothing moves while one of them changes. ──
+  // ── A table in its drawer: today's fields, and nothing moves while one of them changes. ──
   const form = page.getByTestId('entitlement-table-form');
   const posted = () => form.evaluate((el) => Object.fromEntries([...new FormData(el as HTMLFormElement).entries()].filter(([k]) => !k.startsWith('$ACTION')).map(([k, v]) => [k, String(v)])));
-  await page.getByTestId('entitlement-table-list').getByLabel('Edit Executives Table', { exact: true }).click();
-  await soon(() => form.locator('input[name="name"]').inputValue()).toBe('Executives Table');
-  await page.waitForLoadState('networkidle');
+  const edit = page.getByTestId('entitlement-table-list').getByLabel('Edit Executives Table', { exact: true });
+  /** The table is drawn, and its employees are counted: their number is the last thing to arrive. */
+  const tableIsThere = async () => {
+    await soon(() => form.locator('input[name="name"]').inputValue()).toBe('Executives Table');
+    await page.waitForLoadState('networkidle');
+    await soon(() => page.getByTestId('entitlement-selection-selected').innerText()).toMatch(/\d/);
+  };
+  await still('1280, a table opens over the page', async () => {
+    await edit.click();
+    await tableIsThere();
+  }, 'window');
   const unchanged = { tablesLeaveTypeId: type.id, lineageId: executives, name: 'Executives Table', serviceBands: JSON.stringify(RANGES), tableCarry: '1', carryMethod: 'fixed', carryDays: '', carryExpiryMode: 'months', carryExpiryMonths: '3', validFrom: start };
   expect(await posted()).toEqual(unchanged);
-  expect(await page.locator('#new-entitlement-table').innerText()).toBe('Edit Entitlement Table: Executives Table');
-  // Edit brings HR to the form: its title was behind the pinned header.
-  await soon(() => belowHeader(page, '#new-entitlement-table'), { timeout: 10_000 }).toBeGreaterThanOrEqual(0);
-  expect(await belowHeader(page, '#new-entitlement-table')).toBeLessThan(100);
+  expect(await dialog.getByRole('heading', { level: 2 }).innerText()).toBe('Edit Entitlement Table: Executives Table');
+  expect(await page.locator('[data-drawer-body]').evaluate((el) => el.scrollTop), 'from its first field').toBe(0);
+  checks['1280: a table slides sideways by'] = await drawerSideways();
   expect(await page.getByTestId('entitlement-form-carry').innerText()).toMatch(/Years of Service[^]*5 years and above/);
   const ground = (box: string) => form.locator(box).evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(await ground('[data-testid="entitlement-form-table"] input[readonly]'), 'the leave type does not look like a box to type in').not.toBe(await ground('input[name="name"]'));
+  expect(await ground('[data-testid="entitlement-form-basic"] input[readonly]'), 'the leave type does not look like a box to type in').not.toBe(await ground('input[name="name"]'));
   await shot('06-form');
   const method = page.getByTestId('table-carry-method');
   const expiry = page.getByTestId('table-carry-expiry');
-  await still('1280, Percentage of Leave Balance', () => method.selectOption('percent'));
-  await still('1280, no carry forward', () => method.selectOption('none'));
+  await still('1280, Percentage of Leave Balance', () => method.selectOption('percent'), 'drawer');
+  await still('1280, no carry forward', () => method.selectOption('none'), 'drawer');
   expect(await posted(), 'another method posts only its own fields').toEqual({ ...Object.fromEntries(Object.entries(unchanged).filter(([k]) => !/^carry(Days|ExpiryMonths)$/.test(k))), carryMethod: 'none' });
-  await still('1280, Fixed Days again', () => method.selectOption('fixed'));
-  await still('1280, expiry on a date', () => expiry.selectOption('date'));
-  await still('1280, no expiry', () => expiry.selectOption('never'));
+  await still('1280, Fixed Days again', () => method.selectOption('fixed'), 'drawer');
+  await still('1280, expiry on a date', () => expiry.selectOption('date'), 'drawer');
+  await still('1280, no expiry', () => expiry.selectOption('never'), 'drawer');
   await expiry.selectOption('months');
   expect(await posted(), 'and back to where it was').toEqual(unchanged);
 
+  const saveTable = page.getByTestId('entitlement-drawer-save');
   // Unchanged there is nothing to save. One change stores one change (the ranges keep their carry forward days and maximum balance), and
   // the Save is held on its way so what the page does meanwhile can be measured.
   const rules = await selections();
-  expect(await save.isDisabled(), 'back to where it was').toBe(true);
+  expect([await saveTable.isDisabled(), await save.isDisabled()], 'back to where it was').toEqual([true, true]);
   let release!: () => void;
   const held = new Promise<void>((done) => (release = done));
   await page.route('**/leave-config/types**', async (route) => {
@@ -368,24 +398,30 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await still('1280, Percentage of Leave Balance to save', async () => {
     await method.selectOption('percent');
     await form.locator('input[name="carryPercent"]').fill('50');
-  });
-  expect(Object.keys(await positions(page)), 'Save is one of the things measured').toContain('tab-save-bar button:one of the bar#2');
+  }, 'drawer');
+  expect(Object.keys(await positions(page, 'drawer')), 'Save is one of the things measured').toContain('entitlement-drawer-save#1');
   await still('1280, while it saves', async () => {
-    await save.click();
-    await soon(() => save.innerText()).toMatch(/Saving/);
-  });
+    await saveTable.click();
+    await soon(() => saveTable.innerText()).toMatch(/Saving/);
+  }, 'drawer');
+  await shot('06-saving');
   release();
+  // Saved, the drawer closes over a page that says so.
+  await dialog.waitFor({ state: 'detached' });
   await savedNow();
   await page.waitForLoadState('networkidle');
   await page.unroute('**/leave-config/types**');
   await soon(async () => (await versionsOf(executives)).map((v) => [v.carry_method, Number(v.carry_percent)]), { timeout: 60_000 }).toEqual([['percent', 50]]);
   expect((await versionsOf(executives))[0].service_bands).toEqual(RANGES);
   expect(await selections()).toEqual(rules);
-  // The table stays open, as it is stored now.
-  expect(await posted()).toMatchObject({ lineageId: executives, carryMethod: 'percent' });
-  expect([here().editTemplate, await save.isDisabled()]).toEqual([executives, true]);
+  expect([here(), await save.isDisabled()]).toEqual([{ view: 'tables', leaveType: type.id }, true]);
+  // Opened again it is as it is stored now.
+  await edit.click();
+  await tableIsThere();
+  expect(await posted()).toMatchObject({ lineageId: executives, carryMethod: 'percent', carryPercent: '50' });
+  await closed();
 
-  // A new table: a page of its own (1472380d, test/entitlement-table-create-1472380d-rendered.test.ts), here without employees.
+  // A new table (test/entitlement-table-create-1472380d-rendered.test.ts), here without employees.
   await page.getByTestId('add-entitlement-table').click();
   const create = page.getByTestId('entitlement-table-create');
   await create.locator('input[name="name"]').fill('Fictional New Table');
@@ -396,7 +432,7 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await page.getByTestId('entitlement-create-confirm').click();
   await page.getByTestId('entitlement-table-created').waitFor();
   await page.getByTestId('entitlement-table-list').getByText('Fictional New Table').waitFor();
-  expect(await card('tables').innerText()).toMatch(/\b5\b/);
+  await dialog.waitFor({ state: 'detached' });
   const [made] = Array.from(await owner.db.execute<{ bands: unknown; carry: string | null; from: string }>(sql`select service_bands as bands, carry_method::text as carry, valid_from::text as "from" from entitlement_template where leave_type_id = ${type.id}::uuid and name = 'Fictional New Table'`));
   expect(made).toMatchObject({ bands: [{ fromYears: 0, toYears: null, days: 16, maxBalanceDays: 20 }], from: today });
   expect(made.carry, 'its carry forward is stored with it').not.toBeNull();
@@ -405,60 +441,62 @@ it('the page holds still, says one number everywhere, and the form stores what i
   // ── A phone. ──
   await page.setViewportSize({ width: 390, height: 844 });
   await open(TABLES);
-  await page.getByTestId('employee-coverage').scrollIntoViewIfNeeded();
-  await listed();
+  await line.waitFor();
   checks['390: the page scrolls sideways by'] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   await shot('08-phone');
-  await still('390, the Uncovered figure', async () => {
-    await card('uncovered').click();
+  await still('390, Employee Coverage opens over the page', async () => {
+    await names.click();
     await soon(count).toBe('25 employees');
     await listed();
-  });
+  }, 'window');
   await still('390, a filter', async () => {
-    await page.getByTestId('coverage-filters').getByRole('button', { name: c.filter.grade }).click();
-    await page.getByRole('checkbox', { name: 'Fictional Clerk' }).click();
-    await page.keyboard.press('Escape');
+    await filterBy(c.filter.grade, 'Fictional Clerk');
     await soon(count).toBe('12 employees');
     await listed();
-  });
+  }, 'drawer');
+  checks['390: Employee Coverage slides sideways by'] = await drawerSideways();
   await shot('09-phone-list');
   await page.getByTestId('coverage-row').first().getByRole('button').click();
   await dialog.getByTestId('coverage-drawer-result').waitFor();
-  expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), 'the panel fits a phone').toBeLessThanOrEqual(0);
+  expect([await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), await drawerSideways()], 'an employee fits a phone').toEqual([0, 0]);
   // It slides in: what counts, and what the picture shows, is where it comes to rest.
   await page.waitForFunction(AT_REST);
   const rest = (await dialog.boundingBox())!;
   expect(rest.x, 'its left edge is on the screen').toBeGreaterThanOrEqual(0);
   expect(rest.x + rest.width, 'and its right edge').toBeLessThanOrEqual(390);
   await shot('10-phone-panel');
-  await page.keyboard.press('Escape');
-  await dialog.waitFor({ state: 'detached' });
+  await dialog.getByTestId('coverage-back').click();
+  await soon(count).toBe('12 employees');
+  await closed();
   await open(`${TABLES}&editTemplate=${executives}#new-entitlement-table`);
+  await tableIsThere();
   checks['390: the form scrolls sideways by'] = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  await still('390, no carry forward', () => method.selectOption('none'));
-  await still('390, Fixed Days', () => method.selectOption('fixed'));
+  checks['390: a table slides sideways by'] = await drawerSideways();
+  await still('390, no carry forward', () => method.selectOption('none'), 'drawer');
+  await still('390, Fixed Days', () => method.selectOption('fixed'), 'drawer');
   await shot('11-phone-form');
   await page.setViewportSize({ width: 1280, height: 1000 });
 
-  // ── The address of the employees without a table opens the list, in view: it stayed at the top of the page (69d66f90). ──
+  // ── The address of the employees without a table opens them, with the anchor it had until 45febbb2 and without it. ──
   const inView = async (selector: string) => {
-    await soon(() => belowHeader(page, selector), { timeout: 10_000 }).toBeLessThan(100);
+    // At the top of what scrolls, or as near to it as the end of the step lets it come: its first lines are on the screen.
+    const room = await page.getByTestId('leave-type-scroll-body').first().evaluate((el) => el.clientHeight);
+    await soon(() => belowHeader(page, selector), { timeout: 10_000 }).toBeLessThan(room - 60);
     expect(await belowHeader(page, selector), 'not behind the pinned header').toBeGreaterThanOrEqual(0);
   };
   const uncovered = `${TABLES}&coverage=1&status=uncovered#employee-coverage`;
-  await open(uncovered);
-  await soon(count).toBe('25 employees');
-  await inView('#employee-coverage');
-  await listed();
-  await shot('12-address-opens-the-list');
-  await open(TABLES);
-  await open(uncovered);
-  await inView('#employee-coverage');
+  for (const address of [uncovered, uncovered.split('#')[0]]) {
+    await open(TABLES);
+    await open(address);
+    await soon(count).toBe('25 employees');
+    await listed();
+    expect([here(), new URL(page.url()).hash], address).toEqual([{ view: 'tables', leaveType: type.id, coverage: '1', status: 'uncovered' }, '']);
+  }
   // One table's row, on a window too short to show it from the top of the page.
-  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.setViewportSize({ width: 1280, height: 500 });
   const standard = type.tables['Standard Table'];
   await open(TABLES);
-  expect(await page.locator(`#table-${standard}`).evaluate((el) => el.getBoundingClientRect().top), 'it starts out of sight').toBeGreaterThan(600);
+  expect(await page.locator(`#table-${standard}`).evaluate((el) => el.getBoundingClientRect().top), 'it starts out of sight').toBeGreaterThan(500);
   await open(entitlementTableHref(type.id, standard));
   await inView(`#table-${standard}`);
   // The carry forward comparison stopped with its title behind the pinned header (69d66f90). Opening it saves nothing.
@@ -468,17 +506,20 @@ it('the page holds still, says one number everywhere, and the form stores what i
   await page.getByTestId('table-carry-comparison').waitFor();
   await inView('#table-carry-compare');
   await page.setViewportSize({ width: 1280, height: 1000 });
-  // The employee list is read when it comes near the window. Its "Showing" line is empty until then, so it is here before anything is measured.
-  await page.getByTestId('employee-coverage').scrollIntoViewIfNeeded();
-  await listed();
   expect(await save.isDisabled()).toBe(true);
   await still('1280, another default table is chosen', () => page.getByTestId('default-table-select').selectOption({ label: 'Standard Table' }));
   await save.click();
   await savedNow();
-  await soon(() => card('uncovered').innerText(), { timeout: 60_000 }).toMatch(/(^|\s)0(\s|$)/);
-  // Everybody without a job grade is reached by the default table alone, and a table selects by it: they need a look.
-  expect(await page.getByTestId('coverage-sum').innerText()).toContain('42 + 0 + 19 = 61 active employees');
+  // Everybody has a table now. Thirteen have no job grade, which a table selects by: the default table alone reaches them, and the line
+  // counts them. It opens everybody HR should look at, the six in several tables with them.
+  await soon(() => line.innerText(), { timeout: 60_000 }).toBe(`13 employees receive only the default table, and a detail of their profiles is missing. ${c.line.see}`);
   await shot('12-default-table');
+  await names.click();
+  await soon(count).toBe(`${13 + REVIEW} employees`);
+  await listed();
+  expect(here()).toEqual({ view: 'tables', leaveType: type.id, coverage: '1', status: 'review' });
+  await shot('12-default-table-names');
+  await closed();
 
   // ── Old addresses. ──
   const [someone] = employments;

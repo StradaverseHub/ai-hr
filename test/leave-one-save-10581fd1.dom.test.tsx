@@ -363,7 +363,7 @@ describe('§B one Save', () => {
     expect(server.reads, 'and nothing twice').toHaveLength(read);
   });
 
-  it('Entitlement Table is read again too when HR presses a figure of its employees before that answer came', async () => {
+  it('Entitlement Table is read again too when HR asks for the employees without a table before that answer came', async () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
     open(server, at('tables'));
@@ -373,7 +373,7 @@ describe('§B one Save', () => {
     server.hold = new Promise((done) => { answer = done; });
     await save(user);
     const read = server.reads.length;
-    await user.click(screen.getByTestId('coverage-card-uncovered'));
+    await user.click(screen.getByTestId('coverage-line-see'));
     await settle();
     expect([server.reads.length, new URL(server.reads.at(-1)!, window.location.href).searchParams.get('status')]).toEqual([read + 1, 'uncovered']);
     await act(async () => answer());

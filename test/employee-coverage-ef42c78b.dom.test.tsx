@@ -1,9 +1,11 @@
 /**
- * Board ef42c78b — THE ENTITLEMENT TABLE STEP'S OWN CONTROLS, RENDERED: the four figures, Employee Coverage and one
- * employee's panel, the look-up across leave types, the default table and the table list. What each asks the server, what it
+ * Board ef42c78b — THE ENTITLEMENT TABLE STEP'S OWN CONTROLS, RENDERED: the line above the list of tables, Employee Coverage and one
+ * employee in it, the look-up across leave types, the default table and the table list. What each asks the server, what it
  * writes in the address, what it says, and where the keyboard is afterwards.
  *
- * The figures and answers are the reader's own (test/entitlement-coverage-ef42c78b.test.ts); the real pages in a real browser,
+ * 45febbb2: one line stands where four figures did, and Employee Coverage is a drawer that is read when somebody opens it.
+ *
+ * The numbers and answers are the reader's own (test/entitlement-coverage-ef42c78b.test.ts); the real pages in a real browser,
  * and that nothing on them moves, are test/entitlement-tables-page-ef42c78b-rendered.test.ts. Names are examples only.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,13 +28,14 @@ vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTy
 vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
 
 import en from '../messages/en.json';
-import { CoverageCards } from '../app/admin/leave-config/entitlement-tables/coverage-cards';
 import { coverageViewFrom } from '../app/admin/leave-config/entitlement-tables/coverage-address';
+import { CoverageLine } from '../app/admin/leave-config/entitlement-tables/coverage-line';
 import { EmployeeCoverage } from '../app/admin/leave-config/entitlement-tables/coverage-section';
 import { DefaultTableRow } from '../app/admin/leave-config/entitlement-tables/default-table-row';
 import { EntitlementTableList } from '../app/admin/leave-config/entitlement-tables/entitlement-table-list';
 import { GoToLinkedPart } from '../app/admin/leave-config/entitlement-tables/go-to-linked-part';
 import { EmployeeLookUp } from '../app/admin/leave-config/entitlement-tables/look-up';
+import { OpenTableFromHash } from '../app/admin/leave-config/entitlement-tables/open-table-from-hash';
 import { TabSaveBar, TabSavePanel, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
 import { employeeCoverageHref, employeeEntitlementHref, entitlementTableHref, newEntitlementTableHref } from '../lib/leave-configuration-tabs';
 import { addressNow as wholeAddress, openAddress, router } from './helpers/address-store';
@@ -57,7 +60,8 @@ const show = (node: ReactNode) =>
     </NextIntlClientProvider>,
   );
 const FOLLOWING = { ids: [uuid(2)], href: '/admin/leave-config/leave-credit/rules' };
-const FIGURES = { covered: 48, uncovered: 3, review: 2, tables: 3 };
+/** Employee Coverage, asked for. */
+const LIST = `${COVERAGE_PATH}&coverage=1`;
 const coverage = (over: Partial<Parameters<typeof EmployeeCoverage>[0]> = {}) => (
   <EmployeeCoverage leaveType={ANNUAL} tables={TABLES} sections={SECTIONS} today={TODAY} hasOwnEligibility={false} following={FOLLOWING} {...over} />
 );
@@ -73,43 +77,50 @@ beforeEach(() => {
   openAddress(COVERAGE_PATH);
 });
 
-describe('the four figures', () => {
-  it('say each status in a word with an icon, and add up to every employee', () => {
-    show(<CoverageCards typeId={ANNUAL.id} figures={FIGURES} />);
-    for (const [status, n] of [['covered', '48'], ['uncovered', '3'], ['review', '2']] as const) {
-      const card = screen.getByTestId(`coverage-card-${status}`);
-      expect(card).toHaveTextContent(c.status[status]);
-      expect(card).toHaveTextContent(n);
-      expect(card.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-      expect(card, 'a new tab opens the same list').toHaveAttribute('href', employeeCoverageHref(ANNUAL.id, { status }));
-      expect(card).not.toHaveAttribute('aria-current');
-    }
-    expect(screen.getByTestId('coverage-card-tables')).toHaveTextContent('3');
-    expect(screen.getByTestId('coverage-sum')).toHaveTextContent('48 + 3 + 2 = 53 active employees');
+describe('the line above the list of tables', () => {
+  const figures = (over: Partial<NonNullable<Parameters<typeof CoverageLine>[0]['figures']>>) => ({ uncovered: 0, review: 0, severalTables: 0, ...over });
+
+  it.each([
+    ['nobody is without a table', figures({})],
+    ['the only employees to check are in two tables, which the list says itself', figures({ review: 4, severalTables: 4 })],
+  ])('is not there when %s', (_, none) => {
+    const { container } = show(<CoverageLine typeId={ANNUAL.id} figures={none} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it('open their own records with the keyboard, without a server draw, and drop the filters the figure does not have', async () => {
+  it.each([
+    ['receive no table', figures({ uncovered: 14 }), '14 employees receive no table. See names.', 'uncovered'],
+    ['is one without a table', figures({ uncovered: 1 }), '1 employee receives no table. See names.', 'uncovered'],
+    ['receive only the default table while a detail is missing, without those in two tables', figures({ review: 6, severalTables: 4 }),
+      '2 employees receive only the default table, and a detail of their profiles is missing. See names.', 'review'],
+  ] as const)('says how many employees %s, with the way to their names', (_, some, sentence, status) => {
+    show(<CoverageLine typeId={ANNUAL.id} figures={some} />);
+    expect(screen.getByTestId('coverage-line')).toHaveTextContent(sentence);
+    expect(screen.getByRole('link', { name: 'See names.' }), 'a new tab opens the same list').toHaveAttribute('href', employeeCoverageHref(ANNUAL.id, { status }));
+    expect(screen.queryByRole('dialog'), 'nothing opens by itself').toBeNull();
+  });
+
+  it('opens its own employees with the keyboard, without a server draw, drops every other filter, and Escape hands the keyboard back', async () => {
     const user = userEvent.setup();
-    openAddress(`${COVERAGE_PATH}&coverage=1&q=tan&grade=${GRADE}&status=review`);
-    show(<><CoverageCards typeId={ANNUAL.id} figures={FIGURES} />{coverage()}</>);
-    const card = screen.getByTestId('coverage-card-uncovered');
-    act(() => card.focus());
+    // A filter left in an old address, and a table that is not there any more.
+    openAddress(`${COVERAGE_PATH}&q=tan&grade=${GRADE}&editTemplate=${uuid(77)}`);
+    show(<><CoverageLine typeId={ANNUAL.id} figures={figures({ uncovered: 3 })} />{coverage()}</>);
+    const see = screen.getByTestId('coverage-line-see');
+    act(() => see.focus());
     await user.keyboard('{Enter}');
     expect(addressNow()).toEqual({ coverage: '1', status: 'uncovered' });
+    expect(await screen.findByRole('dialog', { name: c.title })).toHaveTextContent(ANNUAL.name);
     await waitFor(() => expect(lastAsked(ask.list)).toMatchObject({ leaveTypeId: ANNUAL.id, cursor: null, filter: { q: '', statuses: ['uncovered'], gradeIds: [] } }));
-    expect(card).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('coverage-card-review')).not.toHaveAttribute('aria-current');
-    expect(screen.getByTestId('employee-coverage'), 'the keyboard goes to the list').toHaveFocus();
     expect([router.refresh, router.push, router.replace].flatMap((f) => f.mock.calls)).toEqual([]);
-    act(() => window.history.back());
-    await waitFor(() => expect(addressNow()).toEqual({ coverage: '1', q: 'tan', grade: GRADE, status: 'review' }));
-    expect(screen.getByRole('searchbox', { name: c.search })).toHaveValue('tan');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(addressNow()).toEqual({});
+    expect(see).toHaveFocus();
   });
 
-  it('that could not be read say so, offer another try, and leave the rest of the page working', async () => {
-    show(<CoverageCards typeId={ANNUAL.id} figures={null} />);
-    expect(screen.getByTestId('coverage-card-covered')).toHaveTextContent('—');
-    expect(screen.getByTestId('coverage-sum')).toHaveTextContent(c.figuresFailed);
+  it('that could not be read says so, offers another try, and leaves the rest of the page working', async () => {
+    show(<CoverageLine typeId={ANNUAL.id} figures={null} />);
+    expect(screen.getByTestId('coverage-unread')).toHaveTextContent(c.figuresFailed);
     await userEvent.setup().click(screen.getByRole('button', { name: c.tryAgain }));
     expect(router.replace).toHaveBeenCalledTimes(1);
     expect(router.refresh, 'the frame is not drawn again').not.toHaveBeenCalled();
@@ -127,17 +138,54 @@ describe('a link to a part of the page', () => {
     });
     return () => vi.restoreAllMocks();
   });
-  const parts = <><section id="table-carry-compare" /><section id="new-entitlement-table" /><div id={`table-${CLERKS.lineageId}`} />{coverage()}<GoToLinkedPart /></>;
+  const parts = (
+    <>
+      <section id="table-carry-compare" />
+      <section id="new-entitlement-table" />
+      <div id={`table-${CLERKS.lineageId}`} tabIndex={-1} data-testid="clerks-row" />
+      {coverage()}
+      <OpenTableFromHash tables={[CLERKS.lineageId]} canCreate />
+      <GoToLinkedPart />
+    </>
+  );
 
-  it('Fix goes to Employee Coverage with the keyboard, and a filter afterwards does not go there again', async () => {
-    openAddress(employeeCoverageHref(ANNUAL.id, { status: 'uncovered' }));
+  it.each([
+    ['the link of another page', employeeCoverageHref(ANNUAL.id, { status: 'uncovered' })],
+    ['a saved link from when the list stood under the tables', `${employeeCoverageHref(ANNUAL.id, { status: 'uncovered' })}#employee-coverage`],
+  ])('%s opens Employee Coverage on its employees, and the page behind it stays where it is', async (_, href) => {
+    openAddress(href);
     show(parts);
-    expect(goneTo).toEqual(['employee-coverage']);
-    expect(screen.getByTestId('employee-coverage')).toHaveFocus();
+    const dialog = await screen.findByRole('dialog', { name: c.title });
+    expect(dialog.contains(document.activeElement)).toBe(true);
     await screen.findAllByTestId('coverage-row');
+    expect(lastAsked(ask.list)).toMatchObject({ filter: { statuses: ['uncovered'] } });
+    expect(window.location.hash).toBe('');
     await userEvent.setup().click(screen.getByRole('button', { name: c.clearFilters }));
-    await waitFor(() => expect(addressNow()).not.toHaveProperty('status'));
-    expect(goneTo).toEqual(['employee-coverage']);
+    await waitFor(() => expect(addressNow()).toEqual({ coverage: '1' }));
+    expect(goneTo).toEqual([]);
+  });
+
+  it('the old place alone opens the whole list; for a leave type without a table it opens nothing', async () => {
+    openAddress(`${COVERAGE_PATH}#employee-coverage`);
+    const { unmount } = show(parts);
+    expect(await screen.findByRole('dialog', { name: c.title })).toBeVisible();
+    expect(addressNow()).toEqual({ coverage: '1' });
+    unmount();
+    openAddress(`${COVERAGE_PATH}#employee-coverage`);
+    show(<OpenTableFromHash tables={[]} canCreate={false} />);
+    expect([addressNow(), window.location.hash]).toEqual([{}, '']);
+  });
+
+  it('a table named in an employee\'s answer closes the drawer, and its row has the keyboard', async () => {
+    openAddress(`${LIST}&employee=${COVERED.employmentId}`);
+    show(parts);
+    await screen.findByTestId('coverage-drawer-result');
+    act(() => window.history.pushState(null, '', entitlementTableHref(ANNUAL.id, CLERKS.lineageId)));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Radix hands the focus back in a task of its own.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(goneTo).toEqual([`table-${CLERKS.lineageId}`]);
+    expect(screen.getByTestId('clerks-row')).toHaveFocus();
   });
 
   it('a table and the carry forward comparison, also from a link on the page itself', () => {
@@ -156,6 +204,8 @@ describe('a link to a part of the page', () => {
 });
 
 describe('Employee Coverage', () => {
+  beforeEach(() => openAddress(LIST));
+
   it('shows the nine columns of each employee, and why one is uncovered or needs a look', async () => {
     show(coverage());
     const rows = await screen.findAllByTestId('coverage-row');
@@ -169,12 +219,41 @@ describe('Employee Coverage', () => {
     expect(screen.queryByTestId('coverage-own-eligibility')).toBeNull();
   });
 
-  it('is asked for once, when it is near, and says when the leave type has a rule of its own', async () => {
+  it('is read when somebody opens it and not before, once, and says when the leave type has a rule of its own', async () => {
+    openAddress(COVERAGE_PATH);
     show(coverage({ hasOwnEligibility: true }));
-    expect(ask.list, 'not while the page is being drawn').not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(ask.list).not.toHaveBeenCalled();
+    act(() => window.history.pushState(null, '', LIST));
     await screen.findAllByTestId('coverage-row');
     expect(ask.list).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('coverage-own-eligibility')).toHaveTextContent(c.ownEligibility);
+  });
+
+  it('closes with Back and with Escape, which leave nothing of it in the address, and is read anew when it is opened again', async () => {
+    const user = userEvent.setup();
+    openAddress(COVERAGE_PATH);
+    show(coverage());
+    act(() => window.history.pushState(null, '', `${LIST}&table=${CLERKS.lineageId}&status=review`));
+    await screen.findAllByTestId('coverage-row');
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(addressNow()).toEqual({});
+    act(() => window.history.pushState(null, '', `${LIST}&table=${CLERKS.lineageId}&status=review`));
+    await screen.findAllByTestId('coverage-row');
+    expect(ask.list).toHaveBeenCalledTimes(2);
+    const steps = window.history.length;
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(addressNow(), 'a table in it would mark that table on the step').toEqual({});
+    expect(window.history.length, 'closing is no step of its own').toBe(steps);
+  });
+
+  it('leaves its place to a table the address opens', () => {
+    openAddress(`${LIST}&editTemplate=${CLERKS.lineageId}`);
+    show(coverage());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(ask.list).not.toHaveBeenCalled();
   });
 
   it('keeps the page a person is reading while the next is on its way, then goes there and back', async () => {
@@ -201,7 +280,7 @@ describe('Employee Coverage', () => {
 
   it('narrows by the filters, each written in the address, and starts again from the first page', async () => {
     const user = userEvent.setup();
-    openAddress(`${COVERAGE_PATH}&coverage=1&cursor=${uuid(1002)}`);
+    openAddress(`${LIST}&cursor=${uuid(1002)}`);
     show(coverage());
     await screen.findAllByTestId('coverage-row');
     const clear = screen.getByRole('button', { name: c.clearFilters });
@@ -250,7 +329,7 @@ describe('Employee Coverage', () => {
     await screen.findAllByTestId('coverage-row');
     const steps = window.history.length;
     await user.type(screen.getByRole('searchbox', { name: c.search }), 'fx-00');
-    expect(addressNow()).toEqual({});
+    expect(addressNow()).toEqual({ coverage: '1' });
     await waitFor(() => expect(addressNow()).toEqual({ coverage: '1', q: 'fx-00' }));
     await waitFor(() => expect(lastAsked(ask.list)).toMatchObject({ filter: { q: 'fx-00' } }));
     expect(ask.list, 'one question for the word, not one for each letter').toHaveBeenCalledTimes(2);
@@ -259,10 +338,10 @@ describe('Employee Coverage', () => {
 
   it('says in words that there is nobody to show, and which kind of nobody', async () => {
     ask.list.mockResolvedValue(pageOf([]));
-    openAddress(`${COVERAGE_PATH}&coverage=1&status=uncovered`);
+    openAddress(`${LIST}&status=uncovered`);
     show(coverage());
     expect(await screen.findByTestId('coverage-empty')).toHaveTextContent('Every active employee in the companies you manage receives an entitlement table.');
-    act(() => window.history.pushState(null, '', `${COVERAGE_PATH}&coverage=1&status=uncovered&q=zz`));
+    act(() => window.history.pushState(null, '', `${LIST}&status=uncovered&q=zz`));
     await waitFor(() => expect(screen.getByTestId('coverage-empty')).toHaveTextContent('matches these filters'));
   });
 
@@ -284,7 +363,7 @@ describe('Employee Coverage', () => {
   it('takes nothing from an address it does not know', () => {
     const view = coverageViewFrom(new URLSearchParams(`coverage=1&status=paid&status=review&company=x&grade=${GRADE}&type=<b>&cursor=nobody&employee=1`));
     expect(view).toEqual({ asked: true, cursor: null, employee: null, asOf: null, filter: { q: '', companyIds: [], gradeIds: [GRADE], employmentTypes: [], tableLineageIds: [], statuses: ['review'] } });
-    // `table` on its own marks a table in the list above, as an older link means it.
+    // `table` on its own marks a table in the list of the step, as an older link means it.
     expect(coverageViewFrom(new URLSearchParams(`table=${CLERKS.lineageId}`))).toMatchObject({ asked: false, filter: {} });
   });
 });
@@ -292,15 +371,15 @@ describe('Employee Coverage', () => {
 describe('one employee', () => {
   const open = async (detail: ReturnType<typeof detailOf>) => {
     ask.detail.mockResolvedValue({ ok: true, value: detail });
-    openAddress(`${COVERAGE_PATH}&coverage=1&status=${detail.status}&employee=${detail.employmentId}`);
+    openAddress(`${LIST}&status=${detail.status}&employee=${detail.employmentId}`);
     show(coverage());
     return screen.findByRole('dialog', { name: detail.employeeName });
   };
   const facts = (dialog: HTMLElement) => Object.fromEntries([...dialog.querySelectorAll('dt')].map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]));
 
-  it('opens from the row with the keyboard, and Escape puts the keyboard back on that row without a scroll', async () => {
+  it('takes the place of the list with the keyboard; Escape and Back to the list put the keyboard back on that row without a scroll', async () => {
     const user = userEvent.setup();
-    openAddress(`${COVERAGE_PATH}&coverage=1&q=person`);
+    openAddress(`${LIST}&q=person`);
     show(coverage());
     await screen.findAllByTestId('coverage-row');
     ask.detail.mockResolvedValue({ ok: true, value: detailOf(SEVERAL) });
@@ -311,15 +390,42 @@ describe('one employee', () => {
     expect(dialog).toHaveTextContent('Employee ID FX-0002');
     expect(dialog.contains(document.activeElement)).toBe(true);
     expect(lastAsked(ask.detail)).toEqual({ leaveTypeId: ANNUAL.id, employmentId: SEVERAL.employmentId });
-    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    expect(screen.getAllByRole('dialog'), 'no drawer on a drawer').toHaveLength(1);
+    expect(screen.getByTestId('employee-coverage'), 'the list waits behind it, out of sight').toHaveClass('hidden');
+    const button = rowButton('Fictional Person 2');
+    const back = async (leave: () => Promise<void>) => {
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      await leave();
+      expect(screen.getByRole('dialog', { name: c.title })).toBeVisible();
+      expect(addressNow(), 'the list keeps its place').toEqual({ coverage: '1', q: 'person' });
+      expect(screen.getByTestId('employee-coverage')).not.toHaveClass('hidden');
+      expect(button).toHaveFocus();
+      const calls = focus.mock.calls.filter((_, i) => focus.mock.contexts[i] === button);
+      expect(calls).toEqual([[{ preventScroll: true }]]);
+      focus.mockRestore();
+    };
+    await back(() => user.keyboard('{Escape}'));
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog', { name: 'Fictional Person 2' });
+    await back(() => user.click(screen.getByRole('button', { name: c.back })));
+    expect(ask.list, 'the list was not read again').toHaveBeenCalledTimes(1);
+  });
+
+  it('opened by a link that names only the employee has no list behind it: Escape closes it, and the whole list is one press away', async () => {
+    const user = userEvent.setup();
+    ask.detail.mockResolvedValue({ ok: true, value: detailOf(COVERED) });
+    const link = employeeEntitlementHref(COVERED.employmentId, { leaveTypeId: ANNUAL.id });
+    openAddress(link);
+    show(coverage());
+    await screen.findByRole('dialog', { name: COVERED.employeeName });
+    expect(ask.list, 'no list is read for it').not.toHaveBeenCalled();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(addressNow(), 'the list keeps its place').toEqual({ coverage: '1', q: 'person' });
-    const button = rowButton('Fictional Person 2');
-    expect(button).toHaveFocus();
-    const calls = focus.mock.calls.filter((_, i) => focus.mock.contexts[i] === button);
-    expect(calls).toEqual([[{ preventScroll: true }]]);
-    focus.mockRestore();
+    expect(addressNow()).toEqual({});
+    act(() => window.history.pushState(null, '', link));
+    await user.click(await screen.findByRole('button', { name: c.back }));
+    expect(addressNow()).toEqual({ coverage: '1' });
+    expect(await screen.findAllByTestId('coverage-row')).toHaveLength(4);
   });
 
   it('covered by a selection: the table, the selection in words with its date and service limits, the range and why', async () => {
@@ -426,7 +532,7 @@ describe('one employee', () => {
     expect(ask.rules).toHaveBeenCalledTimes(1);
     expect(within(dialog).getByRole('button', { name: c.everyTableChecked }), 'the keyboard is on a part that is open').toHaveFocus();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog'), 'and Escape still closes the panel').toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('coverage-drawer'), 'and Escape still goes back to the list').toBeNull());
   });
 });
 
@@ -562,7 +668,7 @@ describe('the table list', () => {
   });
 
   it('Employees Covered lists exactly that table\'s employees', async () => {
-    openAddress(`${COVERAGE_PATH}&coverage=1&status=review`);
+    openAddress(`${COVERAGE_PATH}&status=review`);
     show(list([tableRow()]));
     const count = screen.getByTestId(`entitlement-table-employees-${EXECUTIVES.lineageId}`);
     expect(count).toHaveAccessibleName(`21 employees receive ${EXECUTIVES.name}. See them.`);

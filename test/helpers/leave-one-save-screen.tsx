@@ -23,7 +23,7 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import type { LeaveTypeTabCard } from '../../app/admin/actions';
 import type { LeaveTypeProrationView } from '../../core/leave-type-proration';
 import type { LeaveTypeScheduleView } from '../../core/leave-type-schedule';
-import { CoverageCards } from '../../app/admin/leave-config/entitlement-tables/coverage-cards';
+import { CoverageLine } from '../../app/admin/leave-config/entitlement-tables/coverage-line';
 import { DefaultTableRow } from '../../app/admin/leave-config/entitlement-tables/default-table-row';
 import { OpenTable } from '../../app/admin/leave-config/entitlement-tables/open-table';
 import { OpenTableFromHash } from '../../app/admin/leave-config/entitlement-tables/open-table-from-hash';
@@ -214,7 +214,7 @@ function TablesStep({ stored, drawer }: { stored: Stored; drawer: OneSaveServer[
     <div className="space-y-6">
       <h2 className="text-lg font-semibold">Entitlement Tables</h2>
       <OpenTable leaveTypeId={LEAVE_ID} table={NEW_TABLE}>Create a table</OpenTable>
-      <CoverageCards typeId={LEAVE_ID} figures={{ covered: 4, uncovered: 1, review: 0, tables: 2 }} />
+      <CoverageLine typeId={LEAVE_ID} figures={{ uncovered: 1, review: 0, severalTables: 0 }} />
       <TableDrawer
         {...drawerProps({
           leaveType: { id: LEAVE_ID, name: stored.type.name },

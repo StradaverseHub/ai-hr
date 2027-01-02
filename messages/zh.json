@@ -18110,7 +18110,7 @@
       "line": {
         "uncovered": "{count, plural, other {# 名员工没有获得额度表。}}",
         "review": "{count, plural, other {# 名员工只获得默认表，并且其资料缺少一项。}}",
-        "see": "查看姓名"
+        "see": "查看姓名。"
       }
     },
     "personnel": {

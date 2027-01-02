@@ -318,7 +318,8 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
   for (const [old, now] of [
     [`/admin/leave-config/policy?leaveType=${study}&openStep=tables`, tables],
     [`/admin/leave-config/policy?leaveType=${study}`, `/admin/leave-config/types?view=policy&leaveType=${study}`],
-    [`/admin/leave-config/entitlement-tables?leaveType=${study}#employee-coverage`, `${tables}#employee-coverage`],
+    // 45febbb2 — Employee Coverage stood under the tables; the saved link opens its drawer.
+    [`/admin/leave-config/entitlement-tables?leaveType=${study}#employee-coverage`, `${tables}&coverage=1`],
     [`/admin/leave-config/policy?leaveType=${study}&openStep=carry`, `${tables}#table-carry-compare`],
     [`/admin/leave-config/policy?leaveType=${study}&openStep=review`, `/admin/leave-config/types?leaveType=${study}`],
     [`/admin/leave-config/types?view=review&leaveType=${study}`, `/admin/leave-config/types?leaveType=${study}`],
@@ -327,9 +328,8 @@ it('draws Leave Type, Leave Policy and Application Rules as one page each, and t
     await open(old);
     await expect.poll(at, { timeout: 30000, message: old }).toBe(now);
   }
-  // A benefit scheme is the table's employee selection now: that panel opens by itself.
+  // A benefit scheme is the table's employee selection now: the drawer of that table opens by itself.
   await open(`/admin/leave-config/types?leaveType=${study}&editRule=${scheme}`);
-  // The panel stands in the table's form, so the step opens that form and says so in its address (ef42c78b).
   await expect.poll(at, { timeout: 60000 }).toBe(`${tables}&table=${lineages[0]}&editTemplate=${lineages[0]}#select-${lineages[0]}`);
   await page.getByRole('dialog').waitFor();
   await page.screenshot({ path: join(evidence, '4a310717-old-scheme-address.png') });

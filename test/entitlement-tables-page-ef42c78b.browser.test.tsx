@@ -1,13 +1,15 @@
 /**
  * Board ef42c78b — THE ENTITLEMENT TABLE STEP'S CONTROLS IN SIX LANGUAGES, measured in a real engine (jsdom computes no
- * layout): the four figures, the default table, the table list and Employee Coverage, at the width they have in the app on a
- * desktop of 1280 and on a phone of 390.
+ * layout): the line above the list, the default table, the table list, and Employee Coverage in its drawer (45febbb2), at the width
+ * they have in the app on a desktop of 1280 and on a phone of 390.
  *  - Nothing runs over the edge of the screen on a phone, and no word stands outside its cell on a desktop, where all ten
  *    columns of the table list fit, its actions included.
- *  - In Employee Coverage neither an employee ID nor a word of a Job Grade is split over two lines.
+ *  - In Employee Coverage neither an employee ID nor a word of a Job Grade is split over two lines, and the heading of its list stays
+ *    in view while it scrolls.
  *  - Every row of the table list starts level, from the arrow to Edit, and the heading's icon stands beside its last word.
- *  - A figure, and a slow answer, move nothing outside the rows of the list, to half a pixel.
- *  - One employee's panel fits, and hands the keyboard back to the row without a scroll.
+ *  - Opening Employee Coverage moves nothing on the page behind it, and a slow answer and a filter move nothing in it outside the rows
+ *    of the list, to half a pixel.
+ *  - One employee in it fits, and hands the keyboard back to the row without a scroll.
  *  - The form's carry forward fields fit their section, and another method or expiry moves none of them.
  * The whole journey on the real pages is test/entitlement-tables-page-ef42c78b-rendered.test.ts. Names are examples only.
  */
@@ -33,7 +35,7 @@ import ta from '../messages/ta.json';
 import th from '../messages/th.json';
 import vi_ from '../messages/vi.json';
 import zh from '../messages/zh.json';
-import { CoverageCards } from '../app/admin/leave-config/entitlement-tables/coverage-cards';
+import { CoverageLine } from '../app/admin/leave-config/entitlement-tables/coverage-line';
 import { EmployeeCoverage } from '../app/admin/leave-config/entitlement-tables/coverage-section';
 import { DefaultTableRow } from '../app/admin/leave-config/entitlement-tables/default-table-row';
 import { EntitlementTableList } from '../app/admin/leave-config/entitlement-tables/entitlement-table-list';
@@ -70,14 +72,14 @@ async function mount(window_: keyof typeof FRAME, locale: Locale) {
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={catalogue as never}>
       <main data-testid="main" className="space-y-4" style={{ boxSizing: 'border-box', ...FRAME[window_], overflowX: 'clip' }}>
-        <CoverageCards typeId={ANNUAL.id} figures={{ covered: 4812, uncovered: 36, review: 152, tables: 3 }} />
+        <CoverageLine typeId={ANNUAL.id} figures={{ uncovered: 0, review: 1152, severalTables: 152 }} />
         <DefaultTableRow leaveTypeId={ANNUAL.id} returnFields={null} tables={TABLES} saved={null} />
         <EntitlementTableList
           leaveTypeId={ANNUAL.id}
           today={TODAY}
           overlapsOf={ANNUAL.name}
           ownTierRules={null}
-          addHref={null}
+          canAdd={false}
           earlier={[]}
           rows={[
             row({ isDefault: true, until: '2026-12-31', employees: 4812, carry: carry({ method: 'percent', percent: 50, days: 10 }) }),
@@ -96,12 +98,20 @@ async function mount(window_: keyof typeof FRAME, locale: Locale) {
       </main>
     </NextIntlClientProvider>,
   );
-  // The list is read when it comes near the screen.
-  screen.getByTestId('employee-coverage').scrollIntoView();
-  await waitFor(() => expect(screen.getAllByTestId('coverage-row')).toHaveLength(page1.length));
-  window.scrollTo(0, 0);
   return screen.getByTestId('main');
 }
+/** Employee Coverage, opened by the line above the list, once its drawer stands still. */
+async function openCoverage() {
+  act(() => screen.getByTestId('coverage-line-see').click());
+  const dialog = await screen.findByRole('dialog');
+  await atRest(dialog);
+  return dialog;
+}
+const atRest = (dialog: HTMLElement) => act(async () => { await Promise.all(dialog.getAnimations().map((a) => a.finished)); });
+const rowsAreThere = (n = page1.length) => waitFor(() => expect(screen.getAllByTestId('coverage-row')).toHaveLength(n));
+const bodyOf = (dialog: HTMLElement) => dialog.querySelector<HTMLElement>('[data-drawer-body]')!;
+/** How far anything in the drawer could be slid sideways. */
+const slides = (dialog: HTMLElement) => Math.max(...[dialog, bodyOf(dialog), screen.getByTestId('coverage-panel')].map((el) => el.scrollWidth - el.clientWidth));
 
 beforeEach(() => {
   ask.list.mockResolvedValue({ ok: true, value: { rows: page1, total: 5000, totalIsCapped: false, nextCursor: page1.at(-1)!.employmentId } });
@@ -167,34 +177,36 @@ const moved = (before: Place[], after: Place[]) =>
           ? []
           : [`${before[i].name} ${before[i].at.join(' ')} -> ${now.name} ${now.at.join(' ')}`],
       );
-/** Everything drawn but the rows of the list. The words of the count change, so it is where they stand that counts; a filter says
- *  what is chosen inside a button that keeps its size. */
-const places = (main: HTMLElement): Place[] => {
-  const panel = screen.getByTestId('coverage-panel');
-  const top = main.getBoundingClientRect().top;
-  return [...main.querySelectorAll<HTMLElement>('*')]
-    .filter((el) => el.getClientRects().length > 0 && (!panel.contains(el) || el === panel) && !el.matches('[data-testid="coverage-filters"] button *'))
+/** Everything drawn in `root` but the rows of Employee Coverage. The words of the count change, so it is where they stand that counts;
+ *  what holds the rows is as high as they are; a filter says what is chosen inside a button that keeps its size. */
+const places = (root: HTMLElement): Place[] => {
+  const panel = root.querySelector('[data-testid="coverage-panel"]');
+  return [...root.querySelectorAll<HTMLElement>('*')]
+    .filter((el) => el.getClientRects().length > 0 && (!panel?.contains(el) || el === panel) && !el.matches('[data-testid="coverage-filters"] button *'))
     .map((el) => {
       const r = el.getBoundingClientRect();
       const words = ['coverage-count', 'coverage-shown'].includes(el.dataset.testid ?? '');
-      return { name: el.dataset.testid ?? el.tagName, at: [r.left, r.top - top, ...(words ? [] : [r.width, r.height])] };
+      const holdsRows = panel !== null && el.contains(panel) && !el.matches('[data-drawer-body]');
+      return { name: el.dataset.testid ?? el.tagName, at: [r.left, r.top, ...(words ? [] : holdsRows ? [r.width] : [r.width, r.height])] };
     });
 };
 
 describe.each(LOCALES)('%s', (locale) => {
-  it('on a phone: nothing over the edge, every employee as labelled lines, and the panel fits', async () => {
+  it('on a phone: nothing over the edge, every employee as labelled lines, and one employee fits', async () => {
     const main = await mount(390, locale);
     expect(runsOver(main)).toEqual([]);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
-    const panel = screen.getByTestId('coverage-panel');
-    expect(panel.scrollWidth, 'the list itself needs no sideways scroll').toBeLessThanOrEqual(panel.clientWidth);
+    const dialog = await openCoverage();
+    await rowsAreThere();
+    expect(dialog.getBoundingClientRect().width, 'it fills the phone').toBe(390);
+    expect(slides(dialog), 'it needs no sideways scroll').toBeLessThanOrEqual(0);
     const shown = screen.getByTestId('coverage-shown');
     expect(shown.textContent).toMatch(/5,?000/);
     expect(shown.scrollWidth, 'how many rows are shown is read whole').toBeLessThanOrEqual(shown.clientWidth);
     act(() => screen.getByRole('button', { name: MISSING.employeeName }).click());
     await screen.findByTestId('coverage-drawer-result');
-    const dialog = screen.getByRole('dialog');
-    expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+    expect(screen.getByRole('dialog'), 'in the same drawer').toBe(dialog);
+    expect(slides(dialog)).toBeLessThanOrEqual(0);
   });
 
   it('on a desktop: ten columns with Edit and Stop in view, and every word inside its cell', async () => {
@@ -223,6 +235,10 @@ describe.each(LOCALES)('%s', (locale) => {
     const icon = heading.querySelector('svg')!.getBoundingClientRect();
     expect(icon.left, 'the icon is after the last word').toBeGreaterThanOrEqual(word.right);
     expect(Math.abs(icon.top + icon.height / 2 - (word.top + word.height / 2)), 'and on its line').toBeLessThanOrEqual(4);
+    const dialog = await openCoverage();
+    await rowsAreThere();
+    expect(dialog.getBoundingClientRect().left, 'the page stays in sight beside it').toBeGreaterThanOrEqual(64);
+    expect(slides(dialog), 'nine columns without a sideways scroll').toBeLessThanOrEqual(0);
     const list = screen.getByTestId('coverage-table');
     expect(getComputedStyle(list.querySelector('tr')!).display).toBe('table-row');
     expect(outsideTheirCell(list)).toEqual([]);
@@ -230,23 +246,41 @@ describe.each(LOCALES)('%s', (locale) => {
     expect(brokenWords(grade), 'a Job Grade is not split inside a word').toEqual([]);
     expect(grade.getClientRects().length, 'it takes two lines, so a word could have been split').toBeGreaterThan(1);
     for (const { employeeCode } of [CAPITALS, NINE]) expect(brokenWords(screen.getByText(employeeCode!)), `the employee ID ${employeeCode} is on one line`).toEqual([]);
+    const body = bodyOf(dialog);
+    body.scrollTop = 900;
+    expect(body.scrollTop, 'non-vacuous').toBe(900);
+    const head = list.querySelector('th')!.getBoundingClientRect();
+    expect(Math.abs(head.top - body.getBoundingClientRect().top), 'the heading stays at the top, and no row shows above it').toBeLessThanOrEqual(1);
+    expect(list.querySelector('thead')!.contains(document.elementFromPoint(head.left + 12, head.top + head.height / 2)), 'over the rows').toBe(true);
   });
 
-  it.each([1280, 390] as const)('at %d, a figure and a slow answer move nothing outside the rows', async (window_) => {
+  it.each([1280, 390] as const)('at %d, opening Employee Coverage, a slow answer and a filter move nothing outside the rows', async (window_) => {
     const main = await mount(window_, locale);
-    const before = places(main);
-    expect(before.length).toBeGreaterThan(100);
-    let answer!: (v: unknown) => void;
-    ask.list.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    act(() => screen.getByTestId('coverage-card-uncovered').click());
-    expect(moved(before, places(main)), 'while it is read').toEqual([]);
-    await act(async () => answer({ ok: true, value: { rows: [NOBODY], total: 1, totalIsCapped: false, nextCursor: null } }));
-    await waitFor(() => expect(screen.getAllByTestId('coverage-row')).toHaveLength(1));
-    expect(moved(before, places(main)), 'when it is there').toEqual([]);
+    const behind = places(main);
+    expect(behind.length).toBeGreaterThan(70);
+    const slowly = () => {
+      let answer!: (v: unknown) => void;
+      ask.list.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      return (rows: unknown[], total: number) => act(async () => answer({ ok: true, value: { rows, total, totalIsCapped: false, nextCursor: null } }));
+    };
+    const first = slowly();
+    const dialog = await openCoverage();
+    expect(moved(behind, places(main)), 'the page behind it').toEqual([]);
+    const before = places(dialog);
+    expect(before.length).toBeGreaterThan(30);
+    await first(page1, 5000);
+    await rowsAreThere();
+    expect(moved(before, places(dialog)), 'when the list is there').toEqual([]);
+    const second = slowly();
+    act(() => screen.getByRole('button', { name: RAW[locale].admin.entitlementCoverage.clearFilters }).click());
+    expect(moved(before, places(dialog)), 'while the next is read').toEqual([]);
+    await second([NOBODY], 1);
+    await rowsAreThere(1);
+    expect(moved(before, places(dialog)), 'when it is there').toEqual([]);
   });
 
-  // The width of section 4 at 1280, two sections beside each other, and on a phone.
-  it.each([425, 290])('%d wide: the carry forward fields fit, and no choice moves one of them', async (width) => {
+  // The width of the two parts beside each other in a table's drawer from 1024, and on a phone.
+  it.each([385, 290])('%d wide: the carry forward fields fit, and no choice moves one of them', async (width) => {
     render(
       <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
         <div data-testid="section" style={{ width }}><TableCarryFields initial={carry({ days: 5 })} usedFromYear={null} /></div>
@@ -268,18 +302,25 @@ describe.each(LOCALES)('%s', (locale) => {
   });
 });
 
-it('Escape hands the keyboard back to the row, and neither the page nor the list has scrolled', async () => {
+it('Escape hands the keyboard back to the row, and then to the line that opened the list; neither the page nor the list has scrolled', async () => {
   await mount(1280, 'en');
+  act(() => screen.getByTestId('coverage-line-see').focus());
+  const body = bodyOf(await openCoverage());
+  await rowsAreThere();
   const button = screen.getByRole('button', { name: 'Fictional Person 120' });
-  const panel = screen.getByTestId('coverage-panel');
   button.scrollIntoView({ block: 'center' });
   button.focus();
-  const at = [window.scrollY, panel.scrollTop];
+  const at = [window.scrollY, body.scrollTop];
   expect(at[1], 'non-vacuous').toBeGreaterThan(0);
   await userEvent.keyboard('{Enter}');
   await screen.findByTestId('coverage-drawer-result');
+  expect(body.scrollTop, 'an employee is read from the top').toBe(0);
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByTestId('coverage-drawer-result')).toBeNull());
+  expect(document.activeElement).toBe(button);
+  expect([window.scrollY, body.scrollTop]).toEqual(at);
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(document.activeElement).toBe(button);
-  expect([window.scrollY, panel.scrollTop]).toEqual(at);
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('coverage-line-see')));
+  expect(window.scrollY).toBe(at[0]);
 });

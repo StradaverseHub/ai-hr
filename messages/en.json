@@ -18110,7 +18110,7 @@
       "line": {
         "uncovered": "{count, plural, one {# employee receives no table.} other {# employees receive no table.}}",
         "review": "{count, plural, one {# employee receives only the default table, and a detail of their profile is missing.} other {# employees receive only the default table, and a detail of their profiles is missing.}}",
-        "see": "See names"
+        "see": "See names."
       }
     },
     "personnel": {

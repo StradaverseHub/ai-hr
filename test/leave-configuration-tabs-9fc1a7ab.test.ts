@@ -203,7 +203,7 @@ describe('ef42c78b · an Employee Assignment address opens Entitlement Table wit
   });
 
   it('a search opens the coverage list of its leave type, or the look-up across leave types', () => {
-    expect(leaveAssignmentForwardHref({ leaveType: ID, explainQ: ' Fictional & Co ' })).toBe(`${STEP}&leaveType=${ID}&coverage=1&q=Fictional+%26+Co#employee-coverage`);
+    expect(leaveAssignmentForwardHref({ leaveType: ID, explainQ: ' Fictional & Co ' })).toBe(`${STEP}&leaveType=${ID}&coverage=1&q=Fictional+%26+Co`);
     expect(leaveAssignmentForwardHref({ explainQ: 'Fictional', explainAsOf: '2026-02-28' })).toBe(`${TABLES}?lookup=1&q=Fictional&asOf=2026-02-28`);
   });
 

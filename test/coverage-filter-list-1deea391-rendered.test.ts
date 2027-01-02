@@ -1,13 +1,14 @@
 /**
  * Board 1deea391 — THE OPEN FILTER LISTS OF EMPLOYEE COVERAGE STAND ON TOP OF THE TABLE, in a real browser on the real page
  * (Turbopack preview, test database, a fictional group of 49 employees in 12 companies). Pictures and measurements go to
- * AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
+ * AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact. Since 45febbb2 the list is in a drawer, which scrolls as one: the filters
+ * go with the rows, and the heading stays.
  *
  *  · Each of the five filters, at 1440 and 1280, in every look, light and dark: what a person would hit at the middle of
  *    "Select all", "Clear", every choice and every box in view is that very thing. The table's heading lies under part of them,
  *    which is counted too, so the check cannot pass where nothing overlaps.
  *  · A mouse click on the first choice ticks it: the address and the number of employees follow, and a second click unticks it.
- *  · The heading still stays at the top of the table's box while it scrolls, and covers no employee at its start.
+ *  · The heading still stays at the top while the rows scroll, and covers no employee at its start.
  *  · A list longer than its box has a scrollbar that takes room of its own, and scrolls with the wheel and the keyboard.
  *  · On a phone the table has no heading, and every choice can be hit as before.
  *
@@ -93,7 +94,7 @@ it('every choice of every filter can be seen and clicked', async ({ signal }) =>
   browser = await chromium.launch({ channel: 'chrome', headless: true, ignoreDefaultArgs: ['--hide-scrollbars'] });
   await preview.start();
 
-  /** The page with the whole of Employee Coverage in the window and its list read. */
+  /** The page with Employee Coverage open and its list read. */
   const open = async (size: { width: number; height: number }, theme: UiTheme = 'atelier', colours: 'light' | 'dark' = 'light') => {
     const context = await browser!.newContext({ viewport: size });
     await context.addCookies([{ name: 'dev_user', value: b.adminUserId, url: origin }, { name: LOCALE_COOKIE, value: 'en', url: origin }, { name: UI_THEME_COOKIE, value: theme, url: origin }]);
@@ -109,10 +110,11 @@ it('every choice of every filter can be seen and clicked', async ({ signal }) =>
   };
   const toTheList = async (page: Page) => {
     await page.getByTestId('coverage-row').first().waitFor();
-    await page.getByTestId('employee-coverage').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await scrollTo(page, 0);
     await expect.poll(() => count(page), { timeout: 30_000 }).toBe(EVERYONE);
     await page.waitForTimeout(300);
   };
+  const scrollTo = (page: Page, top: number) => page.locator('[data-drawer-body]').evaluate((el, to) => { el.scrollTop = to; return el.scrollTop; }, top);
   const count = (page: Page) => page.getByTestId('coverage-count').innerText();
   const trigger = (page: Page, i: number) => page.getByTestId('coverage-filters').locator('button[aria-expanded]').nth(i);
   const toggle = async (page: Page, i: number, to: boolean) => {
@@ -198,17 +200,25 @@ it('every choice of every filter can be seen and clicked', async ({ signal }) =>
   const heading = () =>
     page.getByTestId('coverage-panel').evaluate((el) => {
       const top = el.getBoundingClientRect().top;
-      return { heading: Math.round(el.querySelector('th')!.getBoundingClientRect().top - top), rowUnder: el.querySelector('tbody tr')!.getBoundingClientRect().top >= el.querySelector('th')!.getBoundingClientRect().bottom - 1 };
+      const at = el.querySelector('th')!.getBoundingClientRect();
+      // The line around the table is one pixel.
+      return { heading: Math.round(at.top - top - 1), rowUnder: el.querySelector('tbody tr')!.getBoundingClientRect().top >= at.bottom - 1, inDrawer: Math.round(at.top - el.closest('[data-drawer-body]')!.getBoundingClientRect().top) };
     });
-  other['at the start of the table'] = await heading();
-  await page.getByTestId('coverage-panel').evaluate((el) => { el.scrollTop = 300; });
+  const atStart = await heading();
+  other['at the start of the table'] = { heading: atStart.heading, rowUnder: atStart.rowUnder, below: atStart.inDrawer > 100 };
+  // As far as the filters are still there to press.
+  const filtersAt = await page.getByTestId('coverage-filters').evaluate((el) => Math.floor(el.getBoundingClientRect().top - el.closest('[data-drawer-body]')!.getBoundingClientRect().top));
+  other['the drawer scrolls'] = (await scrollTo(page, filtersAt)) === filtersAt && filtersAt > 20;
   for (const [i, filter] of FILTERS.entries()) {
     await toggle(page, i, true);
     hidden[`table scrolled, ${filter.name}`] = (await look(page, i)).covered;
     if (i === 0) await shot(page, 'table-scrolled');
     await toggle(page, i, false);
   }
-  other['the table scrolled'] = (await heading()).heading;
+  await scrollTo(page, 900);
+  other['the table scrolled'] = (await heading()).inDrawer;
+  await shot(page, 'heading-stays');
+  await scrollTo(page, 0);
   await toggle(page, 0, true);
   const list = page.getByTestId('coverage-filters').locator('label input[type="checkbox"]').first().locator('xpath=ancestor::label/..');
   const long = await look(page, 0);
@@ -239,6 +249,7 @@ it('every choice of every filter can be seen and clicked', async ({ signal }) =>
     await toggle(phone, i, false);
   }
   other['390: the page slides sideways by'] = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  other['390: the drawer slides sideways by'] = await phone.locator('[data-drawer-body]').evaluate((el) => el.scrollWidth - el.clientWidth);
   note();
   await phone.context().close();
 
@@ -249,13 +260,15 @@ it('every choice of every filter can be seen and clicked', async ({ signal }) =>
   expect(Object.keys(clicks)).toHaveLength(2 * 2 * 5);
   for (const [where, click] of Object.entries(clicks)) expect(click, where).toEqual({ finds: click.finds, ticked: click.finds, chosen: 1, unticked: EVERYONE, left: 0 });
   expect(other).toEqual({
-    'at the start of the table': { heading: 0, rowUnder: true },
+    'at the start of the table': { heading: 0, rowUnder: true, below: true },
+    'the drawer scrolls': true,
     'the table scrolled': 0,
     'a long list': { choices: 12, longer: true, bar: 12 },
     'the wheel scrolls it': true,
     'the keyboard reaches the last choice': true,
     '390: the heading is drawn': false,
     '390: the page slides sideways by': 0,
+    '390: the drawer slides sideways by': 0,
   });
   expect(errors).toEqual([]);
 }, 900_000);

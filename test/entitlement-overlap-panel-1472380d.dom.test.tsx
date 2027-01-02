@@ -46,7 +46,7 @@ const rows = [
   tableRow({ id: 'v2', lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, eligibility: 'Company: Fictional Trading', overlap: label }),
 ];
 const list = (over: Partial<Parameters<typeof EntitlementTableList>[0]> = {}) =>
-  render(wrap(<EntitlementTableList leaveTypeId={LEAVE_TYPE.id} today={OVERLAP_TODAY} rows={rows} earlier={[]} ownTierRules={null} addHref={null} overlapsOf={LEAVE_TYPE.name} {...over} />));
+  render(wrap(<EntitlementTableList leaveTypeId={LEAVE_TYPE.id} today={OVERLAP_TODAY} rows={rows} earlier={[]} ownTierRules={null} canAdd={false} overlapsOf={LEAVE_TYPE.name} {...over} />));
 
 const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(300); });
 const press = (el: HTMLElement, init?: MouseEventInit) => act(async () => { fireEvent.click(el, init); });
@@ -115,7 +115,7 @@ describe('the label', () => {
       cleanup();
       render(
         <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never}>
-          <EntitlementTableList leaveTypeId={LEAVE_TYPE.id} today={OVERLAP_TODAY} rows={rows} earlier={[]} ownTierRules={null} addHref={null} overlapsOf={LEAVE_TYPE.name} {...over} />
+          <EntitlementTableList leaveTypeId={LEAVE_TYPE.id} today={OVERLAP_TODAY} rows={rows} earlier={[]} ownTierRules={null} canAdd={false} overlapsOf={LEAVE_TYPE.name} {...over} />
         </NextIntlClientProvider>,
       );
       return screen.queryByTestId('entitlement-overlaps-unread');

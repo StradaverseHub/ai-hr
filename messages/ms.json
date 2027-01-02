@@ -18110,7 +18110,7 @@
       "line": {
         "uncovered": "{count, plural, other {# pekerja tidak menerima jadual.}}",
         "review": "{count, plural, other {# pekerja hanya menerima jadual lalai, dan satu butiran profil mereka tiada.}}",
-        "see": "Lihat nama"
+        "see": "Lihat nama."
       }
     },
     "personnel": {

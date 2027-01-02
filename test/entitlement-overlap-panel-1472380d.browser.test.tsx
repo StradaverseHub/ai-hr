@@ -89,7 +89,7 @@ async function mount(width: Width, locale: Locale, look: UiTheme, open = true) {
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never}>
       <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 390 ? 390 : width - 248, padding: width === 390 ? '0 16px' : '0 32px', overflowX: 'clip' }}>
-        <EntitlementTableList leaveTypeId={LEAVE_TYPE.id} today={OVERLAP_TODAY} ownTierRules={null} addHref={null} earlier={[]} overlapsOf={LEAVE_TYPE.name}
+        <EntitlementTableList leaveTypeId={LEAVE_TYPE.id} today={OVERLAP_TODAY} ownTierRules={null} canAdd={false} earlier={[]} overlapsOf={LEAVE_TYPE.name}
           rows={[
             tableRow({ id: 'v1', lineageId: JG1.lineageId, name: JG1.name, eligibility: 'Company: Fictional Integrated Manufacturing and Logistics (Peninsular) Sdn Bhd', overlap, actions: edit }),
             tableRow({ id: 'v2', lineageId: LONG.lineageId, name: LONG.name, eligibility: 'Job Grade: JG1', overlap: { ...overlap, asOf: '2027-01-01' }, actions: edit }),

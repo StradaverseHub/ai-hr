@@ -18110,7 +18110,7 @@
       "line": {
         "uncovered": "{count, plural, other {# nhân viên không nhận bảng nào.}}",
         "review": "{count, plural, other {# nhân viên chỉ nhận bảng mặc định, và hồ sơ của họ còn thiếu một thông tin.}}",
-        "see": "Xem tên"
+        "see": "Xem tên."
       }
     },
     "personnel": {

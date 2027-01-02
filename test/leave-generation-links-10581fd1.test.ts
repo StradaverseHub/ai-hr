@@ -28,7 +28,7 @@ describe('10581fd1 · the links of Generate Entitlement open the leave type\'s o
     ['a table without a tier for these years', fix('no_tier', { detail: { tableId: TABLE } }), on('tables', { table: TABLE }, `#table-${TABLE}`)],
     ['a tier of no days', fix('zero_days', { detail: { tableId: TABLE } }), on('tables', { table: TABLE }, `#table-${TABLE}`)],
     ['an employee in no table', fix('no_table'), on('tables', { employee: EMPLOYEE })],
-    ['the employees no table holds', employeeCoverageHref(TYPE, { status: 'uncovered' }), on('tables', { coverage: '1', status: 'uncovered' }, '#employee-coverage')],
+    ['the employees no table holds', employeeCoverageHref(TYPE, { status: 'uncovered' }), on('tables', { coverage: '1', status: 'uncovered' })],
   ])('%s', (_name, href, expected) => {
     expect(opens(href)).toEqual(expected);
     // The page draws it where it is: neither of its two redirects for older addresses moves it on.

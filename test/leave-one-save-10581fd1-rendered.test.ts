@@ -419,14 +419,16 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
     await a.open(old, view);
     await expect.poll(a.address, { ...soon, message: old }).toBe(now);
   }
-  await a.open(`/admin/leave-config/entitlement-tables?leaveType=${annual}#employee-coverage`, 'tables');
   /** The top of a place is inside the part of its step that scrolls. */
   const arrives = (view: View, id: string) => expect.poll(() => page.evaluate(([step, at]) => {
     const [place, body] = [document.getElementById(at)?.getBoundingClientRect(), document.querySelector(`[data-leave-step="${step}"]`)!.getBoundingClientRect()];
     return place !== undefined && place.height > 0 && place.top >= body.top - 1 && place.top < body.bottom;
   }, [view, id] as const), { ...soon, message: `the link arrives at ${id}` }).toBe(true);
-  await arrives('tables', 'employee-coverage');
-  expect(new URL(page.url()).hash).toBe('#employee-coverage');
+  // 45febbb2 — the list of employees stood under the tables: a saved link to it opens its drawer now.
+  const coverage = page.getByRole('dialog', { name: en.admin.entitlementCoverage.title });
+  await a.open(`/admin/leave-config/entitlement-tables?leaveType=${annual}#employee-coverage`, 'tables');
+  await coverage.getByTestId('coverage-row').first().waitFor();
+  await expect.poll(a.address, soon).toBe(addressOf('tables', annual, '&coverage=1'));
 
   // ── The links of Generate Entitlement ────────────────────────────────────────────────────────────────────────────
   const last = tables.at(-1)!, asked = closing.length;
@@ -441,8 +443,9 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   await a.open(employeeEntitlementHref(someone!.id, { leaveTypeId: annual }), 'tables');
   await page.getByRole('dialog', { name: 'Fictional Second Reviewer' }).getByTestId('coverage-drawer-result').waitFor();
   await a.open(employeeCoverageHref(annual, { status: 'uncovered' }), 'tables');
-  await arrives('tables', 'employee-coverage');
-  expect(await page.getByTestId('coverage-card-uncovered').getAttribute('aria-current')).toBe('true');
+  await expect.poll(() => coverage.getByTestId('coverage-panel').getAttribute('aria-busy'), soon).toBe('false');
+  expect(new URL(page.url()).searchParams.get('status')).toBe('uncovered');
+  expect(await coverage.getByTestId('coverage-row').getByText(en.admin.entitlementCoverage.status.uncovered).count(), 'only employees without a table').toBe(await coverage.getByTestId('coverage-row').count());
   expect(closing.length, 'nothing was unsaved, so nothing asked').toBe(asked);
 
   // ── Time and memory with sixteen tables ──────────────────────────────────────────────────────────────────────────

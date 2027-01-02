@@ -237,12 +237,12 @@ describe('§C Entitlement Table', () => {
     expect(warnsOnClose()).toBe(false);
   });
 
-  it('a figure changes the list below it and loses nothing, so nothing is asked', async () => {
+  it('"See names" opens the list of employees over the step and loses nothing, so nothing is asked', async () => {
     const user = userEvent.setup();
     show(screenAt(TABLES));
     await user.selectOptions(defaultTable(), STANDARD_TABLE);
     await settle();
-    await user.click(screen.getByTestId('coverage-card-uncovered'));
+    await user.click(screen.getByTestId('coverage-line-see'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(followed).toEqual([employeeCoverageHref(LEAVE_ID, { status: 'uncovered' })]);
     expect(addressNow()).toEqual({ view: 'tables', coverage: '1', status: 'uncovered' });

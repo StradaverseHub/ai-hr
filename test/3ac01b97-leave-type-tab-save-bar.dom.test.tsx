@@ -348,7 +348,7 @@ describe('3ac01b97 · one card with a problem means nothing on the tab is saved'
     const alert = await waitFor(() => within(visibleBar()).getByRole('alert'));
     expect(alert.textContent).toContain('Two tables (fictional).');
     expect(within(alert).getByRole('link').getAttribute('href')).toBe(
-      `/admin/leave-config/types?view=tables&leaveType=${LEAVE_TYPE}&coverage=1&status=review#employee-coverage`,
+      `/admin/leave-config/types?view=tables&leaveType=${LEAVE_TYPE}&coverage=1&status=review`,
     );
     expect(barSave().disabled, 'nothing was saved, so the changes are still there').toBe(false);
   });
