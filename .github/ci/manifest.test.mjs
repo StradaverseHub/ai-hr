@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildUnits,requiredEvidence,DB_BATCH_FILES,NODB_BATCH_FILES,CI_EXECUTION,ISOLATED_DB_FILES} from './manifest.mjs';
+import {buildUnits,requiredEvidence,DB_BATCH_FILES,NODB_BATCH_FILES,CI_EXECUTION,ISOLATED_DB_FILES,BROWSER_ENGINES,unitJob} from './manifest.mjs';
 import {balanceDatabaseFiles} from './db-scheduling.mjs';
 import {readFileSync} from 'node:fs';
 const names=(kind,n)=>Array.from({length:n},(_,i)=>`test/${kind}-${String(i).padStart(4,'0')}.test.ts`);
@@ -77,4 +77,20 @@ test('isolated database files run alone in their own unit, keeping complete cove
  const folded=structuredClone(units).filter(u=>!alone.some(isolated=>isolated.id===u.id));folded.find(u=>u.kind==='db').files.push(...ISOLATED_DB_FILES);
  assert.throws(()=>requiredEvidence({suite,units:folded}));
  assert.deepEqual(buildUnits(suite,{db:names('db',65),nodb:[...nodb,...ISOLATED_DB_FILES]},browsers).filter(u=>u.kind==='db').length,Math.ceil(65/DB_BATCH_FILES));
+});
+
+test('Chromium and WebKit run in two jobs, Firefox in one, and every engine runs every browser file once',()=>{
+ const files=Array.from({length:109},(_,i)=>`test/page-${String(i).padStart(3,'0')}.browser.test.tsx`),db=names('db',2),nodb=names('nodb',2),suite=[...db,...nodb].sort();
+ const units=buildUnits(suite,{db,nodb},files.toReversed()),browser=units.filter(u=>u.kind==='browser');
+ assert.deepEqual(browser.map(u=>[u.id,u.files.length]),[['browser-chromium-1',55],['browser-chromium-2',54],['browser-firefox',109],['browser-webkit-1',55],['browser-webkit-2',54]]);
+ for(const engine of BROWSER_ENGINES)assert.deepEqual(browser.filter(u=>u.engine===engine).flatMap(u=>u.files).sort(),files);
+ for(const first of ['browser-chromium-1','browser-webkit-1'])assert(browser.find(u=>u.id===first).files.every((f,i)=>f===files[i*2]),'neighbours go to different halves');
+ const required=requiredEvidence({suite,units});
+ assert.deepEqual(required.jobs.filter(j=>j.startsWith('browser (')),['browser (chromium-1)','browser (chromium-2)','browser (firefox)','browser (webkit-1)','browser (webkit-2)']);
+ assert.deepEqual(units.map(unitJob),required.jobs.slice(6,-2));
+ for(const change of [u=>u.splice(u.findIndex(x=>x.id==='browser-webkit-2'),1),u=>u.find(x=>x.id==='browser-webkit-2').files.pop(),u=>u.find(x=>x.id==='browser-chromium-2').files.pop(),u=>{u.find(x=>x.id==='browser-webkit-2').files=u.find(x=>x.id==='browser-webkit-1').files;}]){
+  const altered=structuredClone(units);change(altered);assert.throws(()=>requiredEvidence({suite,units:altered}));
+ }
+ const yaml=readFileSync(new URL('../workflows/alpha-staging.yml',import.meta.url),'utf8');
+ assert(yaml.includes('matrix: ${{ fromJSON(needs.plan.outputs.browser_matrix) }}')&&yaml.includes('run-unit.mjs "browser-$PART"')&&yaml.includes('name: unit-browser-${{ matrix.part }}'));
 });

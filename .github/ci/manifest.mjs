@@ -41,6 +41,18 @@ export const BROWSER_BATCH_FILES=32;
  *   measured 4.5% (gate 52302572726); alone the same SHA passed (focused 52308811623). Alone it keeps the same ratio. */
 export const ISOLATED_DB_FILES=Object.freeze(['test/operational-visual-browser.test.ts','test/system-label-exchange-browser.test.ts','test/bank-import-job.test.ts','test/planning-cost-prepared-reads.test.ts','test/audit-filter-anchors-cost.test.ts','test/payroll-read-policy-timing.test.ts','test/onehr-release-two-step.test.ts','test/recruitment-agencies.test.ts','test/route-read-budget.test.ts','test/domain-event-admin-scope-10390-timing.test.ts','test/analytics-native-scale.test.ts','test/access-admin-scope-restricted-cost.test.ts']);
 export const BROWSER_ENGINES=['chromium','firefox','webkit'];
+/** Jobs per engine. With 109 files WebKit met the 30 minutes a job has (gate 53296064007; 27.5 in 53271011389) and Chromium took 25.6.
+ * Firefox runs two processes in one job instead (run-unit.mjs), and its capacity recovery is bound to that one unit. Every engine still
+ * runs every file, and the limit of a job stays the same. */
+export const BROWSER_PARTS=Object.freeze({chromium:2,firefox:1,webkit:2});
+/** Every second file goes to the other half: files about one page have neighbouring names and take long together, so halves of the
+ * sorted list would differ by minutes (32 neighbours took 891 s of WebKit's 1,506 s). One job takes both halves, one after the other. */
+function browserParts(files,parts){
+ const halves=[0,1].map(half=>files.filter((_,i)=>i%2===half));
+ return (parts===2?halves:[halves.flat()]).filter(part=>part.length);
+}
+/** The job of a unit in alpha-staging.yml. */
+export const unitJob=u=>u.kind==='browser'?`browser (${u.id.slice('browser-'.length)})`:`test (${u.id})`;
 export const hash=value=>createHash('sha256').update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
 function inventory(files,pattern){
  if(!Array.isArray(files)||files.length===0||files.some(f=>typeof f!=='string'||!pattern.test(f)||f.split('/').some(p=>!p||p==='.'||p==='..'))||new Set(files).size!==files.length)throw Error('Invalid complete test inventory');
@@ -61,7 +73,7 @@ export function buildUnits(suite,groups,browserFiles){
   if(pdf.length)batches.push(pdf);
   for(const batch of batches)units.push({id:`${kind}-${hash(batch).slice(0,16)}`,kind,files:batch,pdfTools:batch.some(f=>PDF_TOOL_CONSUMERS.includes(f))});
  }
- for(const engine of BROWSER_ENGINES)units.push({id:`browser-${engine}`,kind:'browser',engine,files:browser.slice(),pdfTools:false});
+ for(const engine of BROWSER_ENGINES)browserParts(browser,BROWSER_PARTS[engine]).forEach((files,i)=>units.push({id:BROWSER_PARTS[engine]===1?`browser-${engine}`:`browser-${engine}-${i+1}`,kind:'browser',engine,files,pdfTools:false}));
  if(new Set(units.map(u=>u.id)).size!==units.length||units.length>256)throw Error('Invalid or excessive batch identity inventory');
  return units;
 }
@@ -70,8 +82,8 @@ export function requiredEvidence(expectedPlan){
  if(!expectedPlan||!Array.isArray(expectedPlan.units))throw Error('Missing independently reconstructed manifest');
  const groups={db:[],nodb:[]};
  for(const u of expectedPlan.units){if(u.kind==='db'||u.kind==='nodb')groups[u.kind].push(...u.files);else if(u.kind!=='browser')throw Error('Unknown manifest unit kind');}
- const browser=expectedPlan.units.find(u=>u.kind==='browser')?.files;
+ const browser=expectedPlan.units.filter(u=>u.kind==='browser'&&u.engine===BROWSER_ENGINES[0]).flatMap(u=>u.files);
  if(JSON.stringify(buildUnits(expectedPlan.suite,groups,browser))!==JSON.stringify(expectedPlan.units))throw Error('Incomplete or altered manifest topology');
  const units=expectedPlan.units.map(u=>u.id);
- return {units,jobs:['resolve','plan','controller-tests','migrations','typecheck','build',...expectedPlan.units.map(u=>u.kind==='browser'?`browser (${u.engine})`:`test (${u.id})`),'verify','deployment-hold'],artifacts:['gate-plan','gate-evidence','production-build-v1',...units.map(id=>`unit-${id}`)]};
+ return {units,jobs:['resolve','plan','controller-tests','migrations','typecheck','build',...expectedPlan.units.map(unitJob),'verify','deployment-hold'],artifacts:['gate-plan','gate-evidence','production-build-v1',...units.map(id=>`unit-${id}`)]};
 }
