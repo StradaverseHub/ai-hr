@@ -5,10 +5,13 @@ import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {JsxEmit,ModuleKind,transpileModule} from 'typescript';
 import {describe,expect,it} from 'vitest';
+import {z} from 'zod';
 import {AttendanceClosedError,closedAttendanceRefusal,isAttendanceClosedRefusal} from '../core/attendance-close-guard';
 import {attendanceClosedText} from '../lib/attendance-close-text';
 import {parseDatabaseErrorRef} from '../lib/database-error-token';
 import {mobileTranslator} from '../lib/mobile-api/server-text';
+import {AttendanceCommandRefusal,AttendanceCorrectionResult,AttendanceWithdrawResult,OvertimePlanResult} from '../lib/mobile-api/v2/attendance';
+import {TaskDecisionResult} from '../lib/mobile-api/v2/tasks';
 import {publicErrorMessage} from '../lib/public-error';
 
 const LOCALES=['en','ms','zh','ta','th','vi'] as const;
@@ -60,6 +63,28 @@ describe('77cc26d7 · the app',()=>{
    {module:output,exports:output.exports,require:(id:string)=>id==='./i18n'?{appLocale:()=>locale,t:(key:string)=>`[${key}]`}:stub});
   return output.exports.attendanceRefusalText;
  };
+ /** What an app reads that was installed before `localized`: the same two shapes, written out as the releases carry them (28 Oct and 9 Nov 2026 for
+  * attendance). Only the commands that an app sends are read strictly; an answer never was. */
+ const installed={
+  attendance:z.object({outcome:z.literal('refused'),code:z.enum(['not_found','module_off','request_conflict','future','pending_exists','payroll_closed','workflow_unavailable','invalid','not_withdrawable']),message:z.string().max(4000).optional(),
+   workflowReason:z.enum(['noMatch','tie','unresolved','routeChanged']).optional()}),
+  task:z.object({outcome:z.literal('refused'),code:z.enum(['not_found','stale_step','decision_refused']),message:z.string().max(4000).optional()}),
+ };
+ it('an app from before this release takes the answer with the new field for what it is, and not for a broken one',()=>{
+  expect(Object.keys(AttendanceCommandRefusal.shape).filter(field=>field!=='localized').sort()).toEqual(Object.keys(installed.attendance.shape).sort());
+  const unionOf=z.discriminatedUnion as unknown as (key:string,options:readonly z.ZodType[])=>z.ZodType;
+  for(const [name,now] of Object.entries({AttendanceCorrectionResult,AttendanceWithdrawResult,OvertimePlanResult})){
+   const answer={outcome:'refused',code:'invalid',message:'HR telah menutup kehadiran bagi 06-May-2026.',localized:true};
+   expect(now.parse(answer),name).toEqual(answer);
+   const before=unionOf('outcome',[now.options[0],installed.attendance]).safeParse(answer);expect(before.success,name).toBe(true);
+   expect(before.data,name).toEqual({outcome:'refused',code:'invalid',message:answer.message});
+   // The next addition is as safe: today's app reads an answer with a field that it does not know.
+   expect(now.safeParse({...answer,laterField:'fictional'}).success,name).toBe(true);
+  }
+  const task={outcome:'refused',code:'decision_refused',message:'Kehadiran bagi 06-May-2026 telah ditutup.',localized:true};
+  expect(TaskDecisionResult.parse(task)).toEqual(task);expect(installed.task.parse(task)).toEqual({outcome:'refused',code:'decision_refused',message:task.message});
+ });
+
  it('prints a sentence in the reader\'s language alone, and an English one only in English',()=>{
   const said='Majikan anda telah menutup kehadiran.';
   for(const locale of LOCALES)expect(refusalText(locale)({outcome:'refused',code:'invalid',message:said,localized:true}),locale).toBe(said);
