@@ -17723,6 +17723,8 @@
       "errorNobodyTicked": "Chưa lưu gì. Hãy đánh dấu ít nhất một nhân viên, hoặc chọn Theo nhóm.",
       "errorCompanyNeeded": "Chưa lưu gì. Hãy chọn [[legalEntity.one]] trước. Bạn chỉ có thể chọn nhân viên ở các [[legalEntity.otherLower]] bạn quản lý.",
       "errorTooManyChanges": "Chưa lưu gì, vì có quá nhiều thay đổi riêng lẻ. Các dấu của bạn vẫn còn ở đây. Hãy dùng Đánh dấu tất cả người khớp cho một phần, hoặc chọn Theo nhóm.",
+      "errorTooManyTakenOut": "Mỗi lần chỉ có thể đưa tối đa {max, number} nhân viên ra khỏi một nhóm. Hãy chọn Theo tên và bỏ dấu của họ ở đó.",
+      "errorDefaultKeepsAll": "Không thể đưa ai ra khỏi bảng mặc định, vì mọi người không có bảng khác đều nhận bảng này.",
       "panel": {
         "title": "Chọn nhân viên đủ điều kiện: {table}",
         "how": "Bạn muốn chọn như thế nào?",

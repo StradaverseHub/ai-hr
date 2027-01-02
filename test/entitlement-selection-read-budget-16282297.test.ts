@@ -20,6 +20,7 @@
  *  - the answers are right: the page counts the administrator's own active employees (an owner count), a save names
  *    exactly the employees picked, and a company-scoped administrator cannot change a table naming employees of other
  *    companies.
+ * 45febbb2 — the same of a group: its preview with up to 500 employees unticked, the figures alone, and the save of them.
  * Every measurement is printed as one `SEL16282297_BUDGET {json}` line. All names are invented. */
 import {randomUUID} from 'node:crypto';
 import {and,eq,isNull,sql} from 'drizzle-orm';
@@ -204,6 +205,43 @@ describe('16282297 selection actions at group scale (71 companies, 5,000 employm
     mode:'criteria',criteria:{companyIds:fixture.companyIds.slice(0,30)},employees:null,outsideScope:false,takesOut:false}]);
   }
  },300_000);
+
+ /** 45febbb2: the drawer's Employee Selection on a group of everybody. Its preview lists everybody the filters match, ticked or not. */
+ it('a group of 5,000: unticking five hundred costs what unticking one does, all of them are concerned, and the browser is given fifty names',async()=>{
+  const [lt]=await owner.db.insert(schema.leaveType).values({tenantId:b.tenantId,code:`G${randomUUID().slice(0,6).toUpperCase()}`,name:'Fictional Group Leave',paid:true,counting:'calendar_days'})
+   .returning({id:schema.leaveType.id});
+  const bands=[{fromYears:0,toYears:null,days:14}];
+  const group=(await createEntitlementTemplate(adminCtx(b),{leaveTypeId:lt.id,name:'Everybody',serviceBands:bands,validFrom:'2026-01-01'})).lineageId;
+  await createEntitlementTemplate(adminCtx(b),{leaveTypeId:lt.id,name:'Chosen by name',serviceBands:bands,validFrom:'2026-01-01'});
+  const active=await activeIn(null);
+  expect(active,'non-vacuous').toBeGreaterThan(4000);
+  const everybody={mode:'criteria' as const,criteria:{},everyone:true};
+  const ask=(label:string,selection:unknown,more:Record<string,unknown>={})=>measure('searchEntitlementSelectionAction',label,'group',()=>searchEntitlementSelectionAction({templateLineageId:group,selection,view:'group',...more}));
+  const costs:number[]=[];
+  const five=fixture.activeEmploymentIds.slice(0,500);
+  for(const takeOut of [[],five.slice(0,1),five]){
+   const figures=await ask(`figures alone, ${takeOut.length} unticked`,{...everybody,takeOut},{figuresOnly:true});
+   expect(ok(figures.result)).toMatchObject({rows:[],matching:active,ticks:{selected:active-takeOut.length,selectable:takeOut.length},check:{chosen:active-takeOut.length}});
+   const page=await ask(`a page of the preview, ${takeOut.length} unticked`,{...everybody,takeOut});
+   expect(ok(page.result).rows).toHaveLength(50);
+   costs.push(figures.row.statements,page.row.statements);
+  }
+  expect(new Set(costs).size,`one cost whatever is unticked: ${costs.join(', ')}`).toBe(1);
+  // "Deselect All" in a group: nobody is chosen, and HR goes on by name.
+  const none=await ask('deselect all',{mode:'named',ops:[{kind:'clear'}]},{view:'matching'});
+  expect(ok(none.result)).toMatchObject({matching:active,ticks:{selected:0,selectable:active},check:{chosen:0}});
+  const save=async(takeOut:string[],more:Record<string,unknown>={})=>{
+   const {check}=ok((await ask('before the save',{...everybody,takeOut,...more},{figuresOnly:true})).result);
+   return measure('saveEntitlementSelectionAction',`a group, ${takeOut.length} unticked`,'group',()=>saveEntitlementSelectionAction({templateLineageId:group,...everybody,takeOut,...more,basis:check!.basis}));
+  };
+  const one=await save(five.slice(0,1)),many=await save(five);
+  expect(ok(one.result).employees).toBe(active-1);
+  expect(ok(many.result).employees).toBe(active-500);
+  // The second of them is a save on the same day: the version is changed in place, so a statement may differ, never one per employee.
+  expect(Math.abs(many.row.statements-one.row.statements),`${one.row.statements} and ${many.row.statements}`).toBeLessThanOrEqual(3);
+  const back=await save([],{putBack:'all'});
+  expect(ok(back.result).employees,'"Select All": everybody is in it again').toBe(active);
+ },600_000);
 
  it('View list pages the table\'s employees in one transaction',async()=>{
   for(const persona of PERSONAS){

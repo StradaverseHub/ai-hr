@@ -17,7 +17,8 @@
  *
  * WHAT THIS MODULE OWNS
  *   - `saveEntitlementTableSelection`: the one write of a table's selection, versioned exactly as a rule edit is
- *     (`entitlementEditMode`), guarded by the overlap check in the same transaction;
+ *     (`entitlementEditMode`), guarded by the overlap check in the same transaction; `saveEntitlementTableSelectionTx` is the same
+ *     write inside a caller's, for the one Save of a leave type (45febbb2, core/leave-type-tab-save.ts);
  *   - `checkEntitlementTableOverlap`: every table's selection of a leave type, as at a date, in ONE set-based
  *     statement after one configuration read; the employees inside more than one (the default table excluded), the
  *     per-table counts and the employees in no table;
@@ -60,12 +61,13 @@ import {
   staysOut,
   takenElsewhereCondition,
   type EntitlementSelectionPage,
+  type GroupChanges,
   type PutBack,
   type SelectionProposal,
   type SelectionSetup,
   type SelectionView,
 } from './entitlement-selection-check';
-import { heldByRule, keepTakenOutTx, takesOut } from './entitlement-rule-people';
+import { heldByRule, keepTakenOutTx, takeOutTx, takesOut } from './entitlement-rule-people';
 import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { isUnrestrictedOrgCriteria, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
 import { assertDaysNotFromCreditsOnlyTx } from './replacement-leave-link';
@@ -92,6 +94,7 @@ import {
 export type {
   EntitlementSelectionCheck,
   EntitlementSelectionPage,
+  GroupChanges,
   PutBack,
   SelectionCheckRow,
   SelectionCheckTable,
@@ -393,6 +396,7 @@ export async function assertNoEntitlementTableOverlapTx(
 const OUT_OF_SCOPE = 'This selection reaches employees in companies you do not manage, so only an administrator of those companies can save it.';
 
 export type SavedSelection = {
+  templateLineageId: string;
   ruleLineageId: string;
   leaveTypeId: string;
   mode: SelectionMode;
@@ -427,166 +431,201 @@ export type SavedSelection = {
  * transaction after the write).
  *
  * THE EMPLOYEES HR TOOK OUT OF THE GROUP (1472380d) stay out with every save of a group, but for the ones it puts back (`putBack`).
- * An employee put back while another table still has them is an employee in two tables, and refused as any other.
+ * An employee put back while another table still has them is an employee in two tables, and refused as any other. 45febbb2: HR also
+ * takes employees out here (`takeOut`), from the day the save takes effect: the same row Follow This Table writes, and it stays until
+ * HR puts them back, whatever becomes of the employee's details or of the group.
  */
-export async function saveEntitlementTableSelection(
-  ctx: SessionContext,
-  p: { templateLineageId: string; selection: SelectionInput & { putBack?: unknown }; today?: string; basis?: string },
-): Promise<SavedSelection> {
+export function saveEntitlementTableSelection(ctx: SessionContext, p: SaveSelectionInput): Promise<SavedSelection> {
+  return withTenant(ctx, (tx) => saveEntitlementTableSelectionTx(tx, ctx, p));
+}
+
+/** `basis`: what the figures HR saw rest on (`selectionBasis`). `putBack` and `takeOut` are read as untrusted JSON. */
+export type SaveSelectionInput = { templateLineageId: string; selection: SelectionInput & { putBack?: unknown; takeOut?: unknown }; today?: string; basis?: string };
+
+/** The same save in a caller's transaction: the same lock, the same refusals, the same event. */
+export async function saveEntitlementTableSelectionTx(tx: Tx, ctx: SessionContext, p: SaveSelectionInput): Promise<SavedSelection> {
   if (!UUID.test(p.templateLineageId)) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
   const today = p.today ?? todayInKualaLumpur();
-  return withTenant(ctx, async (tx) => {
-    await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
+  await lockLeaveDependencyConfigurationWaitTx(tx, ctx.tenantId);
 
-    const setup = await selectionSetupTx(tx, ctx, { templateLineageId: p.templateLineageId, today });
-    if (!setup) throw new EntitlementSelectionError('table_missing', 'That entitlement table no longer exists.');
-    // b3a88b4c — nobody is put on a table of a type whose days come from Replacement Credit only.
-    await assertDaysNotFromCreditsOnlyTx(tx, ctx, [setup.leaveTypeId]);
-    const moment = selectionMoment(setup);
-    if (!moment) throw new EntitlementSelectionError('table_stopped', 'That entitlement table is stopped, so its employees can no longer be changed.');
-    // Under the configuration lock above, so nothing can change between this comparison and the write.
-    if (p.basis !== undefined && p.basis !== selectionBasis(setup)) {
-      throw new EntitlementSelectionError('stale', 'The entitlement tables of this leave type were changed after you opened this selection, so nothing was saved.', setup.leaveTypeName);
+  const setup = await selectionSetupTx(tx, ctx, { templateLineageId: p.templateLineageId, today });
+  if (!setup) throw new EntitlementSelectionError('table_missing', 'That entitlement table no longer exists.');
+  // b3a88b4c — nobody is put on a table of a type whose days come from Replacement Credit only.
+  await assertDaysNotFromCreditsOnlyTx(tx, ctx, [setup.leaveTypeId]);
+  const moment = selectionMoment(setup);
+  if (!moment) throw new EntitlementSelectionError('table_stopped', 'That entitlement table is stopped, so its employees can no longer be changed.');
+  // Under the configuration lock above, so nothing can change between this comparison and the write.
+  if (p.basis !== undefined && p.basis !== selectionBasis(setup)) {
+    throw new EntitlementSelectionError('stale', 'The entitlement tables of this leave type were changed after you opened this selection, so nothing was saved.', setup.leaveTypeName);
+  }
+  const { primary, extras, effective, editMode } = moment;
+  const replaced = replacedReach(moment);
+  if (replaced.everywhere && !setup.groupAdmin) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
+
+  // The new selection. Named: computed in SQL from the saved members and the panel's changes, within scope.
+  let criteria: OrgCriteria;
+  let memberIds: string[] | null = null;
+  const { putBack, takeOut = [] }: GroupChanges = p.selection.mode === 'criteria' ? cleanGroupChanges(p.selection) : {};
+  assertMayTakeOut(setup, takeOut);
+  if (p.selection.mode === 'criteria') {
+    criteria = cleanSelectionCriteria(p.selection.criteria);
+    if (isUnrestrictedOrgCriteria(criteria) && p.selection.everyone !== true) {
+      throw new EntitlementSelectionError('empty_criteria', 'Choose at least one filter, or tick "All active employees".');
     }
-    const { primary, extras, effective, editMode } = moment;
-    const replaced = replacedReach(moment);
-    if (replaced.everywhere && !setup.groupAdmin) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
-
-    // The new selection. Named: computed in SQL from the saved members and the panel's changes, within scope.
-    let criteria: OrgCriteria;
-    let memberIds: string[] | null = null;
-    const putBack = p.selection.mode === 'criteria' ? cleanPutBack(p.selection.putBack) : undefined;
-    if (p.selection.mode === 'criteria') {
-      criteria = cleanSelectionCriteria(p.selection.criteria);
-      if (isUnrestrictedOrgCriteria(criteria) && p.selection.everyone !== true) {
-        throw new EntitlementSelectionError('empty_criteria', 'Choose at least one filter, or tick "All active employees".');
-      }
-      if (!criteria.companyIds?.length && !setup.groupAdmin) {
-        throw new EntitlementSelectionError('company_needed', 'Choose the companies this table covers. Only an administrator of the whole group can leave the company open.');
-      }
-      const out = staysOut(moment, putBack, effective);
-      const [group] = Array.from(
-        await tx.execute<{ outside: boolean; anybody: boolean }>(sql`select ${outsideCompanies([...(criteria.companyIds ?? []), ...replaced.companyIds])} as outside,
-          exists (select 1 from employment where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria, asOf: effective })}${out ? sql` and not ${out}` : sql``}) as anybody`),
-      );
-      if (group?.outside !== false) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
-      if (!group.anybody) throw new EntitlementSelectionError('no_match', 'Nobody matches this selection, so it cannot be saved.');
-    } else {
-      const picked = await pickedEmployeesTx(tx, setup, { ops: cleanSelectionOps(p.selection.ops, { fromTables: true }), asOf: effective });
-      if (picked.length === 0) {
-        throw new EntitlementSelectionError('empty_named', 'Tick at least one employee, or choose "Everyone matching these filters".');
-      }
-      memberIds = picked.map((r) => r.id);
-      criteria = { companyIds: [...new Set(picked.map((r) => r.company_id))].sort() };
-      const [companies] = Array.from(
-        await tx.execute<{ outside: boolean }>(sql`select ${outsideCompanies([...criteria.companyIds!, ...replaced.companyIds])} as outside`),
-      );
-      if (companies?.outside !== false) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
+    if (!criteria.companyIds?.length && !setup.groupAdmin) {
+      throw new EntitlementSelectionError('company_needed', 'Choose the companies this table covers. Only an administrator of the whole group can leave the company open.');
     }
-
-    const values = {
-      name: moment.name,
-      criteria,
-      selectionMode: p.selection.mode,
-    } as const;
-    // 1472380d — who HR took out of what this save replaces, and who of them it puts back (their ids for the audit history). A list
-    // of names keeps only a leaving that is still to come: whoever is out already is in or out by the list itself.
-    const takingOut = replacedTakingOut(moment);
-    const named = p.selection.mode === 'named';
-    const putBackIds =
-      putBack === undefined || takingOut.length === 0
-        ? []
-        : Array.from(
-            await tx.execute<{ id: string }>(sql`select distinct x.employment_id as id from entitlement_eligibility_exclusion x
-              where ${anyUuid(sql`x.rule_id`, takingOut)}${putBack === 'all' ? sql`` : sql` and ${anyUuid(sql`x.employment_id`, putBack)}`} order by 1`),
-          ).map((r) => r.id);
-    const keepTakenOut = (toRuleId: string, fromRuleIds: string[]) =>
-      keepTakenOutTx(tx, { tenantId: ctx.tenantId, fromRuleIds, toRuleId, validFrom: effective, except: putBackIds, only: memberIds, after: named ? effective : undefined });
-    let ruleId: string;
-    let ruleLineageId: string;
-    if (editMode === 'in-place') {
-      await tx.update(entitlementEligibilityRule).set(values).where(eq(entitlementEligibilityRule.id, primary!.id));
-      await tx.delete(entitlementEligibilityMember).where(eq(entitlementEligibilityMember.ruleId, primary!.id));
-      if (primary!.takenOut && (named || putBackIds.length > 0)) {
-        await tx
-          .delete(entitlementEligibilityExclusion)
-          .where(
-            and(
-              eq(entitlementEligibilityExclusion.ruleId, primary!.id),
-              named ? lte(entitlementEligibilityExclusion.validFrom, effective) : anyUuid(entitlementEligibilityExclusion.employmentId, putBackIds),
-            ),
-          );
-      }
-      await keepTakenOut(primary!.id, takingOut.filter((id) => id !== primary!.id));
-      ruleId = primary!.id;
-      ruleLineageId = primary!.lineageId;
-    } else if (editMode === 'supersede') {
-      await tx.update(entitlementEligibilityRule).set({ validTo: effective }).where(eq(entitlementEligibilityRule.id, primary!.id));
-      const [next] = await tx
-        .insert(entitlementEligibilityRule)
-        .values({
-          tenantId: ctx.tenantId,
-          lineageId: primary!.lineageId,
-          templateLineageId: p.templateLineageId,
-          validFrom: effective,
-          validTo: null,
-          ...values,
-        })
-        .returning({ id: entitlementEligibilityRule.id });
-      ruleId = next.id;
-      ruleLineageId = primary!.lineageId;
-      await keepTakenOut(next.id, takingOut);
-    } else {
-      ruleId = await insertFirstSelectionTx(tx, ctx, { templateLineageId: p.templateLineageId, validFrom: effective, ...values });
-      ruleLineageId = ruleId;
+    const out = staysOut(moment, { putBack, takeOut }, effective);
+    const [group] = Array.from(
+      await tx.execute<{ outside: boolean; anybody: boolean }>(sql`select ${outsideCompanies([...(criteria.companyIds ?? []), ...replaced.companyIds])} as outside,
+        exists (select 1 from employment where ${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria, asOf: effective })}${out ? sql` and not ${out}` : sql``}) as anybody`),
+    );
+    if (group?.outside !== false) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
+    if (!group.anybody) throw new EntitlementSelectionError('no_match', 'Nobody matches this selection, so it cannot be saved.');
+  } else {
+    const picked = await pickedEmployeesTx(tx, setup, { ops: cleanSelectionOps(p.selection.ops, { fromTables: true }), asOf: effective });
+    if (picked.length === 0) {
+      throw new EntitlementSelectionError('empty_named', 'Tick at least one employee, or choose "Everyone matching these filters".');
     }
-    if (memberIds) await insertMembersTx(tx, ctx, ruleId, memberIds);
+    memberIds = picked.map((r) => r.id);
+    criteria = { companyIds: [...new Set(picked.map((r) => r.company_id))].sort() };
+    const [companies] = Array.from(
+      await tx.execute<{ outside: boolean }>(sql`select ${outsideCompanies([...criteria.companyIds!, ...replaced.companyIds])} as outside`),
+    );
+    if (companies?.outside !== false) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
+  }
 
-    // A table keeps ONE selection. Legacy extra rules stop on the same day, or go if they never started.
-    for (const extra of extras) {
-      if (extra.validFrom < effective) {
-        await tx.update(entitlementEligibilityRule).set({ validTo: effective }).where(eq(entitlementEligibilityRule.id, extra.id));
-      } else {
-        await tx.delete(entitlementEligibilityRule).where(eq(entitlementEligibilityRule.id, extra.id));
-      }
+  const values = {
+    name: moment.name,
+    criteria,
+    selectionMode: p.selection.mode,
+  } as const;
+  // 1472380d — who HR took out of what this save replaces, and who of them it puts back (their ids for the audit history). A list
+  // of names keeps only a leaving that is still to come: whoever is out already is in or out by the list itself.
+  const takingOut = replacedTakingOut(moment);
+  const named = p.selection.mode === 'named';
+  const putBackIds =
+    putBack === undefined || takingOut.length === 0
+      ? []
+      : Array.from(
+          await tx.execute<{ id: string }>(sql`select distinct x.employment_id as id from entitlement_eligibility_exclusion x
+            where ${anyUuid(sql`x.rule_id`, takingOut)}${putBack === 'all' ? (takeOut.length ? sql` and not (${anyUuid(sql`x.employment_id`, takeOut)})` : sql``) : sql` and ${anyUuid(sql`x.employment_id`, putBack)}`} order by 1`),
+        ).map((r) => r.id);
+  const keepTakenOut = (toRuleId: string, fromRuleIds: string[]) =>
+    keepTakenOutTx(tx, { tenantId: ctx.tenantId, fromRuleIds, toRuleId, validFrom: effective, except: putBackIds, only: memberIds, after: named ? effective : undefined });
+  let ruleId: string;
+  let ruleLineageId: string;
+  if (editMode === 'in-place') {
+    await tx.update(entitlementEligibilityRule).set(values).where(eq(entitlementEligibilityRule.id, primary!.id));
+    await tx.delete(entitlementEligibilityMember).where(eq(entitlementEligibilityMember.ruleId, primary!.id));
+    if (primary!.takenOut && (named || putBackIds.length > 0)) {
+      await tx
+        .delete(entitlementEligibilityExclusion)
+        .where(
+          and(
+            eq(entitlementEligibilityExclusion.ruleId, primary!.id),
+            named ? lte(entitlementEligibilityExclusion.validFrom, effective) : anyUuid(entitlementEligibilityExclusion.employmentId, putBackIds),
+          ),
+        );
     }
-
-    // THE GUARD, after the write and inside the same transaction: the check reads exactly what would be committed.
-    const { membersByTable } = await assertNoEntitlementTableOverlapTx(tx, {
-      leaveTypeId: setup.leaveTypeId,
-      asOf: effective,
-      templateLineageId: p.templateLineageId,
-    });
-
-    await appendEvent(tx, {
-      tenantId: ctx.tenantId,
-      aggregateType: 'entitlement_eligibility_rule',
-      aggregateId: ruleId,
-      eventType: 'entitlement-eligibility.selection-saved',
-      payload: {
-        lineageId: ruleLineageId,
+    await keepTakenOut(primary!.id, takingOut.filter((id) => id !== primary!.id));
+    ruleId = primary!.id;
+    ruleLineageId = primary!.lineageId;
+  } else if (editMode === 'supersede') {
+    await tx.update(entitlementEligibilityRule).set({ validTo: effective }).where(eq(entitlementEligibilityRule.id, primary!.id));
+    const [next] = await tx
+      .insert(entitlementEligibilityRule)
+      .values({
+        tenantId: ctx.tenantId,
+        lineageId: primary!.lineageId,
         templateLineageId: p.templateLineageId,
-        mode: p.selection.mode,
-        memberCount: memberIds?.length ?? null,
         validFrom: effective,
-        editMode,
-        retiredRuleLineageIds: extras.map((x) => x.lineageId),
-        ...(putBackIds.length ? { putBackEmploymentIds: putBackIds } : {}),
-      },
-      actor: actorOf(ctx),
-    });
+        validTo: null,
+        ...values,
+      })
+      .returning({ id: entitlementEligibilityRule.id });
+    ruleId = next.id;
+    ruleLineageId = primary!.lineageId;
+    await keepTakenOut(next.id, takingOut);
+  } else {
+    ruleId = await insertFirstSelectionTx(tx, ctx, { templateLineageId: p.templateLineageId, validFrom: effective, ...values });
+    ruleLineageId = ruleId;
+  }
+  if (memberIds) await insertMembersTx(tx, ctx, ruleId, memberIds);
+  const takenOutIds = await takeOutTx(tx, { tenantId: ctx.tenantId, ruleId, employmentIds: takeOut, from: effective, who: groupInScope(criteria, effective) });
 
-    return {
-      ruleLineageId,
-      leaveTypeId: setup.leaveTypeId,
+  // A table keeps ONE selection. Legacy extra rules stop on the same day, or go if they never started.
+  for (const extra of extras) {
+    if (extra.validFrom < effective) {
+      await tx.update(entitlementEligibilityRule).set({ validTo: effective }).where(eq(entitlementEligibilityRule.id, extra.id));
+    } else {
+      await tx.delete(entitlementEligibilityRule).where(eq(entitlementEligibilityRule.id, extra.id));
+    }
+  }
+
+  // THE GUARD, after the write and inside the same transaction: the check reads exactly what would be committed.
+  const { membersByTable } = await assertNoEntitlementTableOverlapTx(tx, {
+    leaveTypeId: setup.leaveTypeId,
+    asOf: effective,
+    templateLineageId: p.templateLineageId,
+  });
+
+  await appendEvent(tx, {
+    tenantId: ctx.tenantId,
+    aggregateType: 'entitlement_eligibility_rule',
+    aggregateId: ruleId,
+    eventType: 'entitlement-eligibility.selection-saved',
+    payload: {
+      lineageId: ruleLineageId,
+      templateLineageId: p.templateLineageId,
       mode: p.selection.mode,
       memberCount: memberIds?.length ?? null,
-      employees: memberIds?.length ?? membersByTable.get(p.templateLineageId) ?? null,
       validFrom: effective,
       editMode,
-      retiredRules: extras.length,
-    };
+      retiredRuleLineageIds: extras.map((x) => x.lineageId),
+      ...(putBackIds.length ? { putBackEmploymentIds: putBackIds } : {}),
+      ...(takenOutIds.length ? { takenOutEmploymentIds: takenOutIds } : {}),
+    },
+    actor: actorOf(ctx),
   });
+
+  return {
+    templateLineageId: p.templateLineageId,
+    ruleLineageId,
+    leaveTypeId: setup.leaveTypeId,
+    mode: p.selection.mode,
+    memberCount: memberIds?.length ?? null,
+    employees: memberIds?.length ?? membersByTable.get(p.templateLineageId) ?? null,
+    validFrom: effective,
+    editMode,
+    retiredRules: extras.length,
+  };
+}
+
+/** Everybody a group's conditions match on a day, of the administrator's companies, over the unaliased `employment`. */
+export const groupInScope = (criteria: OrgCriteria, asOf: string): SQL => sql`${IN_WORKFORCE_SCOPE} and ${orgCriteriaPredicate({ criteria, asOf })}`;
+
+/** 45febbb2 — nobody is taken out of the default table: everybody without another table receives it, so it would change nothing. */
+function assertMayTakeOut(setup: SelectionSetup, takeOut: readonly string[] | undefined): void {
+  if (takeOut?.length && setup.type.defaultLineageId === setup.templateLineageId) {
+    throw new EntitlementSelectionError('default_keeps_all', 'Everybody without another table receives the default table, so nobody can be taken out of it.');
+  }
+}
+
+/**
+ * 45febbb2 — A CHOICE OF EMPLOYEES THAT IS SAVED TOGETHER WITH ITS TABLE, judged before the first of them is written: the table's own
+ * card changes what the basis is made of. Refused when the table is not one of this leave type any more, or when the leave type's tables
+ * or selections are not the ones HR saw. The caller holds the configuration lock; three reads.
+ */
+export async function assertSelectionStillAsSeenTx(tx: Tx, ctx: SessionContext, p: { leaveTypeId: string; templateLineageId: string; basis: string; today?: string }): Promise<void> {
+  if (!UUID.test(p.leaveTypeId) || !UUID.test(p.templateLineageId)) throw new EntitlementSelectionError('invalid', 'Choose a valid entitlement table.');
+  const setup = await leaveTypeSelectionsTx(tx, ctx, { leaveType: sql`${leaveType.id} = ${p.leaveTypeId}::uuid`, today: p.today ?? todayInKualaLumpur() });
+  if (!setup?.versions.some((v) => v.lineageId === p.templateLineageId.toLowerCase())) {
+    throw new EntitlementSelectionError('table_missing', 'That entitlement table no longer exists.');
+  }
+  if (p.basis !== selectionBasis(setup)) {
+    throw new EntitlementSelectionError('stale', 'The entitlement tables of this leave type were changed after you opened this selection, so nothing was saved.', setup.leaveTypeName);
+  }
 }
 
 /** The first selection of a table: the first version of its rule, whose id is the rule's lineage. */
@@ -639,11 +678,32 @@ export function cleanPutBack(raw: unknown): PutBack | undefined {
   return raw.length ? [...new Set(raw as string[])] : undefined;
 }
 
+/**
+ * 45febbb2 — who is taken out of the table's group, and who comes back, from untrusted JSON. Nobody is in both lists. More than one
+ * save takes is refused with its own words: for so many, HR chooses the employees by name.
+ */
+export function cleanGroupChanges(raw: { putBack?: unknown; takeOut?: unknown }): GroupChanges {
+  const putBack = cleanPutBack(raw.putBack);
+  const { takeOut } = raw;
+  if (takeOut === undefined || takeOut === null) return { putBack };
+  if (!Array.isArray(takeOut) || takeOut.some((id) => typeof id !== 'string' || !UUID.test(id))) {
+    throw new EntitlementSelectionError('invalid', 'Choose valid employees to take out.');
+  }
+  const ids = [...new Set((takeOut as string[]).map((id) => id.toLowerCase()))];
+  if (ids.length > SELECTION_IDS_PER_OP_MAX) {
+    throw new EntitlementSelectionError('too_many_taken_out', `No more than ${SELECTION_IDS_PER_OP_MAX} employees can be taken out of a group at once. Choose the employees by name.`);
+  }
+  if (Array.isArray(putBack) && putBack.some((id) => ids.includes(id.toLowerCase()))) {
+    throw new EntitlementSelectionError('invalid', 'An employee cannot be taken out and put back at once.');
+  }
+  return { putBack, ...(ids.length ? { takeOut: ids } : {}) };
+}
+
 /** The choice in the panel, from untrusted JSON. */
 export function cleanSelectionProposal(raw: unknown): SelectionProposal {
   const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   if (o.mode === 'named') return { mode: 'named', ops: cleanSelectionOps(o.ops, { fromTables: true }) };
-  if (o.mode === 'criteria') return { mode: 'criteria', criteria: cleanSelectionCriteria(o.criteria), everyone: o.everyone === true, putBack: cleanPutBack(o.putBack) };
+  if (o.mode === 'criteria') return { mode: 'criteria', criteria: cleanSelectionCriteria(o.criteria), everyone: o.everyone === true, ...cleanGroupChanges(o) };
   throw new EntitlementSelectionError('invalid', 'Choose a group of employees, or employees by name.');
 }
 
@@ -660,10 +720,12 @@ function assertHrAdministrator(ctx: SessionContext): void {
  *
  * `newTable` instead of a table (1472380d): the same panel for a table that is being created, on the day it will start. An employee
  * another table has is then no reason to refuse; HR chooses the table they follow before it is created.
+ *
+ * `figuresOnly` (45febbb2): what saving the choice would do and nobody's name, for the drawer while HR has not asked for the preview.
  */
 export async function searchEntitlementSelection(
   ctx: SessionContext,
-  p: { templateLineageId?: string; newTable?: { leaveTypeId: string; name: string; validFrom: string }; selection: unknown; filter?: unknown; view?: unknown; after?: unknown; size?: unknown; today?: string },
+  p: { templateLineageId?: string; newTable?: { leaveTypeId: string; name: string; validFrom: string }; selection: unknown; filter?: unknown; view?: unknown; after?: unknown; size?: unknown; figuresOnly?: unknown; today?: string },
 ): Promise<EntitlementSelectionPage> {
   assertHrAdministrator(ctx);
   const { newTable, templateLineageId = '' } = p;
@@ -683,7 +745,8 @@ export async function searchEntitlementSelection(
       if (!setup) throw new EntitlementSelectionError('table_missing', 'That entitlement table no longer exists.');
       const moment = selectionMoment(setup);
       if (!moment) throw new EntitlementSelectionError('table_stopped', 'That entitlement table is stopped, so its employees can no longer be changed.');
-      const { page, outside } = await selectionCheckTx(tx, setup, moment, { proposal, filter, view, after, size });
+      if (proposal.mode === 'criteria') assertMayTakeOut(setup, proposal.takeOut);
+      const { page, outside } = await selectionCheckTx(tx, setup, moment, { proposal, filter, view, after, size, figuresOnly: p.figuresOnly === true });
       if (outside) throw new EntitlementSelectionError('out_of_scope', OUT_OF_SCOPE);
       return page;
     },

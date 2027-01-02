@@ -17723,6 +17723,8 @@
       "errorNobodyTicked": "Nothing was saved. Tick at least one employee, or choose By group.",
       "errorCompanyNeeded": "Nothing was saved. Choose [[legalEntity.one]] first. You can only choose employees in the [[legalEntity.otherLower]] you manage.",
       "errorTooManyChanges": "Nothing was saved, because there are too many separate changes. Your ticks are still here. Use Tick all matching for part of them, or choose By group.",
+      "errorTooManyTakenOut": "No more than {max, number} employees can be taken out of a group at once. Choose By name instead, and untick them there.",
+      "errorDefaultKeepsAll": "Nobody can be taken out of the default table, because everyone without another table receives it.",
       "panel": {
         "title": "Select Eligible Employees: {table}",
         "how": "How do you want to choose?",

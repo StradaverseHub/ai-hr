@@ -49,8 +49,9 @@ import {
   type HeldGroup,
   type OverlapAsk,
 } from './entitlement-overlap';
-import { assertNewTable, cleanSelectionProposal, insertFirstSelectionTx, insertMembersTx, pickedEmployeesTx } from './entitlement-selection';
-import { configOn, newTableSetup, rulesAfter, selectionMoment, withUnsaved, type LeaveTypeSelections, type SelectionProposal } from './entitlement-selection-check';
+import { takeOutTx } from './entitlement-rule-people';
+import { assertNewTable, cleanSelectionProposal, groupInScope, insertFirstSelectionTx, insertMembersTx, pickedEmployeesTx } from './entitlement-selection';
+import { configOn, newTableSetup, rulesAfter, selectionMoment, takenOutNow, withUnsaved, type LeaveTypeSelections, type SelectionProposal } from './entitlement-selection-check';
 import { cleanNewTable, createEntitlementTemplateTx } from './entitlement-template';
 import type { ServiceBand } from './leave-compute';
 import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
@@ -107,7 +108,8 @@ function cleanDraft(p: TableDraft): Draft {
 
 const companiesOf = (picked: readonly { company_id: string }[]): string[] => [...new Set(picked.map((r) => r.company_id))].sort();
 
-/** The leave type as it would be with this table: its configuration with the draft in it, the read of the employees, the figures. */
+/** The leave type as it would be with this table: its configuration with the draft in it, the read of the employees, the figures. Whom
+ *  HR unticked in the group (45febbb2) is not in it, so neither counted nor in two tables. */
 async function draftTx(tx: Tx, ctx: SessionContext, p: { draft: Draft; today: string; ask: Omit<OverlapAsk, 'draft'> }) {
   const { draft, today } = p;
   const stored = newTableSetup(await leaveTypeTx(tx, ctx, draft.leaveTypeId, today), draft);
@@ -117,7 +119,9 @@ async function draftTx(tx: Tx, ctx: SessionContext, p: { draft: Draft; today: st
   const rules = [...stored.rules];
   if (draft.proposal) {
     const { proposed } = rulesAfter(stored, moment, draft.proposal);
-    rules.push({ ...proposed, members: null, excluded: null, ...(picked ? { names: picked.map((r) => r.id), criteria: { companyIds: companiesOf(picked) } } : {}) });
+    const out = draft.proposal.mode === 'criteria' ? takenOutNow(draft.proposal, asOf) : null;
+    const excluded = draft.proposal.mode === 'criteria' && draft.proposal.takeOut ? [...draft.proposal.takeOut].sort().join(',') : null;
+    rules.push({ ...proposed, members: null, excluded, ...(out ? { out } : {}), ...(picked ? { names: picked.map((r) => r.id), criteria: { companyIds: companiesOf(picked) } } : {}) });
   }
   const setup: LeaveTypeSelections = { ...withUnsaved(stored), rules };
   const config = configOn(setup, asOf);
@@ -339,18 +343,29 @@ export async function createEntitlementTableWithSelection(
     const criteria = proposal.mode === 'criteria' ? proposal.criteria : { companyIds: companiesOf(names ?? []) };
     const ruleId = await insertFirstSelectionTx(tx, ctx, { templateLineageId: created.lineageId, name: created.name, criteria, selectionMode: proposal.mode, validFrom: asOf });
     if (names) await insertMembersTx(tx, ctx, ruleId, names.map((r) => r.id));
+    const unticked = proposal.mode === 'criteria' ? (proposal.takeOut ?? []) : [];
+    const takenOut = await takeOutTx(tx, { tenantId: ctx.tenantId, ruleId, employmentIds: unticked, from: asOf, who: groupInScope(criteria, asOf) });
     await appendEvent(tx, {
       tenantId: ctx.tenantId,
       aggregateType: 'entitlement_eligibility_rule',
       aggregateId: ruleId,
       eventType: 'entitlement-eligibility.selection-saved',
-      payload: { lineageId: ruleId, templateLineageId: created.lineageId, mode: proposal.mode, memberCount: names?.length ?? null, validFrom: asOf, editMode: 'created', retiredRuleLineageIds: [] },
+      payload: {
+        lineageId: ruleId,
+        templateLineageId: created.lineageId,
+        mode: proposal.mode,
+        memberCount: names?.length ?? null,
+        validFrom: asOf,
+        editMode: 'created',
+        retiredRuleLineageIds: [],
+        ...(takenOut.length ? { takenOutEmploymentIds: takenOut } : {}),
+      },
       actor: actorOf(ctx),
     });
     const written: LeaveTypeSelections = {
       ...setup,
       versions: setup.versions.map((v) => (v.lineageId === NEW_TABLE_ID ? created : v)),
-      rules: setup.rules.map((r) => (r.templateLineageId === NEW_TABLE_ID ? { ...r, id: ruleId, lineageId: ruleId, templateLineageId: created.lineageId, criteria, names: undefined } : r)),
+      rules: setup.rules.map((r) => (r.templateLineageId === NEW_TABLE_ID ? { ...r, id: ruleId, lineageId: ruleId, templateLineageId: created.lineageId, criteria, names: undefined, out: undefined, takenOut: takenOut.length > 0 } : r)),
     };
     const followed = await followTablesTx(tx, ctx, {
       setup: written,

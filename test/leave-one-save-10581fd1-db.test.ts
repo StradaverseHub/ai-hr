@@ -167,7 +167,7 @@ describe('§1 · every step in one Save', () => {
 
   it('more cards than the screen has are refused, and so is a card it does not know', async () => {
     const id = await addType(), c = await cards(id);
-    for (const sent of [Array.from({ length: 24 }, () => c.backdating('3')), [{ kind: 'everything', entries: [] } as unknown as LeaveTypeTabCard], []])
+    for (const sent of [Array.from({ length: 25 }, () => c.backdating('3')), [{ kind: 'everything', entries: [] } as unknown as LeaveTypeTabCard], []])
       expect(await save(id, ...sent)).toMatchObject({ ok: false, errors: [{ index: -1 }] });
     expect((await type(id)).backdatingLimitDays).toBeNull();
   });

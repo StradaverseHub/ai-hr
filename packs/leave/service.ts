@@ -196,6 +196,7 @@ export {
   searchEntitlementSelection,
   type EntitlementSelectionCheck,
   type EntitlementSelectionPage,
+  type GroupChanges,
   type OverlapConflict,
   type OverlapTable,
   type PutBack,

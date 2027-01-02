@@ -17723,6 +17723,8 @@
       "errorNobodyTicked": "未保存任何内容。请至少勾选一名员工，或选择“按群组”。",
       "errorCompanyNeeded": "未保存任何内容。请先选择[[legalEntity.one]]。您只能选择您管理的[[legalEntity.otherLower]]中的员工。",
       "errorTooManyChanges": "未保存任何内容，因为单独的更改过多。您的勾选仍然保留。请对其中一部分使用“勾选所有符合者”，或选择“按群组”。",
+      "errorTooManyTakenOut": "一次最多只能从一个群组中移出 {max, number} 名员工。请改为选择“按姓名”，并在那里取消勾选他们。",
+      "errorDefaultKeepsAll": "不能从默认表中移出任何人，因为没有其他表的人都会使用它。",
       "panel": {
         "title": "选择符合资格的员工：{table}",
         "how": "您想如何选择？",

@@ -15,17 +15,17 @@
 
 /** Every card a leave type's one Save takes. */
 export const LEAVE_TYPE_CARD_KINDS = [
-  'type', 'rules', 'defaultTable', 'unpaidLeave', 'negativeBalance', 'resignationPayItems', 'negativePayItem', 'schedule', 'proration', 'table',
+  'type', 'rules', 'defaultTable', 'unpaidLeave', 'negativeBalance', 'resignationPayItems', 'negativePayItem', 'schedule', 'proration', 'table', 'selection',
 ] as const;
 export type LeaveTypeCardKind = (typeof LEAVE_TYPE_CARD_KINDS)[number];
 
 /**
  * The most cards one leave type's screen holds, all steps together: Annual Leave's. Basic Information 3 (the details, the approval
  * workflow, its partial approval), Leave Policy 7 (80f9d462: the scheduler with Allow proration), Application Rules 11, the default
- * table and one table open for editing. test/leave-one-save-10581fd1-cards.dom.test.tsx counts them on the drawn screens, so that a new card fails that test and
+ * table and one table open for editing with its employees (45febbb2). test/leave-one-save-10581fd1-cards.dom.test.tsx counts them on the drawn screens, so that a new card fails that test and
  * not somebody's Save. The Save refuses a request with more, which no screen sends; it never trims one.
  */
-export const LEAVE_TYPE_TAB_MAX_CARDS = 23;
+export const LEAVE_TYPE_TAB_MAX_CARDS = 24;
 
 /** Each setting as it was stored when the page was drawn, by name. The text is only ever compared, never shown or read. */
 export type LeaveTypeDrawn = Readonly<Record<string, string>>;
@@ -124,6 +124,8 @@ export function leaveTypeCardFields(kind: LeaveTypeCardKind, posted: Posted, dra
         return [kind];
       case 'table':
         return [tableField(posted('lineageId') ?? '')];
+      // 45febbb2 — who is in a table is no setting of this list: the card sends the basis of the figures HR saw, which the save compares.
+      case 'selection':
       default:
         return [];
     }

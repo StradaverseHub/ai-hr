@@ -10,6 +10,7 @@ import { createLeaveRecalcJob } from '@/core/leave-cohort-job';
 import { leaveBusyText, leaveLockRefusalText, leaveSettingsBusy } from '@/app/admin/leave-config/leave-busy-text';
 import type { SessionContext } from '@/db/client';
 import type { LeaveSettingsBusy } from '@/lib/leave-settings-busy';
+import { SELECTION_IDS_PER_OP_MAX } from '@/lib/selection-ops';
 import {
   EntitlementOverlapError,
   EntitlementSelectionError,
@@ -99,6 +100,10 @@ export async function selectionFailure(e: unknown): Promise<SelectionFailure> {
         return { ok: false, error: t('errorCompanyNeeded') };
       case 'too_many_changes':
         return { ok: false, error: t('errorTooManyChanges') };
+      case 'too_many_taken_out':
+        return { ok: false, error: t('errorTooManyTakenOut', { max: SELECTION_IDS_PER_OP_MAX }) };
+      case 'default_keeps_all':
+        return { ok: false, error: t('errorDefaultKeepsAll') };
       default:
         return { ok: false, error: t('errorInvalid') };
     }

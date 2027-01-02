@@ -17723,6 +17723,8 @@
       "errorNobodyTicked": "Tiada apa-apa disimpan. Tanda sekurang-kurangnya seorang pekerja, atau pilih Mengikut kumpulan.",
       "errorCompanyNeeded": "Tiada apa-apa disimpan. Pilih [[legalEntity.one]] dahulu. Anda hanya boleh memilih pekerja dalam [[legalEntity.otherLower]] yang anda urus.",
       "errorTooManyChanges": "Tiada apa-apa disimpan kerana terlalu banyak perubahan berasingan. Tanda anda masih ada di sini. Gunakan Tanda semua yang sepadan untuk sebahagiannya, atau pilih Mengikut kumpulan.",
+      "errorTooManyTakenOut": "Tidak lebih daripada {max, number} pekerja boleh dikeluarkan daripada satu kumpulan sekali gus. Pilih Mengikut nama, kemudian nyahtanda mereka di situ.",
+      "errorDefaultKeepsAll": "Tiada sesiapa boleh dikeluarkan daripada jadual lalai, kerana semua orang tanpa jadual lain menerimanya.",
       "panel": {
         "title": "Pilih Pekerja Layak: {table}",
         "how": "Bagaimana anda mahu memilih?",

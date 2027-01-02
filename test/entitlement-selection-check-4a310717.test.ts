@@ -7,6 +7,7 @@
  *  B. the employees in another table are the ones the save refuses, and a table that starts later is announced;
  *  C. an administrator of one company is given no name and no number of another company.
  * 1472380d: the same where HR took employees out of a table: they stay out with a save, and come back only when HR puts them back.
+ * 45febbb2: the same where HR unticks employees of a group, and where some are unticked and others put back in one save.
  * Employees with a Leave Benefit Date to come keep their earlier Job Grade's table, before and after. Every name is invented.
  */
 import { sql } from 'drizzle-orm';
@@ -248,8 +249,48 @@ const CASES: Record<string, Case> = {
     selection: () => ({ mode: 'named', ops: [{ kind: 'add', employmentIds: everySeventh().slice(20, 30) }, { kind: 'removeFiltered', filter: { search: 'Lim' } }] }),
     shows: ['joining', 'leaving'],
   },
+  'some of a group are unticked, beside a default table': {
+    tables: (d) => [{ name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] } }] }, { name: 'Everyone else', isDefault: true }],
+    table: 'Executives',
+    selection: (d) => ({ mode: 'criteria', criteria: { gradeIds: [d.executive] }, takeOut: everySeventh().slice(0, 100) }),
+    shows: ['leaving'],
+  },
+  'some of a group are unticked on its first day, the one who was to leave in February too': {
+    tables: (d) => [
+      { name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] }, validFrom: today, takenOut: [{ employmentIds: everySeventh().slice(0, 10), from: LATER }] }] },
+      { name: 'Other' },
+    ],
+    table: 'Executives',
+    selection: (d) => ({ mode: 'criteria', criteria: { gradeIds: [d.executive] }, takeOut: everySeventh().slice(0, 60) }),
+    shows: ['leaving', 'withoutAfter'],
+  },
+  'some of a wider group are unticked, others of whom HR took out are put back': {
+    tables: (d) => [{ name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] }, takenOut: [{ employmentIds: everySeventh() }] }] }, { name: 'Other' }],
+    table: 'Executives',
+    // Two of them HR took out before and unticks again: they are out already, and stay out.
+    selection: (d) => ({ mode: 'criteria', criteria: { gradeIds: [d.executive, d.clerk] }, putBack: everySeventh().slice(0, 50), takeOut: [...everySeventh().slice(50, 52), ...fixture.activeEmploymentIds.filter((id) => !everySeventh().includes(id)).slice(0, 200)] }),
+    shows: ['joining', 'leaving', 'withoutAfter'],
+  },
+  'everybody is put back, but for the ones unticked': {
+    tables: (d) => [{ name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] }, takenOut: [{ employmentIds: everySeventh() }] }] }, { name: 'Other' }],
+    table: 'Executives',
+    selection: (d) => ({ mode: 'criteria', criteria: { gradeIds: [d.executive] }, putBack: 'all', takeOut: everySeventh().slice(0, 50) }),
+    shows: ['joining', 'withoutAfter'],
+  },
+  'some are unticked in a table that starts in February': {
+    tables: (d) => [{ name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] } }] }, { name: 'From February', validFrom: LATER }],
+    table: 'From February',
+    selection: (d) => ({ mode: 'criteria', criteria: { gradeIds: [d.clerk] }, takeOut: everySeventh() }),
+    asOf: LATER,
+    shows: ['joining', 'withoutAfter'],
+  },
+  'names chosen in a group whose ticks were all cleared': {
+    tables: (d) => [{ name: 'Executives', rules: [{ name: 'Executives', criteria: { gradeIds: [d.executive] } }] }, { name: 'Other' }],
+    table: 'Executives',
+    selection: () => ({ mode: 'named', ops: [{ kind: 'clear' }, { kind: 'add', employmentIds: fixture.activeEmploymentIds.slice(0, 30) }] }),
+    shows: ['leaving', 'withoutAfter'],
+  },
 };
-
 /** The figures, from who has which table before and after: the independent count. */
 function figures(all: readonly string[], before: ReadonlyMap<string, string | null>, after: ReadonlyMap<string, string | null>, lineage: string) {
   const of = (when: (now: string | null, then: string | null) => boolean) => all.filter((id) => when(before.get(id)!, after.get(id)!));

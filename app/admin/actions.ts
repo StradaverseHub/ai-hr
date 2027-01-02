@@ -133,6 +133,7 @@ import { LeaveTypeCardChangedError, LeaveTypeTabError, saveLeaveTypeTab, type Le
 import { EntitlementTableEditError } from '@/core/entitlement-template';
 import { leaveTypeCardFields, type LeaveTypeCardKind, type LeaveTypeDrawn } from '@/lib/leave-type-card-fields';
 import { entitlementTableFrom } from './leave/entitlements/templates/table-form';
+import { selectionFailure } from './leave/entitlements/templates/selection-answer';
 import { generationTargetMode } from '@/lib/leave-generation-status';
 import { LeavePayItemError, NegativeBalanceNotAllowedError, NotAnnualLeaveError } from '@/core/leave-unpaid-pay-item';
 import {
@@ -142,7 +143,7 @@ import {
 } from '@/core/benefit-scheme';
 import { inviteUser, revokeInvitation, setAppUserArchived } from '@/core/auth';
 import { createReplacementYearCloseJob, createToilExpiryJob, TOIL_SWEEP_ALREADY_RUNNING } from '@/core/toil-sweep-job';
-import { OverlappingEntitlementSelectionError, ReplacementLeaveLinkError } from '@/packs/leave/service';
+import { OverlappingEntitlementSelectionError, ReplacementLeaveLinkError, cleanSelectionCriteria } from '@/packs/leave/service';
 import { upsertCompanyBankProfile, removeCompanyBankProfile, type DisbursementBank } from '@/core/bank-profile';
 import { isMyBankKey, myBankLabel } from '@/lib/my-banks';
 import { accountLast4 } from '@/lib/bank-account-last4';
@@ -2385,7 +2386,12 @@ export type LeaveTypeTabCard = {
   drawn?: Record<string, string>;
 };
 export type LeaveTypeTabCardError = { index: number; error: string; code?: string };
-export type SaveLeaveTypeTabResult = { ok: true; saved: number; drawn?: LeaveTypeDrawn; at?: number } | { ok: false; errors: LeaveTypeTabCardError[] };
+/** 45febbb2 — who is in the entitlement table whose employees were among the cards: how many (null for a group on the default table,
+ *  which no save counts), and the day it takes effect when that is after today. */
+export type SavedTableEmployees = { lineageId: string; employees: number | null; startsOn: string | null };
+export type SaveLeaveTypeTabResult =
+  | { ok: true; saved: number; drawn?: LeaveTypeDrawn; at?: number; selection?: SavedTableEmployees }
+  | { ok: false; errors: LeaveTypeTabCardError[] };
 
 /** The most fields one card posts is the view configuration's; the bound only refuses a hand-made request. */
 const LEAVE_TYPE_TAB_MAX_FIELDS = 400;
@@ -2469,6 +2475,11 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
   }
   // 10581fd1 — the entitlement table open for editing, read as its own action reads it.
   if (card.kind === 'table') return { kind: 'table', params: entitlementTableFrom(form) };
+  // 45febbb2 — the employees of that table: the choice as its Employee Selection holds it. The service checks all of it.
+  if (card.kind === 'selection') {
+    const choice = postedChoice(form.get('selection'));
+    return choice && { kind: 'selection', templateLineageId: String(form.get('lineageId') ?? ''), selection: choice, basis: String(form.get('basis') ?? '') };
+  }
   // dea9ee30 — the Automatic Entitlement Scheduler. The service checks the hour, the groups and the leave type.
   if (card.kind === 'schedule') {
     const hour = String(form.get('scheduleHour') ?? '');
@@ -2478,6 +2489,19 @@ function leaveTypeTabCommandFrom(card: LeaveTypeTabCard, leaveTypeId: string): L
     };
   }
   return null;
+}
+
+/** 45febbb2 — a choice of employees from the JSON a card posted it as; null when it is none. */
+function postedChoice(posted: FormDataEntryValue | null): Extract<LeaveTypeTabCommand, { kind: 'selection' }>['selection'] | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(posted ?? ''));
+  } catch {
+    return null;
+  }
+  const o = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  if (o.mode === 'named') return { mode: 'named', ops: Array.isArray(o.ops) ? (o.ops as never) : [] };
+  return o.mode === 'criteria' ? { mode: 'criteria', criteria: cleanSelectionCriteria(o.criteria), everyone: o.everyone === true, putBack: o.putBack, takeOut: o.takeOut } : null;
 }
 
 /** 10581fd1 (D4) — what a card says it was drawn with, and which settings it writes; null for a card that says nothing. */
@@ -2545,6 +2569,11 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
           .join('; '),
       });
     const errors = await Promise.all(outcome.failures.map(async ({ index, error: e }): Promise<LeaveTypeTabCardError> => {
+      // 45febbb2 — the employees of a table, refused in the words their panel has always used.
+      if (commands[index]?.kind === 'selection') {
+        const refused = await selectionFailure(e);
+        return { index, error: refused.error, code: refused.stale ? 'stale' : refused.conflicts ? 'overlap' : 'selection' };
+      }
       // b3a88b4c — "Follow RL Credit", or a card that would contradict it, refused with the reason and the tables named.
       if (e instanceof ReplacementLeaveLinkError) return { index, error: await followRefusalText(e), code: e.reason };
       // 10581fd1 — somebody else changed this section meanwhile, or the open table cannot be saved from that date.
@@ -2593,9 +2622,11 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
   // After the commit, never inside it: the same catch-up the per-card actions start, and for the same reason — each
   // employee's recalculation reads the COMMITTED configuration (see setLeaveTypeRulesAction). Best effort, as there. ONE for the
   // whole Save, however many of its cards move balances: it reads everything the leave type stores.
+  const { selectionSaved } = outcome;
   const trigger = outcome.tableSaved ? 'entitlement_template_updated'
-    : outcome.defaultTableSaved ? 'leave_type_default_table'
-      : outcome.unconfiguredCleared ? 'leave_type_rules' : null;
+    : selectionSaved ? 'entitlement_selection_saved'
+      : outcome.defaultTableSaved ? 'leave_type_default_table'
+        : outcome.unconfiguredCleared ? 'leave_type_rules' : null;
   if (trigger) {
     try {
       if (s.userId) await createLeaveRecalcJob(s, { leaveTypeId, trigger, asOf: todayInKualaLumpur() });
@@ -2604,7 +2635,14 @@ export async function saveLeaveTypeTabAction(input: { leaveTypeId: string; cards
       console.error(`leave-type cohort catch-up after ${trigger} failed for leave type ${leaveTypeId}:`, e);
     }
   }
-  return { ok: true, saved: commands.length, ...(outcome.drawn ? { drawn: outcome.drawn, at: savedAt } : {}) };
+  return {
+    ok: true,
+    saved: commands.length,
+    ...(outcome.drawn ? { drawn: outcome.drawn, at: savedAt } : {}),
+    ...(selectionSaved
+      ? { selection: { lineageId: selectionSaved.templateLineageId, employees: selectionSaved.employees, startsOn: selectionSaved.validFrom > todayInKualaLumpur() ? selectionSaved.validFrom : null } }
+      : {}),
+  };
 }
 
 /** What the leave type's switch, Duplicate and Delete get back: they stay where they are and say what happened. */

@@ -12,7 +12,7 @@
  *     is saved, and the refusal names that card;
  *   · 4a310717: the entitlement tables, the default table and carry forward left the page for the Entitlement Table step,
  *     so a save of EVERY card the page draws leaves them exactly as they were;
- *   · the page's cards fit in one save: LEAVE_TYPE_TAB_MAX_CARDS is 23, the cards of all steps (10581fd1; 80f9d462: with Allow proration), and a 24th is refused before anything runs;
+ *   · the page's cards fit in one save: LEAVE_TYPE_TAB_MAX_CARDS is 24, the cards of all steps (10581fd1; 80f9d462: with Allow proration; 45febbb2: a table's employees), and a 25th is refused before anything runs;
  *   · anyone who is not an HR administrator is sent away before anything runs (unchanged).
  *
  * 565e61c4 — THE APPLICATION RULES ARE A TAB OF THEIR OWN, WITH THEIR OWN SAVE (`tab: 'application'`). A page opened before
@@ -363,14 +363,14 @@ describe('69d66f90 · one refused card: nothing on the Leave Policy page is save
 });
 
 describe('69d66f90 · the page fits in one save, and the guard is unchanged', () => {
-  it('LEAVE_TYPE_TAB_MAX_CARDS holds the cards of every step (10581fd1); a 24th card is refused before anything runs', async () => {
-    expect(LEAVE_TYPE_TAB_MAX_CARDS).toBe(23);
+  it('LEAVE_TYPE_TAB_MAX_CARDS holds the cards of every step (10581fd1); a 25th card is refused before anything runs', async () => {
+    expect(LEAVE_TYPE_TAB_MAX_CARDS).toBe(24);
     const name = 'Fictional Jury Leave';
     const id = await newType(name);
     const before = await columnsOf(id);
-    const most = Array.from({ length: 23 }, (_, i) => cards.backdating(id, name, String(i + 1)));
-    expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'policy', cards: most })).toEqual({ ok: true, saved: 23 });
-    expect((await row(id)).backdatingLimitDays).toBe(23);
+    const most = Array.from({ length: 24 }, (_, i) => cards.backdating(id, name, String(i + 1)));
+    expect(await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'policy', cards: most })).toEqual({ ok: true, saved: 24 });
+    expect((await row(id)).backdatingLimitDays).toBe(24);
     const mid = await columnsOf(id);
     const result = await saveLeaveTypeTabAction({ leaveTypeId: id, tab: 'policy', cards: [...most, cards.backdating(id, name, '99')] });
     expect(result.ok).toBe(false);

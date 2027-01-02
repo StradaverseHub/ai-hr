@@ -74,7 +74,11 @@ export class EmployeeSelectionError extends Error {
       | 'no_match'
       | 'table_stopped'
       | 'company_needed'
-      | 'too_many_changes',
+      | 'too_many_changes'
+      // 45febbb2: more employees taken out of a group than one save takes, or somebody taken out of the default table, which
+      // everybody without another table receives.
+      | 'too_many_taken_out'
+      | 'default_keeps_all',
     message: string,
     /** 0daeb440 — `stale`: the leave type whose tables were changed, for the screen to name. */
     readonly leaveTypeName?: string,

@@ -5,9 +5,9 @@
  * card; then each step had one. Now the screen has one, and it saves every changed card of every step TOGETHER:
  *
  *   · each card is applied by the SAME service its own Save called (`updateLeaveType`, `setLeaveTypeRules`,
- *     `setLeaveTypeDefaultTemplate`, `updateEntitlementTemplateTx` for an open entitlement table, `saveLeaveTypeSchedule`,
- *     `saveLeaveTypeProration`, and for the pay items core/leave-unpaid-pay-item.ts), with the same validation, locks and audit
- *     event — one event per card, exactly as before;
+ *     `setLeaveTypeDefaultTemplate`, `updateEntitlementTemplateTx` for an open entitlement table, `saveEntitlementTableSelectionTx`
+ *     for its employees (45febbb2), `saveLeaveTypeSchedule`, `saveLeaveTypeProration`, and for the pay items
+ *     core/leave-unpaid-pay-item.ts), with the same validation, locks and audit event — one event per card, exactly as before;
  *   · all of them run in ONE tenant transaction, in card order (the order on screen, step after step). Each card runs in its
  *     own savepoint so that every refusal is collected, not just the first; if ANY card is refused the whole transaction rolls
  *     back and nothing is saved. That is the promise "if any card has a problem, nothing is saved";
@@ -19,12 +19,15 @@
  *   · the earning method, Leave Cycle and “Follow RL Credit” know each other's new value (`sameSave`);
  *   · the ticks of Allow proration come after Leave Cycle, whose change writes a row with the ticks as they were: the last row has
  *     both, and the work that starts after the commit reads it;
+ *   · the employees of a table come after the table itself and after the default table: they are judged on the tables this Save leaves;
  *   · the Automatic Entitlement Scheduler is saved last, and a schedule HR did not touch is asked once, after the last card,
  *     whether the leave type can still be on it.
  *
  * NOBODY'S WORK IS WRITTEN OVER (D4). A card may come with what it was drawn with (core/leave-type-drawn.ts). All of them are
  * compared under the leave configuration lock, before the first write, because an earlier card of the same Save changes the same
- * row. A card somebody else changed meanwhile is refused. A page that sends nothing to compare is saved as it always was.
+ * row. A card somebody else changed meanwhile is refused. A page that sends nothing to compare is saved as it always was. The employees
+ * of a table are compared there too, with the `basis` of the figures HR saw: it holds every table of the leave type and who is in it,
+ * and always has to come with them (45febbb2).
  *
  * Tenant scope: the transaction is the session's (`withTenant`), and the leave type is read under it with an
  * explicit tenant filter before any card runs, so another tenant's leave type is refused as missing. Every card is
@@ -46,7 +49,8 @@ import { leaveType } from '../db/schema';
 import { setLeaveTypeRules, updateLeaveType } from './admin';
 import { lockLeaveDependenciesWaitTx, lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
 import { EntitlementTableEditError, setLeaveTypeDefaultTemplate, updateEntitlementTemplateTx } from './entitlement-template';
-import { assertNoEntitlementTableOverlapTx } from './entitlement-selection';
+import { assertNoEntitlementTableOverlapTx, assertSelectionStillAsSeenTx, saveEntitlementTableSelectionTx, type SavedSelection, type SaveSelectionInput } from './entitlement-selection';
+import { EmployeeSelectionError } from './employee-selection';
 import { LeaveTypeNoBalanceError } from './leave-no-balance';
 import { leaveTypeDrawnOf, leaveTypeDrawnSql } from './leave-type-drawn';
 import { saveLeaveTypeProration, type LeaveTypeProrationTicks } from './leave-type-proration';
@@ -82,7 +86,9 @@ export type LeaveTypeTabCommand =
   /** 80f9d462 — Allow proration, under the scheduler: who gets only a part of the year's leave. */
   | { kind: 'proration'; ticks: LeaveTypeProrationTicks }
   /** 10581fd1 — the entitlement table open for editing: its name, days, carry forward and the date they count from. */
-  | { kind: 'table'; params: Pick<EditTableParams, 'lineageId' | 'name' | 'serviceBands' | 'carry' | 'validFrom'> };
+  | { kind: 'table'; params: Pick<EditTableParams, 'lineageId' | 'name' | 'serviceBands' | 'carry' | 'validFrom'> }
+  /** 45febbb2 — who is in that table: the choice of its Employee Selection, with the `basis` of the figures HR saw. */
+  | { kind: 'selection'; templateLineageId: string; selection: SaveSelectionInput['selection']; basis: string };
 
 /** 10581fd1 (D4) — what a card was drawn with: the settings it writes, by name, and their texts then. */
 export type LeaveTypeCardDrawn = { fields: readonly string[]; values: LeaveTypeDrawn };
@@ -114,6 +120,8 @@ export type LeaveTypeTabOutcome =
       defaultTableSaved: boolean;
       /** The entitlement tables that were edited moved balances, as their own Save says (`entitlement_template_updated`). */
       tableSaved: boolean;
+      /** 45febbb2 — the employees of a table were saved, and how many they are; null when they were not among the cards. */
+      selectionSaved: SavedSelection | null;
       /** What is stored now, for the page's next Save; null when the request sent nothing to compare. */
       drawn: LeaveTypeDrawn | null;
     }
@@ -191,14 +199,17 @@ export async function saveLeaveTypeTab(
     yearCycleOverride: typeCards.find((c) => c.params.yearCycleOverride !== undefined)?.params.yearCycleOverride,
     followReplacementCredit: typeCards.find((c) => c.params.followReplacementCredit !== undefined)?.params.followReplacementCredit,
   };
-  // 10581fd1 — the scheduler's card after every other one, on the leave type as they leave it. The others keep their order.
-  const inOrder = [...commands.entries()].sort(([, a], [, b]) => Number(a.kind === 'schedule') - Number(b.kind === 'schedule'));
+  // 10581fd1 — the scheduler's card after every other one, on the leave type as they leave it; 45febbb2: before it the employees of a
+  // table, on the tables as they are then. The others keep their order.
+  const turn = (c: LeaveTypeTabCommand) => (c.kind === 'schedule' ? 2 : c.kind === 'selection' ? 1 : 0);
+  const inOrder = [...commands.entries()].sort(([, a], [, b]) => turn(a) - turn(b));
   const schedulerSent = commands.some((c) => c.kind === 'schedule');
 
   const failures: LeaveTypeTabFailure[] = [];
   let unconfiguredCleared = false;
   let defaultTableSaved = false;
   let tableSaved = false;
+  let selectionSaved: SavedSelection | null = null;
   let drawnNow: LeaveTypeDrawn | null = null;
   try {
     await withTenant(ctx, async (tx) => {
@@ -232,8 +243,18 @@ export async function saveLeaveTypeTab(
           const ended = command.kind === 'table' && !Object.hasOwn(stored, tableField(command.params.lineageId));
           failures.push({ index, error: ended ? new EntitlementTableEditError('ended', 'That entitlement table has no running version to edit.') : new LeaveTypeCardChangedError() });
         }
-        if (failures.length > 0) throw new TabRolledBack('Another administrator changed a section; nothing is written.');
       }
+      // 45febbb2 — so is who is in a table, on what HR saw: the table's own card, written first, changes what that is made of.
+      for (const [index, command] of commands.entries()) {
+        if (command.kind !== 'selection') continue;
+        try {
+          await assertSelectionStillAsSeenTx(tx, ctx, { leaveTypeId, templateLineageId: command.templateLineageId, basis: command.basis });
+        } catch (error) {
+          if (!(error instanceof EmployeeSelectionError)) throw error;
+          failures.push({ index, error });
+        }
+      }
+      if (failures.length > 0) throw new TabRolledBack('Another administrator changed a section; nothing is written.');
       const nameToWrite = renamedTo ?? type.name;
       const noBalanceNow = leaveTypeHasNoBalance(type);
       // 10581fd1 — the Entitlement Type and the box that says what it means for pay, changed together, are one write: between two
@@ -273,6 +294,11 @@ export async function saveLeaveTypeTab(
               case 'table':
                 await updateEntitlementTemplateTx(savepoint, ctx, { ...command.params, leaveTypeId });
                 tableSaved = true;
+                return;
+              case 'selection':
+                // Its table was refused in this same Save: the employees would be judged on a table that is not written.
+                if (failures.some((f) => commands[f.index]?.kind === 'table')) return;
+                selectionSaved = await saveEntitlementTableSelectionTx(savepoint, ctx, { templateLineageId: command.templateLineageId, selection: command.selection });
                 return;
               case 'unpaidLeave': {
                 // The box is written, locked and recorded only when it changed, or when the page may be out of date: the service
@@ -365,5 +391,5 @@ export async function saveLeaveTypeTab(
     if (e instanceof TabRolledBack) return { ok: false, failures };
     throw e;
   }
-  return { ok: true, unconfiguredCleared, defaultTableSaved, tableSaved, drawn: drawnNow };
+  return { ok: true, unconfiguredCleared, defaultTableSaved, tableSaved, selectionSaved, drawn: drawnNow };
 }

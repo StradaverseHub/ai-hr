@@ -19,9 +19,10 @@ import type { Tx } from '../db/client';
 import { anyUuid } from '../db/sql-arrays';
 import { entitlementEligibilityExclusion, entitlementEligibilityMember } from '../db/schema';
 
-/** What of a rule decides who it holds beside its criteria. `takenOut`: this version has employees HR took out. `names`: the
- *  employees of a list that is not stored yet (a table being created, core/entitlement-table-create.ts). */
-export type RulePeople = { id: string; selectionMode?: 'criteria' | 'named' | null; takenOut?: boolean; names?: readonly string[] };
+/** What of a rule decides who it holds beside its criteria. `takenOut`: this version has employees HR took out. Of a selection that is
+ *  not stored yet (a table being created, core/entitlement-table-create.ts): `names`, the employees of its list, and `out` (45febbb2),
+ *  a condition over the unaliased `employment`: HR leaves them out of its group. */
+export type RulePeople = { id: string; selectionMode?: 'criteria' | 'named' | null; takenOut?: boolean; names?: readonly string[]; out?: SQL };
 
 /** A column of a read of `entitlement_eligibility_rule` (unaliased): has HR taken anybody out of this version? */
 export const takesOut: SQL<boolean> = sql<boolean>`exists (select 1 from entitlement_eligibility_exclusion tx where tx.rule_id = entitlement_eligibility_rule.id)`;
@@ -34,7 +35,8 @@ export const heldByRule = (rule: RulePeople, asOf: string): SQL => {
         ? sql` and ${anyUuid(sql`employment.id`, rule.names)}`
         : sql` and exists (select 1 from entitlement_eligibility_member cm where cm.rule_id = ${rule.id}::uuid and cm.employment_id = employment.id)`
       : sql``;
-  return rule.takenOut ? sql`${named} and not ${takenOutOf([rule.id], asOf)}` : named;
+  const stored = rule.takenOut ? sql`${named} and not ${takenOutOf([rule.id], asOf)}` : named;
+  return rule.out ? sql`${stored} and not ${rule.out}` : stored;
 };
 
 /** HR took this employee out of one of these rule versions, by `asOf`; without a day, by then or later. */
@@ -106,4 +108,24 @@ export async function keepTakenOutTx(
        ${p.only ? sql`and ${anyUuid(sql`kept.employment_id`, p.only)}` : sql``}${p.after ? sql` and kept.valid_from > ${p.after}::date` : sql``}
      group by kept.employment_id
     on conflict (rule_id, employment_id) do nothing`);
+}
+
+/**
+ * 45febbb2: HR TAKES THESE EMPLOYEES OUT OF ONE VERSION OF A GROUP, from a day on. `who` is the group itself, over the unaliased
+ * `employment`, with the administrator's companies: an id outside it writes nothing, so nobody is kept out of a group they were not
+ * in. Who was to leave on a later day leaves on this one; a row is never changed, so the later one goes first. Two statements whatever
+ * the number. Answers who is out now and was not before, for the audit history.
+ */
+export async function takeOutTx(
+  tx: Tx,
+  p: { tenantId: string; ruleId: string; employmentIds: readonly string[]; from: string; who: SQL },
+): Promise<string[]> {
+  if (p.employmentIds.length === 0) return [];
+  const these = sql`${anyUuid(sql`employment.id`, p.employmentIds)} and ${p.who}`;
+  await tx.execute(sql`delete from entitlement_eligibility_exclusion x using employment
+    where x.rule_id = ${p.ruleId}::uuid and x.employment_id = employment.id and x.valid_from > ${p.from}::date and ${these}`);
+  const rows = await tx.execute<{ id: string }>(sql`insert into entitlement_eligibility_exclusion (tenant_id, rule_id, employment_id, valid_from)
+    select ${p.tenantId}::uuid, ${p.ruleId}::uuid, employment.id, ${p.from}::date from employment where ${these}
+    on conflict (rule_id, employment_id) do nothing returning employment_id as id`);
+  return Array.from(rows).map((r) => r.id).sort();
 }

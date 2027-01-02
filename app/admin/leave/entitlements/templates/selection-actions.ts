@@ -38,6 +38,8 @@ export async function searchEntitlementSelectionAction(input: {
   view?: unknown;
   after?: SelectionCursor | null;
   size?: number;
+  /** 45febbb2: what saving would do, and nobody's name. */
+  figuresOnly?: boolean;
 }): Promise<{ ok: true; value: EntitlementSelectionPage } | Failure> {
   const s = await requireAdmin();
   try {
@@ -52,6 +54,7 @@ export async function searchEntitlementSelectionAction(input: {
         view: input?.view,
         after: input?.after ?? null,
         size: input?.size,
+        figuresOnly: input?.figuresOnly === true,
       }),
     };
   } catch (e) {
@@ -87,7 +90,7 @@ export type SavedSelection = { memberCount: number | null; retiredRules: number;
  * Save Selection. Refused, with nothing written, when the result would put an employee in two tables of the leave
  * type (the conflicts come back for the panel to list), when nobody is chosen, or when the leave type's tables are no longer
  * the ones the panel showed (`basis`, from its last check; a call without one is refused the same way). `putBack`: the employees
- * HR took out of the group who come back into it (1472380d). After the commit, the leave type's balances are recalculated.
+ * HR took out of the group who come back into it (1472380d); `takeOut`: the ones it takes out now (45febbb2). After the commit, the leave type's balances are recalculated.
  */
 export async function saveEntitlementSelectionAction(input: {
   templateLineageId: string;
@@ -95,6 +98,7 @@ export async function saveEntitlementSelectionAction(input: {
   criteria?: unknown;
   everyone?: boolean;
   putBack?: PutBack;
+  takeOut?: string[];
   ops?: unknown;
   basis: string;
 }): Promise<{ ok: true; value: SavedSelection } | Failure> {
@@ -106,7 +110,7 @@ export async function saveEntitlementSelectionAction(input: {
       selection:
         input?.mode === 'named'
           ? { mode: 'named', ops: Array.isArray(input?.ops) ? (input.ops as never) : [] }
-          : { mode: 'criteria', criteria: cleanSelectionCriteria(input?.criteria), everyone: input?.everyone === true, putBack: input?.putBack },
+          : { mode: 'criteria', criteria: cleanSelectionCriteria(input?.criteria), everyone: input?.everyone === true, putBack: input?.putBack, takeOut: input?.takeOut },
       basis: typeof input?.basis === 'string' ? input.basis : '',
     });
   } catch (e) {

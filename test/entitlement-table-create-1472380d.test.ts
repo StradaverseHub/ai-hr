@@ -8,6 +8,7 @@
  *  B. what is refused with nothing written: figures that are out of date, an overlap HR has not settled, nobody chosen, a table that
  *     would be left empty, companies the administrator does not manage, a faulty table, no administrator, the second of two at once, and
  *     (10581fd1) carry forward settings that are not the leave type's any more, when HR was told they are;
+ *     45febbb2: the employees HR unticks in a group are in none of it, and the history names them;
  *  C. without employees the table is the one that was always created, and who loses the leave type's only table is counted;
  *  D. an administrator of one company creates a table for their own company only.
  * Employees with a Leave Benefit Date to come keep their earlier Job Grade's table throughout. Every name is invented.
@@ -145,6 +146,9 @@ async function stored(leaveTypeId: string) {
 }
 const refusal = (work: Promise<unknown>) => work.then(() => 'created', (e: unknown) => (e as { code?: string }).code ?? String((e as Error).message));
 
+/** The first employees of a Job Grade, as it is today. */
+const ofGrade = async (gradeId: string, count: number): Promise<string[]> =>
+  Array.from(await owner.db.execute<{ id: string }>(sql`select e.id from employment e where e.id = any(${uuidArrayParam(await people('group', today))}) and e.grade_id = ${gradeId}::uuid order by e.id limit ${count}`)).map((r) => r.id);
 const flat = (days: number) => [{ fromYears: 0, toYears: null, days }];
 const all = () => ({ companyIds: [...fixture.companyIds] });
 const everySeventh = () => fixture.activeEmploymentIds.filter((_, i) => i % 7 === 0);
@@ -158,6 +162,8 @@ type Case = {
   /** The new table's employees, as the panel sends them and as the twin stores them. */
   group?: () => SelectionSpec['criteria'];
   names?: () => string[] | Promise<string[]>;
+  /** 45febbb2: of that group, the employees HR unticked. */
+  out?: () => Promise<string[]>;
   /** The panel's changes that make that list; ticked one by one when absent. */
   ops?: SelectionOp[];
   validFrom?: string;
@@ -201,6 +207,16 @@ const CASES: Record<string, Case> = {
   },
   'it starts in February': { tables: () => [staff()], group: () => ({ ...all(), gradeIds: [details.executive] }), validFrom: LATER, steps: [{ keep: NEW, ops: () => everybody }] },
   'its first day has passed': { tables: () => [staff()], group: () => ({ ...all(), gradeIds: [details.executive] }), validFrom: EARLIER, steps: [{ keep: NEW, ops: () => everybody }] },
+  'some of the group are unticked': { tables: () => [executives()], group: () => ({ ...all(), gradeIds: [details.clerk] }), out: () => ofGrade(details.clerk, 25) },
+  'some are unticked, and of the others some stay in another table': {
+    tables: () => [staff()],
+    group: () => ({ ...all(), gradeIds: [details.executive] }),
+    out: () => ofGrade(details.executive, 40),
+    steps: [
+      { keep: 'All staff', ops: (rows) => [{ kind: 'add', employmentIds: rows.slice(0, 6).map((r) => r.employmentId) }] },
+      { keep: NEW, ops: () => everybody },
+    ],
+  },
   'the default table is no overlap': { tables: () => [executives(), { name: 'Everyone else', bands: flat(5), isDefault: true }], group: () => ({ ...all(), gradeIds: [details.clerk] }) },
 };
 
@@ -210,11 +226,13 @@ describe('1472380d A: the table holds the employees HR confirmed, and nobody els
     const validFrom = c.validFrom ?? today;
     const asOf = validFrom > today ? validFrom : today;
     const names = await c.names?.();
+    const out = await c.out?.();
+    if (out) expect(out.length, 'non-vacuous').toBeGreaterThan(20);
     const type = await leaveTypeWith(b, `Create ${title}`.slice(0, 60), c.tables());
     // The same leave type with the table in it: whom it would hold, by the resolver alone.
     const twin = await leaveTypeWith(b, `Twin ${title}`.slice(0, 60), [
       ...c.tables(),
-      { name: NEW, bands, validFrom, rules: [{ name: NEW, criteria: c.group?.() ?? all(), ...(names ? { named: names } : {}), validFrom: asOf }] },
+      { name: NEW, bands, validFrom, rules: [{ name: NEW, criteria: c.group?.() ?? all(), ...(names ? { named: names } : {}), ...(out ? { takenOut: [{ employmentIds: out }] } : {}), validFrom: asOf }] },
     ]);
     const before = await resolved('group', type, asOf);
     const dayBefore = asOf === today ? YESTERDAY : today;
@@ -226,7 +244,7 @@ describe('1472380d A: the table holds the employees HR confirmed, and nobody els
     expect(shared.length > 0).toBe((c.steps ?? []).length > 0);
     if (!c.ops && c.group !== all) expect(inNew.length).toBeLessThan(before.size);
 
-    const selection = names ? { mode: 'named', ops: c.ops ?? [{ kind: 'add', employmentIds: names }] } : { mode: 'criteria', criteria: c.group!(), everyone: false };
+    const selection = names ? { mode: 'named', ops: c.ops ?? [{ kind: 'add', employmentIds: names }] } : { mode: 'criteria', criteria: c.group!(), everyone: false, ...(out ? { takeOut: out } : {}) };
     const blank: Draft = { leaveTypeId: type.id, name: NEW, validFrom, selection, settled: [] };
     const start = (await ask('group', blank)).check!;
     expect(start).toMatchObject({ asOf, startsLater: asOf > today, matching: inNew.length, employees: inNew.length - shared.length, losing: 0, refusal: null, settled: [], settledChanged: false });
@@ -317,6 +335,12 @@ describe('1472380d A: the table holds the employees HR confirmed, and nobody els
     expect(is.tables - was.tables).toBe(1);
     expect(is.rules - was.rules).toBe(1);
     expect(is.members - was.members).toBe(names ? now.new : 0);
+    if (out) {
+      for (const id of out) expect(after.get(id)?.matches ?? [], 'whoever HR unticked is not in the new table').not.toContain(NEW);
+      const [event] = Array.from(await owner.db.execute<{ ids: string[] }>(sql`select payload -> 'takenOutEmploymentIds' as ids from domain_event
+        where event_type = 'entitlement-eligibility.selection-saved' and payload ->> 'templateLineageId' = ${created.lineageId}`));
+      expect(event.ids).toEqual([...out].sort());
+    }
     const [rule] = Array.from(
       await owner.db.execute<{ mode: string; valid_from: string; valid_to: string | null; name: string }>(
         sql`select selection_mode::text as mode, valid_from::text, valid_to::text, name from entitlement_eligibility_rule where template_lineage_id = ${created.lineageId}::uuid`,
