@@ -159,11 +159,12 @@ export function refuseLongLeaveFile(rows: number) {
 }
 /** Collect a complete filtered file, page by page, inside the caller's explicit read-only snapshot. */
 export async function collectInquiryExport<T>(read: (window: { limit: number; offset: number }) => Promise<{ rows: T[]; total: number }>): Promise<T[]> {
-  const first = await read({ limit: 200, offset: 0 });
+  const step = 2_000; // the most `checkWindow` allows: every step works out and sorts the whole list again
+  const first = await read({ limit: step, offset: 0 });
   refuseLongLeaveFile(first.total);
   const rows = [...first.rows];
-  for (let offset = first.rows.length; offset < first.total; offset += 200) {
-    const next = await read({ limit: 200, offset });
+  for (let offset = first.rows.length; offset < first.total; offset += step) {
+    const next = await read({ limit: step, offset });
     if (next.total !== first.total || !next.rows.length) throw new InquiryQueryError('Results changed during export. Try again.');
     rows.push(...next.rows);
   }
