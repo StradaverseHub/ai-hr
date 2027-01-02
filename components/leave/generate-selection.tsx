@@ -12,9 +12,11 @@
  * height does not depend on what it holds (598a34e2), and the lines above and below it keep one height each, whatever they say: so a
  * filter moves nothing. Only people picked one by one make a box that grows as they are picked, up to the same height.
  *
- * THE BOX TAKES THE HEIGHT THAT IS LEFT. `--around` is what stands above and below it in the window, measured with everybody in the
- * entitlement tables (on a phone, where the page scrolls in any case, from the number down). It holds where the filters make the page
- * longer than the window; where the step is shorter, the box grows into the rest by itself (`grow`), in every look and language.
+ * THE BOX TAKES THE HEIGHT THAT IS LEFT. With everybody in the entitlement tables the whole step fits into the window, and the box
+ * grows into what the rest leaves (`grow`), in every look and language. With the filters, with the picking list and on a phone the page
+ * is longer than the window whatever the box does. There its height is that of the window less `--around`, which is everything that is
+ * seen together with it at the end of the page: the top bars, the pinned title, the number, the page buttons and Next. Measured in
+ * test/generate-employee-box-598a34e2-rendered.test.ts.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -42,9 +44,12 @@ type SelectedPage = LeaveGenerationSelectionPage & { to: GenerationQuestion };
 const WAIT_MS = 250;
 const ROW_HEIGHT = 48;
 /** Never less than the column names and three rows, never more than the column names and a full page of 25. */
-const BOX = '[--around:38rem] max-sm:[--around:31rem]';
-const FILLED = 'grow shrink-0 basis-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)] max-h-[78rem]';
-const GROWING = 'max-h-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)]';
+const BOX: Record<GenerationTargetMode, string> = {
+  tables: 'grow shrink-0 basis-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)] sm:basis-56 max-h-[78rem]',
+  criteria: 'grow shrink-0 basis-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)] max-h-[78rem]',
+  individual: 'max-h-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)]',
+};
+const AROUND = '[--around:34rem] monolith:[--around:42rem] sm:[--around:26rem] sm:monolith:[--around:32rem]';
 /** The names of the columns stay while the rows pass under them: nothing shows through, and the line below goes with them. */
 const headCls = cn(thCls, 'border-b-0! bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] shadow-[inset_0_-1px_0_var(--border)] atelier:bg-sidebar');
 
@@ -127,7 +132,7 @@ export function GenerateSelection({
     if (box.current) box.current.scrollTop = 0;
   }, [shown]);
   return (
-    <section aria-busy={busy} data-testid="generate-selected" className={cn('flex min-w-0 flex-col gap-3', mode !== 'individual' && 'grow')}>
+    <section aria-busy={busy} data-testid="generate-selected" className={cn('flex min-w-0 flex-col gap-2', mode !== 'individual' && 'grow')}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p role="status" className={cn('flex min-h-10 min-w-0 flex-wrap items-baseline gap-x-2 text-sm transition-opacity', busy && 'opacity-60')}>
           {selected === null ? (
@@ -171,8 +176,8 @@ export function GenerateSelection({
         data-testid="generate-selected-list"
         className={cn(
           'report-scroll relative isolate overflow-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
-          BOX,
-          mode === 'individual' ? GROWING : FILLED,
+          AROUND,
+          BOX[mode],
         )}
       >
         <table aria-label={tSelected('title')} className="w-full min-w-[56rem] table-fixed text-sm [&_tr[data-employee]>td]:py-1!">

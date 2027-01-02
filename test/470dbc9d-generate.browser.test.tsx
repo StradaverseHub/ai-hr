@@ -86,9 +86,12 @@ async function mount(width: Width, locale: Locale, { look = 'atelier', dark = fa
             {all
               ? <GenerateRunCard run={run(1, { given: 5, already: 2, failed: thirty.length, notApplicable: 4 })} readFailed={failedServer(thirty)} />
               : <GenerateRunCard run={run(1, { given: 38, already: 7, failed: 3, notApplicable: 0 })} readFailed={failedServer(three)} />}
-            <GenerateForm action={server.action} selectEmployees={server.select} searchEmployees={server.search} readPasted={server.readPasted}
-              years={[2026, 2027, 2028]} defaultYear={2027} today={TODAY} criteriaSections={sections}
-              leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave' }, { value: 'lt-sick', label: 'Sick Leave' }]} />
+            {/* The form has no box of its own (598a34e2): what is around it has. */}
+            <div data-testid="form-place">
+              <GenerateForm action={server.action} selectEmployees={server.select} searchEmployees={server.search} readPasted={server.readPasted}
+                years={[2026, 2027, 2028]} defaultYear={2027} today={TODAY} criteriaSections={sections}
+                leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave' }, { value: 'lt-sick', label: 'Sick Leave' }]} />
+            </div>
           </main>
         </ActionFeedbackProvider>
       </NextIntlClientProvider>,
@@ -107,6 +110,7 @@ afterEach(async () => {
 });
 
 const form = () => screen.getByTestId('generate-form');
+const place = () => screen.getByTestId('form-place');
 const step = () => form().querySelector<HTMLElement>('section[data-generate-step="employees"]')!;
 const card = () => screen.getByTestId('generate-run-card');
 const failures = () => screen.getByTestId('generate-failed');
@@ -166,7 +170,7 @@ describe('the three steps and the result', () => {
       expect(people()).toHaveLength(25);
       expect(Math.abs(at(selected()).width - at(step()).width), 'the employees take the full width').toBeLessThanOrEqual(1);
       fits(selected().querySelector('table')!, width);
-      expect([...overruns(form()), ...spills(form())]).toEqual([]);
+      expect([...overruns(place()), ...spills(place())]).toEqual([]);
     }
     const filters = screen.getByTestId('criteria-filter');
     expect(Math.abs(at(filters).width - at(step()).width), 'and so do the filters').toBeLessThanOrEqual(1);
@@ -274,13 +278,13 @@ describe('the pictures', () => {
     await act(async () => { screen.getByRole('checkbox', { name: 'Annual Leave' }).click(); });
     await act(async () => { within(form()).getByRole('button', { name: RAW[locale].admin.leaveGenerate.types.label }).click(); });
     await goTo('employees');
-    await picture('470dbc9d', `step2-tables-${where}`, form());
+    await picture('470dbc9d', `step2-tables-${where}`, place());
     await method(1);
     await tick('companyIds', 'Contoh Retail');
     await tick('departmentIds', 'Finance');
     await tick('departmentIds', 'Operations');
-    await picture('470dbc9d', `step2-filters-${where}`, form());
+    await picture('470dbc9d', `step2-filters-${where}`, place());
     await goTo('process');
-    await picture('470dbc9d', `process-${where}`, form());
+    await picture('470dbc9d', `process-${where}`, place());
   }, 60_000);
 });

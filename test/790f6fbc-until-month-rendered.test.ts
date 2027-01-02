@@ -62,7 +62,7 @@ const places = async (page: Page) => {
   await atRest(page);
   return page.evaluate(() => {
     const form = document.querySelector('[data-testid="generate-form"]')!;
-    const from = form.getBoundingClientRect();
+    const from = form.firstElementChild!.getBoundingClientRect();
     return [...form.querySelectorAll<HTMLElement>('select, button, h2, h3, label, dt, dd, [data-testid]')]
       .filter((el) => el.getClientRects().length > 0 && !el.closest('li'))
       .map((el) => { const r = el.getBoundingClientRect(); return [`${el.tagName.toLowerCase()} ${el.dataset.testid ?? el.getAttribute('name') ?? (el.textContent ?? '').trim().slice(0, 30)}`, r.left - from.left, r.top - (el.closest('[data-floating-bar]') ? 0 : from.top), r.height] as const; });

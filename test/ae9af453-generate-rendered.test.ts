@@ -78,7 +78,9 @@ function installRects() {
   let n = 0;
   (window as unknown as Watched).__rects = ({ root, within, leaveOut }) => {
     const out: Record<string, [number, number, number, number]> = {};
-    const from = within ? document.querySelector(root)?.getBoundingClientRect() : undefined;
+    const place = within ? document.querySelector(root) : null;
+    // Generate Entitlement's form has no box of its own (598a34e2): its first part stands at its corner.
+    const from = (place && getComputedStyle(place).display === 'contents' ? place.firstElementChild : place)?.getBoundingClientRect();
     for (const el of document.querySelectorAll<HTMLElement>(`${root} :is([data-testid], [data-step], input, select, textarea, button, summary, nav, ul, th, legend, label, h1, h2, h3)`)) {
       const r = el.getBoundingClientRect();
       if ((r.width === 0 && r.height === 0) || el.matches('[data-testid="employee-picker-count"], [data-testid="generate-records-range"]') || (leaveOut && el.closest(leaveOut))) continue;
@@ -639,6 +641,21 @@ it('the three steps, the History Log and View Results, holding still on a deskto
     expect(await failedRows.first().innerText()).toContain(`Not in any ${NAMES[0]} table`);
     await answered(page);
     await shot(page, '51-result', true);
+    // 598a34e2: with the result above the steps, Next stands at the bottom of the window too, before the page is scrolled and at its end.
+    const usual = page.viewportSize()!;
+    const nextInView: Record<string, boolean> = {};
+    for (const size of [usual, { width: 390, height: 844 }]) for (const end of [false, true]) {
+      await page.setViewportSize(size);
+      await page.locator('main').evaluate((el, down) => { el.scrollTop = down ? el.scrollHeight : 0; }, end);
+      await atRest(page);
+      nextInView[`${size.width} pixels, ${end ? 'the end' : 'the start'} of the page`] = await page.getByTestId('generate-footer').evaluate((bar) => {
+        const r = [...bar.querySelectorAll('button')].at(-1)!.getBoundingClientRect(), main = document.querySelector('main')!.getBoundingClientRect();
+        return Math.abs(main.bottom - bar.getBoundingClientRect().bottom) <= 1 && bar.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+    }
+    expect(Object.values(nextInView), JSON.stringify(nextInView)).toEqual([true, true, true, true]);
+    await page.setViewportSize(usual);
+    await page.locator('main').evaluate((el) => { el.scrollTop = 0; });
     const after = await days();
     expect(after.length - before.length, 'one row for each employee it said, and nobody else').toBe(expected.ready);
     expect(after.filter((row) => before.some((old) => old.id === row.id)), 'no row that was there has changed').toEqual(before);

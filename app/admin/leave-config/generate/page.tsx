@@ -105,16 +105,19 @@ export default async function LeaveConfigGeneratePage({
   const years = entitlementYearOptions(currentYear);
 
   return (
-    // The height of the window goes down to the form, whose bar stands at the bottom of it (598a34e2).
-    <div className="flex shrink-0 grow flex-col gap-6">
+    // The height of the window goes down to the form, whose bar stands at the bottom of it (598a34e2). The parts stand close together,
+    // as in the form: what is saved here is height for the employee list.
+    <div className="flex shrink-0 grow flex-col gap-3">
       <PageHeader
         title={header.title}
         description={header.description}
         actions={<Link href={GENERATION_RUNS_HREF} className={btnGhost}>{tLeave('generateRunsTitle')}</Link>}
       />
       {/* One page under this row, so the tab row renders nothing; the mount stays so the module's "every page renders the map"
-          guard keeps one shape. */}
-      <LeaveConfigMap current="generateEntitlement" />
+          guard keeps one shape. The link is 44 px high around one line of text, which is distance enough below it. */}
+      <div className="-mb-3 flex flex-col">
+        <LeaveConfigMap current="generateEntitlement" />
+      </div>
       <ErrorBanner message={one('error')} />
       {running && <LeaveCohortJobPanel job={leaveCohortJobForScreen(running)} finishedAt={running.id === jobId ? undefined : `${GENERATE_HREF}?job=${running.id}`} />}
       {endedRuns.map((run) => <GenerateRunCard key={run.id} run={run} readFailed={readGenerationRunFailedAction} />)}

@@ -23,7 +23,9 @@
  *
  * BACK AND NEXT STAY AT THE BOTTOM OF THE WINDOW on every step (598a34e2), and the employee list of step 2 takes the height that is
  * left above them. `data-generate-form` makes <main> a column for that (app/globals.css), down which each block below hands on its
- * height: page, form, card, step, list. The blocks stand apart by `gap`, which a hidden part takes no share of.
+ * height: page, form, card, step, list. The blocks stand apart by `gap`, which a hidden part takes no share of. The form itself has
+ * no box (`contents`): a bar that sticks never leaves the element it is in, and with a run on the page above it, or in a low window, the
+ * form can begin below the place of the bar. So the bar belongs to the page.
  *
  * GENERATE AGAIN (`again`) opens the steps with the choices of a run and the employees it failed for, as the server read them from
  * the run. They are picked one by one, so HR can take somebody out or add somebody.
@@ -244,32 +246,27 @@ export function GenerateForm({
   const fills = step === 'employees' && mode !== 'individual';
 
   return (
-    <form
-      aria-busy={selection.busy}
-      data-action-region
-      data-generate-form
-      action={action}
-      className="flex shrink-0 grow flex-col gap-4"
-      onKeyDown={keepEnter}
-      data-testid="generate-form"
-    >
-      <StepProgress
-        ariaLabel={t('generateFlowAria')}
-        current={step}
-        finished={STEP_KEYS.filter(isFinished)}
-        allowUpcoming
-        onSelect={(key) => show(key as StepKey)}
-        // No summary of what was chosen: the choices are named once, in step 3 (fed8129b).
-        steps={[
-          { key: 'types', label: t('generateStepTypes') },
-          { key: 'employees', label: t('generateStepWho') },
-          { key: 'process', label: t('generateStepProcess') },
-        ]}
-      />
+    <form aria-busy={selection.busy} data-generate-form action={action} className="contents" onKeyDown={keepEnter} data-testid="generate-form">
+      <div aria-busy={selection.busy} data-action-region>
+        <StepProgress
+          ariaLabel={t('generateFlowAria')}
+          current={step}
+          finished={STEP_KEYS.filter(isFinished)}
+          allowUpcoming
+          onSelect={(key) => show(key as StepKey)}
+          // No summary of what was chosen: the choices are named once, in step 3 (fed8129b).
+          steps={[
+            { key: 'types', label: t('generateStepTypes') },
+            { key: 'employees', label: t('generateStepWho') },
+            { key: 'process', label: t('generateStepProcess') },
+          ]}
+        />
+      </div>
 
-      <Card className={cn('flex flex-col gap-5 p-4 sm:p-5 monolith:px-0', fills && 'grow')}>
+      {/* With the employee list in it, the card goes down to the bar, whose line is then the card's last. */}
+      <Card className={cn('flex shrink-0 flex-col gap-5 p-4 sm:px-5 monolith:px-0', fills && '-mb-3 grow rounded-b-none! border-b-0 pb-3')}>
         <div className="min-w-0">
-          <h2 ref={introRef} tabIndex={-1} className="scroll-mt-52 text-base font-semibold outline-none">
+          <h2 ref={introRef} tabIndex={-1} className="scroll-mt-52 text-base font-semibold outline-none [@media(max-height:599px)]:scroll-mt-24">
             {tSteps('position', { step: at + 1, total: STEP_KEYS.length, label: heads[step].title })}
           </h2>
           <div className="mt-1 grid text-sm text-muted-foreground">
@@ -355,7 +352,7 @@ export function GenerateForm({
         </section>
 
         {/* 2 Employee Selection: how, then who, one under the other at the full width whichever way they are chosen. */}
-        <section hidden={step !== 'employees'} data-generate-step="employees" className={cn('flex min-w-0 flex-col gap-5', fills && 'grow')}>
+        <section hidden={step !== 'employees'} data-generate-step="employees" className={cn('-mt-3 flex min-w-0 flex-col', mode === 'tables' ? 'gap-2' : 'gap-5', fills && 'grow')}>
           <input type="hidden" name="targetMode" value={mode} />
           <div className="flex min-w-0 flex-col gap-4">
             <CriteriaFilter
@@ -396,11 +393,12 @@ export function GenerateForm({
         </section>
       </Card>
 
-      {/* Back on the left and Next on the right of every step, in one place of one height: the bottom of the window. On a phone the
-          reason beside Next takes several rows, so their room is kept and the buttons do not give way to it. An open list ends above it. */}
+      {/* Back on the left and Next on the right of every step, in one place: the bottom of the window. Why the button is off stands
+          beside it, and above both buttons where there is no room for it, so no word is cut and the buttons stay where they are. An
+          open list ends above the bar. */}
       <div
         {...{ [FLOATING_BAR_ATTR]: '' }}
-        className="sticky bottom-0 z-20 mt-auto flex min-h-24 items-center justify-between gap-4 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-card-foreground shadow-[0_-4px_12px_rgb(0_0_0/0.06)] sm:min-h-16 monolith:px-0 monolith:shadow-none"
+        className="sticky bottom-0 z-20 mt-auto flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-card-foreground shadow-[0_-4px_12px_rgb(0_0_0/0.06)] lg:min-h-16 lg:flex-nowrap monolith:border-ink monolith:px-0 monolith:shadow-none"
         data-testid="generate-footer"
       >
         {at > 0 ? (
@@ -410,19 +408,21 @@ export function GenerateForm({
         ) : (
           <span />
         )}
-        <div className="flex min-w-0 items-center gap-3">
-          {said ? <span data-testid="generate-beside" className="text-right text-xs text-muted-foreground sm:text-sm">{said}</span> : null}
-          {step === 'process' ? (
-            // It takes the place of Next, so the second click of a double click on Next must not start the run.
-            <Button key="generate" type="submit" disabled={!canGenerate} onClick={(e) => e.detail > 1 && e.preventDefault()}>
-              {t('generateButton')}
-            </Button>
-          ) : (
-            <Button key="next" type="button" className="shrink-0" onClick={() => show(STEP_KEYS[at + 1])} disabled={step === 'employees' && nobodyPicked}>
-              {t('adjustmentsNext')}
-            </Button>
-          )}
-        </div>
+        {said ? (
+          <span data-testid="generate-beside" className="w-full text-xs text-muted-foreground max-lg:order-first sm:text-sm lg:ml-auto lg:w-auto lg:min-w-0 lg:text-right">
+            {said}
+          </span>
+        ) : null}
+        {step === 'process' ? (
+          // It takes the place of Next, so the second click of a double click on Next must not start the run.
+          <Button key="generate" type="submit" className="shrink-0" disabled={!canGenerate} onClick={(e) => e.detail > 1 && e.preventDefault()}>
+            {t('generateButton')}
+          </Button>
+        ) : (
+          <Button key="next" type="button" className="shrink-0" onClick={() => show(STEP_KEYS[at + 1])} disabled={step === 'employees' && nobodyPicked}>
+            {t('adjustmentsNext')}
+          </Button>
+        )}
       </div>
     </form>
   );
