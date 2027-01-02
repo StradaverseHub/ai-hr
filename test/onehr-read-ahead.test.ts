@@ -8,12 +8,13 @@ import { pathToFileURL } from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
-const hooks=vi.hoisted(()=>({review:'approved' as 'approved'|'pending',ahead:'approved' as 'approved'|'pending',rule:'',asked:0,configured:0,signIn:null as Error|null,lookup:null as Error|null}));
+const hooks=vi.hoisted(()=>({review:'approved' as 'approved'|'pending',ahead:'approved' as 'approved'|'pending',rule:'',asked:0,configured:0,signIn:null as Error|null,lookup:null as Error|null,due:[] as Error[]}));
 vi.mock('../lib/ai/provider-data-reviews',async importActual=>{const actual=await importActual<typeof import('../lib/ai/provider-data-reviews')>();return{...actual,providerDataReviewStatus:(id:string)=>id==='performance_narrative_selection_v1'?hooks.review:actual.providerDataReviewStatus(id)};});
 vi.mock('../lib/ai/onehr-read-ahead-approvals',async importActual=>({...await importActual<typeof import('../lib/ai/onehr-read-ahead-approvals')>(),readAheadReviewStatus:()=>hooks.ahead}));
 // Counted, not replaced: a stop rule must hold before the reading is asked for at all.
 vi.mock('../packs/performance/onehr/insight-service',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/insight-service')>();return{...actual,readAheadPerformanceInsight:(...args:Parameters<typeof actual.readAheadPerformanceInsight>)=>{hooks.asked++;return actual.readAheadPerformanceInsight(...args);}};});
 vi.mock('../packs/performance/onehr/ai-settings',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/ai-settings')>();return{...actual,assessmentAiConfigTx:(...args:Parameters<typeof actual.assessmentAiConfigTx>)=>{hooks.configured++;if(hooks.lookup)return Promise.reject(hooks.lookup);return actual.assessmentAiConfigTx(...args);}};});
+vi.mock('../packs/performance/onehr/cycle-window-model',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/cycle-window-model')>();return{...actual,partWindow:(...args:Parameters<typeof actual.partWindow>)=>{const error=hooks.due.shift();if(error)throw error;return actual.partWindow(...args);}};});
 vi.mock('../lib/session',async importActual=>{const actual=await importActual<typeof import('../lib/session')>();return{...actual,readerSession:(id:string)=>hooks.signIn?Promise.reject(hooks.signIn):actual.readerSession(id)};});
 vi.mock('../packs/performance/onehr/insight-prompt',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/insight-prompt')>();return{...actual,performanceInsightInstruction:(calibrator:boolean)=>actual.performanceInsightInstruction(calibrator)+hooks.rule};});
 import {client,withTenant,type SessionContext} from '../db/client';
@@ -41,7 +42,7 @@ const year=Number(todayInKualaLumpur().slice(0,4));
 const runs=()=>owner.db.select().from(schema.aiModelRun).where(eq(schema.aiModelRun.tenantId,b.tenantId));
 const view=async(ctx=self)=>{const v=await perf.getOnehrReview(ctx,reviewId);if(!v)throw Error('Fictional fixture review missing');return v;};
 beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-read-ahead-secret-01234567890123456789');await migrateTestDb();});
-beforeEach(async()=>{hooks.review='approved';hooks.ahead='approved';hooks.rule='';hooks.asked=0;hooks.configured=0;hooks.signIn=null;hooks.lookup=null;vi.stubEnv('ONEHR_READ_AHEAD','1');await resetDb();b=await seedBase();await setModule(b.tenantId,'performance','active');a={...await entitledCtx(b,['super_admin']),userId:await createAppUser(b.tenantId,null,'super_admin'),personId:null,grants:[{role:'super_admin',companyId:null}]};
+beforeEach(async()=>{hooks.review='approved';hooks.ahead='approved';hooks.rule='';hooks.asked=0;hooks.configured=0;hooks.signIn=null;hooks.lookup=null;hooks.due=[];vi.stubEnv('ONEHR_READ_AHEAD','1');await resetDb();b=await seedBase();await setModule(b.tenantId,'performance','active');a={...await entitledCtx(b,['super_admin']),userId:await createAppUser(b.tenantId,null,'super_admin'),personId:null,grants:[{role:'super_admin',companyId:null}]};
  await withTenant(a,async tx=>{const [proof]=await tx.execute<{ok:boolean}>(sql`select app.principal_snapshot_current() and app.is_group_admin() as ok`);expect(proof.ok).toBe(true);});
  // A real grade must match exactly one native framework before opening the cycle.
  const grade=await createJobGrade(a,{code:'JG12',name:'Fictional grade 12'});
@@ -206,6 +207,26 @@ describe('the timer',()=>{
   expect(adapter).toHaveBeenCalledTimes(3);expect(await jobs()).toMatchObject([{state:'failed',attempts:3}]);
   await resave();expect(await jobs()).toMatchObject([{state:'queued',attempts:0}]);
   await run({now:later(1)});expect(adapter).toHaveBeenCalledTimes(4);
+ });
+ it('counts an error in the still-due check as a failed try of that job and goes on to the next',async()=>{
+  const first=randomUUID(),adapter=answers();
+  await set(sql`insert into onehr_read_ahead_job(tenant_id,kind,review_id,context_id,reader_user_id,state,due_at) values(${b.tenantId},'pm_lm',${reviewId},${first},${mgr.userId},'queued',now()-interval '1 hour')`);
+  hooks.due=[Error('Invented lookup failure')];
+  expect(await run()).toMatchObject({state:'ran',retried:1,done:1});expect(hooks.due).toEqual([]);
+  const after=await jobs();
+  expect(after.find(job=>job.context_id===first)).toMatchObject({state:'queued',attempts:1,calls:0});
+  expect(after.find(job=>job.context_id===reviewId)).toMatchObject({state:'done',attempts:1});
+  expect(adapter).toHaveBeenCalledTimes(1);
+ });
+ it('skips a job, not as a failed try, while the Performance module is switched off',async()=>{
+  const adapter=refuses();await setModule(b.tenantId,'performance','disabled');
+  expect(await run()).toMatchObject({state:'ran',skipped:1,retried:0,done:0});
+  expect(await jobs()).toMatchObject([{state:'skipped',calls:0}]);expect(adapter).not.toHaveBeenCalled();expect(await runs()).toEqual([]);expect(await cached()).toEqual([]);
+ });
+ it('skips and stores nothing when the Performance module is switched off during the call',async()=>{
+  const adapter=vi.spyOn(anthropicAdapter,'generate').mockReset().mockImplementation(async()=>{await setModule(b.tenantId,'performance','disabled');return '{"items":[0]}';});
+  expect(await run()).toMatchObject({skipped:1,retried:0,done:0});expect(adapter).toHaveBeenCalledTimes(1);
+  expect(await jobs()).toMatchObject([{state:'skipped'}]);expect(await cached()).toEqual([]);
  });
  it('leaves a job alone once a newer claim holds it',async()=>{
   const newer=randomUUID();

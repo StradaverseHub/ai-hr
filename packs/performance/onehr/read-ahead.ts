@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import postgres from 'postgres';
 import type { Db, SessionContext, Tx } from '../../../db/client';
 import { readAheadKindOn, readAheadOn } from '../../../db/onehr-read-ahead-switch';
+import { ModuleNotEnabledError } from '../../../core/entitlements';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AiAllowanceError } from '../../../lib/ai/types';
 import { readerSession } from '../../../lib/session';
@@ -76,7 +77,7 @@ const KINDS = {
   },
 } as const;
 
-/** The reader as signed in now, or null where the account can no longer sign in or the AI switch is off for them.
+/** The reader as signed in now, or null where the account can no longer sign in, or the Performance module or the AI switch is off for them.
  * Any other error is thrown, for the job to be tried again. */
 async function reader(tenantId: string, job: Job, feature: 'pm' | 'tc'): Promise<SessionContext | null> {
   let ctx: SessionContext;
@@ -85,7 +86,10 @@ async function reader(tenantId: string, job: Job, feature: 'pm' | 'tc'): Promise
     throw error;
   }
   if (ctx.tenantId !== tenantId) return null;
-  return await withPerformanceTenant(ctx, (tx) => assessmentAiConfigTx(tx, ctx, feature)) ? ctx : null;
+  try { return await withPerformanceTenant(ctx, (tx) => assessmentAiConfigTx(tx, ctx, feature)) ? ctx : null; } catch (error) {
+    if (error instanceof ModuleNotEnabledError) return null;
+    throw error;
+  }
 }
 
 type Outcome = { state: 'done' | 'skipped' | 'failed' } | { state: 'held' };
@@ -95,8 +99,11 @@ async function work(timer: Db, tenantId: string, job: Job, now: Date): Promise<O
   if (!readAheadKindOn(job.kind)) return { state: 'skipped' };
   const kind = KINDS[job.kind];
   let ctx: SessionContext | null;
-  try { ctx = await reader(tenantId, job, kind.feature); } catch { return { state: 'failed' }; }
-  if (!ctx || !await kind.due(timer, tenantId, job, now)) return { state: 'skipped' };
+  // An error while looking up the reader or the job's "still due" is this job's own failed try: the pass goes on.
+  try {
+    ctx = await reader(tenantId, job, kind.feature);
+    if (!ctx || !await kind.due(timer, tenantId, job, now)) return { state: 'skipped' };
+  } catch { return { state: 'failed' }; }
   const heard: unknown[] = [];
   try {
     const read = await kind.read(ctx, job, {
@@ -110,8 +117,9 @@ async function work(timer: Db, tenantId: string, job: Job, now: Date): Promise<O
     });
     if (!read) return { state: 'skipped' };
   } catch (error) {
-    // The reading's own refusal to a reader who is no longer assigned is final; anything else is tried again.
+    // The reading's own refusal to a reader who is no longer assigned is final, as is a module switched off; anything else is tried again.
     heard.push(error);
+    if (error instanceof ModuleNotEnabledError) return { state: 'skipped' };
     if (error instanceof Error && error.message === kind.refusal) return { state: 'skipped' };
   }
   if (heard.some((error) => error instanceof AiAllowanceError)) return { state: 'held' };
