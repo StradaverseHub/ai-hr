@@ -66,6 +66,7 @@ export default async function PayrollPermissionsPage({
           </table>
         </div>
         <p className="px-4 py-3 text-xs text-muted-foreground">{t('defaultsHint')}</p>
+        <p className="px-4 pb-3 text-xs text-muted-foreground">{t('attendanceCloseHint')}</p>
       </Card>
 
       <Card className="overflow-hidden">
@@ -109,6 +110,7 @@ export default async function PayrollPermissionsPage({
 
       <Card>
         <SectionHeader title={t('addTitle')} />
+        <p className="px-4 pt-4 text-sm text-muted-foreground">{t('overridesRule')}</p>
         <form action={setPayrollPermissionAction} className="grid grid-cols-1 gap-3 px-4 py-4 sm:grid-cols-5">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-foreground">{t('colScope')}</span>

@@ -13,14 +13,14 @@ import {createMovementEvent} from '../core/movement';
 import {seedPayComponentCatalog} from '../core/pay-components';
 import {setPayrollConfig} from '../core/payroll-config';
 import {setEmploymentScheduleGroup} from '../core/roster';
-import type {ClosedLine} from '../lib/attendance-close';
+import type {CloseCheckGroup,ClosedLine} from '../lib/attendance-close';
 import type {AttendancePayResult} from '../lib/attendance-pay-results';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {addCalendarDays} from '../lib/hr-date-calendar';
-import {attendanceCloseHistory,attendanceCloseStates,attendancePayResultsTx,createAllowancePolicy,emptyAllowanceRules,evaluateAllowancesForPeriod,startAttendanceClose,startAttendanceCloseCheck,stopAttendanceClose,storedCloseDays,unlockAttendance,type StoredCloseDay} from '../packs/attendance/service';
+import {attendanceCloseHistory,attendanceCloseStates,attendancePayResultsTx,createAllowancePolicy,emptyAllowanceRules,evaluateAllowancesForPeriod,readAttendanceCloseCheck,startAttendanceClose,startAttendanceCloseCheck,stopAttendanceClose,storedCloseDays,unlockAttendance,type CloseCheckCursor,type StoredCloseDay} from '../packs/attendance/service';
 import {closeBatch} from '../packs/payroll/service';
 import {closeAll,migrateTestDb,owner} from './harness';
-import {checkClose,closeCheck,closeNow,jobToEnd,personWith,statesOf,storedRows,tickOnce} from './helpers/attendance-close-fixture';
+import {NOTHING_WAITS,checkClose,closeCheck,closeNow,jobToEnd,personWith,statesOf,storedRows,tickOnce} from './helpers/attendance-close-fixture';
 import {again,approvedLeave,clocked,daysItem,deductionBase,exempted,group,may,minutesItem,present,processed,savedSetting,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 import {hourPattern,limitGroup,limitWorker,openCutOffPeriod,overtimeDay} from './helpers/overtime-limit-fixture';
 import {pricedEarning,type FixtureScope} from './helpers/overtime-rules-fixture';
@@ -51,7 +51,7 @@ describe('77cc26d7 · a close stores the results as Attendance Payroll Results s
   expect(shown.map(([date,line])=>[date,line.payItem?.code,line.quantity,line.unit])).toEqual([[may(4),'LATE','25','minutes'],[may(5),'LATE','20','minutes'],[may(6),'ABSD','1','days']]);
 
   const check=await checkClose(f.ctx,{...both(),employmentIds:[id],...MAY});
-  expect(check.counters).toMatchObject({employees:1,days:31,ready:1,missingClock:0,open:0,closed:0});expect(check.rows).toEqual([{employmentId:id,companyId:f.b.companyId,days:31,allowances:0,openItems:[]}]);
+  expect(check.counters).toMatchObject({employees:1,days:31,ready:1,missingClock:0,open:0,closed:0});expect(check.rows).toMatchObject([{employmentId:id,companyId:f.b.companyId,group:'ready',days:31,allowances:0,openItems:[]}]);
   // A check stores no result and locks nothing.
   expect(await statesOf(f.b.tenantId)).toEqual({});
   expect(await closeCheck(f.ctx,check.checkId)).toEqual({checkId:check.checkId,employees:1,days:31,allowances:0,allowancesLeft:0,open:0,changed:[],failed:0});
@@ -62,7 +62,7 @@ describe('77cc26d7 · a close stores the results as Attendance Payroll Results s
   expect(kept.filter(day=>day.lateIn||day.earlyOut||day.absent).map(day=>[day.date,day.lateIn,day.earlyOut,day.absent])).toEqual([[may(4),10,15,false],[may(5),20,0,false],[may(6),0,0,true]]);
   // The page of step 1 reads the same after the close as before it.
   expect(asStored(await reader(id))).toEqual(shown);
-  expect((await attendanceCloseStates(f.ctx,{employmentIds:[id],...MAY})).get(id)).toEqual({employmentId:id,status:'closed',days:31,closed:31,unlocked:0,closing:0,waiting:0});
+  expect((await attendanceCloseStates(f.ctx,{employmentIds:[id],...MAY})).get(id)).toEqual({employmentId:id,status:'closed',days:31,closed:31,unlocked:0,closing:0,...NOTHING_WAITS,closedOn:todayInKualaLumpur(),until:may(31)});
   const events=await owner.db.select().from(s.domainEvent).where(eq(s.domainEvent.eventType,'attendance-close.closed'));
   expect(events.map(event=>event.payload)).toEqual([{companyIds:[f.b.companyId],...MAY,employees:1,days:31,allowances:0,open:0}]);
 
@@ -141,11 +141,21 @@ describe('77cc26d7 · what keeps an employee open',()=>{
   const check=await checkClose(f.ctx,{...both(),employmentIds:ids,...MAY}),items=new Map(check.rows.map(row=>[row.employmentId,row.openItems]));
   expect(items.get(ready)).toEqual([]);expect(items.get(asked)).toContainEqual({kind:'request_waiting',date:may(6),overtime:true});
   expect(items.get(offline)).toEqual([{kind:'offline_waiting',date:may(7)}]);expect(items.get(missing)).toEqual([{kind:'missing_clock',date:may(5),side:'out'}]);
-  expect(check.counters).toMatchObject({employees:4,ready:1,missingClock:1,open:2});
-  // Who has something open comes first.
-  expect(check.rows.map(row=>row.openItems.length>0)).toEqual([true,true,true,false]);
+  expect(check.counters).toMatchObject({employees:4,ready:1,missingClock:1,open:2,waiting:2});
+  // Who has something open comes first, by name, each in one group.
+  const order=[[asked,'Fictional asked','waiting'],[missing,'Fictional missing','clock'],[offline,'Fictional offline','waiting'],[ready,'Fictional ready','ready']];
+  expect(check.rows.map(row=>[row.employmentId,row.name,row.group])).toEqual(order);
+  const part=(more:{after?:CloseCheckCursor;group?:CloseCheckGroup})=>readAttendanceCloseCheck(f.ctx,{checkId:check.checkId,limit:1,...more});
+  // One at a time, for everybody and for one group, without leaving anybody out or naming somebody twice.
+  for(const group of [undefined,'waiting','clock','ready','other'] as const){
+   const seen:string[]=[];let after:CloseCheckCursor|undefined;
+   for(let page=0;page<6;page++){const read=await part({...(group?{group}:{}),...(after?{after}:{})});seen.push(...read.rows.map(row=>row.employmentId));if(!read.next)break;after=read.next;}
+   expect(seen,group??'everybody').toEqual(order.filter(row=>!group||row[2]===group).map(row=>row[0]));
+  }
   const states=await attendanceCloseStates(f.ctx,{employmentIds:ids,...MAY});
   expect(ids.map(id=>[states.get(id)!.status,states.get(id)!.waiting,states.get(id)!.days])).toEqual([['open',0,31],['pending',1,31],['pending',1,31],['pending',1,31]]);
+  // And what it is that waits, in the words of the list.
+  expect(ids.map(id=>{const {overtimeRequests,otherRequests,offline:clockings,missingClock}=states.get(id)!;return [overtimeRequests,otherRequests,clockings,missingClock];})).toEqual([[0,0,0,0],[1,0,0,0],[0,0,1,0],[0,0,0,1]]);
 
   await expect(startAttendanceClose(f.ctx,{checkId:check.checkId,accept:[{employmentId:missing,date:may(5),remark:'  '}]})).rejects.toMatchObject({name:'AttendanceCloseRefused',reason:'reason'});
   expect(await closeCheck(f.ctx,check.checkId)).toMatchObject({employees:1,days:31,open:3});expect(await statesOf(f.b.tenantId)).toEqual({closed:31});

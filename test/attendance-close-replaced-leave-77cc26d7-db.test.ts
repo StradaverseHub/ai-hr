@@ -10,7 +10,7 @@ import * as s from '../db/schema';
 import {decideLeave,decideLeaveDate,requestLeave} from '../core/leave';
 import {setLeaveApprovalPolicy} from '../core/leave-approval-policy';
 import {setReportingLine} from '../core/org';
-import {attendanceCloseHistory} from '../packs/attendance/service';
+import {attendanceCloseHistory,attendanceCloseStates} from '../packs/attendance/service';
 import {closeAll,migrateTestDb,owner} from './harness';
 import {checkClose,closeCheck,closeNow,personWith,storedRows} from './helpers/attendance-close-fixture';
 import {deductionBase,may,present,worker,type Deductions} from './helpers/attendance-deduction-fixture';
@@ -82,13 +82,15 @@ describe('77cc26d7 · Sick Leave replaces Annual Leave on closed dates',()=>{
   expect(await marks()).toEqual([[may(6),'approval']]);expect(await told(6)).toEqual([{action:'approval',leave:SICK,replacedBy:null}]);expect(await stored()).toEqual(before);
  },240_000);
 
- it('Sick Leave decided on two occasions: each decision marks a date once',async()=>{
+ it('Sick Leave decided on two occasions: each decision marks a date once, and the list counts the date once',async()=>{
   await owner.db.update(s.leaveType).set({perDateApproval:true}).where(eq(s.leaveType.id,sick));
   await approved(f.b.annualLeaveTypeId,6,7);await workedBut(6,7);expect(await close()).toMatchObject({employees:1,days:31});
   const illness=await ask(sick,6,7),day=(date:string)=>decideLeaveDate(manager,{leaveRequestId:illness,leaveDate:date,decision:'approved'});
   await day(may(6));expect(await marks()).toEqual([[may(6),'approval']]);
   // The Annual Leave goes with the last decision, for both dates.
   await day(may(7));expect(await marks()).toEqual([[may(6),'approval'],[may(6),'replacement'],[may(7),'replacement']]);
+  expect(await told(6),'the history shows both').toEqual([{action:'approval',leave:SICK,replacedBy:null},{action:'replacement',leave:ANNUAL,replacedBy:SICK}]);
+  expect((await attendanceCloseStates(f.ctx,{employmentIds:[id],...MAY})).get(id)).toMatchObject({status:'closed',closed:31,leaveChanged:2});
  },240_000);
 
  it('between the check and the close: nobody is closed with the old answer, and a new check closes them without a mark',async()=>{

@@ -6,7 +6,7 @@
 import type {AttendancePayAmount,AttendancePayCategory,AttendancePayLine,AttendancePayOvertimeDay,AttendancePayRecordedDay,AttendancePayRefusal,AttendancePayResult} from './attendance-pay-results';
 import {isCalendarDate} from './calendar-date';
 import {todayInKualaLumpur} from './hr-date';
-import {addCalendarDays} from './hr-date-calendar';
+import {addCalendarDays,calendarDaysBetween} from './hr-date-calendar';
 import {NO_OVERTIME_MINUTES,addOvertimeMinutes,overtimeLimitHoursText,overtimeMinutesOf,overtimeMinutesText,type OvertimeMinutesText} from './overtime-monthly-limit';
 
 /** The longest range one check or close covers: a payroll month with its cut-off. */
@@ -17,6 +17,12 @@ export const CLOSE_REMARK_MAX=500;
 /** Employees one unlock changes: it is answered at once, so it stays small enough for a page to wait for. */
 export const UNLOCK_EMPLOYEES_MAX=200;
 
+/** Why a check, a close or an unlock was refused. A screen has its own sentence for each; a job that was refused carries it as the code of its
+ * error, and so does a close that gave up waiting (`wait_ended`). */
+export type AttendanceCloseRefusal='permission'|'moved'|'range'|'selection'|'reason'|'check_expired'|'check_unfinished'|'payroll_closed'|'nothing';
+export const CLOSE_WAIT_ENDED='wait_ended';
+export type AttendanceCloseFailure=AttendanceCloseRefusal|typeof CLOSE_WAIT_ENDED;
+
 export const ATTENDANCE_CLOSE_CHECK_JOB='attendance_close_check',ATTENDANCE_CLOSE_JOB='attendance_close';
 /** Why a range cannot be closed, in words, or null. A date can be closed once it is over, so the last one is yesterday. */
 export function closeRangeProblem(from:string,to:string,today=todayInKualaLumpur()):string|null{
@@ -25,6 +31,19 @@ export function closeRangeProblem(from:string,to:string,today=todayInKualaLumpur
  if(to>=today)return 'Attendance can be closed only after the date is over. Choose a last date before today.';
  if(addCalendarDays(from,CLOSE_RANGE_MAX_DAYS-1)<to)return `Close at most ${CLOSE_RANGE_MAX_DAYS} days at a time.`;
  return null;
+}
+/** The dates that Close Attendance offers for a payroll month: the overtime and the attendance cut-off period of the companies, inside the dates HR
+ * chose, up to yesterday. `problem`: why there is nothing to offer. Companies with different periods: HR chooses both dates. */
+export type ClosePeriod={from:string;to:string}|{problem:'companies_differ'}|{problem:'not_over';from:string}|{problem:'too_long';from:string;to:string;days:number};
+type MonthPeriod={start:string;end:string};
+export function closePeriodOf(p:{overtime:MonthPeriod|null;attendance:MonthPeriod|null;from?:string;to?:string},today=todayInKualaLumpur()):ClosePeriod{
+ const yesterday=addCalendarDays(today,-1),later=(a:string,b?:string)=>b&&b>a?b:a,earlier=(a:string,b?:string)=>b&&b<a?b:a;
+ const month=p.overtime&&p.attendance?{start:earlier(p.overtime.start,p.attendance.start),end:later(p.overtime.end,p.attendance.end)}:p.from&&p.to?{start:p.from,end:p.to}:null;
+ if(!month)return {problem:'companies_differ'};
+ const from=later(month.start,p.from),to=earlier(earlier(month.end,p.to),yesterday);
+ if(to<from)return {problem:'not_over',from};
+ const days=calendarDaysBetween(from,to)+1;
+ return days>CLOSE_RANGE_MAX_DAYS?{problem:'too_long',from,to,days}:{from,to};
 }
 /** Why what HR checked is no longer the answer. attendance: what was recorded for a date is different. setting: the record is the same, and a
  * setting gives another result (a rule, shift, group, holiday, Pay Item, allowance policy, salary or employment record). */
@@ -75,6 +94,11 @@ const acceptedKey=(row:{employmentId:string;date:string})=>`${row.employmentId}|
 export const acceptedClocks=(rows:readonly AcceptedClock[])=>new Map(rows.map(row=>[acceptedKey(row),row.remark.trim()] as const));
 /** An employee whose only open items are missing clockings: HR can still close them, with a remark for each. */
 export const onlyMissingClocks=(items:readonly CloseOpenItem[])=>items.every(item=>item.kind==='missing_clock');
+/** Where an employee of a check belongs, in the order HR works through them: somebody is counted once. `clock`: only missing clockings, which HR
+ * can accept with a remark. */
+export type CloseCheckGroup='ready'|'waiting'|'clock'|'other';
+export const WAITING_ITEMS=['request_waiting','offline_waiting','overtime_waiting'] as const satisfies readonly CloseOpenItem['kind'][];
+export const closeCheckGroup=(items:readonly CloseOpenItem[]):CloseCheckGroup=>!items.length?'ready':items.some(item=>(WAITING_ITEMS as readonly string[]).includes(item.kind))?'waiting':onlyMissingClocks(items)?'clock':'other';
 /** The open items that still keep the employee open: everything but a missing clocking HR accepted with a remark. */
 export const blockingItems=(employmentId:string,items:readonly CloseOpenItem[],accepted:ReadonlyMap<string,string>):CloseOpenItem[]=>
  items.filter(item=>item.kind!=='missing_clock'||!accepted.get(acceptedKey({employmentId,date:item.date})));
@@ -118,6 +142,13 @@ export type CloseStatus='open'|'pending'|'closed'|'unlocked';
  * says that an administrator opened them again. Dates a job is storing now count as not closed yet. */
 export const closeStatus=(p:{days:number;closed:number;unlocked:number;waiting:number}):CloseStatus=>
  p.days>0&&p.closed>=p.days?'closed':p.unlocked>0?'unlocked':p.waiting>0?'pending':'open';
+
+/** What one line of a list says about closing. The counts are dates, except the two of requests. */
+export type AttendanceCloseState={employmentId:string;status:CloseStatus;/** Dates of the range that are over and on which they were employed. */days:number;closed:number;unlocked:number;/** Dates a job is storing now. */closing:number;
+ /** Dates with a request, an offline clocking or a missing clocking that needs action first, and below it how many of each. */
+ waiting:number;overtimeRequests:number;otherRequests:number;offline:number;missingClock:number;
+ /** Closed dates on which leave changed after they were closed (D3). */leaveChanged:number;
+ /** The day of the last close, and the last date that is counted: a period that is not over is closed up to yesterday. */closedOn:string|null;until:string|null};
 
 const overtimeHours=(day:Pick<ClosedDay,'overtime'>)=>overtimeMinutesText(day.overtime.reduce((sum,row)=>{const minutes=row.state==='counted'&&row.minutes?overtimeMinutesOf(row.minutes):null;return minutes?addOvertimeMinutes(sum,minutes):sum;},NO_OVERTIME_MINUTES));
 export type CloseLineFigure={quantity:string|null;unit:ClosedLine['unit'];amount:ClosedLine['amount'];payMonth:string};

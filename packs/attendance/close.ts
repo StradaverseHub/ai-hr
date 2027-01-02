@@ -4,31 +4,29 @@
  *
  * READING. What was closed is read by the payroll administrators of the company (row rule of migration 11230): they also read the pay
  * amounts of Attendance Payroll Results, so nothing stored here has to be hidden from them, and nobody else gets a row. */
-import {and,asc,eq,sql} from 'drizzle-orm';
+import {sql} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
 import {actorOf,appendEvents} from '../../db/events';
-import {employment} from '../../db/schema';
 import {uuidArrayParam} from '../../db/sql-arrays';
 import {actorDisplayNamesTx} from '../../core/actor-display-names';
 import {bulkJobProgress,bulkJobTx,bulkJobWorkerStatusTx,enqueueBulkJobTx,requestBulkJobCancel} from '../../core/bulk-job';
-import {employedByAnyCompanyDuring} from '../../core/employment-company';
 import {withAttendanceTenant} from '../../core/module-gate';
-import {ATTENDANCE_CLOSE_CHECK_JOB,ATTENDANCE_CLOSE_JOB,CLOSE_RANGE_MAX_DAYS,CLOSE_REMARK_MAX,UNLOCK_EMPLOYEES_MAX,closeDifferences,closeRangeProblem,closeStatus,type AcceptedClock,type CloseDifference,type CloseOpenItem,type CloseStatus,type ClosedDay,type ClosedLine} from '../../lib/attendance-close';
+import {ATTENDANCE_CLOSE_CHECK_JOB,ATTENDANCE_CLOSE_JOB,CLOSE_RANGE_MAX_DAYS,CLOSE_REMARK_MAX,UNLOCK_EMPLOYEES_MAX,WAITING_ITEMS,closeDifferences,closeRangeProblem,type AcceptedClock,type CloseAttendanceResult,type CloseCheckGroup,type CloseDifference,type CloseOpenItem,type ClosedDay,type ClosedLine} from '../../lib/attendance-close';
 import {isCalendarDate} from '../../lib/calendar-date';
 import {formatDmy} from '../../lib/date-display';
-import {HR_LOCAL_TZ,todayInKualaLumpur} from '../../lib/hr-date';
 import {addCalendarDays} from '../../lib/hr-date-calendar';
 import {lockPayrollForAttendanceUnlockTx,markPayrollForAttendanceUnlockTx} from '../payroll/service';
-import {AttendanceCloseRefused,assertMayCloseTx,attendanceCloseCompaniesTx} from './close-access';
+import {AttendanceCloseRefused,assertMayCloseTx,attendanceCloseAccessTx,attendanceCloseCompaniesTx} from './close-access';
 import {usableCloseCheckTx,type CloseCheckInput,type CloseInput} from './close-job';
-import {attendancePayCompaniesTx} from './pay-results-list';
 
 const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const uuids=(ids:readonly string[])=>{if(ids.some(id=>!UUID.test(id)))throw new AttendanceCloseRefused('selection','Choose the employees and companies again.');return [...new Set(ids.map(id=>id.toLowerCase()))].sort();};
+/** The employees a result names one by one; the rest is a number. */
+const CHANGED_NAMES_MAX=200;
 const dateList=(dates:readonly string[])=>sql`${`{${dates.join(',')}}`}::date[]`;
 
 /** Where this person may close attendance and where they may unlock it. */
-export const attendanceCloseAccess=(ctx:SessionContext)=>withAttendanceTenant(ctx,async tx=>({close:[...await attendanceCloseCompaniesTx(tx,ctx,'close')].sort(),unlock:[...await attendanceCloseCompaniesTx(tx,ctx,'unlock')].sort()}));
+export const attendanceCloseAccess=(ctx:SessionContext)=>withAttendanceTenant(ctx,async tx=>{const {close,unlock}=await attendanceCloseAccessTx(tx,ctx);return {close:[...close].sort(),unlock:[...unlock].sort()};});
 
 /** Starts the check of who can be closed. Without `employmentIds`: everyone the companies employed in the range. */
 export async function startAttendanceCloseCheck(ctx:SessionContext,p:{companyIds:readonly string[];employmentIds?:readonly string[];from:string;to:string;operationKey?:string}):Promise<{jobId:string}>{
@@ -41,17 +39,25 @@ export async function startAttendanceCloseCheck(ctx:SessionContext,p:{companyIds
   return {jobId:row.id};
  });
 }
-export type CloseCheckRow={employmentId:string;companyId:string;days:number;allowances:number;openItems:CloseOpenItem[]};
-export type CloseCheckCursor={open:boolean;employmentId:string;companyId:string};
-/** What the check found, a page at a time: who has something open first, then who is ready. Only for the person who started it. The totals are
- * the job's counters. */
-export const readAttendanceCloseCheck=(ctx:SessionContext,p:{checkId:string;limit?:number;after?:CloseCheckCursor})=>withAttendanceTenant(ctx,async tx=>{
+export type CloseCheckRow={employmentId:string;companyId:string;name:string;employeeCode:string|null;group:CloseCheckGroup;days:number;allowances:number;openItems:CloseOpenItem[]};
+export type CloseCheckCursor={employmentId:string;companyId:string};
+/** What the check found, a page at a time: who has something open first, then who is ready, each by name. Only for the person who started it. The
+ * totals are the job's counters. `group`: only these employees. Somebody with a line at two companies is in one group with both. */
+export const readAttendanceCloseCheck=(ctx:SessionContext,p:{checkId:string;limit?:number;after?:CloseCheckCursor;group?:CloseCheckGroup})=>withAttendanceTenant(ctx,async tx=>{
  const job=bulkJobProgress(await bulkJobTx(tx,p.checkId,{kind:ATTENDANCE_CLOSE_CHECK_JOB})),limit=Math.min(Math.max(p.limit??50,1),200),after=p.after;
  if(after)uuids([after.employmentId,after.companyId]);
- const rows=Array.from(await tx.execute<CloseCheckRow>(sql`select employment_id::text as "employmentId",company_id::text as "companyId",jsonb_array_length(days) as days,jsonb_array_length(allowances) as allowances,open_items as "openItems"
-  from attendance_close_check where job_id=${p.checkId}::uuid and tenant_id=${ctx.tenantId}::uuid ${after?sql`and (open_items='[]'::jsonb,employment_id,company_id)>(${!after.open}::boolean,${after.employmentId}::uuid,${after.companyId}::uuid)`:sql``}
-  order by open_items='[]'::jsonb,employment_id,company_id limit ${limit+1}`)),page=rows.slice(0,limit),last=page[page.length-1];
- return {job,worker:await bulkJobWorkerStatusTx(tx,ATTENDANCE_CLOSE_CHECK_JOB),rows:page,next:rows.length>limit?{open:last.openItems.length>0,employmentId:last.employmentId,companyId:last.companyId} satisfies CloseCheckCursor:null};
+ const waiting=sql`any(${`{${WAITING_ITEMS.join(',')}}`}::text[])`,place=sql`x."group"='ready',x.name,x."employmentId",x."companyId"`;
+ const rows=Array.from(await tx.execute<CloseCheckRow>(sql`with own as materialized (
+   select c.employment_id as "employmentId",c.company_id as "companyId",coalesce(person.full_name,'') as name,e.employee_code as "employeeCode",c.open_items as "openItems",c.days,c.allowances,
+    case when bool_or(k.waiting) over same then 'waiting' when bool_or(k.other) over same then 'other' when bool_or(k.clock) over same then 'clock' else 'ready' end as "group"
+   from attendance_close_check c left join employment e on e.id=c.employment_id left join person on person.id=e.person_id
+   cross join lateral (select coalesce(bool_or(i.v->>'kind'=${waiting}),false) as waiting,coalesce(bool_or(i.v->>'kind'='missing_clock'),false) as clock,
+     coalesce(bool_or(i.v->>'kind'<>'missing_clock' and not i.v->>'kind'=${waiting}),false) as other from jsonb_array_elements(c.open_items) i(v)) k
+   where c.job_id=${p.checkId}::uuid and c.tenant_id=${ctx.tenantId}::uuid window same as (partition by c.employment_id))
+  select x."employmentId"::text as "employmentId",x."companyId"::text as "companyId",x.name,x."employeeCode",x."group",jsonb_array_length(x.days) as days,jsonb_array_length(x.allowances) as allowances,x."openItems" from own x
+  where true ${p.group?sql`and x."group"=${p.group}`:sql``} ${after?sql`and (${place})>(select ${place} from own x where x."employmentId"=${after.employmentId}::uuid and x."companyId"=${after.companyId}::uuid)`:sql``}
+  order by ${place} limit ${limit+1}`)),page=rows.slice(0,limit),last=page[page.length-1];
+ return {job,worker:await bulkJobWorkerStatusTx(tx,ATTENDANCE_CLOSE_CHECK_JOB),rows:page,next:rows.length>limit?{employmentId:last.employmentId,companyId:last.companyId} satisfies CloseCheckCursor:null};
 });
 
 /** Starts the close of what one check found. `accept`: the missing clockings HR accepts, each with a remark. The same check can be closed
@@ -68,7 +74,13 @@ export async function startAttendanceClose(ctx:SessionContext,p:{checkId:string;
   return {jobId:row.id};
  });
 }
-export const readAttendanceClose=(ctx:SessionContext,jobId:string)=>withAttendanceTenant(ctx,async tx=>({job:bulkJobProgress(await bulkJobTx(tx,jobId,{kind:ATTENDANCE_CLOSE_JOB})),worker:await bulkJobWorkerStatusTx(tx,ATTENDANCE_CLOSE_JOB)}));
+/** How a close goes, for the person who started it, with the names of the first employees who stayed open because the check was no longer right. */
+export const readAttendanceClose=(ctx:SessionContext,jobId:string)=>withAttendanceTenant(ctx,async tx=>{
+ const job=bulkJobProgress(await bulkJobTx(tx,jobId,{kind:ATTENDANCE_CLOSE_JOB})),changed=((job.result as CloseAttendanceResult|null)?.changed??[]).slice(0,CHANGED_NAMES_MAX).map(row=>row.employmentId);
+ const names=changed.length?Array.from(await tx.execute<{employmentId:string;name:string;employeeCode:string|null}>(sql`select e.id::text as "employmentId",person.full_name as name,e.employee_code as "employeeCode" from employment e join person on person.id=e.person_id
+  where e.tenant_id=${ctx.tenantId}::uuid and e.id=any(${uuidArrayParam(changed)}) order by person.full_name,e.id`)):[];
+ return {job,worker:await bulkJobWorkerStatusTx(tx,ATTENDANCE_CLOSE_JOB),names};
+});
 /** Stops a check or a close. Who is closed stays closed; the rest stays open. */
 export const stopAttendanceClose=(ctx:SessionContext,jobId:string)=>requestBulkJobCancel(ctx,jobId);
 
@@ -92,10 +104,10 @@ export async function unlockAttendance(ctx:SessionContext,p:{employmentIds:reado
   if(found.some(row=>!allowed.has(row.companyId)))throw new AttendanceCloseRefused('permission','You may not unlock attendance for one of these companies.');
   const dates=new Map([...Map.groupBy(found,row=>row.employmentId)].map(([id,rows])=>[id,rows.map(row=>row.date)] as const));
   const correctable=await tx.execute<{ok:boolean}>(sql`select coalesce(bool_and(app.can_correct_attendance(e)),true) as ok from unnest(${uuidArrayParam([...dates.keys()])}) e`);
-  if(!correctable[0]?.ok)throw new AttendanceCloseRefused('permission','One of these employees now works at a company where you are not an HR administrator. An administrator of that company must unlock their attendance.');
+  if(!correctable[0]?.ok)throw new AttendanceCloseRefused('moved','One of these employees now works at a company where you are not an HR administrator. An administrator of that company must unlock their attendance.');
   const runs=await lockPayrollForAttendanceUnlockTx(tx,ctx,{companyIds:found.map(row=>row.companyId),employees:dates});
   const paid=[...new Set(runs.filter(run=>run.status==='closed').flatMap(run=>run.dates))].sort();
-  if(paid.length)throw new AttendanceCloseRefused('payroll_closed',`Payroll is closed for ${paid.slice(0,10).map(formatDmy).join(', ')}${paid.length>10?` and ${paid.length-10} more dates`:''}. Unlock that payroll first.`);
+  if(paid.length)throw new AttendanceCloseRefused('payroll_closed',`Payroll is closed for ${paid.slice(0,10).map(formatDmy).join(', ')}${paid.length>10?` and ${paid.length-10} more dates`:''}. Unlock that payroll first.`,paid);
 
   const wanted=uuidArrayParam(found.map(row=>row.employmentId)),days=dateList(found.map(row=>row.date));
   // Locked in key order; a date somebody else unlocked meanwhile is no longer in the answer.
@@ -115,39 +127,6 @@ export async function unlockAttendance(ctx:SessionContext,p:{employmentIds:reado
   return {employees:byEmployee.size,days:held.length,allowances:withdrawn.length,nothingToUnlock:ids.length-byEmployee.size};
  });
 }
-
-/** Those of the employees whom the reader's own companies among these employed in the range, by id. */
-async function employedAtTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];companyIds:readonly string[];from:string;to:string}):Promise<string[]>{
- const own=(await attendancePayCompaniesTx(tx,p.companyIds)).map(row=>row.id);if(!own.length||!p.employmentIds.length)return [];
- return (await tx.select({id:employment.id}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),sql`${employment.id}=any(${uuidArrayParam(p.employmentIds)})`,employedByAnyCompanyDuring(own,p.from,p.to))).orderBy(asc(employment.id))).map(row=>row.id);
-}
-export type AttendanceCloseState={employmentId:string;status:CloseStatus;/** Dates of the range that are over and on which they were employed. */days:number;closed:number;unlocked:number;/** Dates a job is storing now. */closing:number;
- /** Dates with a request, an offline clocking or a missing clocking that needs action first. */waiting:number};
-/** The status of each employee over a range, for a list: one statement. Pending Closing is worked out here and stored nowhere. Whether a date
- * is closed is asked with the same question as every writer asks, so it is right also for dates that another company closed, before a
- * transfer, and for a reader who may not read the stored results. Who unlocked a date is for those who may read them: for others it is open.
- * With `companyIds` it answers for Attendance Payroll Results: only for employees whom one of these companies employed in the range, and only
- * companies where the reader is an HR administrator, as the list itself. */
-export async function attendanceCloseStatesTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string;companyIds?:readonly string[]}):Promise<Map<string,AttendanceCloseState>>{
- const ids=p.companyIds?await employedAtTx(tx,ctx,{...p,employmentIds:uuids(p.employmentIds),companyIds:uuids(p.companyIds)}):uuids(p.employmentIds),last=addCalendarDays(todayInKualaLumpur(),-1),to=p.to<last?p.to:last;
- if(!ids.length||to<p.from)return new Map(ids.map(id=>[id,{employmentId:id,status:'open',days:0,closed:0,unlocked:0,closing:0,waiting:0}]));
- const rows=await tx.execute<Omit<AttendanceCloseState,'status'>>(sql`with asked as materialized (
-   select e.id,greatest(e.hired_on,${p.from}::date) as from_,least(coalesce(e.terminated_on,${to}::date),${to}::date) as to_ from employment e where e.tenant_id=${ctx.tenantId}::uuid and e.id=any(${uuidArrayParam(ids)}))
-  ,locked as materialized (select employment_id as id,attendance_date as day from app.attendance_closed_days(${uuidArrayParam(ids)},${p.from}::date,${to}::date))
-  ,locked_days as materialized (select a.id,count(*) as n from locked l join asked a on a.id=l.id and l.day between a.from_ and a.to_ group by a.id)
-  select a.id::text as "employmentId",greatest(a.to_-a.from_+1,0) as days,(coalesce(k.n,0)-coalesce(c.closing,0))::int as closed,coalesce(c.unlocked,0)::int as unlocked,coalesce(c.closing,0)::int as closing,coalesce(w.waiting,0)::int as waiting from asked a
-  left join locked_days k on k.id=a.id
-  left join lateral (select count(*) filter(where x.state='unlocked') as unlocked,count(*) filter(where x.state='closing') as closing from attendance_close x
-   where x.tenant_id=${ctx.tenantId}::uuid and x.employment_id=a.id and x.attendance_date between a.from_ and a.to_) c on true
-  left join lateral (select count(distinct d.day) as waiting from (
-    select r.attendance_date as day from attendance_correction r where r.tenant_id=${ctx.tenantId}::uuid and r.employment_id=a.id and r.status='pending' and r.attendance_date between a.from_ and a.to_
-    union all select t.attendance_date from attendance t where t.tenant_id=${ctx.tenantId}::uuid and t.employment_id=a.id and t.attendance_date between a.from_ and a.to_ and t.status<>'absent' and (t.check_in_at is null)<>(t.check_out_at is null)
-    union all select (m.claimed_at at time zone ${HR_LOCAL_TZ})::date from mobile_offline_claim m where m.tenant_id=${ctx.tenantId}::uuid and m.employment_id=a.id and m.outcome='needs_review'
-     and m.claimed_at>=a.from_::timestamp at time zone ${HR_LOCAL_TZ} and m.claimed_at<(a.to_+1)::timestamp at time zone ${HR_LOCAL_TZ} and not exists(select 1 from mobile_offline_claim_resolution done where done.claim_id=m.id)
-   ) d where not exists(select 1 from locked x where x.id=a.id and x.day=d.day)) w on true`);
- return new Map(Array.from(rows,row=>[row.employmentId,{...row,status:closeStatus(row)}] as const));
-}
-export const attendanceCloseStates=(ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string;companyIds?:readonly string[]})=>withAttendanceTenant(ctx,tx=>attendanceCloseStatesTx(tx,ctx,p));
 
 export type StoredCloseDay=ClosedDay&{employmentId:string;companyId:string;revision:number;missingClock:'in'|'out'|null;remark:string|null;closedBy:string;closedAt:string;jobId:string;sourceDigest:string};
 /** What was stored for the closed dates of some employees: the result in force, or with `every` all of them in order. */

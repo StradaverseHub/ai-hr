@@ -13,6 +13,8 @@ import {readAttendanceCloseCheck,startAttendanceClose,startAttendanceCloseCheck,
 import {owner,workerOwner} from '../harness';
 
 type Scope={b:{tenantId:string};ctx:SessionContext};
+/** The counts of a status line for dates on which nothing waits and no leave changed. */
+export const NOTHING_WAITS={waiting:0,overtimeRequests:0,otherRequests:0,offline:0,missingClock:0,leaveChanged:0};
 export type CloseRole='hr_admin'|'super_admin'|'payroll_partner'|'manager'|'employee';
 /** A signed-in person whose role was given for these companies (null: for the whole customer). */
 export async function personWith(f:Scope,role:CloseRole,companyIds:readonly (string|null)[]=[null],personId:string|null=null):Promise<SessionContext>{
@@ -21,7 +23,7 @@ export async function personWith(f:Scope,role:CloseRole,companyIds:readonly (str
  return {tenantId:f.b.tenantId,userId:user.id,...(personId?{personId}:{}),grants,roles:[role],entitlements:f.ctx.entitlements} as unknown as SessionContext;
 }
 
-export type JobEnd={state:string;error:string|null;result:unknown;counters:Record<string,number>;steps:number};
+export type JobEnd={state:string;error:string|null;/** The codes of a refusal or a stop, which the screen translates. */codes:string[];result:unknown;counters:Record<string,number>;steps:number};
 /** The worker's own handlers, but the close gives up waiting after this many seconds. */
 export const closeWaiting=(waitSeconds:number)=>BULK_JOB_HANDLERS.map(handler=>handler.kind===ATTENDANCE_CLOSE_JOB?attendanceCloseJob({waitSeconds}) as unknown as typeof handler:handler);
 /** The worker's own handlers. Each step of a close also says which advisory locks, and which locks on a whole table that keep a writer out, its
@@ -41,8 +43,8 @@ export const tickOnce=(handlers=BULK_JOB_HANDLERS)=>runBulkJobTick(workerOwner()
 /** Runs the worker until the job ends. `each`: after every tick. */
 export async function jobToEnd(id:string,each?:(tick:number)=>Promise<void>|void,handlers=BULK_JOB_HANDLERS):Promise<JobEnd>{
  for(let tick=0;tick<20_000;tick++){
-  const [row]=await owner.client<{state:string;error:string|null;result:unknown;counters:Record<string,number>;steps_total:number}[]>`select state,error,result,counters,steps_total from bulk_job where id=${id}::uuid`;
-  if(['completed','failed','cancelled'].includes(row.state))return {state:row.state,error:row.error,result:row.result,counters:row.counters,steps:Number(row.steps_total)};
+  const [row]=await owner.client<{state:string;error:string|null;errors:{ref:string}[]|null;result:unknown;counters:Record<string,number>;steps_total:number}[]>`select state,error,errors,result,counters,steps_total from bulk_job where id=${id}::uuid`;
+  if(['completed','failed','cancelled'].includes(row.state))return {state:row.state,error:row.error,codes:(row.errors??[]).map(one=>one.ref),result:row.result,counters:row.counters,steps:Number(row.steps_total)};
   if(!await tickOnce(handlers))await new Promise(resolve=>setTimeout(resolve,15));
   await each?.(tick);
  }

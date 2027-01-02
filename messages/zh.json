@@ -16658,7 +16658,9 @@
       "tenantWide": "整个租户",
       "allow": "允许",
       "deny": "拒绝",
-      "remove": "移除"
+      "remove": "移除",
+      "attendanceCloseHint": "关闭考勤 (attendance.close) 和解锁考勤 (attendance.unlock) 仅对同时担任该[[legalEntity.oneLower]] HR Admin 或 Super Admin 的人员有效。授予其他角色不会生效。",
+      "overridesRule": "某项权限一旦有覆盖规则，就只由覆盖规则决定：针对某个[[legalEntity.oneLower]]的规则决定该[[legalEntity.oneLower]]，整个租户的规则决定其他所有地方。请为每个需要保留该权限的角色添加一行，默认角色也不例外。"
     },
     "toilPolicy": {
       "pageTitle": "调休",

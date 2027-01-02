@@ -16658,7 +16658,9 @@
       "tenantWide": "Seluruh penyewa",
       "allow": "Benarkan",
       "deny": "Nafikan",
-      "remove": "Buang"
+      "remove": "Buang",
+      "attendanceCloseHint": "Tutup Kehadiran (attendance.close) dan Buka Kunci Kehadiran (attendance.unlock) hanya berfungsi untuk orang yang juga HR Admin atau Super Admin bagi [[legalEntity.oneLower]] itu. Memberikannya kepada peranan lain tidak memberi kesan.",
+      "overridesRule": "Sebaik sahaja sesuatu kebenaran mempunyai pengatasan, pengatasan itu sahaja yang menentukan: pengatasan bagi [[legalEntity.oneLower]] untuk [[legalEntity.oneLower]] itu, dan pengatasan seluruh penyewa di tempat lain. Tambah satu baris bagi setiap peranan yang perlu mengekalkan kebenaran itu, termasuk peranan lalai."
     },
     "toilPolicy": {
       "pageTitle": "Cuti ganti",

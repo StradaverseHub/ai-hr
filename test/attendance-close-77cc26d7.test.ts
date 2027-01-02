@@ -1,7 +1,7 @@
 /** Board 77cc26d7, step 2 — Close Attendance without a database: what a close stores of a date, what keeps an employee open, the status of
  * a range and the difference between two closes. Every expected value is written by hand. */
 import {describe,expect,it} from 'vitest';
-import {acceptedClocks,blockingItems,closeDifferences,closeRangeProblem,closeStatus,closedDaysOf,onlyMissingClocks,type ClosedDay,type ClosedLine,type CloseOpenItem} from '../lib/attendance-close';
+import {acceptedClocks,blockingItems,closeCheckGroup,closeDifferences,closePeriodOf,closeRangeProblem,closeStatus,closedDaysOf,onlyMissingClocks,type ClosedDay,type ClosedLine,type CloseOpenItem} from '../lib/attendance-close';
 import {decidePayrollPermission} from '../lib/payroll-permissions';
 import {FULL,HIDDEN,REFUSED,result} from './helpers/attendance-pay-data';
 
@@ -14,6 +14,26 @@ describe('the range of a close',()=>{
   expect(closeRangeProblem('2026-06-10','2026-06-10',today)).toMatch(/after the date is over/);expect(closeRangeProblem('2026-06-09','2026-06-10',today)).toMatch(/after the date is over/);
   expect(closeRangeProblem('2026-05-02','2026-05-01',today)).toMatch(/before the first/);
   for(const bad of ['','2026-02-30','yesterday',"2026-05-01'"])expect(closeRangeProblem(bad,'2026-05-31',today),bad).toBe('Choose the first and the last date.');
+ });
+});
+
+describe('the dates the page offers to close',()=>{
+ const today='2026-06-10',month={start:'2026-05-01',end:'2026-05-31'},period=(p:Partial<Parameters<typeof closePeriodOf>[0]>)=>closePeriodOf({overtime:month,attendance:month,...p},today);
+ it('are the cut-off periods of overtime and attendance, inside the dates HR chose, up to yesterday',()=>{
+  expect(period({})).toEqual({from:'2026-05-01',to:'2026-05-31'});
+  expect(period({overtime:{start:'2026-04-26',end:'2026-05-25'},attendance:{start:'2026-04-26',end:'2026-05-25'}})).toEqual({from:'2026-04-26',to:'2026-05-25'});
+  expect(period({from:'2026-05-04',to:'2026-05-08'})).toEqual({from:'2026-05-04',to:'2026-05-08'});expect(period({from:'2026-05-20'})).toEqual({from:'2026-05-20',to:'2026-05-31'});
+  // A period that is not over: up to yesterday.
+  const june={start:'2026-06-01',end:'2026-06-30'};expect(period({overtime:june,attendance:june})).toEqual({from:'2026-06-01',to:'2026-06-09'});
+ });
+ it('or the reason why there are none',()=>{
+  const july={start:'2026-07-01',end:'2026-07-31'};expect(period({overtime:july,attendance:july})).toEqual({problem:'not_over',from:'2026-07-01'});
+  // Two cut-offs make one range that is too long: HR chooses a part of it.
+  const apart={overtime:{start:'2026-04-16',end:'2026-05-15'},attendance:{start:'2026-04-26',end:'2026-05-25'}};
+  expect(period(apart)).toEqual({problem:'too_long',from:'2026-04-16',to:'2026-05-25',days:40});expect(period({...apart,from:'2026-04-26'})).toEqual({from:'2026-04-26',to:'2026-05-25'});
+  // Companies with different periods: only dates that HR chose, both of them.
+  for(const one of [{attendance:null},{overtime:null},{attendance:null,from:'2026-05-04'}])expect(period(one)).toEqual({problem:'companies_differ'});
+  expect(period({overtime:null,from:'2026-05-04',to:'2026-05-08'})).toEqual({from:'2026-05-04',to:'2026-05-08'});
  });
 });
 
@@ -58,6 +78,8 @@ describe('who can be closed, and the status of a range',()=>{
   expect(blockingItems('e1',[missing],accept('Left early','2026-05-06'))).toEqual([missing]);expect(blockingItems('e1',[missing],accept('Left early','2026-05-05','e2'))).toEqual([missing]);
   expect(blockingItems('e1',[missing,request],accept('Left early'))).toEqual([request]);expect(blockingItems('e1',[request],accept('Left early','2026-05-06'))).toEqual([request]);
   expect([onlyMissingClocks([]),onlyMissingClocks([missing]),onlyMissingClocks([missing,request])]).toEqual([true,true,false]);
+  const figure:CloseOpenItem={kind:'no_figure',date:null,reason:'payHidden'};
+  expect([[],[missing],[missing,figure],[missing,figure,request]].map(items=>closeCheckGroup(items as CloseOpenItem[]))).toEqual(['ready','clock','other','waiting']);
  });
  it('Open, Pending Closing, Closed and Unlocked',()=>{
   expect(closeStatus({days:31,closed:31,unlocked:0,waiting:0})).toBe('closed');expect(closeStatus({days:31,closed:30,unlocked:1,waiting:2})).toBe('unlocked');

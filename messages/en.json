@@ -16658,7 +16658,9 @@
       "tenantWide": "Tenant-wide",
       "allow": "Allow",
       "deny": "Deny",
-      "remove": "Remove"
+      "remove": "Remove",
+      "attendanceCloseHint": "Close Attendance (attendance.close) and Unlock Attendance (attendance.unlock) work only for somebody who is also HR Admin or Super Admin of that [[legalEntity.oneLower]]. Giving them to another role has no effect.",
+      "overridesRule": "Once a permission has an override, its overrides decide alone: those of a [[legalEntity.oneLower]] for that [[legalEntity.oneLower]], and the tenant-wide ones everywhere else. Add a line for each role that must keep the permission, also for the default roles."
     },
     "toilPolicy": {
       "pageTitle": "Time off in lieu",

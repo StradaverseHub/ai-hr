@@ -16,11 +16,12 @@ import {actorOf,appendEvent} from '../../db/events';
 import {employment} from '../../db/schema';
 import {uuidArrayParam} from '../../db/sql-arrays';
 import type {BulkJobRow} from '../../core/bulk-job';
-import {BulkJobWaiting,isTransientBulkJobError,type BulkJobHandler,type BulkJobPrepared,type BulkJobRefused,type BulkJobStepOutcome} from '../../core/bulk-job-worker';
+import {BulkJobAuthorityLost,BulkJobWaiting,isTransientBulkJobError,type BulkJobHandler,type BulkJobPrepared,type BulkJobRefused,type BulkJobStepOutcome} from '../../core/bulk-job-worker';
 import {employedByAnyCompanyDuring} from '../../core/employment-company';
 import {withAttendanceTenant} from '../../core/module-gate';
 import {rosterUuidSet} from '../../core/roster-write-batches';
-import {ATTENDANCE_CLOSE_CHECK_JOB,ATTENDANCE_CLOSE_JOB,CLOSE_CHECK_VALID_HOURS,acceptedClocks,blockingItems,closeRangeProblem,onlyMissingClocks,type AcceptedClock,type CloseAttendanceResult,type CloseOpenItem} from '../../lib/attendance-close';
+import {ATTENDANCE_CLOSE_CHECK_JOB,ATTENDANCE_CLOSE_JOB,CLOSE_CHECK_VALID_HOURS,CLOSE_WAIT_ENDED,acceptedClocks,blockingItems,closeCheckGroup,closeRangeProblem,onlyMissingClocks,type AttendanceCloseFailure,type AcceptedClock,type CloseAttendanceResult,type CloseOpenItem} from '../../lib/attendance-close';
+import {publicErrorMessage} from '../../lib/public-error';
 import {AttendanceCloseRefused,assertMayCloseTx} from './close-access';
 import {checkAttendanceCloseTx} from './close-check';
 import {attendanceWritersTx,forgetOldCloseChecksTx,keepCloseCheckTx,markClosingTx,stillWritingTx,storeCloseTx,type StoredClose} from './close-store';
@@ -43,15 +44,22 @@ export type ClosePlan=CloseCheckPlan&{checkId:string;/** Employees of the check 
 const CHECK_EMPLOYEES=100,MARK_EMPLOYEES=150,STORE_EMPLOYEES=25;
 const batches=<T>(rows:readonly T[],size:number)=>Array.from({length:Math.ceil(rows.length/size)},(_,index)=>rows.slice(index*size,(index+1)*size));
 const label=(tx:Tx,kind:string,phase:string)=>tx.execute(sql`select set_config('application_name',${`aihr-bulk:${kind}:${phase}`},true)`);
-const refusedOf=(error:unknown):BulkJobRefused=>{if(error instanceof AttendanceCloseRefused)return {refused:error.message};throw error;};
+/** The code of a refusal goes with its sentence, so that the screen can say it in the reader's language. */
+const coded=(code:AttendanceCloseFailure,message:string)=>[{rowNum:0,ref:code,message}];
+const refusal=(code:AttendanceCloseFailure,message:string):BulkJobRefused=>({refused:message,errors:coded(code,message)});
+const refusedOf=(error:unknown):BulkJobRefused=>{if(error instanceof AttendanceCloseRefused)return refusal(error.reason,error.message);throw error;};
+const describeFailure=async(_job:BulkJobRow,error:unknown)=>{
+ const message=publicErrorMessage(error),code:AttendanceCloseFailure|null=error instanceof AttendanceCloseRefused?error.reason:error instanceof AttendanceCloseWaitEnded?CLOSE_WAIT_ENDED:error instanceof BulkJobAuthorityLost?'permission':null;
+ return {error:message,...(code?{errors:coded(code,message)}:{})};
+};
 
 type Employees={employmentIds:string[]};
 export const attendanceCloseCheckJobHandler:BulkJobHandler<Employees>={
  kind:ATTENDANCE_CLOSE_CHECK_JOB,mode:'per-step',chunkBudgetMs:150,maxStepsPerChunk:4,
- phaseOf:()=>'checking',quietNotice:()=>true,
+ phaseOf:()=>'checking',quietNotice:()=>true,describeFailure,
  async prepare(ctx,job):Promise<BulkJobPrepared|BulkJobRefused>{
   const {companyIds,employmentIds,from,to}=job.input as CloseCheckInput,problem=closeRangeProblem(from,to);
-  if(problem)return {refused:problem};
+  if(problem)return refusal('range',problem);
   try{return await withAttendanceTenant(ctx,async tx=>{
    await label(tx,ATTENDANCE_CLOSE_CHECK_JOB,'prepare');
    await assertMayCloseTx(tx,ctx,companyIds);
@@ -66,6 +74,8 @@ export const attendanceCloseCheckJobHandler:BulkJobHandler<Employees>={
   await keepCloseCheckTx(tx,ctx,job.id,rows);
   const people=[...Map.groupBy(rows,row=>row.employmentId).values()],items=people.map(own=>own.flatMap(row=>row.openItems));
   return {counters:{days:rows.reduce((sum,row)=>sum+row.days.length,0),ready:items.filter(own=>!own.length).length,missingClock:items.filter(own=>own.length&&onlyMissingClocks(own)).length,open:items.filter(own=>!onlyMissingClocks(own)).length,
+   // Of those, who waits for a decision. The others need something else.
+   waiting:items.filter(own=>closeCheckGroup(own)==='waiting').length,
    // Every date is closed already.
    closed:step.payload.employmentIds.length-people.length}};
  },
@@ -110,7 +120,7 @@ type CloseStep=Employees|Record<string,never>;
 const inputOf=(job:BulkJobRow)=>job.input as CloseInput,planOf=(job:BulkJobRow)=>job.plan as ClosePlan;
 export const attendanceCloseJob=({waitSeconds}:{waitSeconds:number}):BulkJobHandler<CloseStep>=>({
  kind:ATTENDANCE_CLOSE_JOB,mode:'per-step',chunkBudgetMs:200,maxStepsPerChunk:4,
- phaseOf:kind=>kind==='mark'?'marking':kind==='store'?'storing':'waiting',quietNotice:()=>true,
+ phaseOf:kind=>kind==='mark'?'marking':kind==='store'?'storing':'waiting',quietNotice:()=>true,describeFailure,
  isTransient:error=>error instanceof BulkJobWaiting||isTransientBulkJobError(error),
  async prepare(ctx,job):Promise<BulkJobPrepared|BulkJobRefused>{
   const {checkId,accept}=inputOf(job);

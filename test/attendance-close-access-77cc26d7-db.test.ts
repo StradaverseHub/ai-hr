@@ -9,7 +9,7 @@ import * as s from '../db/schema';
 import {pgErrorDetail,pgSqlState} from '../lib/db-error';
 import {AttendanceCloseRefused,attendanceCloseAccess,attendanceCloseHistory,attendanceCloseStates,readAttendanceCloseCheck,startAttendanceClose,startAttendanceCloseCheck,stopAttendanceClose,storedCloseDays,unlockAttendance} from '../packs/attendance/service';
 import {closeAll,entitledCtx,migrateTestDb,owner,seedBase} from './harness';
-import {checkClose,closeNow,jobToEnd,lockDates,openDates,personWith,statesOf,storedRows,type CloseRole} from './helpers/attendance-close-fixture';
+import {NOTHING_WAITS,checkClose,closeNow,jobToEnd,lockDates,openDates,personWith,statesOf,storedRows,type CloseRole} from './helpers/attendance-close-fixture';
 import {clocked,daysItem,deductionBase,group,may,minutesItem,present,savedSetting,secondCompany,worker,type Deductions,type Hired} from './helpers/attendance-deduction-fixture';
 
 const WEEK={from:may(4),to:may(8)},TABLES=['attendance_close','attendance_close_result','attendance_close_line','attendance_close_allowance','attendance_close_event'] as const;
@@ -91,7 +91,7 @@ describe('77cc26d7 · who may close and who may unlock',()=>{
   const here=await personWith(f,'hr_admin',[f.b.companyId]),found=await checkClose(here,{companyIds:[f.b.companyId],...WEEK}),{jobId}=await startAttendanceClose(here,{checkId:found.checkId});
   let taken=false;
   const end=await jobToEnd(jobId,async()=>{if(!taken&&(await statesOf(f.b.tenantId)).closing){taken=true;await owner.db.delete(s.roleAssignment).where(eq(s.roleAssignment.appUserId,here.userId!));}});
-  expect(taken).toBe(true);expect(end.state).toBe('failed');expect(await statesOf(f.b.tenantId)).toEqual({open:5});expect((await storedRows(f.b.tenantId)).attendance_close_result).toEqual([]);
+  expect(taken).toBe(true);expect(end).toMatchObject({state:'failed',codes:['permission']});expect(await statesOf(f.b.tenantId)).toEqual({open:5});expect((await storedRows(f.b.tenantId)).attendance_close_result).toEqual([]);
   expect(await owner.db.update(s.attendance).set({lateMinutes:1}).where(eq(s.attendance.employmentId,first.employmentId)).returning({id:s.attendance.id})).toHaveLength(5);
  },240_000);
 });
@@ -115,8 +115,8 @@ describe('77cc26d7 · who may read what was stored',()=>{
   const manager=await personWith(f,'manager',[null],boss.personId),self=await personWith(f,'employee',[null],first.personId);
   for(const [name,person] of [['manager',manager],['employee',self]] as const){
    expect(await reads(person),name).toEqual(expected());expect(await daysFor(person),name).toEqual([]);expect(await attendanceCloseHistory(person,{employmentId:first.employmentId,date:may(8)}),name).toEqual([]);
-   // That a date is closed is no secret: whoever sees the employee is told so, and never told that a closed date is open. Who unlocked one is.
-   expect(Object.fromEntries(await attendanceCloseStates(person,{employmentIds:ids,from:may(4),to:may(7)})),name).toEqual({[first.employmentId]:{employmentId:first.employmentId,status:'closed',days:4,closed:4,unlocked:0,closing:0,waiting:0}});
+   // That a date is closed is no secret: whoever sees the employee is told so, and never told that a closed date is open. Who unlocked one is, and when it was closed.
+   expect(Object.fromEntries(await attendanceCloseStates(person,{employmentIds:ids,from:may(4),to:may(7)})),name).toEqual({[first.employmentId]:{employmentId:first.employmentId,status:'closed',days:4,closed:4,unlocked:0,closing:0,...NOTHING_WAITS,closedOn:null,until:may(7)}});
    expect((await attendanceCloseStates(person,{employmentIds:ids,...WEEK})).get(first.employmentId),name).toMatchObject({status:'open',days:5,closed:4,unlocked:0});
   }
   const elsewhere=await seedBase(),stranger=await entitledCtx(elsewhere);

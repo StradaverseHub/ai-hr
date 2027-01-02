@@ -81,7 +81,7 @@ describe('77cc26d7 · a close and a clocking at the same moment',()=>{
   const writing=await unfinished(f.ctx,tx=>tx.update(s.attendance).set({checkOutAt:'17:30:00',earlyOutMinutes:30}).where(eq(s.attendance.employmentId,stuck)));
   try{
    const {jobId}=await startAttendanceClose(f.ctx,{checkId:check.checkId}),began=performance.now(),end=await within(60_000,'giving up',jobToEnd(jobId,undefined,closeWaiting(4)));
-   expect(performance.now()-began).toBeGreaterThan(4_000);expect(end.state).toBe('failed');
+   expect(performance.now()-began).toBeGreaterThan(4_000);expect(end).toMatchObject({state:'failed',codes:['wait_ended']});
    expect(end.error).toMatch(/^Other attendance was still being saved after \d+ minutes, so closing stopped\. Nobody was closed, and all dates are open again\. You can close again from the same check\.$/);
    expect(await statesOf(f.b.tenantId)).toEqual({open:18});const {attendance_close:_dates,...results}=await storedRows(f.b.tenantId);expect(Object.values(results)).toEqual([[],[],[],[]]);
    // The writer is still there, and everybody else can change the dates again.

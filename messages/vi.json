@@ -16658,7 +16658,9 @@
       "tenantWide": "Toàn bộ tổ chức",
       "allow": "Cho phép",
       "deny": "Từ chối",
-      "remove": "Xóa"
+      "remove": "Xóa",
+      "attendanceCloseHint": "Đóng chấm công (attendance.close) và Mở khóa chấm công (attendance.unlock) chỉ có tác dụng với người đồng thời là HR Admin hoặc Super Admin của [[legalEntity.oneLower]] đó. Cấp cho vai trò khác không có tác dụng.",
+      "overridesRule": "Khi một quyền đã có ghi đè thì chỉ các ghi đè quyết định: ghi đè của một [[legalEntity.oneLower]] áp dụng cho [[legalEntity.oneLower]] đó, và ghi đè toàn bộ tổ chức áp dụng cho mọi nơi khác. Thêm một dòng cho từng vai trò cần giữ quyền, kể cả các vai trò mặc định."
     },
     "toilPolicy": {
       "pageTitle": "Nghỉ bù",
