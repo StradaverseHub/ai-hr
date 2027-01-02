@@ -218,6 +218,8 @@ it('Entitlement Type: holds still while choosing, changes the steps after Save, 
   await expect.poll(async () => { if (!(await page.getByRole('dialog').count())) await page.getByTestId('leave-type-add').click(); await page.waitForTimeout(300); return page.getByRole('dialog').count(); }, soon).toBe(1);
   await page.getByRole('dialog').locator('input[name="code"]').fill('FIC_NEW');
   await page.getByRole('dialog').locator('input[name="name"]').fill('Fictional New Leave');
+  // 2bea4d8e: how leave days are counted is asked, and nothing is chosen beforehand.
+  await page.getByRole('dialog').locator('input[name="counting"][value="calendar_days"]').check();
   await page.getByRole('dialog').getByRole('button', { name: en.admin.leave.save, exact: true }).click();
   await page.waitForURL((url) => url.pathname === TYPES && url.searchParams.has('leaveType'), { timeout: 90_000 });
   await arrived('a new leave type', 'entitlement-type');

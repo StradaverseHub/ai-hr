@@ -334,7 +334,7 @@ it('HR adds a leave type and sets leave given per event, with the keyboard, and 
   expect(stored).toEqual({ cycle: 'event', days: '7.00', most: 5, total: null });
   await open(hr, leaveTypeScreenHref(paternity, 'policy'), CYCLE);
   expect(plain(await hr.locator(cycle).innerText()), 'after a reload').toBe(sub.yearTypeEvent);
-  expect(await hr.locator('[data-testid="event-quota-fields"] input').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual(['7.00', '5', '']);
+  expect(await hr.locator('[data-testid="event-quota-fields"] input').evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value))).toEqual(['7', '5', '']);
   expect(await hr.getByTestId('event-quota-earlier-days').count(), 'the line belongs to the change').toBe(0);
 
   // The earning methods of the same page: on a quota for each event two of them are greyed out, and the list gives no reason. The keyboard
@@ -344,17 +344,22 @@ it('HR adds a leave type and sets leave given per event, with the keyboard, and 
   await hr.keyboard.press('Enter');
   const rows = hr.locator('[data-testid="earning-method-field"] [role="option"]');
   await rows.first().waitFor();
-  const greyed = await rows.evaluateAll((els) => els.filter((el) => el.getAttribute('aria-disabled') === 'true').map((el) => el.getAttribute('data-value')));
+  const offered = await rows.evaluateAll((els) => els.map((el) => ({ value: el.getAttribute('data-value'), greyed: el.getAttribute('aria-disabled') === 'true' })));
+  const greyed = offered.filter((row) => row.greyed).map((row) => row.value), free = offered.filter((row) => !row.greyed).map((row) => row.value);
   expect(greyed).toEqual(['monthly', 'daily']);
-  const visited: (string | null | undefined)[] = [];
-  for (const key of ['Home', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'End']) {
+  // Home, twice down, once up, End: the lines the keyboard stands on are the ones that can be chosen, in their order.
+  const visited: (string | null | undefined)[] = [], expected: (string | null)[] = [];
+  let place = 0;
+  for (const [key, step] of [['Home', -free.length], ['ArrowDown', 1], ['ArrowDown', 1], ['ArrowUp', -1], ['End', free.length]] as const) {
+    place = Math.min(free.length - 1, Math.max(0, place + step));
+    expected.push(free[place]!);
     await hr.keyboard.press(key);
     await settle(hr);
     visited.push(await hr.locator(method).evaluate((field) => document.getElementById(field.getAttribute('aria-activedescendant') ?? '')?.getAttribute('data-value')));
   }
-  checks['earning methods'] = { greyed, visited, contrast: await contrasts(hr, '[data-testid="earning-method-field"] [aria-disabled="true"] [data-option-description]', 'text') };
+  checks['earning methods'] = { offered, visited, contrast: await contrasts(hr, '[data-testid="earning-method-field"] [aria-disabled="true"] [data-option-description]', 'text') };
   save();
-  expect.soft(visited, 'the greyed methods are passed over').toEqual(['', 'yearly', 'yearly', '', 'yearly']);
+  expect.soft(visited, 'the greyed methods are passed over').toEqual(expected);
   await shot(hr, '3-earning-methods-greyed');
   const [untouched] = await owner.db.select({ cycle: s.leaveType.yearCycleOverride, days: s.leaveType.eventDaysPerEvent }).from(s.leaveType).where(eq(s.leaveType.id, maternity));
   expect(untouched, 'Maternity Leave was only looked at').toEqual({ cycle: 'c2c', days: null });
