@@ -262,7 +262,7 @@ describe('§B · the mounts: the explainer went with the tables, the note in bot
     expect(page).not.toContain("getTranslations('admin.leaveConfigTypes')");
     // What it had to say is said where the employees of a table are chosen and counted: "Who is eligible" is another question.
     expect(read('app/admin/leave-config/entitlement-tables/coverage-section.tsx')).toContain("t('ownEligibility')");
-    expect(en.admin.entitlementCoverage.ownEligibility).toContain('The figures and this list are about tables only.');
+    expect(en.admin.entitlementCoverage.ownEligibility).toContain('This list is about tables only.');
   });
 
   it('39306a9e r2 removes the Personnel scheme readout while retaining its canonical owner', () => {

@@ -443,7 +443,9 @@ describe('one employee', () => {
     expect(within(dialog).getByRole('link', { name: EXECUTIVES.name })).toHaveAttribute('href', entitlementTableHref(ANNUAL.id, EXECUTIVES.lineageId));
     expect(within(dialog).getByTestId('coverage-drawer-why')).toHaveTextContent(`${EXECUTIVES.name} is used because this employee matches its employee selection.`);
     expect(within(dialog).getByRole('link', { name: c.openProfile })).toHaveAttribute('href', `/admin/personnel/${COVERED.employmentId}`);
-    expect(within(dialog).queryByRole('button', { name: /save|assign/i }), 'nothing is assigned here').toBeNull();
+    // The list behind this view is out of sight, with a filter whose name has one of these words.
+    expect(within(dialog).getByTestId('employee-coverage')).toHaveClass('hidden');
+    expect(within(within(dialog).getByTestId('coverage-drawer')).queryByRole('button', { name: /save|assign/i }), 'nothing is assigned here').toBeNull();
   });
 
   it.each([

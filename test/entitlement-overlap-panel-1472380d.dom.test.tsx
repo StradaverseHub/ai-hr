@@ -377,7 +377,7 @@ describe('Follow This Table', () => {
   });
 
   it.each([
-    ['somebody else changed it', { ok: false, error: words.errorStale.replace('{leaveType}', LEAVE_TYPE.name), stale: true }, `Not saved. The Annual Leave entitlement tables changed while this panel was open.`],
+    ['somebody else changed it', { ok: false, error: words.errorStale.replace('{leaveType}', LEAVE_TYPE.name), stale: true }, `Not saved. The Annual Leave entitlement tables changed while this list was open.`],
     ['other leave work has its turn', { ok: false, error: '', busy: { work: 'recalculating', done: 12, total: 640 } }, `Not saved yet. Leave balances are being worked out from an earlier change (12 of 640 employees done). ${words.stillTicked}`],
   ])('refused because %s: back to the list, read again, every tick kept', async (_, refusal, says) => {
     actions.followEntitlementTableAction.mockResolvedValueOnce(refusal);

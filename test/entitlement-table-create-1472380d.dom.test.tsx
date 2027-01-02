@@ -292,6 +292,7 @@ describe('the employees', () => {
     const ops = [{ kind: 'add', employmentIds: [taken.employmentId] }];
     expect(asked().at(-1)!.draft.selection).toMatchObject({ mode: 'named', ops });
     expect(text('entitlement-selection-sentence')).toContain(en.admin.entitlementSelection.panel.joinersNotAdded);
+    reviewButton().focus();
     await press(reviewButton());
     await settle();
     expect(byId('entitlement-create-review-step').textContent).toContain('1 employee chosen by name');
@@ -448,10 +449,10 @@ describe('the review and the creation', () => {
       basis: 'basis-1',
     });
     expect(text('entitlement-table-created')).toBe(`${NAME} is created with 28 employees.${en.admin.entitlementSelection.overlap.done.balances} ${words.done.see}`);
-    expect(within(byId('entitlement-table-created')).getByRole('link').getAttribute('href')).toBe('#table-new-1');
-    // It slides out before it is gone.
+    // It slides out before it is gone, and the page behind it can be used again.
     await settle(500);
     expect([screen.queryByRole('dialog'), addressNow()]).toEqual([null, { view: 'tables' }]);
+    expect(within(byId('entitlement-table-created')).getByRole('link').getAttribute('href')).toBe('#table-new-1');
     expect(router.replace, 'drawn again without its frame').toHaveBeenCalledWith(ADDRESS, { scroll: false });
     expect(router.refresh).not.toHaveBeenCalled();
     act(() => window.history.pushState(null, '', `${ADDRESS}&newTable=1`));

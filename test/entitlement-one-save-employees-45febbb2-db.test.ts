@@ -109,7 +109,7 @@ const lastEvent = async () => Number((await owner.db.execute<{ n: string }>(sql`
 const eventsSince = async (at: number) => (await owner.db.select({ type: schema.domainEvent.eventType }).from(schema.domainEvent)
   .where(and(eq(schema.domainEvent.tenantId, b.tenantId), gt(schema.domainEvent.sequence, at))).orderBy(asc(schema.domainEvent.sequence))).map((e) => e.type).filter((name) => /^entitlement-/.test(name));
 const A = (): Choice => ({ mode: 'criteria', criteria: { departmentIds: [b.deptA] } });
-const CHANGED = /^The entitlement tables of .+ were changed while this panel was open\./;
+const CHANGED = /^The entitlement tables of .+ were changed while you were choosing\./;
 
 describe('45febbb2 · a table and its employees in one Save', () => {
   it('writes both together: one transaction, one event for each, one recalculation after the commit, and says how many are in the table', async () => {

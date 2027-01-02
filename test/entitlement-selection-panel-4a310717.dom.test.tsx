@@ -116,7 +116,7 @@ describe('by group', () => {
     expect(tickOf('Fictional Person 1').checked).toBe(true);
     expect(['chosen', 'inOther', 'joining', 'leaving', 'noTable'].map((f) => figure(f).textContent)).toEqual(['40Chosen', '3In another table', '4Joining this table', '15Leaving this table', '20No table after saving']);
 
-    search.mockImplementation(async () => page({ matching: 3, rows: [row(7, { selected: true, tableNow: SENIOR, tableAfter: SENIOR, other: SENIOR, inGroup: true })], check: check({ inOther: { employees: 3, tables: [{ ...SENIOR, employees: 3 }] } }) }));
+    search.mockImplementation(async () => page({ matching: 3, rows: [row(7, { selected: true, tableNow: SENIOR, tableAfter: SENIOR, other: SENIOR, inGroup: true })], check: check({ inOther: { employees: 3, tables: [{ ...SENIOR, employees: 3 }] }, withoutTable: { before: 9, after: 20, joining: 15, leaving: 4 } }) }));
     await press(figure('inOther'));
     await settle();
     expect([lastRead().view, heading(), figure('inOther').getAttribute('aria-pressed')]).toEqual(['inOther', 'In another table 3 employees', 'true']);
@@ -601,6 +601,7 @@ describe('saving', () => {
     await open();
     const name = screen.getByTestId('entitlement-table-form').querySelector<HTMLInputElement>('input[name="name"]')!;
     await act(async () => { fireEvent.input(name, { target: { value: 'Fictional Table' } }); });
+    await settle();
     await press(save());
     await settle();
     expect(server.saves.map(({ cards }) => cards.map((card) => card.kind))).toEqual([['table']]);
@@ -682,8 +683,8 @@ describe('saving', () => {
     expect(saved()).toBeNull();
     await filterBy('Job Grade', 'G5');
     await press(save());
-    await settle(2_000);
-    expect(dialog()).toBeNull();
+    await settle();
+    await gone();
     expect([...saved()!.querySelectorAll('p')].map((p) => p.textContent)).toEqual(['Saved. 64 employees are in Standard Table.', P.saved.balances]);
     expect(saved()!.getAttribute('role')).toBe('status');
     await press(edit());
@@ -693,7 +694,8 @@ describe('saving', () => {
     server.employees = { employees: 1, startsOn: '2027-04-01' };
     await filterBy('Job Grade', 'G5');
     await press(save());
-    await settle(2_000);
+    await settle();
+    await gone();
     expect(saved()!.textContent).toContain('Saved. From 01-Apr-2027, 1 employee is in Standard Table.');
     // Not counted by the save (a group on the default table): the figure of the drawer.
     await press(edit());
@@ -701,7 +703,8 @@ describe('saving', () => {
     server.employees = { employees: null, startsOn: null };
     await filterBy('Job Grade', 'G5');
     await press(save());
-    await settle(2_000);
+    await settle();
+    await gone();
     expect(saved()!.textContent).toContain('Saved. 12 employees are in Standard Table.');
   });
 

@@ -13,6 +13,7 @@ import {
   LEAVE_CONFIGURATION_RAIL_COOKIE,
   LEAVE_POLICY_HREF,
   LEAVE_WORKSPACE_STEPS,
+  editEntitlementTableHref,
   isLeaveConfigurationPath,
   leaveAssignmentForwardHref,
   leaveConfigTabHref,
@@ -223,9 +224,13 @@ describe('ef42c78b · an Employee Assignment address opens Entitlement Table wit
     }
     // The page of every leave type's tables sends an address on for an `explain…` name, to the same place, and (10581fd1) one that names a
     // leave type to that leave type's step, in the browser, so its `#part` arrives. For a No Balance leave type (ea12f4c1), which has no
-    // such step, the leave type's page opens Basic Information.
+    // such step, the leave type's page opens Basic Information. 45febbb2: a table is edited in the drawer of its leave type's step, so an
+    // address that names a table without its leave type goes there too, and that address names both.
     const page = read('app/admin/leave-config/entitlement-tables/page.tsx');
-    expect(page.match(/redirect\(/g)).toHaveLength(1);
+    expect(page.match(/redirect\(/g)).toHaveLength(2);
+    expect(page).toContain('if (edited) redirect(editEntitlementTableHref(edited.leaveTypeId, edited.lineageId));');
+    const edit = new URL(editEntitlementTableHref(ID, EMP), 'http://app.test');
+    expect([edit.pathname, Object.fromEntries(edit.searchParams), edit.hash]).toEqual(['/admin/leave-config/types', { view: 'tables', leaveType: ID, editTemplate: EMP }, '']);
     expect(page).toContain('redirect(leaveAssignmentForwardHref(sp0));');
     expect(page).toContain('const moved = leaveTypeStepMovedHref(LEAVE_TABLES_HREF, sp0);');
     expect(page).toContain('<ForwardAddress to={moved} />');

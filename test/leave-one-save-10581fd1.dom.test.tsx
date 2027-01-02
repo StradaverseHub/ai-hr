@@ -429,14 +429,16 @@ describe('§C a refusal', () => {
 
   it('a required field of a step HR did not change does not stop the Save of another one', async () => {
     const user = userEvent.setup();
-    const server = new OneSaveServer(en);
+    const server = new OneSaveServer(en, storedAnnual({ yearCycleOverride: 'event', eventDaysPerEvent: 3 }));
     open(server);
-    nameField().value = '';
+    await go(user, 'policy');
+    const perEvent = inStep<HTMLInputElement>('policy', 'input[name="eventDaysPerEvent"]');
+    perEvent.value = '';
     await go(user, 'application');
     await retype(user, noticeField(), '7');
-    expect([nameField().required, nameField().value]).toEqual([true, '']);
+    expect([perEvent.isConnected, perEvent.required, perEvent.value]).toEqual([true, true, '']);
     await save(user);
-    expect([says(), sent(server).map((card) => [card.kind, posted(card, 'name'), posted(card, 'minAdvanceDays')])]).toEqual([BAR.saved, [['type', undefined, '7']]]);
+    expect([says(), sent(server).map((card) => [card.kind, posted(card, 'eventDaysPerEvent'), posted(card, 'minAdvanceDays')])]).toEqual([BAR.saved, [['type', undefined, '7']]]);
   });
 });
 

@@ -73,14 +73,14 @@ function ChoiceSentence({ selection }: { selection: EmployeeSelection }) {
 
 /** 1472380d — "Except 5 employees taken out by HR.": a limit of the group by name, kept by every save until HR ticks them again. */
 function useExcept({ mode, check }: EmployeeSelection): ReactNode {
-  const t = useTranslations('admin.entitlementSelection.panel');
+  const t = useTranslations('admin.entitlementSelection');
   const out = mode === 'criteria' ? check?.takenOut : undefined;
   if (!out) return null;
   return (
     <>
-      {out.staying > 0 ? t('except', { count: out.staying }) : null}
+      {out.staying > 0 ? t('panel.except', { count: out.staying }) : null}
       {out.staying > 0 && out.puttingBack > 0 ? ' ' : null}
-      {out.puttingBack > 0 ? t('puttingBack', { count: out.puttingBack }) : null}
+      {out.puttingBack > 0 ? t('panel.puttingBack', { count: out.puttingBack }) : null}
     </>
   );
 }

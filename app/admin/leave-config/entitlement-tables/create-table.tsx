@@ -313,7 +313,7 @@ function CreateForm({
     for (const { table, employees } of check?.settled ?? []) byTable.set(table.lineageId, { name: table.name, employees: (byTable.get(table.lineageId)?.employees ?? 0) + employees });
     return [...byTable].map(([lineageId, x]) => ({ lineageId, ...x }));
   }, [check]);
-  const overlapDraft: DraftOverlap = {
+  const overlapDraft: Omit<DraftOverlap, 'foot'> = {
     key: draftKey,
     read: readDraft,
     full: settled.length >= SETTLED_MAX,
