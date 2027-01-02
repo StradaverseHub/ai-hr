@@ -21,13 +21,15 @@ export function FormulaOvertimeDuration({record,legacyMinutes,showReference=true
   {record.calculationId&&<p className="break-all">{t('reference')}: <code>{record.calculationId}</code></p>}
  </div></details>;
 }
-/** 67038202: the three figures of a decided overtime request's day, as recorded: what was worked, what was taken off and what is payable. */
-export function OvertimeDeductionResult({actualMinutes,record}:{actualMinutes:number|null;record:FormulaOvertimeRecord}){
+/** 67038202: the three figures of a decided overtime request's day, as recorded: what was worked, what was taken off and what is payable,
+ * with the minutes the deduction started from, which an approval or a limit can make fewer than the minutes worked. */
+export function OvertimeDeductionResult({record}:{record:FormulaOvertimeRecord}){
  const t=useTranslations('attendance.minuteDeduction'),figures=record.minuteDeduction,payable=wholeOvertimeMinutes(record.payableExact);
  if(!figures)return null;
- const row=(label:string,value:string)=><div className="min-w-0 space-y-1"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words text-sm font-medium tabular-nums">{value}</dd></div>;
- return <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3" data-overtime-deduction-result="">{row(t('actual'),fmtMin(actualMinutes))}
-  {row(t('label'),figures.deducted>0?t('minutes',{minutes:figures.deducted}):overtimeDeductionText(t,figures,payable)??'—')}{row(t('payable'),fmtMin(payable))}</dl>;
+ const note=overtimeDeductionText(t,figures,payable);
+ const row=(label:string,value:string,reason?:string|null)=><div className="min-w-0 space-y-1"><dt className="text-sm text-muted-foreground">{label}</dt><dd className="break-words text-sm font-medium tabular-nums">{value}{reason&&<span className="block text-xs font-normal text-muted-foreground">{reason}</span>}</dd></div>;
+ return <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-3" data-overtime-deduction-result="">{row(t('actual'),fmtMin(figures.actual))}
+  {row(t('label'),figures.deducted>0?t('minutes',{minutes:figures.deducted}):note??'—')}{row(t('payable'),fmtMin(payable),figures.deducted>0?note:null)}</dl>;
 }
 export function OvertimeSummaryValue({summary}:{summary:OvertimeRecordSummary}){
  const t=useTranslations('attendance.overtimeRecords');return <span className="tabular-nums">{summary.complete?t('minutes',{value:exactOvertimeMinutesText(summary.knownMinutes)}):t('incompleteTotal',{value:exactOvertimeMinutesText(summary.knownMinutes),count:summary.unknownDays})}</span>;

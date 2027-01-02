@@ -370,7 +370,8 @@ function overtimeOf(row: AttendanceRangeRow, fact: PatternFact | undefined, evid
       : {state: 'not_recorded'};
     const lines = moneyVisible ? (linesBy.get(fact.calculationId) ?? []).map((line) => overtimeLineOf(line, fact.minorScale)) : 'hidden' as const;
     return {
-      kind: 'pattern', actualMinutes: row.otMinutes, eligible: ev ? minutes(ev.eligible, ev.policy?.eligible) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'},
+      // 67038202: a switched-over day stores its actual overtime only with the figures of its Overtime Minute Deduction.
+      kind: 'pattern', actualMinutes: row.otMinutes ?? row.formulaOvertime?.minuteDeduction?.actual ?? null, eligible: ev ? minutes(ev.eligible, ev.policy?.eligible) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'},
       approved: ev ? minutes(ev.approved, ev.policy?.approved) : moneyVisible ? {state: 'not_recorded'} : {state: 'hidden'}, payable, outcome: fact.outcome,
       approvalStatus: fact.approvalStatus ?? 'unknown', patternName: fact.patternName ?? ev?.policy?.patternName ?? null,
       patternVersion: fact.patternName !== null ? fact.patternVersion : ev?.policy?.patternVersion ?? null, minuteDeduction: row.formulaOvertime?.minuteDeduction ?? null, lines,

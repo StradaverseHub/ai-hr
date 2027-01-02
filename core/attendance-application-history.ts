@@ -169,7 +169,7 @@ export async function attendanceApplicationDetail(ctx: SessionContext, companyId
         const day={employmentId:row.application.employmentId,date:row.application.attendanceDate};
         const recorded=deducted&&row.application.status==='approved'&&row.application.requestedOtMinutes!=null
             ?(await formulaOvertimeForRowsTx(tx,ctx,[{...day,calcTrace:deducted.calcTrace}])).get(day.employmentId+'|'+day.date)??null:null;
-        const overtimeResult=deducted&&recorded?.minuteDeduction?{actualMinutes:deducted.actualMinutes,record:recorded}:null;
+        const overtimeResult=recorded?.minuteDeduction?recorded:null;
         const progress=await attendanceProgressTx(tx,workflow,row.application.status);
         const planWithdrawal=await planWithdrawalEffectTx(tx,ctx,row.application);
         // 237c31e6: the same request-bound code reader as every employee surface (one code path, 5697).

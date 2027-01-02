@@ -176,7 +176,8 @@ export function deriveAttendancePolicyDurationProposal(input:PolicyDurationPropo
   const eligible=limited.reduce((sum,row)=>sum+row.minutes,0),deducted=overtimeMinutesToDeduct(setting,eligible,breakAlreadyOut);
   let left=deducted;
   for(const row of limited){const taken=Math.min(left,row.minutes);left-=taken;if(taken)deductOn.set(row.key,taken);}
-  minuteDeduction={condition:setting.condition,configured:setting.minutes,upTo:setting.condition==='upTo'?setting.upToMinutes:null,eligible,breakAlreadyOut,deducted,result:eligible-deducted};
+  minuteDeduction={condition:setting.condition,configured:setting.minutes,upTo:setting.condition==='upTo'?setting.upToMinutes:null,
+   actual:minutes(subtract(actual,breaks,bound),bound),eligible,breakAlreadyOut,deducted,result:eligible-deducted};
  }
  for(const {dayClass,date,indexes,eligibleMinutes,plannedLimit} of groups){
   const direction=input.allocationByClass[dayClass];

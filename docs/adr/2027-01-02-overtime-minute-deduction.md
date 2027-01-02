@@ -36,10 +36,18 @@ days up to a limit or for every day. Step 3 of an Overtime Pattern, "Calculation
    `packs/attendance/policy-duration.ts` the only place that applies it to a day. The figures are recorded with the day's
    duration and on its mark (`calc_trace.overtimePattern.minuteDeduction`). Overtime Records, approvals, Attendance Breakdown,
    its export and Payroll's details read those figures. The example in the editor uses the same sum for a day without another break.
+   The figures keep the minutes really worked as well (`actual`, shown as Actual overtime), because a day of a switched-over group
+   has none in `attendance.ot_minutes`. Such a day without the deduction has no figures and still shows a dash there.
 8. **Payroll's legal minimum is not touched.** It is checked for the minutes that are left. A Pay Item that pays too little for
    them is refused as before.
 9. **The older duration deductions of a pattern** (`deductions`) and this setting cannot be used together: two owners would take
    minutes off the same day.
+
+10. **`actual` differs from `attendance.ot_minutes` in two places, on purpose.** `actual` is before the limits and the rounding, so
+   that an approval or a maximum never changes the minutes worked; `ot_minutes` of an older day is after them. And an older Schedule
+   Group without a clock setting counts from the first clock-in to the last clock-out, while `actual` leaves out the time clocked
+   out. Do not repair either: the reason for the difference is beside the payable minutes. Everywhere else the two are the same number
+   (test/overtime-minute-deduction-67038202-db.test.ts).
 
 ## Consequences
 
