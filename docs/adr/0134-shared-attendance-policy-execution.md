@@ -678,3 +678,18 @@ compared, which months count, the overtime cut-off, rows read), `-panel.dom.test
 `test/overtime-range-pay-94b2edd0-db.test.ts` (ranges),
 `test/overtime-setting-save-94b2edd0-db.test.ts`, `test/schedule-overtime-setting.dom.test.tsx` and
 `test/overtime-rules-switch-read-budget-94b2edd0.test.ts` (71 companies, 200 employees, 12 groups).
+
+## Amendment — 67038202: Overtime Minute Deduction (2 January 2027)
+
+Calculation Rules can hold one more, optional key: `minuteDeduction`, the minutes of a break taken off a day's overtime. Absent when
+off, so every stored definition, digest and day stays as it is. Only a setting that takes its rules from Overtime Patterns reads it.
+
+- **Order:** approved limit, minimum, maximum, deduction, range, one rounding. It is decided once from the day's total, after the
+  limits of each date, and recorded as a step of its own per date (`minuteDeduction`) and as figures of the day.
+- **Input:** the break minutes the overtime already lost (`breakAlreadyOutMinutes`), from the placement and the work of the day,
+  are passed only when the setting is on. The independent replay receives the same.
+- **Step 3 shows the form from the start.** A draft without rules opens with the starting values and counts as not saved until
+  Save draft; Add and Remove are gone. The service still accepts a draft without rules, and a version switched on without them keeps
+  having none.
+
+The decisions and the limits are in [their own record](2027-01-02-overtime-minute-deduction.md).
