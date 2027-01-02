@@ -2,7 +2,7 @@
  * Formula versions remain with Overtime Patterns. This contract neither authorizes nor approves work.
  * No old group receives these semantics merely because the new module exists. */
 import {overtimeDate,overtimeInteger,overtimeKeys,overtimeObject,overtimeRefuse,overtimeUuid} from './overtime-pattern-schema';
-import {parseOvertimePatternCalculationRules,type OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
+import {parseOvertimePatternCalculationRules,type OvertimeMinuteDeduction,type OvertimePatternCalculationRules} from './overtime-pattern-calculation-rules';
 import {OvertimePatternError} from './overtime-pattern-model';
 export const ATTENDANCE_POLICY_DAY_CLASSES=['normal','off','rest','publicHoliday','replacementHoliday'] as const;
 export type AttendancePolicyDayClass=typeof ATTENDANCE_POLICY_DAY_CLASSES[number];
@@ -197,7 +197,10 @@ export function attendanceGroupPolicyCalculationRules(policy:AttendanceGroupPoli
   showLatenessExceptionAfterOffset:ot.offsetLateness&&ot.showLatenessExceptionAfterOffset===true,rounding:{mode:ot.rounding.mode,step:ot.rounding.step}};
 }
 export type AttendancePolicyRulesSource=
- |{state:'known';source:'groupPolicy'|'pattern';policy:AttendanceGroupPolicy}
+ |{state:'known';source:'groupPolicy'|'pattern';policy:AttendanceGroupPolicy;
+   /** 67038202: the pattern's Overtime Minute Deduction, beside the policy and never in it. Only a pattern has one: a version-1
+    * revision keeps its exact shape, whatever its pattern says. */
+   minuteDeduction?:OvertimeMinuteDeduction}
  |{state:'unavailable';reason:'patternRulesUnavailable'};
 /** The one place the rules source is decided. Version 1: the revision exactly as validated today; anything supplied for
  * a pattern is ignored, so version-1 arithmetic stays byte-identical. Version 2: the group's own fields with the rules of
@@ -223,7 +226,7 @@ export function attendancePolicyRules(policy:StoredAttendanceGroupPolicy,maxPeri
   }
  }catch(error){if(error instanceof OvertimePatternError)return {state:'unavailable',reason:'patternRulesUnavailable'};throw error;}
  const ot=v2.overtime;
- return {state:'known',source:'pattern',policy:{version:1,clock:{...v2.clock},overtime:{enabled:ot.enabled,
+ return {state:'known',source:'pattern',...(v2.overtime.enabled&&rules?.minuteDeduction?{minuteDeduction:rules.minuteDeduction}:{}),policy:{version:1,clock:{...v2.clock},overtime:{enabled:ot.enabled,
   beforeShift:rules?.beforeShift??false,afterShift:rules?.afterShift??false,allowBackdatedWithoutClock:ot.allowBackdatedWithoutClock,
   splitAtMidnight:rules?.splitAtMidnight??false,offsetLateness:rules?.offsetLateness??false,
   ...(rules?{showLatenessExceptionAfterOffset:rules.offsetLateness&&rules.showLatenessExceptionAfterOffset}:{}),

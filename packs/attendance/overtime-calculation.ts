@@ -54,7 +54,9 @@ async function storeResultMarkerTx(tx:Tx,dayId:string,result:OvertimeRecordOutco
   const latenessAfterOffset=result.policyLatenessAfterOffset??null;
   const marker = result.policyRevisionId&&durationState!=='prepared'&&durationState!=='none'?{status:'refused',reason:'sourceUnavailable'} as const:
     {status:'recorded',sourceId:result.sourceId,calculationId:result.calculationId,revision:result.revision,
-     ...(latenessAfterOffset&&latenessAfterOffset.remainingMinutes>0?{latenessAfterOffset}:{})} as const;
+     ...(latenessAfterOffset&&latenessAfterOffset.remainingMinutes>0?{latenessAfterOffset}:{}),
+     // 67038202: minutes only, so everyone who may see the day may see why its overtime is shorter. Absent with the setting off.
+     ...(result.policyMinuteDeduction?{minuteDeduction:result.policyMinuteDeduction}:{})} as const;
   await tx.update(attendance).set({calcTrace:sql`jsonb_set(coalesce(${attendance.calcTrace},'{}'::jsonb),'{overtimePattern}',${JSON.stringify(marker)}::jsonb,true)`}).where(eq(attendance.id,dayId));
 }
 /** Automatic OT stage after the canonical raw day/approval writer. Legacy quantities stay under

@@ -21,7 +21,32 @@ import type { ResolvedAttendanceRule, ResolvedOtRow } from './attendance-rule';
 import {ATTENDANCE_POLICY_ROUNDING_STEPS,type AttendanceGroupPolicy,type AttendancePolicyDayClass} from '../lib/attendance-group-policy';
 import {overtimeRangeOf,overtimeRangeRounded,type OvertimePatternRange,type OvertimeSelectedRange} from '../lib/overtime-pattern-ranges';
 
-export type PolicyOvertimeDurationStep={kind:'disabled'|'belowMinimum'|'maximum'|'rounding'|'preApprovedLimit'|'periodLimit';before:number;after:number};
+export type PolicyOvertimeDurationStep={kind:'disabled'|'belowMinimum'|'maximum'|'minuteDeduction'|'rounding'|'preApprovedLimit'|'periodLimit';before:number;after:number};
+type PolicyOvertimeDurationInput={policy:AttendanceGroupPolicy['overtime'];dayClass:AttendancePolicyDayClass;
+ approvedEligibleMinutes:number|null;preApprovedLimitMinutes:number|null;periodMinutes:number};
+/** The part of the finalizer before anything is deducted or rounded: approved limit, minimum, maximum. Board 67038202 reads it
+ * first for every date of a day, because the Overtime Minute Deduction depends on the day's total after these limits; the
+ * finalizer below starts from the same function, so there is one copy of the limits. `open` is false once the minutes are zero by a
+ * rule (overtime off, below the minimum): nothing follows. */
+export function limitPolicyOvertimeDuration(input:PolicyOvertimeDurationInput):
+ {status:'known';minutes:number;steps:PolicyOvertimeDurationStep[];open:boolean}|{status:'unavailable';reason:'durationUnknown'}{
+ const {policy,dayClass,approvedEligibleMinutes:raw,preApprovedLimitMinutes:bound,periodMinutes}=input;
+ if(!Number.isSafeInteger(periodMinutes)||periodMinutes<1||periodMinutes>4320)throw Error('Invalid canonical attendance period.');
+ const valid=(value:number)=>Number.isSafeInteger(value)&&value>=0&&value<=periodMinutes;
+ if(raw!==null&&!valid(raw)||bound!==null&&!valid(bound))throw Error('Invalid evidenced overtime duration.');
+ const day=policy.days[dayClass];
+ if(!day||!valid(day.minimumMinutes)||day.maximumMinutes!==null&&(!valid(day.maximumMinutes)||day.maximumMinutes<day.minimumMinutes))throw Error('Invalid day-specific overtime thresholds.');
+ if(raw===null)return {status:'unavailable',reason:'durationUnknown'};
+ const steps:PolicyOvertimeDurationStep[]=[];
+ let minutes=raw;
+ const apply=(kind:PolicyOvertimeDurationStep['kind'],after:number)=>{steps.push({kind,before:minutes,after});minutes=after;};
+ if(!policy.enabled){apply('disabled',0);return {status:'known',minutes,steps,open:false};}
+ // Threshold follows approval selection. A pre-approved ceiling cannot manufacture evidence.
+ if(bound!==null&&minutes>bound)apply('preApprovedLimit',bound);
+ if(minutes<day.minimumMinutes){apply('belowMinimum',0);return {status:'known',minutes,steps,open:false};}
+ if(day.maximumMinutes!==null&&minutes>day.maximumMinutes)apply('maximum',day.maximumMinutes);
+ return {status:'known',minutes,steps,open:true};
+}
 /** The canonical day owner calls this ONCE per business-day classification after evidenced breaks,
  * late offset and approval-method selection. This is duration arithmetic, never an approval or cash
  * proof. New policies bypass legacy band rounding; central patterns retain separate money rounding.
@@ -29,27 +54,22 @@ export type PolicyOvertimeDurationStep={kind:'disabled'|'belowMinimum'|'maximum'
  * Board 94b2edd0 (owner, 22 December 2026): `ranges` is the range table of the Overtime Pattern that applies to these minutes,
  * given only when the setting takes its rules from Overtime Patterns. The order is approved limit, minimum, maximum, range, one
  * rounding. The minutes left after the limits choose exactly one range, once. A range with its own rounding rounds them and the
- * general Overtime Rounding is skipped; a range with No Rounding leaves them to the general rounding. */
-export function finalizePolicyOvertimeDuration(input:{policy:AttendanceGroupPolicy['overtime'];dayClass:AttendancePolicyDayClass;
- approvedEligibleMinutes:number|null;preApprovedLimitMinutes:number|null;periodMinutes:number;ranges?:readonly OvertimePatternRange[]|null}):
+ * general Overtime Rounding is skipped; a range with No Rounding leaves them to the general rounding.
+ *
+ * Board 67038202 (D3): `deductMinutes` is this date's share of the day's Overtime Minute Deduction, worked out by the duration
+ * owner (packs/attendance/policy-duration.ts). It comes off after the limits and before the range, never below zero. */
+export function finalizePolicyOvertimeDuration(input:PolicyOvertimeDurationInput&{deductMinutes?:number;ranges?:readonly OvertimePatternRange[]|null}):
  {status:'known';minutes:number;steps:PolicyOvertimeDurationStep[];range?:OvertimeSelectedRange}|{status:'unavailable';reason:'durationUnknown'|'rangeNotCovered'}{
- const {policy,dayClass,approvedEligibleMinutes:raw,preApprovedLimitMinutes:bound,periodMinutes}=input;
- if(!Number.isSafeInteger(periodMinutes)||periodMinutes<1||periodMinutes>4320)throw Error('Invalid canonical attendance period.');
- const valid=(value:number)=>Number.isSafeInteger(value)&&value>=0&&value<=periodMinutes;
- if(raw!==null&&!valid(raw)||bound!==null&&!valid(bound))throw Error('Invalid evidenced overtime duration.');
- const day=policy.days[dayClass];
- if(!day||!valid(day.minimumMinutes)||day.maximumMinutes!==null&&(!valid(day.maximumMinutes)||day.maximumMinutes<day.minimumMinutes))throw Error('Invalid day-specific overtime thresholds.');
- const {mode,step}=policy.rounding;
+ const {policy,dayClass,preApprovedLimitMinutes:bound,periodMinutes,deductMinutes=0}=input,{mode,step}=policy.rounding;
+ if(!Number.isSafeInteger(deductMinutes)||deductMinutes<0||deductMinutes>periodMinutes)throw Error('Invalid overtime minute deduction.');
+ const limited=limitPolicyOvertimeDuration(input);
  if(!['none','down','up','nearest'].includes(mode)||(mode==='none'?step!==null:!(ATTENDANCE_POLICY_ROUNDING_STEPS as readonly unknown[]).includes(step)))throw Error('Invalid overtime rounding policy.');
- if(raw===null)return {status:'unavailable',reason:'durationUnknown'};
- const steps:PolicyOvertimeDurationStep[]=[];
- let minutes=raw;
+ if(limited.status!=='known')return limited;
+ const {steps}=limited,day=policy.days[dayClass];
+ let {minutes}=limited;
+ if(!limited.open)return {status:'known',minutes,steps};
  const apply=(kind:PolicyOvertimeDurationStep['kind'],after:number)=>{steps.push({kind,before:minutes,after});minutes=after;};
- if(!policy.enabled){apply('disabled',0);return {status:'known',minutes,steps};}
- // Threshold follows approval selection. A pre-approved ceiling cannot manufacture evidence.
- if(bound!==null&&minutes>bound)apply('preApprovedLimit',bound);
- if(minutes<day.minimumMinutes){apply('belowMinimum',0);return {status:'known',minutes,steps};}
- if(day.maximumMinutes!==null&&minutes>day.maximumMinutes)apply('maximum',day.maximumMinutes);
+ if(deductMinutes>0)apply('minuteDeduction',Math.max(0,minutes-deductMinutes));
  let range:OvertimeSelectedRange|undefined;
  if(input.ranges&&minutes>0){
   const chosen=overtimeRangeOf(input.ranges,minutes);

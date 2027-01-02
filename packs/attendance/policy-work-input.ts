@@ -20,6 +20,25 @@ export function attendancePolicyNetWorkedMinutes(work:PolicyWorkInput|undefined)
  return minutes(subtract(work.workedIntervals,work.unpaidIntervals,work.periodMinutes),work.periodMinutes);
 }
 
+/** Board 67038202 (D4) — the break minutes the day's overtime has already lost, which the Overtime Minute Deduction must not take off
+ * a second time: between the first and the last worked minute, where overtime may be earned, every minute that does not count as
+ * work, because it is the shift's own unpaid break or because the employee was clocked out. The one exception is the shift's own
+ * break INSIDE the scheduled hours: a lunch is not a break taken during overtime. On a working day overtime lies outside the shift
+ * anyway; on a rest day, an off day or a public holiday the whole day is overtime, so time clocked out inside the scheduled hours
+ * counts and the scheduled lunch does not.
+ *
+ * `planned` is given when the approved plan, not the clocking, is what is paid (Approved Overtime): only an unpaid break inside the
+ * plan took anything off it. Captured and attested work read the same function. */
+export function attendancePolicyBreakAlreadyOut(placement:{scheduled:AttendancePolicyInterval;eligibilityWindows:readonly AttendancePolicyInterval[]},
+ work:{workedIntervals:readonly AttendancePolicyInterval[];unpaidIntervals:readonly AttendancePolicyInterval[];periodMinutes:number},
+ planned:readonly AttendancePolicyInterval[]|null):number{
+ const bound=work.periodMinutes,ownBreak=intersect(work.unpaidIntervals,[placement.scheduled],bound);
+ if(planned)return minutes(subtract(intersect(planned,work.unpaidIntervals,bound),ownBreak,bound),bound);
+ const worked=union(work.workedIntervals,bound);if(!worked.length)return 0;
+ const day=intersect([{from:worked[0].from,to:worked[worked.length-1].to}],placement.eligibilityWindows,bound);
+ return minutes(subtract(subtract(day,subtract(worked,work.unpaidIntervals,bound),bound),ownBreak,bound),bound);
+}
+
 /** Raw work does not depend on OT eligibility or lateness-offset allocation. Its independent
  * positive unpaid-window proof (or existing Full Flexi duration owner) must bind complete,
  * unflagged captured physical intervals.
