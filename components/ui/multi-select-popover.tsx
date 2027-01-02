@@ -76,6 +76,10 @@
  * ── 0c66303a — ONE MORE: `instead` ───────────────────────────────────────────────────────────────────────
  * A caller that reads its options when they are asked for has none to show yet. What it says then stands in the place of the
  * list, and the menu does not claim that a search found nothing. Omit it and nothing changes.
+ *
+ * ── 1deea391 — ONE MORE: `listClassName` ─────────────────────────────────────────────────────────────────
+ * Classes for the part that scrolls, the options. Employee Coverage gives it a scrollbar that is always drawn. Omit it and nothing
+ * changes.
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NoSearchResults } from './no-search-results';
@@ -127,6 +131,7 @@ export function MultiSelectPopover({
   align = 'start',
   triggerClassName,
   panelClassName,
+  listClassName,
   nameWhenOne = false,
   instead,
 }: {
@@ -187,6 +192,8 @@ export function MultiSelectPopover({
    */
   triggerClassName?: string;
   panelClassName?: string;
+  /** 1deea391 — opt-in: classes for the option list, the part of the panel that scrolls. */
+  listClassName?: string;
   /** 4a310717 — opt-in: with one option selected, the button shows its name rather than the count. */
   nameWhenOne?: boolean;
   /** 0c66303a — opt-in: what stands in the place of the options while there are none to show: they are being read, or could not be. */
@@ -340,7 +347,7 @@ export function MultiSelectPopover({
             {instead == null && noMatches && (
               <NoSearchResults message={emptyLabelFor?.(search.trim())}/>
             )}
-            <div className="max-h-56 min-h-0 overflow-y-auto">
+            <div className={cn('max-h-56 min-h-0 overflow-y-auto', listClassName)}>
               {options.map((o) => {
                 // r293 — computed per row and rendered ONLY when the caller returns one. It sits INSIDE the
                 // <label>, so it is part of the option's accessible name too — a screen reader hears
