@@ -2,37 +2,40 @@
 /** Board 24f1f0c9 (Stage 1) — Overtime Patterns Step 3 "Calculation Rules". The same options and meanings as Schedule >
  * Overtime (its labels and hints are reused), kept in this pattern version's definition. They are saved with the draft
  * through the existing Overtime Patterns owner (same administrator, company scope and revision checks) and are read by
- * the overtime calculation only after a company is switched over (Stage 2). A pattern without rules shows that plainly;
- * nothing is stored until HR adds them, and Remove takes them out of the draft again. */
+ * the overtime calculation only after a company is switched over (Stage 2). Board 67038202: the form is there from the start, with
+ * the starting values a draft saves with Save draft; only a version that was switched on without rules shows that it has none. */
 import {useTranslations} from 'next-intl';
 import {inputCls} from '@/components/ui';
-import {defaultOvertimePatternCalculationRules,overtimeCalculationRoundingOffered,OVERTIME_CALCULATION_OFFERED_MODES,OVERTIME_CALCULATION_OFFERED_STEPS,
+import {overtimeCalculationRoundingOffered,OVERTIME_CALCULATION_OFFERED_MODES,OVERTIME_CALCULATION_OFFERED_STEPS,
  type OvertimeCalculationRoundingStep,type OvertimePatternCalculationRules} from '@/lib/overtime-pattern-calculation-rules';
+import {overtimeDeductionRuleText} from '@/components/overtime-deduction-text';
+import {OvertimeMinuteDeductionCard,type OvertimeDeductionField,type OvertimeDeductionForm} from './minute-deduction-card';
 
 const MODE_KEY={none:'roundNone',up:'roundUp',down:'roundDown'} as const;
 const CARD='space-y-3 rounded-lg border border-border p-4';
-const button='min-h-10 rounded-lg border border-border px-3 py-2 text-sm hover:bg-accent disabled:opacity-50';
 
-/** One line for Preview: the rules that are on, and the rounding. */
+/** One line for Preview: the rules that are on, the rounding, and the deduction when it is on. */
 export function useCalculationRulesSummary(){
-  const t=useTranslations('overtimePatterns.calculationRules'),ts=useTranslations('scheduleOvertimeSetting');
+  const t=useTranslations('overtimePatterns.calculationRules'),ts=useTranslations('scheduleOvertimeSetting'),td=useTranslations('attendance.minuteDeduction');
   return (rules:OvertimePatternCalculationRules|undefined):string=>{
     if(!rules)return t('notSet');
     const on=[rules.beforeShift&&ts('beforeShift'),rules.afterShift&&ts('afterShift'),rules.splitAtMidnight&&ts('splitAtMidnight'),
       rules.offsetLateness&&ts('offsetLateness'),rules.offsetLateness&&rules.showLatenessExceptionAfterOffset&&ts('showLatenessException')].filter(Boolean) as string[];
     const mode=rules.rounding.mode;
     const rounding=mode==='none'?ts('roundNone'):mode==='up'||mode==='down'?`${ts(MODE_KEY[mode])} · ${rules.rounding.step===null?'—':ts('stepMinutes',{n:rules.rounding.step})}`:t('savedRounding',{mode,step:String(rules.rounding.step??'—')});
-    return [...on,rounding].join(' · ');
+    return [...on,...(rules.minuteDeduction?[`${td('label')}: ${overtimeDeductionRuleText(td,rules.minuteDeduction)}`]:[]),rounding].join(' · ');
   };
 }
 
-export function OvertimeCalculationRulesStep({value,onChange,disabled}:{value:OvertimePatternCalculationRules|undefined;onChange:(next:OvertimePatternCalculationRules|null)=>void;disabled:boolean}){
+/** `starting`: these are starting values no draft holds yet. `deduction` is the box's own form; what it may save is decided by
+ * readOvertimeDeductionForm, and `missing` marks its fields after a refused save. */
+export function OvertimeCalculationRulesStep({value,onChange,deduction,onDeduction,missing=[],starting=false,disabled}:{value:OvertimePatternCalculationRules|undefined;onChange:(next:OvertimePatternCalculationRules)=>void;
+ deduction:OvertimeDeductionForm;onDeduction:(next:OvertimeDeductionForm)=>void;missing?:readonly OvertimeDeductionField[];starting?:boolean;disabled:boolean}){
   const t=useTranslations('overtimePatterns.calculationRules'),ts=useTranslations('scheduleOvertimeSetting');
   const intro=<div className="space-y-1"><p className="text-sm text-muted-foreground">{t('intro')}</p><p className="text-xs text-muted-foreground">{t('order')}</p></div>;
   if(!value)return <div className="space-y-4" data-ot-calculation-rules="unset">
     {intro}
     <p className="text-sm">{t('notSet')}</p>
-    {!disabled?<button type="button" className={button} onClick={()=>onChange(defaultOvertimePatternCalculationRules())}>{t('add')}</button>:null}
   </div>;
   const set=<K extends keyof OvertimePatternCalculationRules>(key:K,next:OvertimePatternCalculationRules[K])=>onChange({...value,[key]:next});
   const check=(key:'beforeShift'|'afterShift'|'splitAtMidnight'|'offsetLateness'|'showLatenessExceptionAfterOffset',label:string,hint:string)=>
@@ -46,7 +49,7 @@ export function OvertimeCalculationRulesStep({value,onChange,disabled}:{value:Ov
   const step=value.rounding.step;
   return <div className="space-y-4" data-ot-calculation-rules="set">
     {intro}
-    {!disabled?<button type="button" className={button} onClick={()=>onChange(null)}>{t('remove')}</button>:null}
+    {starting?<p className="text-sm" data-ot-rules-starting="">{t.rich('starting',{b:chunks=><strong>{chunks}</strong>})}</p>:null}
     <section className={CARD} aria-label={ts('applicabilityTitle')}>
       <h4 className="text-sm font-semibold">{ts('applicabilityTitle')}</h4>
       {check('beforeShift',ts('beforeShift'),ts('beforeShiftHint'))}
@@ -80,5 +83,6 @@ export function OvertimeCalculationRulesStep({value,onChange,disabled}:{value:Ov
       </div>
       <p className="text-xs text-muted-foreground">{ts('roundingHint')}</p>
     </section>
+    <OvertimeMinuteDeductionCard value={deduction} onChange={onDeduction} missing={missing} disabled={disabled}/>
   </div>;
 }

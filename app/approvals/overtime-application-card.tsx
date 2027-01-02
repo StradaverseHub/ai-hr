@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { AttendanceWorkflowProgress } from '@/components/attendance-workflow-progress';
+import { overtimeDeductionRuleText } from '@/components/overtime-deduction-text';
 import { LeaveAttachmentCell } from '@/components/leave/leave-request-cells';
 import { EmployeeCode } from '@/components/ui';
 import { approvalRowDomId } from '@/lib/approvals-focus';
@@ -40,7 +41,9 @@ export async function OvertimeApplicationCard({ rows, dayTypes, decidable, own }
   /** The reader filed it, or it is about them. */
   own: boolean;
 }) {
-  const [t, th, tDay, locale, today] = [await getTranslations('approvals'), await getTranslations('attendanceHistory'), await getTranslations('dayType'), await getLocale(), todayInKualaLumpur()];
+  const [t, th, tDay, tDeduction, locale, today] = [await getTranslations('approvals'), await getTranslations('attendanceHistory'), await getTranslations('dayType'), await getTranslations('attendance.minuteDeduction'), await getLocale(), todayInKualaLumpur()];
+  // 67038202: the column stands only where a date's Overtime Pattern takes the minutes of a break off.
+  const deducts = rows.some((row) => row.minuteDeduction);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   const first = rows[0], last = rows[rows.length - 1];
   const ids = rows.filter(decidable).map((row) => row.id);
@@ -86,6 +89,7 @@ export async function OvertimeApplicationCard({ rows, dayTypes, decidable, own }
               <th className={`${cell} font-medium`}>{t('otApplicationPlanned')}</th>
               <th className={`${cell} font-medium`}>{t('otHoursLabel')}</th>
               <th className={`${cell} font-medium`}>{t('otApplicationActual')}</th>
+              {deducts && <th className={`${cell} font-medium`}>{tDeduction('label')}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -106,6 +110,9 @@ export async function OvertimeApplicationCard({ rows, dayTypes, decidable, own }
                   {row.attendanceDate >= today && !row.systemOtMinutes ? t('otApplicationNotWorked') : row.systemOtMinutes == null ? '—' : formatMinutesToHM(row.systemOtMinutes)}
                   {!own && !decidable(row) && <span className="block text-[11px]">{th('pendingStage')}</span>}
                 </td>
+                {deducts && <td className={cell} data-application-deduction={row.minuteDeduction ? '' : undefined}>
+                  {row.minuteDeduction ? <>{overtimeDeductionRuleText(tDeduction, row.minuteDeduction)}<span className="block text-[11px] text-muted-foreground">{tDeduction('ruleAfterApproval')}</span></> : <span className="text-muted-foreground">—</span>}
+                </td>}
               </tr>
             ))}
           </tbody>

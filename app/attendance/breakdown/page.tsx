@@ -1,4 +1,5 @@
 import {FormulaOvertimeDuration} from '@/components/formula-overtime-record';
+import {overtimeDeductionText} from '@/components/overtime-deduction-text';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { placeStickyColumns } from '@/lib/sticky-columns';
 import { cookies } from 'next/headers';
@@ -73,6 +74,7 @@ export default async function AttendanceBreakdownPage({
   searchParams: Promise<{ emp?: string; from?: string; to?: string; page?: string; size?: string; export?: string }>;
 }) {
   const t = await getTranslations('attendance');
+  const tDeduction = await getTranslations('attendance.minuteDeduction');
   const locale = await getLocale();
   // ⚠️ scopedAdmin, NOT scopedSession, and the difference is a leak rather than a preference.
   // `scopedSession` resolves a COMPANY scope; the employee-choice population is tenant-scoped and filtered only by
@@ -240,6 +242,10 @@ export default async function AttendanceBreakdownPage({
                 <dt className={dt}>{t('breakdownReview.col.otApproved')}</dt><dd className={dd}>{minutesText(ot.approved)}</dd>
                 <dt className={dt}>{t('breakdownReview.eligibility')}</dt><dd className={dd}>{outcomeText[ot.outcome]}</dd>
                 <dt className={dt}>{t('breakdownReview.approvalLabel')}</dt><dd className={dd}>{approvalText[ot.approvalStatus] ?? approvalText.unknown}</dd>
+                {ot.minuteDeduction && <>
+                  <dt className={dt}>{t('breakdownReview.col.otDeduction')}</dt>
+                  <dd className={dd} data-overtime-deduction="">{ot.minuteDeduction.deducted}<span className="block text-muted-foreground">{overtimeDeductionText(tDeduction, ot.minuteDeduction, ot.payable.state === 'known' ? Number(ot.payable.text) : null)}</span></dd>
+                </>}
                 <dt className={dt}>{t('breakdownReview.col.otPayable')}</dt><dd className={`${dd} font-medium`}>{minutesText(ot.payable)}</dd>
                 {ot.lines === 'hidden' ? (
                   <><dt className={dt}>{t('breakdownReview.col.payItemName')}</dt><dd className={dd}>{hiddenText}</dd></>

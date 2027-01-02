@@ -20,6 +20,7 @@ import type {AttendancePolicyPatternUnavailable} from '../../lib/attendance-grou
 import {OvertimePatternError} from '../../lib/overtime-pattern-model';
 import type {OvertimeComparedDay,OvertimeDayUnavailable,OvertimeRulesQuantity} from '../../lib/overtime-rules-comparison';
 import {OvertimeOwnerError,type CanonicalOvertimeSnapshot} from './overtime-patterns';
+import {attendancePolicyMinuteDeduction} from './policy-duration';
 import {attendancePolicyIndependentSource} from './policy-duration-replay';
 import {attendancePolicyFinancialContract,attendancePolicyFinancialDurationContract} from './policy-financial-contract';
 
@@ -28,7 +29,7 @@ export type OvertimeDayReader=(tx:Tx,ctx:SessionContext,day:OvertimeDaySubject)=
 type AmountLine={componentId:string;amountMinorUnits:string;quantityUnit?:string|null;quantityNumerator?:string|null;quantityDenominator?:string|null};
 /** `minorUnits` is null when a line is a quantity, whatever its size: Payroll prices it. `quantities` is keyed by pay item and unit. */
 type Amount={minorUnits:number|null;signature:string;quantities:ReadonlyMap<string,number>};
-export type OvertimeDayFigures={groupId:string|null}&({state:'unavailable';reason:OvertimeDayUnavailable}|{state:'known';minutes:number;amount:Amount|null});
+export type OvertimeDayFigures={groupId:string|null}&({state:'unavailable';reason:OvertimeDayUnavailable}|{state:'known';minutes:number;amount:Amount|null;/** 67038202 */minutesDeducted?:number});
 const ZERO=BigInt('0'),NOTHING:Amount={minorUnits:0,signature:'',quantities:new Map()};
 const gcd=(a:bigint,b:bigint):bigint=>b===ZERO?a:gcd(b,a%b);
 /** Money and quantities per pay item, whatever order or split the lines came in. Equal totals paid through another pay item
@@ -69,10 +70,13 @@ export function overtimeDayFigures(snapshot:CanonicalOvertimeSnapshot,sourceId:s
  const identity={tenantId:source.tenantId,companyId:policy.companyId,employmentId:source.employmentId,sourceId,calculationId:randomUUID(),date:source.date};
  const independent=attendancePolicyIndependentSource(snapshot);
  const duration=independent?attendancePolicyFinancialDurationContract(identity,independent):null;
- if(duration?.state==='none')return {groupId,state:'known',minutes:0,amount:NOTHING};
+ // 67038202: the same figures the calculation would record, also for a day the deduction leaves with nothing.
+ const proposal=snapshot.policyExecutionProposal,deducted=proposal?.state==='proposed'?attendancePolicyMinuteDeduction(proposal.duration)?.deducted:0;
+ const taken=deducted?{minutesDeducted:deducted}:{};
+ if(duration?.state==='none')return {groupId,state:'known',minutes:0,amount:NOTHING,...taken};
  if(duration?.state!=='prepared')return {groupId,state:'unavailable',reason:'notRecalculated'};
  const money=attendancePolicyFinancialContract(identity,snapshot);
- return {groupId,state:'known',minutes:duration.minutes,amount:money.state!=='prepared'?null:amountOf(money.lines.map(({line})=>({componentId:line.mapping.earningItemId,
+ return {groupId,state:'known',minutes:duration.minutes,...taken,amount:money.state!=='prepared'?null:amountOf(money.lines.map(({line})=>({componentId:line.mapping.earningItemId,
   amountMinorUnits:line.amountMinorUnits,quantityUnit:line.quantity?.unit,quantityNumerator:line.quantity?.numerator,quantityDenominator:line.quantity?.denominator})))};
 }
 type Recorded={sourceId?:string;minutes:number;amount:Amount|null};
@@ -125,7 +129,7 @@ export async function compareOvertimeDaysTx(tx:Tx,ctx:SessionContext,p:{employme
   // A side that is not known is not a quantity of zero: without a proposed one there is nothing to show, and a paid one that was
   // recorded without an amount stays unknown.
   const quantities=proposed.state==='known'&&proposed.amount?quantitiesOf(paid.amount,proposed.amount):[];
-  const base={date,groupId:proposed.groupId,paidMinutes:paid.minutes,paidMinorUnits:paid.amount?.minorUnits??null,...(quantities.length?{quantities}:{})};
+  const base={date,...(proposed.state==='known'&&proposed.minutesDeducted?{minutesDeducted:proposed.minutesDeducted}:{}),groupId:proposed.groupId,paidMinutes:paid.minutes,paidMinorUnits:paid.amount?.minorUnits??null,...(quantities.length?{quantities}:{})};
   if(proposed.state==='unavailable')return {...base,proposedMinutes:null,proposedMinorUnits:null,amount:'unavailable',reason:proposed.reason};
   if(!proposed.amount||!paid.amount)return {...base,proposedMinutes:proposed.minutes,proposedMinorUnits:proposed.amount?.minorUnits??null,amount:'unavailable',reason:'notPriced'};
   return {...base,proposedMinutes:proposed.minutes,proposedMinorUnits:proposed.amount.minorUnits,amount:proposed.amount.signature===paid.amount.signature?'same':'different'};

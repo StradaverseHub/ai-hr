@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import type { SessionContext } from '@/db/client';
 import { AttendanceWorkflowProgress } from '@/components/attendance-workflow-progress';
+import { overtimeDeductionRuleText } from '@/components/overtime-deduction-text';
 import { attendanceAskedAfter } from '@/lib/attendance-source-turn';
 import { onBehalfHref, type OnBehalfQuery } from '@/lib/attendance-on-behalf-query';
 import { listAttendanceCorrections, resolveApprovedOt, type OnBehalfApprover, type OnBehalfRequest } from '@/packs/attendance/service';
@@ -24,7 +25,7 @@ function askedNext(workflow: NonNullable<Correction['workflow']>, slot: string, 
 export async function OnBehalfReview({ s, query, approver, request, focusId }: {
   s: SessionContext; query: OnBehalfQuery; approver: OnBehalfApprover; request: OnBehalfRequest; focusId: string;
 }) {
-  const [t, h] = await Promise.all([getTranslations('attendanceApproveOnBehalf'), getTranslations('attendanceHistory')]);
+  const [t, h, d] = await Promise.all([getTranslations('attendanceApproveOnBehalf'), getTranslations('attendanceHistory'), getTranslations('attendance.minuteDeduction')]);
   const [row] = await listAttendanceCorrections(s, { status: 'pending', requestIds: [request.correctionId] });
   if (!row) return <p role="status" className="p-4 text-sm">{t('gone')}</p>;
   const minutes = (value: number | null | undefined) => value == null ? h('notRecorded') : h('durationMinutes', { minutes: value });
@@ -41,6 +42,7 @@ export async function OnBehalfReview({ s, query, approver, request, focusId }: {
             {fact(h('requestedOt'), minutes(row.requestedOtMinutes))}
             {fact(h('recordedOvertime'), minutes(row.systemOtMinutes))}
             {fact(h('previewOvertime'), minutes(previewOt))}
+            {row.minuteDeduction && fact(d('label'), <>{overtimeDeductionRuleText(d, row.minuteDeduction)}<span className="block text-muted-foreground">{d('ruleAfterApproval')}</span></>)}
           </>}
           {fact(h('reason'), row.reason ?? h('notRecorded'))}
         </dl>

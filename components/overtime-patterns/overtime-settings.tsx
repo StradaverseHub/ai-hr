@@ -4,6 +4,7 @@ import {Fragment,useState} from 'react';
 import {useTranslations} from 'next-intl';
 import {inputCls} from '@/components/ui';
 import {blankOvertimeSettingsRow,overtimeDayMinutesToHours,overtimeDayHoursToMinutes,overtimeRowConversion,overtimeSettingsNeedDayHours,overtimeSettingsPreview,overtimeSettingsProblems,type OvertimePayItemPricing,OVERTIME_REMARK_MAX,OVERTIME_SETTINGS_ROUNDING,OVERTIME_SETTINGS_UNITS,type OvertimeSettings,type OvertimeSettingsRow} from '@/lib/overtime-pattern-settings';
+import type {OvertimeMinuteDeduction} from '@/lib/overtime-pattern-calculation-rules';
 import type {OvertimePatternSetup} from '@/packs/attendance/service';
 
 const cell='min-w-0 px-2 py-2 align-top';
@@ -78,13 +79,14 @@ export function OvertimeSettingsTable({value,onChange,payItems,companyIds,disabl
 
 /** Board 948d1662 — "How a day's overtime is posted": a local illustration of the range table for one day's overtime
  * minutes and day type. Display only (quantity to two decimals); Payroll prices the exact quantity with the Pay Item. */
-export function OvertimeSettingsPostingPreview({value,payItems,dayTypes,includedDayTypes}:{value:OvertimeSettings;payItems:OvertimePatternSetup['payItems'];dayTypes:{id:string;label:string}[];includedDayTypes:readonly string[]|null}) {
+/** `deduction` (67038202): the pattern's Overtime Minute Deduction; absent when it is off, null while it is not complete. */
+export function OvertimeSettingsPostingPreview({value,payItems,dayTypes,includedDayTypes,deduction}:{value:OvertimeSettings;payItems:OvertimePatternSetup['payItems'];dayTypes:{id:string;label:string}[];includedDayTypes:readonly string[]|null;deduction?:OvertimeMinuteDeduction|null}) {
   const t=useTranslations('overtimePatterns.settingsTable.posting');
   const units=useTranslations('overtimePatterns.settingsTable.units');
   const [minutes,setMinutes]=useState('45');
   const [dayType,setDayType]=useState(()=>includedDayTypes?.[0]??dayTypes[0]?.id??'');
   const typed=/^\d{1,6}$/.test(minutes.trim())?Number(minutes.trim()):NaN;
-  const result=Number.isInteger(typed)?overtimeSettingsPreview(value,typed,dayType,includedDayTypes,id=>payItems.find(item=>item.id===id)?.pricedBy):{state:'incomplete' as const};
+  const result=Number.isInteger(typed)?overtimeSettingsPreview(value,typed,dayType,includedDayTypes,id=>payItems.find(item=>item.id===id)?.pricedBy,deduction??undefined):{state:'incomplete' as const};
   const item=result.state==='ready'?payItems.find(entry=>entry.id===result.earningItemId):undefined;
   return <section aria-labelledby="ot-posting-title" className="space-y-3 rounded-xl border border-border p-4">
     <div><h3 id="ot-posting-title" className="font-semibold">{t('title')}</h3><p className="text-sm text-muted-foreground">{t('help')}</p></div>
@@ -93,7 +95,8 @@ export function OvertimeSettingsPostingPreview({value,payItems,dayTypes,included
       <label className="space-y-1 text-sm"><span className="block font-medium">{t('dayType')}</span><select className={inputCls} value={dayType} onChange={event=>setDayType(event.target.value)}>{dayTypes.map(option=><option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
     </div>
     <div role="status" aria-live="polite" className="text-sm">
-      {result.state==='notIncluded'?<p>{t('notIncluded')}</p>:result.state==='incomplete'?<p className="text-muted-foreground">{t('incomplete')}</p>:<dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+      {result.state==='notIncluded'?<p>{t('notIncluded')}</p>:deduction===null?<p className="text-muted-foreground">{t('deductionIncomplete')}</p>:result.state==='incomplete'?<p className="text-muted-foreground">{t('incomplete')}</p>:<dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
+        {result.afterDeduction!==undefined?<><dt className="text-muted-foreground">{t('afterDeduction')}</dt><dd>{t('afterDeductionValue',{minutes:result.afterDeduction})}</dd></>:null}
         <dt className="text-muted-foreground">{t('range')}</dt><dd>{t('rangeValue',{from:result.from,to:result.to.trim()||t('noLimit')})}</dd>
         <dt className="text-muted-foreground">{t('rounded')}</dt><dd>{t('roundedValue',{minutes:result.rounded})}</dd>
         <dt className="text-muted-foreground">{t('quantity')}</dt><dd>{`${result.quantity} ${units(result.unit)}`}</dd>

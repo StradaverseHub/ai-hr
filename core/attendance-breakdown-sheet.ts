@@ -17,7 +17,7 @@ export const BREAKDOWN_TEXT_KEYS = [
   'sheetDaily', 'sheetPeriods',
   'col.employeeId', 'col.employeeName', 'col.date', 'col.dayType', 'col.dayAlso', 'col.shift', 'col.clockIn', 'col.clockOut', 'col.actualHours',
   'col.normalHours', 'col.break', 'col.lateIn', 'col.earlyOut', 'col.graceLate', 'col.graceEarlyOut', 'col.shortHours',
-  'col.incomplete', 'col.absent', 'col.status', 'col.otActual', 'col.otEligible', 'col.otApproved', 'col.otPayable', 'col.otPayItemCode',
+  'col.incomplete', 'col.absent', 'col.status', 'col.otActual', 'col.otEligible', 'col.otApproved', 'col.otDeduction', 'col.otPayable', 'col.otPayItemCode',
   'col.otPayItemName', 'col.otUnit', 'col.otQuantity', 'col.otAmount', 'col.otPosting', 'col.otPattern', 'col.otFlat', 'col.ot00',
   'col.ot10', 'col.ot15', 'col.ot20', 'col.ot30', 'col.otOther', 'col.allowanceDays', 'col.absenceDeducted',
   'col.type', 'col.code', 'col.description', 'col.periodFrom', 'col.periodTo', 'col.payItemCode', 'col.payItemName', 'col.qualified',
@@ -54,7 +54,7 @@ export const dayAlsoText = ({dayAlso: also, shiftCode}: Pick<BreakdownDay, 'dayA
 export function breakdownDailyHeaders(t: BreakdownText): string[] {
   return ['employeeId', 'employeeName', 'date', 'dayType', 'dayAlso', 'shift', 'clockIn', 'clockOut', 'actualHours', 'normalHours', 'break', 'lateIn',
     'earlyOut', 'graceLate', 'graceEarlyOut', 'shortHours', 'incomplete', 'absent', 'status', 'otActual', 'otEligible', 'otApproved',
-    'otPayable', 'otPayItemCode', 'otPayItemName', 'otUnit', 'otQuantity', 'otAmount', 'otPosting', 'otPattern', 'otFlat', 'ot00', 'ot10',
+    'otDeduction', 'otPayable', 'otPayItemCode', 'otPayItemName', 'otUnit', 'otQuantity', 'otAmount', 'otPosting', 'otPattern', 'otFlat', 'ot00', 'ot10',
     'ot15', 'ot20', 'ot30', 'otOther', 'allowanceDays', 'absenceDeducted'].map((key) => t('col.' + key));
 }
 
@@ -76,7 +76,7 @@ export function breakdownDailyCells(d: BreakdownDay, t: BreakdownText, statusTex
     n(d.shortMinutes), yesNo(d.incomplete, t), yesNo(d.absent, t), statusText,
     ot.kind === 'none' ? null : ot.kind === 'not_recorded' ? t('notRecorded') : n(ot.actualMinutes),
     pattern ? minutesCell(pattern.eligible, t) : DASH, pattern ? minutesCell(pattern.approved, t) : DASH,
-    pattern ? minutesCell(pattern.payable, t) : DASH,
+    pattern?.minuteDeduction ? pattern.minuteDeduction.deducted : DASH, pattern ? minutesCell(pattern.payable, t) : DASH,
     joined((l) => l.payItemCode), joined((l) => l.payItemName), joined((l) => l.quantity ? t('unit.' + l.quantity.unit) : DASH),
     lines && lines.length === 1 && lines[0].quantity ? minutesNumber(lines[0].quantity.value) : joined((l) => l.quantity?.value ?? DASH),
     amount,

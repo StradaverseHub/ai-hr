@@ -1,4 +1,5 @@
 import {AttendanceUnclockedEvidence} from '@/components/attendance-unclocked-evidence';
+import {OvertimeDeductionResult} from '@/components/formula-overtime-record';
 import type { attendanceApplicationDetail } from '@/packs/attendance/service';
 import { originalAttendanceReview } from '@/lib/attendance-review-evidence';
 import { attendanceHistoryDate } from '@/lib/attendance-history-filter';
@@ -66,6 +67,7 @@ export function AttendanceApplicationSections({ detail, locale, t, dayType }: { 
         {a.clockChanges && (a.clockChanges.entries.length ? <ul className="space-y-2 text-sm">{a.clockChanges.entries.map((entry, i) => <li key={entry.id ?? i}>{entry.punchAt} · {t(entry.direction)}</li>)}</ul> : <p className="text-sm">{t('removeAll')}</p>)}
         <AttendanceUnclockedEvidence work={a.originalClockSnapshot?.unclockedWork}/>
         {a.requestedOtMinutes != null && fields([[t('requestedOt'), duration(a.requestedOtMinutes)], [t('approvedOt'), duration(a.approvedOtMinutes)]])}
+        {detail.overtimeResult && <OvertimeDeductionResult actualMinutes={detail.overtimeResult.actualMinutes} record={detail.overtimeResult.record}/>}
         {(a.plannedStartTime || a.plannedEndTime) && fields([[t('plannedWindow'), `${clock(a.plannedStartTime)} → ${clock(a.plannedEndTime)}`]])}
         {a.adminAmendment && <div className="space-y-1 rounded-md bg-muted p-3 text-sm"><p>{t('administratorAmendment')}: {clock(a.adminAmendment.checkIn)} → {clock(a.adminAmendment.checkOut)}</p><p>{a.adminAmendment.reason}</p></div>}
       </section>

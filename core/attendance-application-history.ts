@@ -14,6 +14,7 @@ import { checkedAttendanceHistoryFilter, attendanceHistoryId, type AttendanceHis
 import { hasGrantFor, withEffectiveGrants } from '../lib/authz-model';
 import { actorDisplayNamesTx } from './actor-display-names';
 import { planWithdrawalEffectTx } from './attendance';
+import { formulaOvertimeForRowsTx } from '../packs/attendance/service';
 export type { AttendanceHistoryFilter } from '../lib/attendance-history-filter';
 export type AttendanceHistoryCounts = { pending:number; approved:number; rejected:number; cancelled:number; withdrawn:number; cancelledWithdrawn:number; all:number };
 export const EMPTY_ATTENDANCE_HISTORY_COUNTS: AttendanceHistoryCounts = { pending:0, approved:0, rejected:0, cancelled:0, withdrawn:0, cancelledWithdrawn:0, all:0 };
@@ -163,12 +164,17 @@ export async function attendanceApplicationDetail(ctx: SessionContext, companyId
         const events = eventRows.map(({ id, eventType, actorId, actorType, occurredAt, payload }) => ({ id, eventType, actorId, actorType, actorName: actorId ? eventNames.get(actorId) ?? null : null, occurredAt, payload }));
         const self = !!ctx.personId && ctx.personId === row.personId;
         const canDecide = await attendanceApplicationCanDecideTx(tx, id, row.application.status, self, workflow);
-        const review=await attendanceApplicationReviewTx(tx,{employmentId:row.application.employmentId,date:row.application.attendanceDate});
+        const {overtimeDeduction:deducted,...review}=await attendanceApplicationReviewTx(tx,{employmentId:row.application.employmentId,date:row.application.attendanceDate});
+        // 67038202: once an overtime request is approved, the three figures of its day (actual, deduction, payable), read from its own record.
+        const day={employmentId:row.application.employmentId,date:row.application.attendanceDate};
+        const recorded=deducted&&row.application.status==='approved'&&row.application.requestedOtMinutes!=null
+            ?(await formulaOvertimeForRowsTx(tx,ctx,[{...day,calcTrace:deducted.calcTrace}])).get(day.employmentId+'|'+day.date)??null:null;
+        const overtimeResult=deducted&&recorded?.minuteDeduction?{actualMinutes:deducted.actualMinutes,record:recorded}:null;
         const progress=await attendanceProgressTx(tx,workflow,row.application.status);
         const planWithdrawal=await planWithdrawalEffectTx(tx,ctx,row.application);
         // 237c31e6: the same request-bound code reader as every employee surface (one code path, 5697).
         const approverCodes=workflow?(await attendanceApproverCodesForRequestsTx(tx,[id])).get(id)??{}:{};
-        return { ...row, applicationType: attendanceApplicationType(row.application), workflow, events, review, progress, approverCodes, planWithdrawal, canReassign: !self && row.application.status === 'pending' && (workflow?.routingVersion === 2 || (workflow?.routingVersion === 3 || workflow?.routingVersion === 4)) && workflow.currentStage < workflow.stages.length, canDecide, canCancel: !self && (row.application.status === 'pending' || row.application.status === 'approved') };
+        return { ...row, applicationType: attendanceApplicationType(row.application), workflow, events, review, overtimeResult, progress, approverCodes, planWithdrawal, canReassign: !self && row.application.status === 'pending' && (workflow?.routingVersion === 2 || (workflow?.routingVersion === 3 || workflow?.routingVersion === 4)) && workflow.currentStage < workflow.stages.length, canDecide, canCancel: !self && (row.application.status === 'pending' || row.application.status === 'approved') };
     });
 }
 /** Application History's filter options. The option lists come from the workflow catalogue (one owner); the employee
