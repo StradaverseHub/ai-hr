@@ -614,7 +614,9 @@ it('one frame on every step: the buttons, the steps and the fields stay where th
 
   // ── A change, a refusal and a save hold still ────────────────────────────────────────────────────────────────────
   // The page itself scrolls on a phone; that case is measured in the browser test.
-  for (const [width, height] of [[1280, 900], [768, 1024]] as const) {
+  // a57a182b — "Replace approved Annual Leave on the same dates" made the card a few pixels higher than a 768 x 1024 screen shows at once,
+  // where the page then scrolls. What is measured here is that nothing moves when there is nothing to scroll, so the window is higher.
+  for (const [width, height] of [[1280, 900], [768, 1120]] as const) {
     // With the durations its minimum stands for: a leave type that kept other ones says so in the card until its next save.
     // acf8325b — both limits are set already, so what belongs to them is shown and only their figures change here.
     await owner.db.update(s.leaveType).set({ minDaysPerApplication: '1.00', durations: storedDurationsFor(1), maxConsecutiveDays: '4.00', maxConsecutiveUnit: 'calendar_days' }).where(eq(s.leaveType.id, study));
