@@ -9,7 +9,9 @@
  *  · The setting, the breakdown and one request before and after the manager approves it, also in the Monolith look and 390 wide.
  *  · Each of these pictures is taken where its words are, and nothing lies over them. In the Attendance Breakdown the ID, the name and the
  *    date stay fixed only where the table has room; on a phone, a tablet and 1024 beside the employee list they scroll with the table.
- *  · No page slides sideways, nothing that is drawn moves while it loads, and no text is missing.
+ *  · No page slides sideways, nothing that is drawn moves while it loads, and no text is missing. What moved only because the font of the
+ *    Employee ID arrived late, and one page that slid before this item, are written down under their own names.
+ *  · The words of the deduction never make a table wider, so Status, Reason and Action stand where they stand without them.
  * Three tests on one preparation and one preview, so that one that stops does not hide the others.
  */
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -102,6 +104,15 @@ const over=(page:Page,words:string)=>page.evaluate(words=>{
  }));
 },words);
 
+/** How many of these words of the deduction stand in a table, and which of them make it wider than it is without them. */
+const wider=(page:Page,selector:string)=>page.evaluate(selector=>{
+ const all=[...document.querySelectorAll<HTMLElement>(selector)];
+ return {found:all.length,wider:all.flatMap(one=>{
+  const box=one.closest('table')!.parentElement!,now=box.scrollWidth;one.style.display='none';const plain=box.scrollWidth;one.style.display='';
+  return now===plain?[]:[`${one.textContent} ${now}, otherwise ${plain}`];
+ })};
+},selector);
+
 async function prepare(){
  const database=new URL(process.env.TEST_DATABASE_URL!);expect(['127.0.0.1','localhost'].includes(database.hostname)).toBe(true);expect(database.pathname).toMatch(/test/);
  const evidence=resolve(process.env.AIHR_FOCUSED_EVIDENCE_DIR??'/tmp/aihr-67038202-evidence');mkdirSync(evidence,{recursive:true});
@@ -156,15 +167,29 @@ async function prepare(){
     const el=one.node instanceof Element?one.node:one.node?.parentElement;
     // The employee list beside a page is not of this item; what moves in it is written down under its own name.
     const beside=el&&[...document.querySelectorAll('main button[aria-expanded][aria-controls]')].some(button=>document.getElementById(button.getAttribute('aria-controls')!)?.contains(el));
-    if(el?.closest('main')&&one.previousRect.width>0&&one.currentRect.width>0)list.push(`${beside?'beside: ':''}${el.tagName} ${(el.textContent??'').trim().slice(0,40)} from ${Math.round(one.previousRect.x)},${Math.round(one.previousRect.y)} to ${Math.round(one.currentRect.x)},${Math.round(one.currentRect.y)}`);
+    // The Employee ID has a font of its own, on every page, and it arrives last: what stands to the right of an ID then moves a few pixels
+    // sideways. That is not of this item either, unless what moves is its own words.
+    const x=one.currentRect.x-one.previousRect.x,late=!beside&&one.currentRect.y===one.previousRect.y&&x!==0&&Math.abs(x)<=6&&!el?.closest('[data-overtime-deduction-rule], [data-application-deduction]')
+     &&[...document.querySelectorAll('main .font-mono')].some(id=>id.getBoundingClientRect().right<=one.currentRect.x);
+    if(el?.closest('main')&&one.previousRect.width>0&&one.currentRect.width>0)list.push(`${beside?'beside: ':late?'font: ':''}${el.tagName} ${(el.textContent??'').trim().slice(0,40)} from ${Math.round(one.previousRect.x)},${Math.round(one.previousRect.y)} to ${Math.round(one.currentRect.x)},${Math.round(one.currentRect.y)}`);
    }}).observe({type:'layout-shift',buffered:true});
   },theme);
   expect((await preview!.goto(page,address,{waitUntil:'domcontentloaded',timeout:180_000}))?.status(),name).toBe(200);
   await page.locator(ready).first().waitFor({state:'attached'});await page.waitForLoadState('networkidle');await page.evaluate(()=>document.fonts.ready);await settled(page);
   return page;
  };
- const fits=async(page:Page,name:string)=>{
-  check(`${name}: slides sideways`,await page.evaluate(()=>{const main=document.querySelector('main')!,doc=document.documentElement;return {page:Math.max(0,doc.scrollWidth-doc.clientWidth),main:Math.max(0,main.scrollWidth-main.clientWidth)};}),{page:0,main:0});
+ /** `known`: what sticks out of this page since before this item. Nothing else may, and everything that does is named. */
+ const fits=async(page:Page,name:string,known:string[]=[])=>{
+  const slides=await page.evaluate(()=>{
+   const main=document.querySelector('main')!,doc=document.documentElement,by=Math.max(0,main.scrollWidth-main.clientWidth);main.scrollLeft=0;
+   const edge=main.getBoundingClientRect().left+main.clientLeft+main.clientWidth;
+   const held=(el:Element)=>{for(let up=el.parentElement;up&&up!==main;up=up.parentElement)if(getComputedStyle(up).overflowX!=='visible')return true;return false;};
+   const past=by?[...main.querySelectorAll('*')].filter(el=>el.getBoundingClientRect().right>edge+1&&!held(el)):[];
+   const out=past.filter(el=>![...el.children].some(one=>past.includes(one))).map(el=>el.closest('button, a')??el);
+   return {page:Math.max(0,doc.scrollWidth-doc.clientWidth),main:by,out:[...new Set(out)].map(el=>`${el.tagName} ${(el.textContent??'').trim().slice(0,40)}`)};
+  });
+  if(known.length){checks[`${name}: slides sideways by`]=slides.main;check(`${name}: sticks out`,{page:slides.page,out:slides.out},{page:0,out:known});}
+  else check(`${name}: slides sideways`,slides,{page:0,main:0,out:[]});
   expect.soft(await page.locator('main').innerText(),name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|calculationRules\.|minuteDeduction\./);
  };
  /** From the top of the page, wherever it is scrolled to: every heading, field and text of Step 3 above the new card, and its own heading and tick box. */
@@ -251,14 +276,14 @@ it('shows the setting at three widths, in both themes and six languages, and mov
 it('shows the setting, the breakdown and a request before and after the decision in Monolith and 390 wide too',async()=>{
  const {hr,boss,evidence,checks,check,noErrors,settled,moved,open,fits,approve,addresses:{editor,breakdown,approvals,teamDay,detail}}=stage;
  /** One page in the normal look and in Monolith, 1280 and 390 wide; `drawn`: the normal look at 1280 is among the pictures above or below. */
- const looks=async(at:{name:string;who:string;address:string;ready:string;says:string[];see?:string;drawn?:boolean;act?:(page:Page,size:Size)=>Promise<void>})=>{
+ const looks=async(at:{name:string;who:string;address:string;ready:string;says:string[];see?:string;drawn?:boolean;known?:(look:UiTheme,size:Size)=>string[];act?:(page:Page,size:Size)=>Promise<void>})=>{
   for(const [look,size] of [['atelier','wide'],['atelier','narrow'],['monolith','wide'],['monolith','narrow']] as const){
    if(at.drawn&&look==='atelier'&&size==='wide')continue;
    const name=`look-${at.name}-${look}-${size}`,page=await open(name,at.who,at.address,at.ready,size,'light','en',look);
    expect.soft(await page.evaluate(()=>document.documentElement.getAttribute('data-ui-theme')),name).toBe(look);
    checks[`${name}: moved while loading`]=await moved(page);
    checks[`${name}: still running at rest`]=await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running').map(a=>`${(a as CSSAnimation).animationName} ${a.timeline?.constructor.name} ${a.effect?.getComputedTiming().iterations}`));
-   await at.act?.(page,size);await settled(page);await fits(page,name);
+   await at.act?.(page,size);await settled(page);await fits(page,name,at.known?.(look,size));
    // Monolith writes labels in capitals.
    const said=(await page.locator('main').innerText()).replace(/\s+/g,' ').toLowerCase();for(const text of at.says)expect.soft(said,name).toContain(text.toLowerCase());
    if(at.see)check(`${name}: what lies over the words`,await over(page,at.see),[]);
@@ -273,27 +298,35 @@ it('shows the setting, the breakdown and a request before and after the decision
  await looks({name:'request-before',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h Overtime',`Overtime Minute Deduction: ${RULE}`,'The result is worked out after approval.'],see:RULE});
  await approve();
  await looks({name:'request-after-manager',who:boss,address:teamDay,ready:'[data-day-section="overtime"]',says:['2h 30m',TAKEN],see:TAKEN});
- await looks({name:'request-after-hr',who:hr,address:detail,ready:'[data-overtime-deduction-result]',says:['Payable overtime','2h 30m',TAKEN],see:TAKEN,drawn:true});
+ // Known, and not of this item: HR's two buttons under Actions stand in one line that does not break (app/attendance/application-history/[id]/page.tsx).
+ // Monolith's buttons are wider, so at 390 the second one reaches past the page.
+ await looks({name:'request-after-hr',who:hr,address:detail,ready:'[data-overtime-deduction-result]',says:['Payable overtime','2h 30m',TAKEN],see:TAKEN,drawn:true,
+  known:(look,size)=>look==='monolith'&&size==='narrow'?[`BUTTON ${en.attendanceHistory.withdraw}`]:[]});
  noErrors('the looks');
 },900_000);
 
 it('shows the employee, HR and the approver the minutes and the reason, at three widths and in both themes',async()=>{
  const {hr,own,boss,evidence,checks,check,noErrors,settled,moved,open,fits,scrolled,approve,addresses:{records,breakdown,approvals,detail,myDay,myDayAbove}}=stage;
  await approve();
- const reads:readonly {name:string;who:string;address:string;ready:string;says:string[];see:string;details?:boolean}[]=[
-  {name:'self-overtime',who:own,address:records,ready:'[data-record-date]',says:['1h 30m','2h 00m less 30 minutes for a break','Counted automatically','2h 30m','3h 00m less 30 minutes for a break'],see:'2h 00m less 30 minutes for a break'},
+ const reads:readonly {name:string;who:string;address:string;ready:string;says:string[];see:string;details?:boolean;words?:{in:string;found:number}}[]=[
+  {name:'self-overtime',who:own,address:records,ready:'[data-record-date]',says:['1h 30m','2h 00m less 30 minutes for a break','Counted automatically','2h 30m','3h 00m less 30 minutes for a break'],see:'2h 00m less 30 minutes for a break',words:{in:'[data-record-date] td:nth-child(7) span.text-xs',found:2}},
   {name:'my-day',who:own,address:myDay,ready:'main h1',says:['2h 30m'],see:'3h 00m less 30 minutes for a break'},
   {name:'my-day-above',who:own,address:myDayAbove,ready:'main h1',says:['3h 01m'],see:'No break deducted: more than 180 minutes'},
   {name:'breakdown',who:hr,address:breakdown,ready:'main table',says:[],see:'3h 00m less 30 minutes for a break',details:true},
-  {name:'approval',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h1m','Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.'],see:'30 minutes, up to 180 minutes a day'},
+  {name:'approval',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h1m','Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.'],see:'30 minutes, up to 180 minutes a day',words:{in:'[data-overtime-deduction-rule]',found:1}},
   {name:'request',who:hr,address:detail,ready:'[data-overtime-deduction-result]',says:['Actual overtime','3h 00m','Overtime Minute Deduction','30 minutes','Payable overtime','2h 30m'],see:'3h 00m less 30 minutes for a break'},
  ];
  for(const at of reads)for(const [size,theme] of [['wide','light'],['tablet','light'],['phone','dark']] as const){
   const name=`${at.name}-${size}-${theme}`,page=await open(name,at.who,at.address,at.ready,size,theme);
-  const all=await moved(page);
-  check(`${name}: moved while loading`,at.details?all.filter(one=>!one.startsWith('beside: ')):all,[]);
+  const all=await moved(page),elsewhereMoved=(one:string)=>/^(beside|font): /.test(one);
+  check(`${name}: moved while loading`,all.filter(one=>!elsewhereMoved(one)),[]);checks[`${name}: moved and not of this item`]=all.filter(elsewhereMoved);
+  if(at.words)check(`${name}: words that make the table wider`,await wider(page,at.words.in),{found:at.words.found,wider:[]});
+  // The card of an application: the whole table stands in its box at 1280, the new column too.
+  if(at.name==='approval'){
+   const room=await page.locator('[data-overtime-application] table').evaluate(table=>{const box=table.parentElement!;return [box.scrollWidth,box.clientWidth];});
+   checks[`${name}: the table and its box`]=room;if(size==='wide')check(`${name}: the table is wider than its box by`,room[0]-room[1],0);
+  }
   if(at.details){
-   checks[`${name}: moved in the employee list beside it`]=all.filter(one=>one.startsWith('beside: '));
    check(`${name}: the ID, the name and the date`,await sideways(page),size==='wide'?FIXED:SCROLLING);
    check(`${name}: would stand elsewhere without them`,await elsewhere(page),[]);
    await opened(page,size);await settled(page);

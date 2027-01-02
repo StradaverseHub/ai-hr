@@ -8,10 +8,11 @@ export function FormulaOvertimeDuration({record,legacyMinutes,showReference=true
  const t=useTranslations('attendance.overtimeRecords'),deductionText=useTranslations('attendance.minuteDeduction');
  if(!record)return <>{fmtMin(legacyMinutes)}</>;
  const duration=record.payableExact&&record.status!=='refused'?t('minutes',{value:exactOvertimeMinutesText(record.payableExact)}):t('unavailable');
- // 67038202: a day whose break was taken off shows the hours and minutes, and says so in place of the general label.
+ // 67038202: a day whose break was taken off shows the hours and minutes, and says so in place of the general label. The sentence is
+ // longer than that label, so it may run onto a second line: in a table it never pushes the columns after it further to the right.
  const payable=wholeOvertimeMinutes(record.payableExact),note=record.minuteDeduction&&payable!==null&&record.status!=='refused'?overtimeDeductionText(deductionText,record.minuteDeduction,payable):null;
  const text=note?fmtMin(payable):record.status==='ineligible'?`${t('ineligible')} · ${duration}`:duration;
- const content=<><span className="font-medium tabular-nums">{text}</span><span className="block text-xs text-muted-foreground">{note??t('formula')}</span></>;
+ const content=<><span className="font-medium tabular-nums">{text}</span><span className={`block text-xs text-muted-foreground${note?' whitespace-normal':''}`}>{note??t('formula')}</span></>;
  if(!showReference)return <span>{content}</span>;
  return <details className="max-w-sm text-left"><summary className="cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">{content}</summary><div className="mt-2 space-y-1 text-xs text-muted-foreground">
   {record.reason&&<p>{t(record.reason)}</p>}

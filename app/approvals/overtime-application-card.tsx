@@ -42,7 +42,8 @@ export async function OvertimeApplicationCard({ rows, dayTypes, decidable, own }
   own: boolean;
 }) {
   const [t, th, tDay, tDeduction, locale, today] = [await getTranslations('approvals'), await getTranslations('attendanceHistory'), await getTranslations('dayType'), await getTranslations('attendance.minuteDeduction'), await getLocale(), todayInKualaLumpur()];
-  // 67038202: the column stands only where a date's Overtime Pattern takes the minutes of a break off.
+  // 67038202: the column stands only where a date's Overtime Pattern takes the minutes of a break off. Its heading may run onto a
+  // second line: Atelier keeps headings on one, and then the table would be wider than its box at 1280.
   const deducts = rows.some((row) => row.minuteDeduction);
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   const first = rows[0], last = rows[rows.length - 1];
@@ -89,7 +90,7 @@ export async function OvertimeApplicationCard({ rows, dayTypes, decidable, own }
               <th className={`${cell} font-medium`}>{t('otApplicationPlanned')}</th>
               <th className={`${cell} font-medium`}>{t('otHoursLabel')}</th>
               <th className={`${cell} font-medium`}>{t('otApplicationActual')}</th>
-              {deducts && <th className={`${cell} font-medium`}>{tDeduction('label')}</th>}
+              {deducts && <th className={`${cell} font-medium whitespace-normal!`}>{tDeduction('label')}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
