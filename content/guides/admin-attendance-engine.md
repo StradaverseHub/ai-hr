@@ -36,7 +36,7 @@ Open [Offline Clocking](/admin/attendance/settings/offline-clocking) under Atten
 
 ## Set up overtime patterns
 
-Open [Overtime patterns](/admin/attendance/settings/overtime-patterns) from Attendance settings. The setup has four steps: **General Settings**, **Eligibility**, **Calculation Rules** and **Preview**. Enter the pattern label, name, description and day types, define eligibility, then inspect the preview. Resolve validation messages before continuing.
+Open [Overtime patterns](/admin/attendance/settings/overtime-patterns) from Attendance settings. The setup has four steps: **General Settings**, **Eligibility**, **Calculation Rules** and **Preview**. Enter the pattern label, name, description and day types, define eligibility, then inspect the preview. Resolve validation messages before continuing. A new pattern opens **Calculation Rules** with starting values; they are saved with **Save draft**.
 
 Before creating a new pattern, select one company in the company switcher; the new pattern belongs to that company and uses its currency. Patterns saved here stay as drafts for now: overtime rates and switching a pattern on return in a later update. Editing an existing draft keeps its saved companies, currency, duration settings and rates exactly as they are, and patterns that are already active keep calculating as before. Assigning an active pattern to employees remains a separate action; check the intended assignments. A preview does not activate a pattern or authorize payment for recorded hours.
 
@@ -47,12 +47,46 @@ Before creating a new pattern, select one company in the company switcher; the n
 1. **Approved limit.** Where the approval method uses approved overtime, minutes above it are not counted.
 2. **Minimum.** Below the minimum minutes of the day type, nothing is paid.
 3. **Maximum.** Minutes above the maximum of the day type are not counted.
-4. **Range.** The minutes that are left choose exactly one range.
-5. **One rounding.** A range with **Round down** or **Round up** uses its own rounding. A range with **No rounding** uses the **Overtime Rounding** in **Calculation Rules**. The minutes are never rounded twice, and rounding never moves them to another range.
+4. **Overtime Minute Deduction.** Where the pattern has it, the minutes of a break are taken off the day's total.
+5. **Range.** The minutes that are left choose exactly one range.
+6. **One rounding.** A range with **Round down** or **Round up** uses its own rounding. A range with **No rounding** uses the **Overtime Rounding** in **Calculation Rules**. The minutes are never rounded twice, and rounding never moves them to another range.
 
 For example, with the ranges 0 to 120 and 121 or more, 200 minutes of overtime and a maximum of 120 minutes give 120 minutes in the first range. Payroll then prices the quantity with the setting of that range's Pay Item.
 
 Leave the end of the last range empty. If a day's minutes lie in no range, they are not paid as zero: payroll processing stops and asks you to review the Attendance day.
+
+### Take a break off a day's overtime
+
+Use **Overtime Minute Deduction** in **Calculation Rules** when employees take a break during overtime and nobody clocks out for it. It is off until you tick **Enable Overtime Minute Deduction**.
+
+1. Choose the **Deduction Condition**. **Deduct only when overtime duration is within the specified limit** stops at the limit; **Always deduct regardless of overtime duration** has no limit.
+2. Enter the **Deduction Minutes** and, for the first condition, the **Maximum Applicable Overtime Duration**.
+3. Tick **Employees take these minutes as a break and do not work them**. Overtime that is worked must be paid, so the setting cannot be saved without this tick.
+4. Save the draft, check the example under **Preview**, then switch the version on.
+
+With 30 minutes and a limit of 180 minutes, before rounding:
+
+| Overtime of the day | Counted with the limit | Counted with always |
+| --- | --- | --- |
+| 20 minutes | 0 | 0 |
+| 120 minutes | 90 | 90 |
+| 180 minutes | 150 | 150 |
+| 181 minutes | 181 | 151 |
+| 240 minutes | 240 | 210 |
+
+How it counts:
+
+- Once a day, from the day's total, on every day type that is ticked in the pattern. Overtime before and after the shift is added first. Overtime that is split at midnight is still one day's total.
+- The limit is compared with the overtime after the approved limit, the minimum and the maximum. The range and the rounding follow.
+- A break is taken off once. Minutes that the shift's own unpaid break or a clock-out already took out of the overtime count towards the deduction. With 30 minutes, 20 minutes already out leave 10 to deduct. On a rest day, an off day or a public holiday, the scheduled lunch does not count towards it, but a clock-out does.
+- Replacement Credit from overtime uses the same minutes, so the break is not taken off there again.
+- It starts with the version's **Applies from** date, and only for Schedule Groups that take their rules from Overtime Patterns. Days before that date do not change. It has no effect while the group's **Overtime Approval Method** is **Manual**.
+
+Employees see the reason beside their payable overtime in [Self Overtime](/attendance/plan-ot). A person who approves overtime sees the rule before deciding, and [Attendance breakdown](/attendance/breakdown) shows the minutes that were deducted.
+
+**If someone works through the break**, enter those minutes as overtime in Payroll. They are added to the overtime that comes from Attendance and do not replace it. There is one exception: when the employee's Payroll Policy has a maximum of overtime hours a month, the payroll cannot be processed with entered overtime beside overtime from a pattern, because an entered amount has no hours to count. Set the monthly limit in the employee's Schedule Group instead. Payroll then uses that limit and accepts the entered overtime, from the first overtime cut-off period that starts on or after the day the group's limit starts. The group's limit does not count the entered overtime.
+
+Payroll still checks the legal minimum for the minutes that are left. A deduction never makes a Pay Item that pays too little acceptable.
 
 A Schedule Group that still holds its own overtime rules does not pay a pattern with ranges; switch the company over in [Schedule](/admin/attendance/schedule) first.
 
