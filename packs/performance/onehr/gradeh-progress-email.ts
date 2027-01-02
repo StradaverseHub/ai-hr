@@ -7,12 +7,13 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
-import { addDays, stillToGo } from './email-days';
+import { addDays, LEAD_DAYS_BEFORE, stillToGo } from './email-days';
 import { emEsc, renderTemplate, whiteBox } from './email-layout';
 import { reminderTiming } from './email-timing';
 import { catalogueEntry, emailKindOn, emailSettings, queueEmails, recheckQueued, type EmailToQueue } from './email-service';
-import { LEAD_DAYS_BEFORE } from './gradeh-progress-days';
-import { gradehProgressPlan, progressKind, type BuCeoProgress, type GradehProgress, type HodProgress, type TeamCount } from './gradeh-progress-people';
+import { outcome } from './email-pick';
+import { gradehProgressPick, PROGRESS_ROLES } from './gradeh-progress-pick';
+import { progressKind, type BuCeoProgress, type GradehProgress, type HodProgress, type TeamCount } from './gradeh-progress-people';
 import { asAt, byName, fill, HOD_ROWS, joinNames, L, placeTitle, progressTable, type TableRow } from './leader-progress-email';
 import { GH_PROG_KIND } from './midyear-outbox-model';
 
@@ -100,17 +101,14 @@ export async function gradehProgressSweep(tx: Tx, tenantId: string, actorId: str
   const today = todayInKualaLumpur(now);
   const { sendTime } = await reminderTiming(tx, tenantId);
   if (now.getTime() < Date.parse(`${today}T${sendTime}:00+08:00`) || !stillToGo(today, sendTime, now)) return { queued: 0 };
-  const plan = await gradehProgressPlan(tx, tenantId, today, now);
-  if (!plan) return { queued: 0 };
-  // Once a day for each role, whatever became of the day's row; the queue's own index holds two runs at once to it.
-  const had = new Set([...await tx.execute<{ key: string }>(sql`SELECT kind || ':' || recipient_user_id AS key FROM public.onehr_email_queue
-    WHERE tenant_id = ${tenantId} AND kind IN (${KINDS[0]}, ${KINDS[1]}) AND detail->>'day' = ${today}`)].map((r) => r.key));
+  const pick = await gradehProgressPick(tx, tenantId, today, now);
+  if (!pick) return { queued: 0 };
   const words = new Map<string, Readonly<Record<string, string>>>();
   for (const kind of on) words.set(kind, await wordsOf(tx, tenantId, kind));
-  const out: EmailToQueue[] = plan.leaders.flatMap((p) => {
-    const kind = progressKind(p), userId = p.leader.userId;
-    return !on.has(kind) || had.has(`${kind}:${userId}`) ? []
-      : [{ userId, kind, ...gradehProgressMail(p, words.get(kind)!, plan.cycle.name, today, now), detail: { cycleId: plan.cycle.id, day: today } }];
+  const out: EmailToQueue[] = PROGRESS_ROLES.flatMap((role) => {
+    const kind = GH_PROG_KIND[role];
+    return !on.has(kind) ? [] : outcome(pick.roles[role]).to.map(({ userId, progress }) =>
+      ({ userId, kind, ...gradehProgressMail(progress, words.get(kind)!, pick.cycle.name, today, now), detail: { cycleId: pick.cycle.id, day: today } }));
   });
   return { queued: out.length ? (await queueEmails(tx, tenantId, actorId, out, now)).queued : 0 };
 }
@@ -120,8 +118,8 @@ export async function recheckGradehProgress(tx: Tx, tenantId: string, id: string
     const { cycleId, day } = detail as { cycleId: string; day: string };
     // "Last day" and "3 days left" are true on their own day only.
     if (todayInKualaLumpur(now) !== day) return 'its day had passed';
-    const plan = await gradehProgressPlan(tx, tenantId, day, now, userId);
-    const mine = plan?.leaders.find((p) => progressKind(p) === kind);
-    return plan && mine && plan.cycle.id === cycleId ? gradehProgressMail(mine, await wordsOf(tx, tenantId, kind), plan.cycle.name, day, now) : null;
+    const pick = await gradehProgressPick(tx, tenantId, day, now, { userId, rechecking: true });
+    const mine = PROGRESS_ROLES.flatMap((role) => pick?.roles[role].recipients ?? []).find((r) => progressKind(r.progress) === kind);
+    return pick && mine && pick.cycle.id === cycleId ? gradehProgressMail(mine.progress, await wordsOf(tx, tenantId, kind), pick.cycle.name, day, now) : null;
   });
 }

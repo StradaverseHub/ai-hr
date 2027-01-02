@@ -32687,6 +32687,9 @@
       "noManagerTeam": "those with no line manager on file",
       "and": "and"
     },
+    "leftOut": {
+      "not_send_day": "Not one of their send days"
+    },
     "gradehProgress": {"people": "People: {n}", "submitted": "Appraisal submitted", "acknowledged": "Acknowledged", "hodFinished": "HOD finished (both stages)", "pot": "Potential", "perf": "Performance", "stageDone": "submitted", "stageOpen": "not submitted yet", "reviewed": "({n} of {people} changed or agreed)", "closes": "closes {when}", "signOffCloses": "Sign-off closes", "daysLeft": "3 days left", "lastDay": "Last day", "nowOpen": "Now open", "yourDepartment": "your department"},
     "letterAccountTitle": "Letters for this account",
     "letterAccountHelp": "Receive secure links to letters that need your attention. This preference also applies if your account has no employment record. Email requires [[legalEntity.oneLower]] notification settings, organisation policy, and an available email service. No letter content or attachment is included.",
@@ -32766,7 +32769,7 @@
     },
     "groupAdminHelp": "A group administrator is required to change categories for the whole organisation.",
     "assessmentReminder": {
-      "mail": {"gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
+      "mail": {"gradehLm": "Appraise your Grade H team", "gradehHod": "Review your Grade H people: potential, then performance", "gradehBu": "Sign off Grade H for {unit}", "gradehPerson": "1 person", "gradehPeople": "{n} people", "gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
       "subject": "Assessment: {count} tasks waiting on you",
       "opening": "Here is the assessment work currently waiting on you.",
       "count": "{count} pending",
@@ -33258,6 +33261,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "Grade H reminders",
+      "gh_lp_hod": "Grade H progress · HODs",
+      "gh_lp_buceo": "Grade H progress · BU CEOs",
+      "held": "Skipped with the Grade H reminders. Restore it there.",
       "every": "Repeat every (days)",
       "everyFrom": "From",
       "everyTo": "To",
@@ -33295,12 +33302,69 @@
       "eventState": "Switch",
       "on": "On",
       "dayTitle": "{day} · emails: {count}",
-      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "dayHelp": "Counts are as things stand now. Open an email to load its names. Times are Malaysia time.",
       "loading": "Counting…",
       "would": "Would get it: {count}",
       "optedOut": "Opted out: {count}",
       "noEmail": "No email address: {count}",
-      "skipCount": "People who would not get it that day: {count}."
+      "skipCount": "People who would not get it that day: {count}.",
+      "noneThatDay": "No email is due on this day.",
+      "previousDay": "Previous day",
+      "nextDay": "Next day",
+      "leftCount": "Left out: {count}",
+      "showPeople": "Show people",
+      "hidePeople": "Hide people",
+      "listLoading": "Working out who gets it…",
+      "listFailed": "That list could not be read.",
+      "retry": "Try again",
+      "nothingSent": "Nothing was queued for this day.",
+      "leftNotKept": "Who was left out is not kept once an email has been queued.",
+      "queuedHeading": "Queued that day: {count}",
+      "getsHeading": "Gets it: {count}",
+      "leftHeading": "Left out: {count}",
+      "reasonFilter": "Reason left out",
+      "chip": "{name} ({count})",
+      "allReasons": "All",
+      "nobody": "Nobody.",
+      "more": "{count} more",
+      "unnamed": "No sign-in account, so not listed by name: {count}",
+      "tasks": "Things waiting: {count}",
+      "step": {
+        "kpi": "KPIs to set",
+        "ack": "KPIs to acknowledge"
+      },
+      "role": {
+        "bgceo": "BG CEO",
+        "buceo": "BU CEO",
+        "cg": "Calibrator",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "Sent",
+        "waiting": "Waiting to send",
+        "failed": "Failed"
+      },
+      "heldDay": {
+        "email_off": "This email is off, so it will not be sent. These are the people it would go to.",
+        "day_skipped": "This day is skipped, so it will not be sent. These are the people it would go to."
+      },
+      "why": {
+        "opted_out": "Opted out",
+        "sign_in_blocked": "Sign-in blocked",
+        "left": "Left the company",
+        "admin_account": "Admin account",
+        "executive_chairman": "Executive Chairman",
+        "role_off": "Email off for their leader role",
+        "nothing_to_do": "Nothing to do",
+        "part_closed": "Not open on this day",
+        "results_released": "Results already released",
+        "already_sent": "Already sent today",
+        "day_skipped": "Day skipped",
+        "email_off": "Email is off",
+        "other_email_today": "Gets another email today",
+        "no_email": "No email address",
+        "not_send_day": "Not one of their send days"
+      }
     },
     "partDates": {
       "opens": "Opens",
@@ -33346,6 +33410,7 @@
       "pot_buceo": "[[legalEntity.short]] potential calibration",
       "tb_bgceo": "[[groupRoot.short]] talent calibration",
       "gradeh_kpi": "Grade H KPI achievement",
+      "gradeh_lm": "Grade H appraisal, line manager",
       "gradeh_ack": "Grade H acknowledgement",
       "gradeh_hod_pot": "Grade H potential, head of department",
       "gradeh_hod_perf": "Grade H performance, head of department",
@@ -62904,6 +62969,8 @@
     "continue": "Continue",
     "view": "View",
     "waiting": "Waiting",
+    "opens": "Opens {date}",
+    "closes": "Closes {date}",
     "none": "None of the Grade H staff are yours to appraise in this cycle.",
     "open": "Open",
     "back": "Back to Grade H Appraisal",

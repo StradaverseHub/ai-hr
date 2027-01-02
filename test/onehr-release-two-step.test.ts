@@ -707,11 +707,12 @@ describe('self scores wait for submission', () => {
     // The test database's tables belong to the superuser; hand them to a plain owner, as on a server, for this one run.
     const tables = ['performance_assessment_rating_record', 'performance_onehr_review'];
     await owner.db.transaction(async (tx) => {
+      const [initial] = await tx.execute<{ name: string }>(sql`select quote_ident(pg_get_userbyid(relowner)) as name from pg_class where oid = 'public.performance_onehr_review'::regclass`);
       for (const table of tables) await tx.execute(sql.raw(`ALTER TABLE public.${table} OWNER TO ai_hr_owner`));
       await tx.execute(sql`set local role ai_hr_owner`);
       for (const statement of statements) await tx.execute(sql.raw(statement));
       await tx.execute(sql`reset role`);
-      for (const table of tables) await tx.execute(sql.raw(`ALTER TABLE public.${table} OWNER TO postgres`));
+      for (const table of tables) await tx.execute(sql.raw(`ALTER TABLE public.${table} OWNER TO ${initial.name}`));
     });
     expect(self((await stored(open)).snapshot)).toEqual(NONE);
     expect((await stored(open)).snapshot).toMatchObject({ managerBand: 'AE' });

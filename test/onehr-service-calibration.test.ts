@@ -42,6 +42,7 @@ function rewardRowFor(review:Awaited<ReturnType<typeof getRewardUnit>>,employmen
 }
 
 const refused=(work:Promise<unknown>)=>work.then(()=>'accepted',(error:Error)=>String((error.cause as Error|undefined)?.message??error.message));
+type TalentCategory=typeof schema.assessmentTalentHistory.$inferInsert['category'];
 describe('Native performance workflow and Rewards boundary with real RLS',()=>{
   let b:Base,a:SessionContext,subject:{employmentId:string;personId:string},manager:{employmentId:string;personId:string},self:SessionContext,mgr:SessionContext,cycleId:string,reviewId:string;
   let peers:{employmentId:string;ctx:SessionContext}[];
@@ -728,6 +729,49 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const [privateContext]=await withTenant(self,tx=>tx.execute<{value:unknown}>(sql`select app.assessment_talent_context(${reviewId}::uuid) as value`));
     expect(privateContext.value).toBeNull();
     await expect(withTenant(self,tx=>tx.execute(sql`select app.assessment_talent_write(${bg}::uuid,${reviewId}::uuid,'promotion',true,'','','',0)`))).rejects.toThrow();
+  });
+  it.each(['bu','bg','group','final'] as const)('records the year’s talent category once when a %s calibration is locked',async tier=>{
+    await complete();
+    const id=await perf.createOnehrCalibration(a,cycleId,{name:'Locked cohort',companyId:b.companyId,tier,reviewerUserIds:[a.userId!],reviewIds:[reviewId],pbtAchievement:null,mode:'after'});
+    const history=()=>owner.db.select().from(schema.assessmentTalentHistory).where(eq(schema.assessmentTalentHistory.employmentId,subject.employmentId));
+    expect(await history()).toEqual([]);
+    if(tier==='final')await perf.saveOnehrCalibration(a,id,(await perf.getOnehrCalibration(a,id)).session.revision,{reviewId,performance:'ME',potential:'Mid',performanceNote:'Reviewed the completed outcomes.',potentialNote:'Reviewed the completed outcomes.'});
+    await perf.lockOnehrCalibration(a,id,(await perf.getOnehrCalibration(a,id)).session.revision,'');
+    expect((await perf.getOnehrCalibration(a,id)).session.lockedAt).not.toBeNull();
+    const rows=await history();expect(rows).toHaveLength(1);expect(rows[0]).toMatchObject({tenantId:b.tenantId,year,sessionId:id,reviewId});
+    expect(await withTenant(a,tx=>tx.select().from(schema.assessmentTalentHistory))).toEqual([]);
+  });
+  it('answers the promotion standing of a locked list with yes or no and gives out no earlier category',async()=>{
+    await complete();
+    const cohort=async(tier:'bu'|'bg')=>perf.createOnehrCalibration(a,cycleId,{name:`Standing ${tier}`,companyId:b.companyId,tier,reviewerUserIds:[a.userId!],reviewIds:[reviewId],pbtAchievement:null,mode:'after'});
+    const bu=await cohort('bu'),bg=await cohort('bg');
+    await perf.lockOnehrCalibration(a,bu,(await perf.getOnehrCalibration(a,bu)).session.revision,'');
+    const history=async(categories:(TalentCategory|null)[])=>{
+      await owner.db.delete(schema.assessmentTalentHistory).where(eq(schema.assessmentTalentHistory.employmentId,subject.employmentId));
+      for(const [back,category] of categories.entries())if(category)await owner.db.insert(schema.assessmentTalentHistory).values({tenantId:b.tenantId,employmentId:subject.employmentId,year:year-back,category,performance:'ME',potential:'Mid',reviewId,sessionId:bu});
+    };
+    const standing=async(session=bg,ctx:SessionContext=a,promoted:string|null=null)=>(await withTenant(ctx,tx=>tx.execute<{ok:boolean}>(sql`select app.assessment_promotion_standing(${session}::uuid,${reviewId}::uuid,${promoted}::date) as ok`)))[0].ok;
+    await history(['Star','Star','Star']);expect(await standing()).toBe(false);
+    await perf.lockOnehrCalibration(a,bg,(await perf.getOnehrCalibration(a,bg)).session.revision,'');
+    await history(['Star','Star','Star']);expect(await standing()).toBe(true);
+    // The unit's own list, the person, and somebody with no seat in the session learn nothing.
+    expect([await standing(bu),await standing(bg,self),await standing(bg,peers[0].ctx)]).toEqual([false,false,false]);
+    // A promotion inside the run breaks it; one in the year before does not.
+    expect([await standing(bg,a,`${year-2}-01-01`),await standing(bg,a,`${year-3}-12-31`)]).toEqual([false,true]);
+    const rows:[(TalentCategory|null)[],boolean][]=[
+      [['Super Star','Star','Super Star'],true],[['Star','Star'],false],[['Star',null,'Star','Star'],false],[[null,'Star','Star','Star'],false],
+      [['PIP/Improvement','Star','Star'],false],[['Solid Core','Star','Star'],false],[Array(5).fill('Solid Core'),true],[Array(4).fill('Solid Core'),false],
+    ];
+    for(const [categories,expected] of rows){await history(categories);expect(await standing(),categories.join(', ')).toBe(expected);}
+    await history(['Star','Star','Star']);
+    const row=(await perf.getOnehrCalibration(a,bg)).rows[0].talent!;
+    expect(row.promotionEligible).toBe(true);expect(Object.keys(row).sort()).toEqual(['actions','lastPromotionOn','promotionEligible','promotionHistoryKnown','revision']);
+    expect((await perf.getOnehrCalibration(a,bu)).rows[0].talent!.promotionEligible).toBe(false);
+    const [context]=await withTenant(a,tx=>tx.execute<{value:object}>(sql`select app.assessment_talent_context(${reviewId}::uuid) as value`));
+    expect(Object.keys(context.value).sort()).toEqual(['actions','revision']);
+    const rules=(value:object[])=>owner.client.begin(async tx=>{await tx`set local session_replication_role=replica`;await tx`update performance_onehr_cycle set policy=policy||jsonb_build_object('promotionRules',${JSON.stringify(value)}::text::jsonb) where cycle_id=${cycleId}::uuid`;});
+    await rules([]);expect(await standing()).toBe(false);
+    await rules([{years:2,minimum:'Solid Core'},{years:3,minimum:'Star'}]);await history(['Solid Core','Star']);expect(await standing()).toBe(true);
   });
   it('releases individually locked Group replacements while keeping Rewards frozen until talent confirmation',async()=>{
     await complete();

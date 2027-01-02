@@ -32687,6 +32687,9 @@
       "noManagerTeam": "those with no line manager on file",
       "and": "and"
     },
+    "leftOut": {
+      "not_send_day": "ไม่ใช่วันส่งอีเมลของบุคคลนี้"
+    },
     "gradehProgress": {"people": "People: {n}", "submitted": "Appraisal submitted", "acknowledged": "Acknowledged", "hodFinished": "HOD finished (both stages)", "pot": "Potential", "perf": "Performance", "stageDone": "submitted", "stageOpen": "not submitted yet", "reviewed": "({n} of {people} changed or agreed)", "closes": "closes {when}", "signOffCloses": "Sign-off closes", "daysLeft": "3 days left", "lastDay": "Last day", "nowOpen": "Now open", "yourDepartment": "your department"},
     "letterAccountTitle": "จดหมายสำหรับบัญชีนี้",
     "letterAccountHelp": "รับลิงก์ที่ปลอดภัยไปยังจดหมายที่ต้องดำเนินการ การตั้งค่านี้ใช้ได้แม้บัญชีไม่มีข้อมูลการจ้างงาน การส่งอีเมลต้องเป็นไปตามการตั้งค่าการแจ้งเตือนของ[[legalEntity.oneLower]] นโยบายองค์กร และบริการอีเมลที่พร้อมใช้งาน อีเมลไม่มีเนื้อหาจดหมายหรือไฟล์แนบ",
@@ -32766,7 +32769,7 @@
     },
     "groupAdminHelp": "ต้องเป็นผู้ดูแลระดับกลุ่มจึงจะเปลี่ยนหมวดหมู่สำหรับทั้งองค์กรได้",
     "assessmentReminder": {
-      "mail": {"gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
+      "mail": {"gradehLm": "Appraise your Grade H team", "gradehHod": "Review your Grade H people: potential, then performance", "gradehBu": "Sign off Grade H for {unit}", "gradehPerson": "1 person", "gradehPeople": "{n} people", "gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
       "subject": "การประเมิน: มี {count} งานรอคุณอยู่",
       "opening": "งานประเมินที่กำลังรอให้คุณดำเนินการ",
       "count": "ค้างอยู่ {count} รายการ",
@@ -33258,6 +33261,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "การแจ้งเตือนเกรด H",
+      "gh_lp_hod": "ความคืบหน้าเกรด H · HOD",
+      "gh_lp_buceo": "ความคืบหน้าเกรด H · BU CEO",
+      "held": "ข้ามไปพร้อมการแจ้งเตือนเกรด H กู้คืนได้ที่นั่น",
       "every": "Repeat every (days)",
       "everyFrom": "From",
       "everyTo": "To",
@@ -33295,12 +33302,69 @@
       "eventState": "Switch",
       "on": "On",
       "dayTitle": "{day} · emails: {count}",
-      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "dayHelp": "จำนวนนับตามสถานะปัจจุบัน เปิดอีเมลเพื่อโหลดรายชื่อ เวลาเป็นเวลามาเลเซีย",
       "loading": "Counting…",
       "would": "Would get it: {count}",
       "optedOut": "Opted out: {count}",
       "noEmail": "No email address: {count}",
-      "skipCount": "People who would not get it that day: {count}."
+      "skipCount": "People who would not get it that day: {count}.",
+      "noneThatDay": "วันนี้ไม่มีอีเมลที่ถึงกำหนด",
+      "previousDay": "วันก่อนหน้า",
+      "nextDay": "วันถัดไป",
+      "leftCount": "ไม่ได้รับ: {count}",
+      "showPeople": "แสดงรายชื่อ",
+      "hidePeople": "ซ่อนรายชื่อ",
+      "listLoading": "กำลังคำนวณผู้รับ…",
+      "listFailed": "อ่านรายการนี้ไม่ได้",
+      "retry": "ลองอีกครั้ง",
+      "nothingSent": "ไม่มีอีเมลเข้าคิวในวันนี้",
+      "leftNotKept": "เมื่ออีเมลเข้าคิวแล้ว ระบบไม่ได้เก็บว่าใครถูกเว้นไว้",
+      "queuedHeading": "เข้าคิวในวันนั้น: {count}",
+      "getsHeading": "ได้รับ: {count}",
+      "leftHeading": "ไม่ได้รับ: {count}",
+      "reasonFilter": "เหตุผลที่ไม่ได้รับ",
+      "chip": "{name} ({count})",
+      "allReasons": "ทั้งหมด",
+      "nobody": "ไม่มี",
+      "more": "อีก {count}",
+      "unnamed": "ไม่มีบัญชีเข้าสู่ระบบ จึงไม่แสดงชื่อ: {count}",
+      "tasks": "งานที่รออยู่: {count}",
+      "step": {
+        "kpi": "ต้องตั้ง KPI",
+        "ack": "ต้องรับทราบ KPI"
+      },
+      "role": {
+        "bgceo": "BG CEO",
+        "buceo": "BU CEO",
+        "cg": "ผู้ปรับเทียบ",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "ส่งแล้ว",
+        "waiting": "รอส่ง",
+        "failed": "ส่งไม่สำเร็จ"
+      },
+      "heldDay": {
+        "email_off": "อีเมลนี้ปิดอยู่ จึงจะไม่ถูกส่ง รายชื่อนี้คือผู้ที่จะได้รับ",
+        "day_skipped": "วันนี้ถูกข้าม จึงจะไม่ถูกส่ง รายชื่อนี้คือผู้ที่จะได้รับ"
+      },
+      "why": {
+        "opted_out": "เลือกไม่รับ",
+        "sign_in_blocked": "การเข้าสู่ระบบถูกบล็อก",
+        "left": "ออกจากบริษัทแล้ว",
+        "admin_account": "บัญชีผู้ดูแลระบบ",
+        "executive_chairman": "ประธานกรรมการบริหาร",
+        "role_off": "ปิดอีเมลสำหรับบทบาทผู้นำของเขา",
+        "nothing_to_do": "ไม่มีอะไรต้องทำ",
+        "part_closed": "ยังไม่เปิดในวันนี้",
+        "results_released": "เผยแพร่ผลแล้ว",
+        "already_sent": "ส่งไปแล้ววันนี้",
+        "day_skipped": "ข้ามวันนี้",
+        "email_off": "อีเมลปิดอยู่",
+        "other_email_today": "ได้รับอีเมลอื่นในวันนี้",
+        "no_email": "ไม่มีที่อยู่อีเมล",
+        "not_send_day": "ไม่ใช่วันส่งของเขา"
+      }
     },
     "partDates": {
       "opens": "Opens",
@@ -33346,6 +33410,7 @@
       "pot_buceo": "[[legalEntity.short]] potential calibration",
       "tb_bgceo": "[[groupRoot.short]] talent calibration",
       "gradeh_kpi": "Grade H KPI achievement",
+      "gradeh_lm": "Grade H appraisal, line manager",
       "gradeh_ack": "Grade H acknowledgement",
       "gradeh_hod_pot": "Grade H potential, head of department",
       "gradeh_hod_perf": "Grade H performance, head of department",
@@ -62904,6 +62969,8 @@
     "continue": "Continue",
     "view": "View",
     "waiting": "Waiting",
+    "opens": "เปิดวันที่ {date}",
+    "closes": "Closes {date}",
     "none": "None of the Grade H staff are yours to appraise in this cycle.",
     "open": "Open",
     "back": "Back to Grade H Appraisal",

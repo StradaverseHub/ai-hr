@@ -12,7 +12,7 @@ export type PotentialBand = typeof potentialBands[number];
 export const potentialReferenceCurve:Record<PotentialBand,number>={Low:15,Mid:70,High:15};
 export type Talent = 'PIP/Improvement' | 'Solid Core' | 'Star' | 'Super Star';
 export const assessmentModuleKeys=['pm','tm','idp','evidence','calibration','review'] as const;
-export const windowCells = ['pm_setting','pm_setting_approve','pm_results','pm_approve','tc_self','tc_approve','f360','idp_self','idp_review','pm_hod','pot_hod','pm_buceo','pot_buceo','tb_bgceo','gradeh_kpi','gradeh_ack','gradeh_hod_pot','gradeh_hod_perf','gradeh_buceo'] as const;
+export const windowCells = ['pm_setting','pm_setting_approve','pm_results','pm_approve','tc_self','tc_approve','f360','idp_self','idp_review','pm_hod','pot_hod','pm_buceo','pot_buceo','tb_bgceo','gradeh_kpi','gradeh_lm','gradeh_ack','gradeh_hod_pot','gradeh_hod_perf','gradeh_buceo'] as const;
 export type WindowCell = typeof windowCells[number];
 const finite = z.number().finite();
 const text = z.string().trim().max(4000);
@@ -119,9 +119,15 @@ export function defaultPolicy(framework: Policy['framework']):Policy {
   return {extremes:{enabled:false,bonus:5,penalty:5},version:1,kind:'year_end',modules:{pm:true,tm:true,idp:true,evidence:false},windows:{},aBands:[1,1.51,2.51,3.51,4.51],bBands:[],lowMaxPct:40,midMaxPct:26/35*100,panelTarget:5,minValid:4,weights:Object.fromEntries([...Array.from({length:12},(_,i)=>String(i+12)),'H'].map(g=>[g,4000])),framework,profiles:[],idpMinGoals:1,idpMaxGoals:6,idpRequireAllActions:false,curveToleranceMode:'people',curveTolerancePct:10,curveTolerancePeople:1,curveStrict:true};
 }
 export function ratedPerformance(policy:Pick<Policy,'modules'|'kind'>):boolean {return policy.modules.pm&&policy.kind!=='quarterly'&&!isEarlyYearCycle(policy);}
+/** A part's dates as the cycle holds them: every check of whether a part is open starts here. A cycle with no entry at all
+ * for the line manager's Grade H appraisal was set up before that part had dates, and it stays open there until one is set. */
+export function partDates(policy:Pick<Policy,'windows'|'opensByDate'>,cell:WindowCell) {
+  const w=policy.windows[cell];
+  return {opensAt:w?.opensAt??null,closesAt:w?.closesAt??null,opensByDate:cell==='gradeh_lm'&&!w?false:policy.opensByDate};
+}
 export function assertWindow(policy:Pick<Policy,'windows'|'opensByDate'|'kind'>,cell:WindowCell,now=new Date()):void {
   if(isEarlyYearCycle(policy)&&cell!=='pm_setting'&&cell!=='pm_setting_approve')throw Error('Only KPI setting runs in an Early Year.');
-  const w=policy.windows[cell],{refusal}=partState({opensAt:w?.opensAt??null,closesAt:w?.closesAt??null,opensByDate:policy.opensByDate},now);if(refusal)throw Error(refusal);
+  const {refusal}=partState(partDates(policy,cell),now);if(refusal)throw Error(refusal);
 }
 export function frameworkFor(policy:Policy,grade:string):Statement[] {
   const g=grade.replace(/^JG\s*/i,'').trim();const n=/^\d+$/.test(g)?Number(g):null;

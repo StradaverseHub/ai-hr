@@ -32687,6 +32687,9 @@
       "noManagerTeam": "those with no line manager on file",
       "and": "and"
     },
+    "leftOut": {
+      "not_send_day": "இது அவர்களுக்கான அனுப்பும் நாள் அல்ல"
+    },
     "gradehProgress": {"people": "People: {n}", "submitted": "Appraisal submitted", "acknowledged": "Acknowledged", "hodFinished": "HOD finished (both stages)", "pot": "Potential", "perf": "Performance", "stageDone": "submitted", "stageOpen": "not submitted yet", "reviewed": "({n} of {people} changed or agreed)", "closes": "closes {when}", "signOffCloses": "Sign-off closes", "daysLeft": "3 days left", "lastDay": "Last day", "nowOpen": "Now open", "yourDepartment": "your department"},
     "letterAccountTitle": "இந்தக் கணக்கிற்கான கடிதங்கள்",
     "letterAccountHelp": "உங்கள் கவனம் தேவைப்படும் கடிதங்களுக்கான பாதுகாப்பான இணைப்புகளைப் பெறுங்கள். உங்கள் கணக்கில் வேலைவாய்ப்புப் பதிவு இல்லாவிட்டாலும் இந்த விருப்பம் பொருந்தும். மின்னஞ்சலுக்கு நிறுவன அறிவிப்பு அமைப்புகள், நிறுவனக் கொள்கை மற்றும் கிடைக்கக்கூடிய மின்னஞ்சல் சேவை தேவை. கடித உள்ளடக்கமோ இணைப்புக் கோப்போ சேர்க்கப்படாது.",
@@ -32766,7 +32769,7 @@
     },
     "groupAdminHelp": "நிறுவனம் முழுவதற்குமான வகைகளை மாற்ற குழு நிர்வாகி தேவை.",
     "assessmentReminder": {
-      "mail": {"gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
+      "mail": {"gradehLm": "Appraise your Grade H team", "gradehHod": "Review your Grade H people: potential, then performance", "gradehBu": "Sign off Grade H for {unit}", "gradehPerson": "1 person", "gradehPeople": "{n} people", "gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
       "subject": "மதிப்பீடு: {count} பணிகள் காத்திருக்கின்றன",
       "opening": "தற்போது உங்களுக்காகக் காத்திருக்கும் மதிப்பீட்டுப் பணிகள்.",
       "count": "{count} நிலுவையில்",
@@ -33258,6 +33261,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "கிரேடு H நினைவூட்டல்கள்",
+      "gh_lp_hod": "கிரேடு H முன்னேற்றம் · HOD",
+      "gh_lp_buceo": "கிரேடு H முன்னேற்றம் · BU CEO",
+      "held": "கிரேடு H நினைவூட்டல்களுடன் தவிர்க்கப்பட்டது. அங்கே மீட்டமைக்கவும்.",
       "every": "Repeat every (days)",
       "everyFrom": "From",
       "everyTo": "To",
@@ -33295,12 +33302,69 @@
       "eventState": "Switch",
       "on": "On",
       "dayTitle": "{day} · emails: {count}",
-      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "dayHelp": "எண்ணிக்கைகள் தற்போதைய நிலைப்படி. பெயர்களை ஏற்ற ஒரு மின்னஞ்சலைத் திறக்கவும். நேரம் மலேசிய நேரம்.",
       "loading": "Counting…",
       "would": "Would get it: {count}",
       "optedOut": "Opted out: {count}",
       "noEmail": "No email address: {count}",
-      "skipCount": "People who would not get it that day: {count}."
+      "skipCount": "People who would not get it that day: {count}.",
+      "noneThatDay": "இந்நாளில் மின்னஞ்சல் எதுவும் இல்லை.",
+      "previousDay": "முந்தைய நாள்",
+      "nextDay": "அடுத்த நாள்",
+      "leftCount": "விடுபட்டோர்: {count}",
+      "showPeople": "நபர்களைக் காட்டு",
+      "hidePeople": "நபர்களை மறை",
+      "listLoading": "யாருக்குச் செல்லும் என கணக்கிடப்படுகிறது…",
+      "listFailed": "அந்தப் பட்டியலைப் படிக்க முடியவில்லை.",
+      "retry": "மீண்டும் முயல்க",
+      "nothingSent": "இந்நாளுக்கு எதுவும் வரிசையில் சேர்க்கப்படவில்லை.",
+      "leftNotKept": "மின்னஞ்சல் வரிசையில் சேர்ந்த பின் விடுபட்டோர் விவரம் வைக்கப்படுவதில்லை.",
+      "queuedHeading": "அன்று வரிசையில் சேர்ந்தவை: {count}",
+      "getsHeading": "பெறுவோர்: {count}",
+      "leftHeading": "விடுபட்டோர்: {count}",
+      "reasonFilter": "விடுபட்ட காரணம்",
+      "chip": "{name} ({count})",
+      "allReasons": "அனைத்தும்",
+      "nobody": "யாரும் இல்லை.",
+      "more": "மேலும் {count}",
+      "unnamed": "உள்நுழைவுக் கணக்கு இல்லாததால் பெயர் பட்டியலிடப்படாதோர்: {count}",
+      "tasks": "காத்திருக்கும் பணிகள்: {count}",
+      "step": {
+        "kpi": "KPI அமைக்க வேண்டும்",
+        "ack": "KPI ஒப்புக்கொள்ள வேண்டும்"
+      },
+      "role": {
+        "bgceo": "BG CEO",
+        "buceo": "BU CEO",
+        "cg": "அளவீட்டாளர்",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "அனுப்பப்பட்டது",
+        "waiting": "அனுப்பக் காத்திருக்கிறது",
+        "failed": "தோல்வி"
+      },
+      "heldDay": {
+        "email_off": "இந்த மின்னஞ்சல் அணைக்கப்பட்டுள்ளதால் அனுப்பப்படாது. இது செல்லவிருந்த நபர்கள் இவர்கள்.",
+        "day_skipped": "இந்நாள் தவிர்க்கப்பட்டதால் அனுப்பப்படாது. இது செல்லவிருந்த நபர்கள் இவர்கள்."
+      },
+      "why": {
+        "opted_out": "விலகத் தேர்ந்தார்",
+        "sign_in_blocked": "உள்நுழைவு தடுக்கப்பட்டது",
+        "left": "நிறுவனத்தை விட்டு விலகினார்",
+        "admin_account": "நிர்வாகி கணக்கு",
+        "executive_chairman": "நிர்வாகத் தலைவர்",
+        "role_off": "அவரது தலைமைப் பொறுப்புக்கு மின்னஞ்சல் அணைக்கப்பட்டுள்ளது",
+        "nothing_to_do": "செய்ய எதுவும் இல்லை",
+        "part_closed": "இந்நாளில் திறந்திருக்கவில்லை",
+        "results_released": "முடிவுகள் ஏற்கனவே வெளியிடப்பட்டன",
+        "already_sent": "இன்று ஏற்கனவே அனுப்பப்பட்டது",
+        "day_skipped": "நாள் தவிர்க்கப்பட்டது",
+        "email_off": "மின்னஞ்சல் அணைக்கப்பட்டுள்ளது",
+        "other_email_today": "இன்று வேறொரு மின்னஞ்சல் பெறுகிறார்",
+        "no_email": "மின்னஞ்சல் முகவரி இல்லை",
+        "not_send_day": "அவருக்கான அனுப்பும் நாள் அல்ல"
+      }
     },
     "partDates": {
       "opens": "Opens",
@@ -33346,6 +33410,7 @@
       "pot_buceo": "[[legalEntity.short]] potential calibration",
       "tb_bgceo": "[[groupRoot.short]] talent calibration",
       "gradeh_kpi": "Grade H KPI achievement",
+      "gradeh_lm": "Grade H appraisal, line manager",
       "gradeh_ack": "Grade H acknowledgement",
       "gradeh_hod_pot": "Grade H potential, head of department",
       "gradeh_hod_perf": "Grade H performance, head of department",
@@ -62904,6 +62969,8 @@
     "continue": "Continue",
     "view": "View",
     "waiting": "Waiting",
+    "opens": "{date} அன்று திறக்கும்",
+    "closes": "Closes {date}",
     "none": "None of the Grade H staff are yours to appraise in this cycle.",
     "open": "Open",
     "back": "Back to Grade H Appraisal",

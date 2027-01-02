@@ -569,6 +569,15 @@ const {hire,view,editableDraftKpi,complete,reviewerPlan}=createOnehrServiceFixtu
     const [stored]=await owner.db.select().from(schema.assessmentSummary).where(and(eq(schema.assessmentSummary.reviewId,reviewId),eq(schema.assessmentSummary.kind,'record_cycle')));expect(stored.visibilityKey).toMatch(/^[a-f0-9]{32}$/);
     await expect(withTenant(mgr,tx=>tx.execute(sql`select app.assessment_record_summary_store(${reviewId}::uuid,'record_cycle',${stored.visibilityKey},${stored.fingerprint},'plain','{"paragraph":"forged"}'::jsonb)`))).rejects.toThrow();
   });
+  it('refreshes a stored personal summary after the record behind it changed',async()=>{
+    await complete();
+    const store=(text:string)=>withTenant(self,tx=>tx.execute(sql`select app.assessment_record_summary_store(${reviewId}::uuid,'record_present',app.assessment_record_visibility(${reviewId}::uuid),${'b'.repeat(64)},'plain',${JSON.stringify({paragraph:text})}::jsonb)`));
+    const kept=async()=>(await owner.db.select().from(schema.assessmentSummary).where(and(eq(schema.assessmentSummary.reviewId,reviewId),eq(schema.assessmentSummary.kind,'record_present')))).map(r=>r.data);
+    await store('First summary.');expect(await kept()).toEqual([{paragraph:'First summary.'}]);
+    // The stored line now answers to an earlier state of the record.
+    await owner.db.transaction(async tx=>{await tx.execute(sql`set local session_replication_role=replica`);await tx.update(schema.assessmentSummary).set({visibilityKey:'a'.repeat(32),fingerprint:'a'.repeat(64)}).where(eq(schema.assessmentSummary.reviewId,reviewId));});
+    await store('Second summary.');expect(await kept()).toEqual([{paragraph:'Second summary.'}]);
+  });
   it('rechecks personal releases and the review assistance switch after generating and uses plain fallbacks',async()=>{
     await complete();await perf.freezeOnehrReview(a,reviewId,(await view(a)).revision);await perf.releaseOnehrResult(a,reviewId,'performance',true);const group={...a,grants:[{role:'hr_admin',companyId:null}]};vi.mocked(resolveActiveAiConfig).mockImplementation(issuedFixtureConfig);
     vi.mocked(generateDraft).mockResolvedValue('{"snapshot":"Your potential band is High and you deserve a promotion."}');expect(await perf.getAssessmentRecordInsight(self,reviewId,'cycle',{generate:true})).toMatchObject({source:'plain',data:{paragraph:'After calibration your final performance band was Meet Expectation.'}});

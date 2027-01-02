@@ -17,6 +17,7 @@ vi.mock('../lib/ai',async importActual=>({...await importActual<typeof import('.
 vi.mock('../core/ai-config',async importActual=>({...await importActual<typeof import('../core/ai-config')>(),resolveActiveAiConfig:vi.fn()}));
 import { resolveActiveAiConfig } from '../core/ai-config';
 import { createOnehrServiceFixtures, year } from './onehr-service-fixture';
+import { startOnehrCycle } from './onehr-admin-role-fixture';
 
 type Person={employmentId:string;personId:string};
 const dayFromToday=(n:number)=>new Date(Date.parse(`${todayInKualaLumpur()}T00:00:00Z`)+n*86_400_000).toISOString().slice(0,10);
@@ -36,7 +37,7 @@ describe('an open review follows the line manager',()=>{
     for(const e of [subject,manager,next,other,...peers])await owner.db.update(schema.employment).set({gradeId:grade.id}).where(eq(schema.employment.id,e.employmentId));
     await line(manager,`${year-2}-01-01`);
     ({cycleId}=await perf.createCycle(a,{name:'Native annual assessment',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
-    await perf.configureOnehrCycle(a,cycleId,null,defaultPolicy(framework));await perf.openCycle(a,{cycleId});
+    await perf.configureOnehrCycle(a,cycleId,null,defaultPolicy(framework));await startOnehrCycle(b,cycleId);
     const [r]=await owner.db.select().from(schema.performanceReview).where(and(eq(schema.performanceReview.cycleId,cycleId),eq(schema.performanceReview.employmentId,subject.employmentId)));reviewId=r.id;
     expect(await reviewer()).toBe(manager.employmentId);
   });
@@ -73,6 +74,25 @@ describe('an open review follows the line manager',()=>{
     await line(next);
     expect(await reviewer()).toBe(next.employmentId);expect(await panel()).toEqual(before);expect(await remarks()).toEqual(written);
     expect(await detail()).toMatchObject({managerPerformance:'ME',revision:was.revision+1});
+  });
+
+  it.each(['as the line is saved','in the daily step'] as const)('keeps the old manager\'s published remark when the review moves %s',async when=>{
+    const kpi={id:randomUUID(),title:'Example line',description:'',weightBp:10000,unit:'',scoring:{mechanism:'A'},moderatorEmploymentId:manager.employmentId,setting:'approved',settingRemark:'',locked:true};
+    await seed(async tx=>{
+      await tx.execute(sql`update performance_onehr_review set kpis=${JSON.stringify([kpi])}::jsonb,results_submitted_at=now(),manager_remark='Example remark',manager_remark_by_user_id=${mgr.userId}::uuid where review_id=${reviewId}::uuid`);
+      await tx.execute(sql`insert into performance_assessment_reviewer_remark(tenant_id,review_id,actor_user_id,actor_role,remark) values(${b.tenantId}::uuid,${reviewId}::uuid,${mgr.userId}::uuid,'line_manager','Example remark')`);
+    });
+    if(when==='as the line is saved')await line(next);
+    else{
+      await seed(async tx=>{
+        await tx.update(schema.reportingLine).set({validTo:dayFromToday(0)}).where(eq(schema.reportingLine.subordinateEmploymentId,subject.employmentId));
+        await tx.insert(schema.reportingLine).values({tenantId:b.tenantId,subordinateEmploymentId:subject.employmentId,managerEmploymentId:next.employmentId,lineType:'administrative',validFrom:dayFromToday(0)});
+      });
+      // The daily step runs for the tenant with nobody signed in.
+      expect(await followLineManagersToday({tenantId:b.tenantId,roles:['hr_admin']},owner.withTenant)).toBe(1);
+    }
+    expect(await reviewer()).toBe(next.employmentId);
+    expect(await detail()).toMatchObject({managerRemark:'Example remark',managerRemarkByUserId:mgr.userId});
   });
 
   it.each([

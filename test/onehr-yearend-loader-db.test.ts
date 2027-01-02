@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { withTenant, type SessionContext } from '../db/client';
 import * as y from '../db/onehr-yearend-schema';
 import { adminCtx, closeAll, owner, seedBase } from './harness';
+import { appPolicies, expectAdminPolicies, expectLeaderReads } from './support/yearend-policies';
 import { openYearend, closeYearend, load, LOADER_WORLD, rowsOf, superCtx, truncateYearend, type WorldRow } from './support/yearend-release-db';
 
 // Year-End loader step 1: migration 12020's Overall tables over real Postgres. Every value here is invented.
@@ -104,31 +105,49 @@ describe('who may read and write', () => {
     expect(await withTenant(admin, (tx) => tx.select().from(y.onehrYeKpiTarget).where(eq(y.onehrYeKpiTarget.tenantId, other.tenantId)))).toEqual([]);
   });
 
-  it('refuses the app role every write, the admin included', async () => {
+  it('refuses the app role every write but the split year\'s two, the admin included', async () => {
     await seed(admin.tenantId);
     for (const as of [admin, hr, employee, other]) {
       for (const name of NAMES) {
         const t = getTableName(LOADER_WORLD[name]);
         for (const statement of [`insert into ${t} default values`, `update ${t} set tenant_id = tenant_id`, `delete from ${t}`, `truncate ${t}`]) {
-          expect(await refused(withTenant(as, (tx) => tx.execute(sql.raw(statement))))).toContain('permission denied');
+          // the split year may be inserted into (17400), and only under the super admin's policies: the next test
+          const why = name === 'pm_split_year' && statement.startsWith('insert') ? 'row-level security' : 'permission denied';
+          expect(await refused(withTenant(as, (tx) => tx.execute(sql.raw(statement)))), `${as.roles[0]}: ${statement}`).toContain(why);
         }
       }
     }
     expect(await counts(admin)).toEqual(NAMES.map(() => 1));
   });
 
-  it('enables RLS on each of the fourteen, one policy that names the tenant and the admin gate on reads and writes', async () => {
-    const tables = NAMES.map((n) => getTableName(LOADER_WORLD[n]));
-    const got = await owner.db.execute(sql`select c.relname as name, c.relrowsecurity as enabled,
-      p.polname as policy, pg_get_expr(p.polqual, c.oid) as reads, pg_get_expr(p.polwithcheck, c.oid) as writes
-      from pg_class c join pg_policy p on p.polrelid = c.oid where c.relname like 'onehr\_ye\_%' and not 'ai_hr_ye_calc'::regrole = any(p.polroles)`) as unknown as { name: string; enabled: boolean; policy: string; reads: string; writes: string }[];
-    const mine = got.filter((r) => tables.includes(r.name));
-    expect(mine.map((r) => r.name).sort()).toEqual([...tables].sort());
+  it("lets the super admin alone add a split year and take one off, in their own tenant, and change nothing else of it", async () => {
+    const add = (as: SessionContext, tenantId = admin.tenantId) => refused(withTenant(as, (tx) => tx.execute(sql`insert into onehr_ye_split_year
+      (tenant_id, cycle_id, subject_id, mid_cycle_id, weight_mid, weight_ye) values (${tenantId}, 2, 1, 1, 40, 60)`)));
+    const off = (as: SessionContext) => withTenant(as, async (tx) => (await tx.execute(sql`update onehr_ye_split_year set removed_at = '2026-01-01 00:00:00', removed_by = 1 returning id`)).length);
+    for (const as of [hr, employee, other]) expect(await add(as), as.roles[0]).toContain('row-level security');
+    expect(await add(admin, other.tenantId)).toContain('row-level security');
+    expect(await rowsOf(admin.tenantId, 'pm_split_year')).toEqual([]);
+    expect(await add(admin)).toBe('accepted');
+    for (const as of [hr, employee, other]) expect(await off(as), as.roles[0]).toBe(0);
+    for (const column of ['weight_mid = 50', 'subject_id = 2', "remark = 'x'"]) {
+      expect(await refused(withTenant(admin, (tx) => tx.execute(sql.raw(`update onehr_ye_split_year set ${column}`)))), column).toContain('permission denied');
+    }
+    expect(await off(admin)).toBe(1);
+    expect((await rowsOf(admin.tenantId, 'pm_split_year')).map((r) => [r.weight_mid, r.weight_ye, r.removed_by])).toEqual([[40, 60, 1]]);
+  });
+
+  it('enables RLS on each of the fourteen: one policy that names the tenant and the admin gate on reads and writes, and the named ones beside it', async () => {
+    const mine = (await appPolicies()).filter((r) => NAMES.some((n) => getTableName(LOADER_WORLD[n]) === r.table));
     const superOnly = SUPER_ONLY.map((n) => getTableName(LOADER_WORLD[n]));
-    for (const r of mine) {
-      const gate = superOnly.includes(r.name) ? 'onehr_ye_super' : 'onehr_admin';
-      expect(r.enabled).toBe(true);
-      for (const predicate of [r.reads, r.writes]) { expect(predicate).toContain('current_tenant_id'); expect(predicate).toContain(gate); }
+    expectAdminPolicies(mine, NAMES.map((n) => getTableName(LOADER_WORLD[n])), superOnly);
+    expect(mine.filter((r) => !r.policy.endsWith('_admin')).map((r) => r.policy)).toEqual([
+      'onehr_ye_kpi_target_leader', 'onehr_ye_split_year_super_insert', 'onehr_ye_split_year_super_update',
+    ]);
+    expectLeaderReads(mine.filter((r) => r.policy.endsWith('_leader')));
+    // the super admin's two writes narrow the admin policy, and open nothing by themselves
+    for (const r of mine.filter((x) => x.policy.includes('_super_'))) {
+      const insert = r.policy.endsWith('_insert');
+      expect(r, r.policy).toMatchObject({ permissive: false, cmd: insert ? 'a' : 'w', roles: ['ai_hr_app'], reads: insert ? null : 'app.onehr_ye_super()', writes: 'app.onehr_ye_super()' });
     }
   });
 });

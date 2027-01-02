@@ -19,6 +19,7 @@ import { chairBarred,withoutBarred } from './chair-model';
 import { chairState } from './chair-state';
 import { assessmentReminderDue,assessmentReminderRulesSchema,defaultAssessmentReminderRules,nextAssessmentReminder } from './reminder-model';
 import { loadOpenings } from './late-pass-store';
+import { windowCells } from './model';
 import { type ReminderWorkGraph,type ReminderWorkRecipient } from './reminder-work';
 
 const tenantScope='00000000-0000-0000-0000-000000000000';
@@ -219,6 +220,19 @@ export async function assessmentReminderRecipientsTx(tx:Tx,recipientId:string){
 /** Who has what waiting in a cycle right now: the reader the OneHR 'reminder' email queues and rechecks with. */
 export async function assessmentReminderWaitingTx(tx:Tx,tenantId:string,cycleId:string,now:Date){
  return work(tx,cycleId,await fresh(tx,tenantId),now);
+}
+/** Why each person the reader looked at has nothing waiting, by the same rule: what it would say were every part open, then
+ * were no result released. */
+export async function assessmentReminderIdleTx(tx:Tx,tenantId:string,waiting:NonNullable<Awaited<ReturnType<typeof work>>>,now:Date){
+ const busy=new Set(waiting.recipients.filter(r=>r.tasks.length).map(r=>r.userId)),rest=waiting.graph.actors.filter(actor=>!busy.has(actor.userId));
+ const idle=new Map<string,'part_closed'|'results_released'|'executive_chairman'|'nothing_to_do'>();if(!rest.length)return idle;
+ const ctx=await fresh(tx,tenantId),{chair}=await chairState(tx),{graph,openings}=waiting,day=86_400_000;
+ const open={opensAt:new Date(now.getTime()-day).toISOString(),closesAt:new Date(now.getTime()+day).toISOString()};
+ const windows=Object.fromEntries(windowCells.map(cell=>[cell,open])),cycle={...graph.cycle,policy:{...graph.cycle.policy,windows}};
+ const having=(reviews:ReminderWorkGraph['reviews'])=>new Set(assessmentReminderProjectionWork({...graph,cycle,reviews},ctx,now,openings)?.recipients.filter(r=>r.tasks.length).map(r=>r.userId));
+ const opened=having(graph.reviews),unreleased=having(graph.reviews.map(review=>({...review,frozen:false})));
+ for(const {userId,employmentIds} of rest)idle.set(userId,opened.has(userId)?'part_closed':unreleased.has(userId)?'results_released':chair&&employmentIds.includes(chair)?'executive_chairman':'nothing_to_do');
+ return idle;
 }
 export async function sweepAssessmentReminders(ctx:SessionContext){
  if(ctx.userId)throw Error('The scheduled Performance dispatcher has no human user ID.');

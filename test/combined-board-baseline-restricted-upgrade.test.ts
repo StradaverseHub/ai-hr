@@ -756,6 +756,24 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:23449,version:'7',when:1795495020049,tag:'20049_onehr_hod_seat_scopes',breakpoints:true},
  {idx:23450,version:'7',when:1795495020050,tag:'20050_onehr_led_one_person',breakpoints:true},
  {idx:23451,version:'7',when:1795495020051,tag:'20051_onehr_chair_offline_filters',breakpoints:true},
+ {idx:23452,version:'7',when:1795495020052,tag:'20052_onehr_gradeh_owner_rules',breakpoints:true},
+ {idx:23453,version:'7',when:1795495020053,tag:'20053_onehr_leader_owner_rules',breakpoints:true},
+ {idx:23454,version:'7',when:1795495020054,tag:'20054_onehr_assessment_owner_rules',breakpoints:true},
+ {idx:23455,version:'7',when:1795495020055,tag:'20055_onehr_talent_history_and_owner_rules',breakpoints:true},
+ {idx:23456,version:'7',when:1795495020056,tag:'20056_onehr_yes_no_checks',breakpoints:true},
+ {idx:23457,version:'7',when:1795495020057,tag:'20057_onehr_email_skip_gradeh',breakpoints:true},
+ {idx:23458,version:'7',when:1795495020058,tag:'20058_onehr_gradeh_released_super',breakpoints:true},
+ {idx:23459,version:'7',when:1795495020059,tag:'20059_onehr_reminder_left_out',breakpoints:true},
+ {idx:23460,version:'7',when:1795495020060,tag:'20060_onehr_gradeh_lm_pass_used',breakpoints:true},
+ {idx:23461,version:'7',when:1795495020061,tag:'20061_onehr_gradeh_reminder_appraisers',breakpoints:true},
+ {idx:23462,version:'7',when:1795495020062,tag:'20062_onehr_gradeh_appraisee_names',breakpoints:true},
+ {idx:23463,version:'7',when:1795495020063,tag:'20063_onehr_bg_admin_email_once',breakpoints:true},
+ {idx:23464,version:'7',when:1795495020064,tag:'20064_onehr_gradeh_progress_left_out',breakpoints:true},
+ {idx:23465,version:'7',when:1795495020065,tag:'20065_onehr_read_ahead',breakpoints:true},
+ {idx:23466,version:'7',when:1795495020066,tag:'20066_onehr_read_ahead_competency',breakpoints:true},
+ {idx:23467,version:'7',when:1795495020067,tag:'20067_onehr_read_ahead_seat',breakpoints:true},
+ {idx:23468,version:'7',when:1795495020068,tag:'20068_onehr_read_ahead_calibration',breakpoints:true},
+ {idx:23469,version:'7',when:1795495020069,tag:'20069_onehr_read_ahead_marks',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
@@ -1270,6 +1288,8 @@ it('replays exact frozen924 +145, then reviewed Board50 as literal ai_hr_owner, 
     'public.leave_approval_workflow_order':row=>(row.report as {startedBy?:string}|null)?.startedBy==='11060'?['started_at','changed_at']:[],
     // 11170 (80f9d462) writes the first rule of each leave type, with a fresh id and the time it ran.
     'public.leave_type_proration_rule':()=>['id','saved_at'],
+    // The built-in OneHR user roles are written with the time the step ran.
+    'public.onehr_ye_user_role':()=>['created_at'],
    };
    return Object.fromEntries(Object.entries(snapshot).map(([table,value])=>{
     const pick=volatile[table];if(!pick)return [table,value];

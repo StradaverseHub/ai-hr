@@ -395,6 +395,20 @@ When the owner activates it, the line has the same form as the other wrapped job
 Each push is claimed before it is sent and never retried, so a crash or a provider error loses that one doorbell, not
 the notification (it stays in the inbox). Logs carry counts only — no token, key, notification text or provider body.
 
+### OneHR read-ahead sweep — NOT installed; an owner activation step
+
+`scripts/onehr-read-ahead-sweep.ts` works out a line manager's AI reading of a team member ahead of their visit: the
+performance reading after a save, and the competency reading once the person submits their answers or the answers sent in
+change. It can also work out the calibration reading of an HOD, a BU calibrator or a BG CEO on their turn, from the marks their saves leave. It is in no crontab and does nothing unless `ONEHR_READ_AHEAD=1` is set for the application as well as the timer, the
+provider data review `performance_narrative_selection_v1` is approved, and that kind's own record in
+`lib/ai/provider-data-approvals.ts` (`onehr_read_ahead_pm_lm_v1` for performance, `onehr_read_ahead_comp_lm_v1` for
+competency, `onehr_read_ahead_pm_calib_v1` for calibration; all pending) is approved. Approving one kind does not switch on another. It needs `DATABASE_URL`,
+`MIGRATION_DATABASE_URL` and the application's AI and sign-in settings (with the built-in login, `AUTH_PROVIDER`,
+`AUTH_PUBLIC_ORIGIN` and `AUTH_SESSION_KEY`); under Keycloak it makes no reading. Run it once on a server-like login before
+installing it. Run it with `node --import tsx`, without the `react-server` condition. One pass runs at a time; `ONEHR_READ_AHEAD_RUN_CAP` (20) caps a pass and `ONEHR_READ_AHEAD_DAY_CAP`
+(200) caps a tenant's day; both caps count every kind together, and `ONEHR_READ_AHEAD_SEAT_DAY_CAP` (100) caps the calibrators' share of that day. A job is tried three times, then waits for a new save.
+A job not finished leaves the page to work the reading out itself.
+
 ### OneHR email sweep — NOT installed; an owner activation step
 
 `scripts/onehr-email-sweep.ts` sends the OneHR email queue (Performance › Emails) through the tenant's own active relay: oldest

@@ -32687,6 +32687,9 @@
       "noManagerTeam": "those with no line manager on file",
       "and": "and"
     },
+    "leftOut": {
+      "not_send_day": "Không phải ngày gửi của họ"
+    },
     "gradehProgress": {"people": "People: {n}", "submitted": "Appraisal submitted", "acknowledged": "Acknowledged", "hodFinished": "HOD finished (both stages)", "pot": "Potential", "perf": "Performance", "stageDone": "submitted", "stageOpen": "not submitted yet", "reviewed": "({n} of {people} changed or agreed)", "closes": "closes {when}", "signOffCloses": "Sign-off closes", "daysLeft": "3 days left", "lastDay": "Last day", "nowOpen": "Now open", "yourDepartment": "your department"},
     "letterAccountTitle": "Thư cho tài khoản này",
     "letterAccountHelp": "Nhận liên kết bảo mật đến thư cần bạn xử lý. Tùy chọn này cũng áp dụng khi tài khoản không có hồ sơ việc làm. Email phải tuân theo cài đặt thông báo [[legalEntity.oneLower]], chính sách tổ chức và cần dịch vụ email sẵn sàng. Email không chứa nội dung thư hoặc tệp đính kèm.",
@@ -32766,7 +32769,7 @@
     },
     "groupAdminHelp": "Cần quản trị viên cấp tập đoàn để thay đổi danh mục cho toàn tổ chức.",
     "assessmentReminder": {
-      "mail": {"gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
+      "mail": {"gradehLm": "Appraise your Grade H team", "gradehHod": "Review your Grade H people: potential, then performance", "gradehBu": "Sign off Grade H for {unit}", "gradehPerson": "1 person", "gradehPeople": "{n} people", "gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
       "subject": "Đánh giá: {count} công việc đang chờ bạn",
       "opening": "Đây là các công việc đánh giá hiện đang chờ bạn.",
       "count": "{count} đang chờ",
@@ -33258,6 +33261,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "Nhắc nhở Bậc H",
+      "gh_lp_hod": "Tiến độ Bậc H · HOD",
+      "gh_lp_buceo": "Tiến độ Bậc H · CEO BU",
+      "held": "Đã bỏ qua cùng nhắc nhở Bậc H. Khôi phục tại đó.",
       "every": "Repeat every (days)",
       "everyFrom": "From",
       "everyTo": "To",
@@ -33295,12 +33302,69 @@
       "eventState": "Switch",
       "on": "On",
       "dayTitle": "{day} · emails: {count}",
-      "dayHelp": "Counts are as things stand now. No names are shown.",
+      "dayHelp": "Số lượng theo tình hình hiện tại. Mở một email để tải tên. Giờ Malaysia.",
       "loading": "Counting…",
       "would": "Would get it: {count}",
       "optedOut": "Opted out: {count}",
       "noEmail": "No email address: {count}",
-      "skipCount": "People who would not get it that day: {count}."
+      "skipCount": "People who would not get it that day: {count}.",
+      "noneThatDay": "Không có email nào đến hạn trong ngày này.",
+      "previousDay": "Ngày trước",
+      "nextDay": "Ngày sau",
+      "leftCount": "Không nhận: {count}",
+      "showPeople": "Hiện người",
+      "hidePeople": "Ẩn người",
+      "listLoading": "Đang xác định người nhận…",
+      "listFailed": "Không đọc được danh sách đó.",
+      "retry": "Thử lại",
+      "nothingSent": "Không có email nào được xếp hàng cho ngày này.",
+      "leftNotKept": "Khi email đã được xếp hàng, người không nhận không được lưu lại.",
+      "queuedHeading": "Được xếp hàng trong ngày: {count}",
+      "getsHeading": "Sẽ nhận: {count}",
+      "leftHeading": "Không nhận: {count}",
+      "reasonFilter": "Lý do không nhận",
+      "chip": "{name} ({count})",
+      "allReasons": "Tất cả",
+      "nobody": "Không có ai.",
+      "more": "Thêm {count}",
+      "unnamed": "Không có tài khoản đăng nhập nên không liệt kê tên: {count}",
+      "tasks": "Việc đang chờ: {count}",
+      "step": {
+        "kpi": "Cần đặt KPI",
+        "ack": "Cần xác nhận KPI"
+      },
+      "role": {
+        "bgceo": "CEO BG",
+        "buceo": "CEO BU",
+        "cg": "Người hiệu chỉnh",
+        "hod": "HOD"
+      },
+      "status": {
+        "sent": "Đã gửi",
+        "waiting": "Chờ gửi",
+        "failed": "Gửi lỗi"
+      },
+      "heldDay": {
+        "email_off": "Email này đang tắt nên sẽ không được gửi. Đây là những người lẽ ra nhận được.",
+        "day_skipped": "Ngày này được bỏ qua nên email sẽ không được gửi. Đây là những người lẽ ra nhận được."
+      },
+      "why": {
+        "opted_out": "Đã từ chối nhận",
+        "sign_in_blocked": "Đăng nhập bị chặn",
+        "left": "Đã nghỉ việc",
+        "admin_account": "Tài khoản quản trị",
+        "executive_chairman": "Chủ tịch điều hành",
+        "role_off": "Email đã tắt cho vai trò lãnh đạo của họ",
+        "nothing_to_do": "Không có việc cần làm",
+        "part_closed": "Chưa mở trong ngày này",
+        "results_released": "Kết quả đã công bố",
+        "already_sent": "Đã gửi hôm nay",
+        "day_skipped": "Ngày được bỏ qua",
+        "email_off": "Email đang tắt",
+        "other_email_today": "Nhận email khác trong hôm nay",
+        "no_email": "Không có địa chỉ email",
+        "not_send_day": "Không phải ngày gửi của họ"
+      }
     },
     "partDates": {
       "opens": "Opens",
@@ -33346,6 +33410,7 @@
       "pot_buceo": "[[legalEntity.short]] potential calibration",
       "tb_bgceo": "[[groupRoot.short]] talent calibration",
       "gradeh_kpi": "Grade H KPI achievement",
+      "gradeh_lm": "Grade H appraisal, line manager",
       "gradeh_ack": "Grade H acknowledgement",
       "gradeh_hod_pot": "Grade H potential, head of department",
       "gradeh_hod_perf": "Grade H performance, head of department",
@@ -62904,6 +62969,8 @@
     "continue": "Continue",
     "view": "View",
     "waiting": "Waiting",
+    "opens": "Mở ngày {date}",
+    "closes": "Closes {date}",
     "none": "None of the Grade H staff are yours to appraise in this cycle.",
     "open": "Open",
     "back": "Back to Grade H Appraisal",

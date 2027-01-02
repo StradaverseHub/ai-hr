@@ -2,7 +2,8 @@ import { internalSelected } from './internal-auth/config';
 import { keycloakSelected } from './identity/config';
 import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
-import { client, withPoolWork, type Grant, type SessionContext } from '../db/client';
+import { sql } from 'drizzle-orm';
+import { client, withPoolWork, withTenant, type Grant, type SessionContext } from '../db/client';
 import { TENANT_STATUS_UNRESOLVED, resolveEntitlementsInTenantTx } from '../core/entitlements';
 import { AuthRequiredError } from './auth-errors';
 import { noteErrorSubject } from './error-record-context';
@@ -292,6 +293,31 @@ const loginBlockedOnce = perRequest(async (id: string) => {
   const [row] = await withPoolWork('authentication',()=>client<{ blocked: boolean }[]>`select app.login_blocked(${id}::uuid) as blocked`,undefined,{idempotent:true});
   return Boolean(row?.blocked);
 });
+
+/** One named account's context for server work outside a request, by the same loaders. No cookie or session is made. */
+export async function readerSession(userId: string): Promise<SessionContext> {
+  // An outside identity provider's account state cannot be read here, so no context is made under it.
+  if (!internalSelected() && !demoSwitcherEnabled()) throw new AuthRequiredError('No active session.');
+  const session = await withEntitlements(await resolveDevPrincipal(devPrincipalOnce, userId, undefined, loginBlockedOnce));
+  if (internalSelected()) await assertReaderCredential(session);
+  return session;
+}
+
+/** Refuses what signing in with the built-in login refuses, a disabled account and a pending password change included. */
+async function assertReaderCredential(session: SessionContext): Promise<void> {
+  const [{ internalIssuer }, { assertActiveCredential, parseCredential }, { admittedAuthSql, readRecord }] = await Promise.all([
+    import('./internal-auth/config'), import('./internal-auth/credential'), import('./internal-auth/store')]);
+  const bindings = await withTenant(session, (tx) => tx.execute<{ binding: { issuer: string; subject: string } }>(
+    sql`select binding from app.organisation_admission_identity(${session.userId}::uuid)`));
+  for (const { binding } of bindings) {
+    if (binding.issuer !== internalIssuer(session.tenantId)) continue;
+    const credential = parseCredential(await readRecord(admittedAuthSql, `credential:${binding.subject}`));
+    if (!credential) continue;
+    const principal = await assertActiveCredential(admittedAuthSql, credential);
+    if (principal.app_user_id === session.userId && principal.tenant_id === session.tenantId) return;
+  }
+  throw new AuthRequiredError('No active session.');
+}
 
 async function resolveSession(): Promise<SessionContext> {
   return noted(await resolveWebSession(false));

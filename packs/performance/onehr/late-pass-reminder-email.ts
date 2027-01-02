@@ -41,7 +41,7 @@ async function waiting(tx: Tx, tenantId: string, day: string, now: Date, userId?
       ${userId ? sql`AND u.id = ${userId}::uuid` : sql``}
       AND (o.parent_id IS NULL OR EXISTS (SELECT 1 FROM public.performance_onehr_late_pass up
         WHERE up.tenant_id = o.tenant_id AND up.id = o.parent_id AND up.close_kind = 'used'))
-      AND NOT (o.part <> 'f360' AND coalesce(app.onehr_subject_released(o.cycle_id, o.subject_employment_id), false))
+      AND (o.part = 'f360' OR app.onehr_subject_released(o.cycle_id, o.subject_employment_id) IS FALSE)
       AND app.onehr_step_submitted(o.cycle_id, o.part, coalesce(o.subject_employment_id, o.holder_employment_id),
         o.holder_employment_id, NULL::uuid) IS FALSE
     ORDER BY u.id, o.until_at`)];

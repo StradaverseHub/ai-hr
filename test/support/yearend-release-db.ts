@@ -1,3 +1,4 @@
+import { testOwnerRole } from '../helpers/owner-rights-mode';
 import { eq, getTableColumns, getTableName, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext } from '../../db/client';
@@ -71,6 +72,7 @@ export const RELEASED_TALENT_TABLES = ['user_role', 'user_role_module', 'app_set
 /** Hands the named tables and functions, and the two core tables they join, to ai_hr_owner, who owns them on an installation. The test's own
  *  connection is a superuser, which would hide a missing grant. Returns what gives them back. */
 export async function ownAsInstallation(tables: readonly string[], functions: readonly string[]): Promise<() => Promise<void>> {
+  if (testOwnerRole()) return async () => {}; // the whole database belongs to such an owner already
   const run = (text: string) => owner.db.execute(sql.raw(text));
   const all = [...tables.map((t) => `table ${t}`), 'table employment', 'table app_user', ...functions.map((f) => `function ${f}`)];
   const [{ me }] = [...await owner.db.execute<{ me: string }>(sql`select quote_ident(current_user) as me`)];
@@ -127,6 +129,13 @@ export interface RealReplay {
   createRecord(cycleId: number, subjectId: number, employeeId: string): Promise<void>;
 }
 
+/** The account columns (12810) are this app's own, so OneHR's answers have none. A row holds the caller's account, or none where the case seeded it. */
+function withoutAccount(row: WorldRow, account: string): WorldRow {
+  const { released_by_user = null, user_account = null, ...rest } = row;
+  for (const held of [released_by_user, user_account]) if (held !== null && held !== account) throw new Error('a row names an account other than the caller');
+  return rest;
+}
+
 /** `rawUsers` is the case's own `users`: the world's tables hold job_grade after SQLite's integer affinity, but the column here keeps the stored text. */
 export function realReplay(ctx: SessionContext, rawUsers: readonly WorldRow[] = []): RealReplay {
   const tenantId = ctx.tenantId;
@@ -156,7 +165,9 @@ export function realReplay(ctx: SessionContext, rawUsers: readonly WorldRow[] = 
       if (failed.length) throw failed[0];
       return out as T;
     },
-    async read(tables, shown) { for (const name of shown) tables[name] = await rowsOf(tenantId, name); },
+    async read(tables, shown) {
+      for (const name of shown) tables[name] = (await rowsOf(tenantId, name)).map((r) => withoutAccount(r, ctx.userId));
+    },
     async createRecord(cycleId, subjectId, employeeId) {
       await owner.db.insert(y.onehrYeRatingRecord).values({ tenantId, cycleId, subjectId, employeeId }).onConflictDoNothing();
     },

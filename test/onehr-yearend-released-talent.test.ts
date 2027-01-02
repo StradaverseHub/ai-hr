@@ -9,10 +9,11 @@ import * as y from '../db/onehr-yearend-schema';
 import * as s from '../db/schema';
 import { releasedImportedTalent } from '../packs/performance/onehr/yearend-released-talent';
 import { adminCtx, closeAll, createAppUser, owner, seedBase, type Base } from './harness';
+import { testOwnerRole } from './helpers/owner-rights-mode';
 import { closeYearend, load, openYearend, ownAsInstallation, RELEASED_TALENT_TABLES, rowsOf, SEAT_TABLES, truncateYearend } from './support/yearend-release-db';
 
 const FN = 'app.onehr_ye_released_imported_talent(integer, integer[])';
-const FNS = [FN, 'app.onehr_ye_me()', 'app.onehr_ye_seats_over(integer, integer[])'];
+const FNS = [FN, 'app.onehr_ye_me()', 'app.onehr_ye_seats_over(integer, integer[])', 'app.onehr_ye_confirmed(integer[])', 'app.onehr_ye_reach(text)'];
 let giveBack: () => Promise<void>;
 const STAR = { category: 'Star', performanceBand: 'AE', potentialBand: 'High' };
 const UNIT = { business_group: 'BGA', company: 'CoA' };
@@ -376,20 +377,28 @@ describe('the door itself', () => {
     expect(await answer(lead, YE, [2, 1, 1])).toEqual(new Map([[1, { name: 'Star', slug: 'star', imported: true, perf: 'AE', pot: 'High' }]]));
   });
 
-  it('the tables themselves stay shut to the person and their leader', async () => {
+  it('pins, talent history and leader releases stay shut to the person and their leader, who reads only that their own people are released', async () => {
     await seat(LINE['line manager']!);
     await toLeaders();
     await toPerson();
+    await put('talent_releases', [{ cycle_id: YE, subject_id: 3 }]); // nobody of this leader's
     await pin(PINNED);
-    for (const who of [subject, lead]) for (const t of [y.onehrYeResultPin, y.onehrYeTalentHistory, y.onehrYeTalentRelease, y.onehrYeLeaderRelease, y.onehrYeUserRole]) {
-      expect(await withTenant(who.ctx, (tx) => tx.select().from(t))).toEqual([]);
+    const read = async (who: Who, t: typeof y.onehrYeResultPin): Promise<Row[]> => withTenant(who.ctx, (tx) => tx.select().from(t));
+    for (const who of [subject, lead]) for (const t of [y.onehrYeResultPin, y.onehrYeTalentHistory, y.onehrYeLeaderRelease]) {
+      expect(await read(who, t as never)).toEqual([]);
     }
+    for (const t of [y.onehrYeTalentRelease, y.onehrYeUserRole]) expect(await read(subject, t as never)).toEqual([]);
+    // 12820: which of their own people are released, and the names of the user roles.
+    const seen = await read(lead, y.onehrYeTalentRelease as never);
+    expect(seen.map((r) => [r.cycleId, r.subjectId])).toEqual([[YE, 1]]);
+    expect(Object.keys(seen[0]!).sort()).toEqual(['cycleId', 'releasedAt', 'releasedBy', 'releasedByUser', 'subjectId', 'tenantId']);
+    expect((await read(lead, y.onehrYeUserRole as never)).map((r) => r.id).sort()).toEqual([1, 2, 3]);
   });
 
   it('runs as an owner with no BYPASSRLS, for the app role alone', async () => {
     const [f] = await owner.db.execute(sql`select r.rolname as owner, r.rolbypassrls or r.rolsuper as free, has_function_privilege('ai_hr_app', p.oid, 'execute') as app,
       has_function_privilege('ai_hr_ye_calc', p.oid, 'execute') as calc from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = ${FN}::regprocedure`) as unknown as Row[];
-    expect(f).toEqual({ owner: 'ai_hr_owner', free: false, app: true, calc: false });
+    expect(f).toEqual({ owner: testOwnerRole() ?? 'ai_hr_owner', free: false, app: true, calc: false });
   });
 });
 

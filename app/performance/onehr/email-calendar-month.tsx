@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { SkipForward, Undo2 } from 'lucide-react';
 import { Button, tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
@@ -7,11 +7,12 @@ import { ConfirmSubmit } from '@/components/ui/confirm-submit';
 import type { CalendarEntry, EmailCalendar } from '@/packs/performance/onehr/email-calendar';
 import type { DayEmail } from '@/packs/performance/onehr/email-day';
 import { DATED_EMAILS, addDays, weekdayOf } from '@/packs/performance/onehr/email-days';
-import { emailDayAction, restoreEmailAction, skipEmailAction } from './email-calendar-actions';
+import { emailDayAction, emailDayListAction, restoreEmailAction, skipEmailAction } from './email-calendar-actions';
+import { EmailDayDrawer, type ListState } from './email-day-drawer';
 
 type Labels = Record<'previous' | 'next' | 'reminder' | 'lp' | 'bga' | 'off' | 'queued' | 'count' | 'none'
   | 'skip' | 'restore' | 'skipped' | 'reason' | 'skipTitle' | 'skipConfirm' | 'restoreTitle' | 'restoreConfirm'
-  | 'dayTitle' | 'dayHelp' | 'loading' | 'would' | 'optedOut' | 'noEmail' | 'skipCount', string>;
+  | 'gradeh' | 'gh_lp_hod' | 'gh_lp_buceo' | 'dayTitle' | 'skipCount' | 'listFailed', string>;
 
 /** One month, Monday first, days outside it blank. The month's counts leave out what is off. */
 export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: string; calendar: EmailCalendar; labels: Labels }) {
@@ -19,12 +20,33 @@ export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: str
   const [month, setMonth] = useState(calendar.today.slice(0, 7));
   const [error, setError] = useState('');
   const [picked, setPicked] = useState<{ day: string; emails?: DayEmail[] } | null>(null);
+  const [lists, setLists] = useState<Record<string, ListState>>({});
+  /** Lists asked for, by day and email, so that opening one again does not start it twice. */
+  const asked = useRef(new Map<string, 'loading' | 'done'>());
   const load = async (day: string) => {
-    setPicked({ day });
+    setPicked((now) => (now?.day === day ? now : { day }));
     const result = await emailDayAction(cycleId, day);
     setError('error' in result ? (result.error ?? '') : '');
     setPicked((now) => (now?.day === day && 'emails' in result ? { day, emails: result.emails } : now));
   };
+  const loadList = async (day: string, x: DayEmail) => {
+    const key = `${day}|${x.email}`;
+    if (asked.current.has(key)) return;
+    asked.current.set(key, 'loading');
+    setLists((now) => ({ ...now, [key]: 'loading' }));
+    const result = await emailDayListAction(cycleId, day, x.email).catch(() => ({ error: labels.listFailed }));
+    const state: ListState = 'list' in result ? { list: result.list! } : { error: result.error || labels.listFailed };
+    // A list that failed may be asked for again.
+    if ('error' in state) asked.current.delete(key);
+    else asked.current.set(key, 'done');
+    setLists((now) => ({ ...now, [key]: state }));
+  };
+  /** What has arrived is dropped, so that the next look is worked out afresh; what is still on its way is kept. */
+  const forget = () => {
+    for (const [key, state] of asked.current) if (state === 'done') asked.current.delete(key);
+    setLists((now) => Object.fromEntries(Object.entries(now).filter(([key]) => asked.current.has(key))));
+  };
+  const close = () => { forget(); setPicked(null); setError(''); };
   const first = `${month}-01`;
   const shift = (n: number) => addDays(first, n < 0 ? -1 : 31).slice(0, 7);
   const days: string[] = [];
@@ -33,7 +55,9 @@ export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: str
   const name = (day: string, o: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, { ...o, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
   const inMonth = days.filter((d) => d.startsWith(month)).flatMap((d) => calendar.days[d] ?? []);
-  const counts = DATED_EMAILS.map((e) => [e, inMonth.filter((x) => x.email === e && x.state !== 'off' && x.state !== 'skipped').length] as const);
+  const counts = DATED_EMAILS.map((e) => [e, inMonth.filter((x) => x.email === e && x.state !== 'off' && x.state !== 'skipped').length] as const)
+    // A Grade H email is counted only in a month that has it.
+    .filter(([e]) => !(e === 'gradeh' || e.startsWith('gh_')) || inMonth.some((x) => x.email === e));
   const line = (x: CalendarEntry) => [x.time, x.state === 'off' ? labels.off : null,
     x.state === 'skipped' ? labels.skipped : null,
     x.state === 'went' ? labels.queued.replace('{count}', String(x.n)) : null].filter(Boolean).join(' · ');
@@ -47,7 +71,7 @@ export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: str
         <b className="min-w-32">{name(first, { month: 'long', year: 'numeric' })}</b>
         {counts.map(([e, n]) => <span key={e}>{labels.count.replace('{name}', labels[e]).replace('{count}', String(n))}</span>)}
       </div>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && !picked && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {!inMonth.length && <p className="text-sm text-muted-foreground">{labels.none}</p>}
       <div className={tableWrapCls}>
         <table className="w-full min-w-[44rem] table-fixed text-sm">
@@ -80,44 +104,39 @@ export function EmailCalendarMonth({ cycleId, calendar, labels }: { cycleId: str
           </tbody>
         </table>
       </div>
-      {picked && (
-        <section className="space-y-2 rounded-md border border-border p-3 text-sm" aria-live="polite">
-          <h3 className="font-semibold">{labels.dayTitle.replace('{day}', name(picked.day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))
-            .replace('{count}', String((calendar.days[picked.day] ?? []).length))}</h3>
-          {!picked.emails && <p className="text-muted-foreground">{labels.loading}</p>}
-          {!!picked.emails?.length && <p className="text-xs text-muted-foreground">{labels.dayHelp}</p>}
-          {picked.emails?.map((x) => (
-            <div key={x.email} className="flex flex-wrap items-end justify-between gap-2 border-t pt-2">
-              <div>
-                <span className="block font-medium">{labels[x.email]}</span>
-                <span className="block text-muted-foreground">{line(x)}</span>
-                {x.people !== null && <span className="block">{[labels.would.replace('{count}', String(x.people)),
-                  x.optedOut ? labels.optedOut.replace('{count}', String(x.optedOut)) : null,
-                  x.noEmail ? labels.noEmail.replace('{count}', String(x.noEmail)) : null].filter(Boolean).join(' · ')}</span>}
-                {x.skip && <span className="block break-words text-muted-foreground">{x.skip.reason}</span>}
-              </div>
-              {x.open && x.state !== 'went' && (
-                <form className="ml-auto flex justify-end" action={async (form) => {
-                  const result = x.skip ? await restoreEmailAction(x.skip.id)
-                    : await skipEmailAction({ email: x.email, day: picked.day, reason: String(form.get('reason') ?? '') });
-                  if ('error' in result) setError(result.error);
-                  else await load(picked.day);
-                }}>
-                  <ConfirmSubmit size="sm" variant="outline" className="h-8 w-24 gap-1" disableWhilePending
-                    title={fill(x.skip ? labels.restoreTitle : labels.skipTitle, x, picked.day)}
-                    description={x.skip ? labels.restoreConfirm
-                      : [x.people === null ? null : labels.skipCount.replace('{count}', String(x.people)), labels.skipConfirm].filter(Boolean).join(' ')}
-                    confirmLabel={x.skip ? labels.restore : labels.skip} confirmVariant="default"
-                    reasonField={x.skip ? undefined : { name: 'reason', label: labels.reason, required: true }}>
-                    {x.skip ? <Undo2 className="size-3.5" aria-hidden /> : <SkipForward className="size-3.5" aria-hidden />}
-                    {x.skip ? labels.restore : labels.skip}
-                  </ConfirmSubmit>
-                </form>
-              )}
-            </div>
-          ))}
-        </section>
-      )}
+      {picked && (() => {
+        const { day, emails } = picked;
+        const step = (n: number) => {
+          const to = addDays(day, n);
+          return to.slice(0, 7) < calendar.from.slice(0, 7) || to.slice(0, 7) > calendar.to.slice(0, 7) ? undefined
+            : () => { forget(); setMonth(to.slice(0, 7)); load(to); };
+        };
+        return (
+          <EmailDayDrawer key={day} error={error} names={labels} line={line} emails={emails} onClose={close}
+            title={labels.dayTitle.replace('{day}', name(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))
+              .replace('{count}', String((calendar.days[day] ?? []).length))}
+            lists={Object.fromEntries((emails ?? []).map((x) => [x.email, lists[`${day}|${x.email}`]]))}
+            onOpenList={(x) => loadList(day, x)} onStep={{ previous: step(-1), next: step(1) }}
+            skipControl={(x) => x.open && x.state !== 'went' && (
+              <form className="flex justify-end" action={async (form) => {
+                const result = x.skip ? await restoreEmailAction(x.skip.id)
+                  : await skipEmailAction({ email: x.email, day, reason: String(form.get('reason') ?? '') });
+                if ('error' in result) setError(result.error);
+                else { forget(); await load(day); }
+              }}>
+                <ConfirmSubmit size="sm" variant="outline" className="h-8 w-24 gap-1" disableWhilePending
+                  title={fill(x.skip ? labels.restoreTitle : labels.skipTitle, x, day)}
+                  description={x.skip ? labels.restoreConfirm
+                    : [x.people === null ? null : labels.skipCount.replace('{count}', String(x.people)), labels.skipConfirm].filter(Boolean).join(' ')}
+                  confirmLabel={x.skip ? labels.restore : labels.skip} confirmVariant="default"
+                  reasonField={x.skip ? undefined : { name: 'reason', label: labels.reason, required: true }}>
+                  {x.skip ? <Undo2 className="size-3.5" aria-hidden /> : <SkipForward className="size-3.5" aria-hidden />}
+                  {x.skip ? labels.restore : labels.skip}
+                </ConfirmSubmit>
+              </form>
+            )} />
+        );
+      })()}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" disabled={month <= calendar.from.slice(0, 7)} onClick={() => setMonth(shift(-1))}>{labels.previous}</Button>
         <Button type="button" variant="outline" disabled={month >= calendar.to.slice(0, 7)} onClick={() => setMonth(shift(1))}>{labels.next}</Button>

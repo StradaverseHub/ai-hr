@@ -143,6 +143,9 @@ export const onehrYeChairLock = pgTable('onehr_ye_chair_lock', {
   // Loader step 4.
   band: text('band'),
   lockedAt: text('locked_at'),
+  // 20026: whether he moved the band, and who locked it.
+  moved: smallint('moved').notNull().default(0),
+  lockedBy: integer('locked_by'),
 });
 
 export const onehrYeReportRelease = pgTable('onehr_ye_report_release', {

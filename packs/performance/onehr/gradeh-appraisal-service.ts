@@ -12,6 +12,7 @@ import {
 import { onehrCycle, reviewCycle } from '../../../db/schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AREAS_OFF } from './access-admin-items';
+import { type Access } from './access';
 import { loadAccess } from './access-store';
 import { gradehDeemedDeadline, gradehSetting, type GradehDeemedSettings } from './gradeh-model';
 import {
@@ -19,7 +20,11 @@ import {
 } from './gradeh-appraisal-model';
 import { FORM_TEXT_MISSING } from './form-text-model';
 import { gradehFormText, gradehScales } from './form-text-service';
-import { policySchema } from './model';
+import { partWindow } from './cycle-window-model';
+import { gradehWindowShut } from './gradeh-window';
+import { loadOpenings, openedPolicy, useManagerPass, withOpenings } from './late-pass-store';
+import { policySchema, type Policy } from './model';
+import { type LinkedPerson } from './people-link';
 
 const NOT_FOUND = 'Not found.';
 export const STALE = 'This page is out of date. Open it again.';
@@ -34,8 +39,13 @@ async function open(tx: Tx, ctx: SessionContext) {
     .where(and(inArray(reviewCycle.status, ['open', 'calibration']), sql`${onehrCycle.policy}->>'kind' = 'year_end'`))
     .orderBy(desc(reviewCycle.periodEnd)).limit(1);
   const me = a.link.me?.employmentId;
-  if (!cycle || !me || !policySchema.parse(cycle.policy).modules.gradeh) throw new Error(NOT_FOUND);
+  if (!cycle || !me) throw new Error(NOT_FOUND);
+  const policy = policySchema.parse(cycle.policy);
+  if (!policy.modules.gradeh) throw new Error(NOT_FOUND);
   if (a.leaderRefusal('lm.gradeh', { name: cycle.name, unitOut: null })) throw new Error(NOT_FOUND);
+  // An administrator's account appraises nobody, whatever its role may do and whoever reports to it.
+  const [admin] = await tx.execute<{ yes: boolean }>(sql`select app.onehr_own_admin_login() as yes`);
+  if (admin?.yes !== false) throw new Error(NOT_FOUND);
   const stored = new Map((await tx.select({ key: S.key, value: S.value }).from(S)).map((r) => [r.key, r.value]));
   const settings = {
     perfCuts: gradehSetting('gradeh_perf_cuts', stored, cycle.cycleId),
@@ -49,7 +59,7 @@ async function open(tx: Tx, ctx: SessionContext) {
       gradeh_deemed_days: gradehSetting('gradeh_deemed_days', stored, cycle.cycleId),
     },
   };
-  return { a, me, cycle, settings };
+  return { a, me, cycle, policy, settings };
 }
 
 /** The rows this person appraises in the cycle: the database's one rule, never re-worked here. */
@@ -59,6 +69,24 @@ function mine(tx: Tx, cycleId: string, me: string, employmentId?: string) {
     sql`app.onehr_gradeh_appraises(${P.employmentId}, ${P.appraiserEmploymentId})`,
     sql`${P.employmentId} <> ${me}::uuid`,
     sql`NOT EXISTS (SELECT 1 FROM ${H} WHERE ${H.cycleId} = ${P.cycleId} AND ${H.employmentId} = ${P.employmentId})`));
+}
+
+type Appraisee = Pick<LinkedPerson, 'employmentId' | 'name' | 'department'>;
+/** The rows above with what the page shows of each person. Someone outside their own team is named by the database, and
+ *  only while they are the set appraiser; a row nobody names is not theirs to open or write. */
+async function appraisees(tx: Tx, link: Access['link'], cycleId: string, me: string, employmentId?: string) {
+  const rows = await mine(tx, cycleId, me, employmentId);
+  const known = new Map<string, Appraisee>(rows.flatMap(({ employmentId: id }) => {
+    const p = link.person(id);
+    return p ? [[id, { employmentId: id, name: p.name, department: p.department }] as const] : [];
+  }));
+  if (known.size < rows.length) {
+    for (const r of await tx.execute<{ id: string; name: string; department: string | null }>(sql`
+      select employment_id as id, full_name as name, department_name as department from app.onehr_gradeh_appraisee_names(${cycleId}::uuid)`)) {
+      if (!known.has(r.id)) known.set(r.id, { employmentId: r.id, name: r.name, department: r.department });
+    }
+  }
+  return rows.flatMap((r) => { const person = known.get(r.employmentId); return person ? [{ ...r, person }] : []; });
 }
 
 async function ackOf(tx: Tx, cycleId: string, employmentId: string) {
@@ -117,6 +145,14 @@ async function drafts(tx: Tx, cycleId: string, rows: ReadonlyArray<{ employmentI
 // does not open it yet.
 const ready = (d: Draft) => d.route !== 'A' || d.record.staffSubmittedAt !== null;
 
+// The manager's own dates for one person. A late pass may be for the whole team or for one of them, so the person is always named.
+const datesFor = (tx: Tx, ctx: SessionContext, cycleId: string, policy: Policy, me: string, employmentId: string) =>
+  openedPolicy(tx, ctx, cycleId, policy, ['gradeh_lm'], [me], employmentId);
+const windowView = (dates: Policy) => {
+  const { opensOn, closesOn } = partWindow(dates, 'gradeh_lm', new Date());
+  return { shut: gradehWindowShut(dates, 'gradeh_lm'), opensOn, closesOn };
+};
+
 /** Whether they appraise anyone in Grade H now: for a way in elsewhere, never an error. */
 export async function gradehTeamOpen(ctx: SessionContext): Promise<boolean> {
   if (process.env.ONEHR_GRADEH !== '1') return false;
@@ -130,15 +166,17 @@ export async function gradehTeamOpen(ctx: SessionContext): Promise<boolean> {
 
 export async function gradehTeam(ctx: SessionContext) {
   return withPerformanceTenant(ctx, async (tx) => {
-    const { a, me, cycle, settings } = await open(tx, ctx);
-    const rows = await mine(tx, cycle.cycleId, me);
+    const { a, me, cycle, policy, settings } = await open(tx, ctx);
+    const rows = await appraisees(tx, a.link, cycle.cycleId, me);
+    const passes = await loadOpenings(tx, ctx, cycle.cycleId, [me]);
     const all = await drafts(tx, cycle.cycleId, rows);
     return {
       cycleId: cycle.cycleId, cycleName: cycle.name,
       people: rows.flatMap((r) => {
-        const person = a.link.person(r.employmentId), d = all.get(r.employmentId);
-        if (!person || !d) return [];
-        return [{ ...person, route: r.route, status: draftStatus(d, ready(d)), scores: draftScores(d, settings) }];
+        const d = all.get(r.employmentId);
+        if (!d) return [];
+        return [{ ...r.person, route: r.route, status: draftStatus(d, ready(d)), scores: draftScores(d, settings),
+          ...windowView(withOpenings(policy, passes, ['gradeh_lm'], [me], r.employmentId)) }];
       }).sort((x, y) => x.name.localeCompare(y.name)),
     };
   });
@@ -154,15 +192,15 @@ async function noteOf(tx: Tx, cycleId: string, employmentId: string, d: Draft) {
 export async function gradehDraft(ctx: SessionContext, employmentId: string, locale?: string) {
   const id = z.string().uuid().parse(employmentId);
   return withPerformanceTenant(ctx, async (tx) => {
-    const { a, me, cycle, settings } = await open(tx, ctx);
-    const rows = await mine(tx, cycle.cycleId, me, id);
-    const d = (await drafts(tx, cycle.cycleId, rows)).get(id), person = a.link.person(id);
+    const { a, me, cycle, policy, settings } = await open(tx, ctx);
+    const rows = await appraisees(tx, a.link, cycle.cycleId, me, id);
+    const d = (await drafts(tx, cycle.cycleId, rows)).get(id), person = rows[0]?.person;
     if (!d || !person) throw new Error(NOT_FOUND);
     return {
       cycleId: cycle.cycleId, person, draft: d, ready: ready(d), status: draftStatus(d, ready(d)),
       scores: draftScores(d, settings), blockers: draftBlockers(d, settings),
       ack: await ackOf(tx, cycle.cycleId, id), selfAck: await selfAckOf(tx, cycle.cycleId, id), staffNote: await noteOf(tx, cycle.cycleId, id, d), deemed: isDeemed(d, settings.deemed),
-      text: await gradehFormText(tx, locale),
+      text: await gradehFormText(tx, locale), ...windowView(await datesFor(tx, ctx, cycle.cycleId, policy, me, id)),
     };
   });
 }
@@ -187,11 +225,13 @@ export async function saveGradehDraft(ctx: SessionContext, input: z.input<typeof
   const userId = ctx.userId;
   if (!userId) throw new Error('Sign in to save.');
   return withPerformanceTenant(ctx, async (tx) => {
-    const { me, cycle } = await open(tx, ctx);
+    const { a, me, cycle, policy } = await open(tx, ctx);
     if (cycle.cycleId !== p.cycleId) throw new Error(STALE);
-    const d = (await drafts(tx, cycle.cycleId, await mine(tx, cycle.cycleId, me, p.employmentId))).get(p.employmentId);
+    const d = (await drafts(tx, cycle.cycleId, await appraisees(tx, a.link, cycle.cycleId, me, p.employmentId))).get(p.employmentId);
     if (!d) throw new Error(NOT_FOUND);
     if (d.record.lmSubmittedAt) throw new Error(LOCKED);
+    const shut = gradehWindowShut(await datesFor(tx, ctx, cycle.cycleId, policy, me, p.employmentId), 'gradeh_lm');
+    if (shut) throw new Error(shut);
     if (!ready(d)) throw new Error(WAIT_STAFF);
     if (d.record.version !== p.version) throw new Error(STALE);
     const key = { tenantId: ctx.tenantId, cycleId: cycle.cycleId, employmentId: p.employmentId };
@@ -257,11 +297,13 @@ export async function submitGradehAppraisal(ctx: SessionContext, input: z.input<
   return withPerformanceTenant(ctx, async (tx) => {
     // Never worked out on bands or points that are being changed this moment.
     await tx.execute(sql`select pg_advisory_xact_lock_shared(hashtext(${'onehr_gradeh_setting:' + ctx.tenantId}))`);
-    const { me, cycle, settings } = await open(tx, ctx);
+    const { a, me, cycle, policy, settings } = await open(tx, ctx);
     if (cycle.cycleId !== p.cycleId) throw new Error(STALE);
-    const d = (await drafts(tx, cycle.cycleId, await mine(tx, cycle.cycleId, me, p.employmentId))).get(p.employmentId);
+    const d = (await drafts(tx, cycle.cycleId, await appraisees(tx, a.link, cycle.cycleId, me, p.employmentId))).get(p.employmentId);
     if (!d) throw new Error(NOT_FOUND);
     if (d.record.lmSubmittedAt) return { submitted: true };
+    const shut = gradehWindowShut(await datesFor(tx, ctx, cycle.cycleId, policy, me, p.employmentId), 'gradeh_lm');
+    if (shut) throw new Error(shut);
     if (!ready(d)) throw new Error(WAIT_STAFF);
     if (!(await gradehFormText(tx))) throw new Error(FORM_TEXT_MISSING);
     if (d.record.version !== p.version) throw new Error(STALE);
@@ -287,6 +329,7 @@ export async function submitGradehAppraisal(ctx: SessionContext, input: z.input<
       tenantId: ctx.tenantId, aggregateType: 'onehr', aggregateId: p.employmentId, eventType: 'onehr.gradeh_submitted',
       actor: actorOf(ctx), payload: { cycleId: cycle.cycleId, version: p.version + 1 },
     });
+    await useManagerPass(tx, cycle.cycleId, me);
     return { submitted: true };
   });
 }
@@ -304,9 +347,9 @@ export async function ackGradehInPerson(ctx: SessionContext, input: z.input<type
   const userId = ctx.userId;
   if (!userId) throw new Error('Sign in to record it.');
   return withPerformanceTenant(ctx, async (tx) => {
-    const { me, cycle, settings } = await open(tx, ctx);
+    const { a, me, cycle, settings } = await open(tx, ctx);
     if (cycle.cycleId !== p.cycleId) throw new Error(STALE);
-    const d = (await drafts(tx, cycle.cycleId, await mine(tx, cycle.cycleId, me, p.employmentId))).get(p.employmentId);
+    const d = (await drafts(tx, cycle.cycleId, await appraisees(tx, a.link, cycle.cycleId, me, p.employmentId))).get(p.employmentId);
     if (!d) throw new Error(NOT_FOUND);
     if (!d.record.lmSubmittedAt) throw new Error('Submit the appraisal first.');
     if (await ackOf(tx, cycle.cycleId, p.employmentId) || await selfAckOf(tx, cycle.cycleId, p.employmentId)) throw new Error(ACK_DONE);
