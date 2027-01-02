@@ -115,6 +115,9 @@ describe('a6fe37fc — the leave configuration map', () => {
       '/admin/leave-config/settings',
       // fed8129b revision 2 — History Log: the button at the top right of Generate Entitlement, which is on the menu.
       GENERATION_RUNS_HREF,
+      // ea0042b0 — the old address of Run Earned Accrual: not a screen, a guarded redirect to Generate Entitlement, which is on the menu
+      // (test/ea0042b0-old-address-db.test.ts), like history-import below.
+      '/admin/leave-config/earned-accrual',
       // 864b2f2d — Add Adjustment, View History and Leave Balance Import: buttons at the top of Leave Adjustments, which is
       // on the menu. The import was that row's second tab.
       '/admin/leave-config/adjustments/new',
