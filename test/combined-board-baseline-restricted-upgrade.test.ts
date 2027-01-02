@@ -756,6 +756,11 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:23449,version:'7',when:1795495020049,tag:'20049_onehr_hod_seat_scopes',breakpoints:true},
  {idx:23450,version:'7',when:1795495020050,tag:'20050_onehr_led_one_person',breakpoints:true},
  {idx:23451,version:'7',when:1795495020051,tag:'20051_onehr_chair_offline_filters',breakpoints:true},
+ {idx:23452,version:'7',when:1795495020052,tag:'20052_onehr_gradeh_owner_rules',breakpoints:true},
+ {idx:23453,version:'7',when:1795495020053,tag:'20053_onehr_leader_owner_rules',breakpoints:true},
+ {idx:23454,version:'7',when:1795495020054,tag:'20054_onehr_assessment_owner_rules',breakpoints:true},
+ {idx:23455,version:'7',when:1795495020055,tag:'20055_onehr_talent_history_and_owner_rules',breakpoints:true},
+ {idx:23456,version:'7',when:1795495020056,tag:'20056_onehr_yes_no_checks',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},

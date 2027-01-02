@@ -14,6 +14,7 @@ import {defaultEmailDocument,emailDesignEnvelope,emailLocale} from '../lib/email
 import {assessmentReminderMessage} from '../lib/assessment-reminder-message';
 import {workflowEmailMessage} from '../deploy/identity-email/notification-message';
 import {saveNotificationEmailPolicy,saveNotificationEmailPreferences} from '../core/notification-email';
+import {startOnehrCycle} from './onehr-admin-role-fixture';
 import {dispatchNotificationsFromSweep} from '../core/notifications';
 
 let b:Base,admin:SessionContext,recipient:SessionContext,employmentId:string,employeeCode:string,cycleId:string;
@@ -30,7 +31,7 @@ beforeEach(async()=>{
  const [grade]=await owner.db.insert(schema.jobGrade).values({tenantId:b.tenantId,code:'12',name:'Fictional grade'}).returning();await owner.db.update(schema.employment).set({gradeId:grade.id}).where(inArray(schema.employment.id,[employmentId,manager.employmentId]));
  ({cycleId}=await perf.createCycle(admin,{name:'Fictional preview cycle',companyId:b.companyId,periodStart:`${year}-01-01`,periodEnd:`${year}-12-31`}));
  const policy=defaultPolicy(framework);policy.profiles=[{id:randomUUID(),companyId:b.companyId,grade:'12',name:'Fictional profile',competencies:[{id:'preview-skill',principle:'Technical',text:'Fictional competency',future:false}]}];
- await perf.configureOnehrCycle(admin,cycleId,null,policy);await perf.openCycle(admin,{cycleId});
+ await perf.configureOnehrCycle(admin,cycleId,null,policy);await startOnehrCycle(b,cycleId);
  const [employee]=await owner.db.select({code:schema.employment.employeeCode}).from(schema.employment).where(eq(schema.employment.id,employmentId));employeeCode=employee.code!;
 });
 async function localeReader(ctx:SessionContext,selected=employmentId,languageEmployment=selected,cycle=cycleId){return withTenant(ctx,async tx=>{

@@ -36,7 +36,7 @@ export async function loadOpenings(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>
     ) o join review_cycle c on c.id = o.cycle_id and c.tenant_id = o.tenant_id
     where o.tenant_id = ${ctx.tenantId}::uuid and o.cycle_id = ${cycleId}::uuid and c.status in ('open', 'calibration')
       and o.holder_employment_id in (${list})
-      and not coalesce(app.onehr_subject_released(o.cycle_id, o.subject_employment_id), false)`) : [];
+      and app.onehr_subject_released(o.cycle_id, o.subject_employment_id) is false`) : [];
   const all = [...rows].map(r => ({ ...r, until: r.until_at === null ? null : new Date(r.until_at).toISOString() }));
   return {
     ends: all.flatMap(r => (r.until ? [r.until] : [])),

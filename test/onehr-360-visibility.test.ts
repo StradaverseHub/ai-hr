@@ -1,5 +1,6 @@
 /** What each reader gets of a 360, run as `ai_hr_app` through `withTenant`: the raters' scores and overall remarks, the
  *  closed result, and the line manager's 360 band. */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
 import { withTenant, type SessionContext } from '../db/client';
@@ -430,13 +431,42 @@ describe('the 360 answers stay with who may read them',()=>{
   });
 
   it('counts results as out once they went to the leaders',async()=>{
-    const out=async()=>(await inside<{v:boolean}>(a,sql`select app.onehr_subject_released(${cycleId}::uuid,${subject.employmentId}::uuid) as v`))[0].v;
+    const admin=await boss(),out=async()=>(await inside<{v:boolean}>(admin,sql`select app.onehr_subject_released(${cycleId}::uuid,${subject.employmentId}::uuid) as v`))[0].v;
     expect(await out()).toBe(false);
     await seed(tx=>tx.execute(sql`insert into performance_assessment_release(tenant_id,review_id,updated_by) values (${b.tenantId},${reviewId},${a.userId})`));expect(await out()).toBe(false);
     for(const c of ['performance_leader_released_at','potential_leader_released_at','talent_leader_released_at','feedback_released_at']){
       await seed(tx=>tx.execute(sql`update performance_assessment_release set ${sql.raw(c)}=now() where review_id=${reviewId}`));expect(await out(),c).toBe(true);
       await seed(tx=>tx.execute(sql`update performance_assessment_release set ${sql.raw(c)}=null where review_id=${reviewId}`));expect(await out(),c).toBe(false);
     }
+  });
+
+  it('tells whether results are out to an opening\'s administrators, its holder and the reminder job only',async()=>{
+    const out=async(ctx:SessionContext)=>(await withTenant(ctx,tx=>tx.execute<{v:boolean|null}>(sql`select app.onehr_subject_released(${cycleId}::uuid,${subject.employmentId}::uuid) as v`)))[0].v;
+    const job:SessionContext={...a,userId:undefined,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]};
+    await seed(tx=>tx.execute(sql`insert into performance_assessment_release(tenant_id,review_id,updated_by,feedback_released_at) values (${b.tenantId},${reviewId},${a.userId},now())`));
+    expect([await out(await boss()),await out(job)]).toEqual([true,true]);
+    expect(await out(a)).toBeNull();
+    expect([await out(self),await out(mgr),await out(peers[0].ctx)]).toEqual([null,null,null]);
+    await seed(tx=>tx.execute(sql`insert into performance_onehr_reopen(tenant_id,cycle_id,part,subject_employment_id,holder_employment_id,reason,until_at,reopened_by)
+      values (${b.tenantId},${cycleId},'tc_approve',${subject.employmentId},${manager.employmentId},'Example',now()+interval '1 day',${a.userId})`));
+    expect([await out(mgr),await out(self),await out(peers[0].ctx)]).toEqual([true,null,null]);
+    expect((await withTenant(peers[0].ctx,tx=>tx.execute<{v:boolean}>(sql`select app.onehr_subject_released(${cycleId}::uuid,null::uuid) as v`)))[0].v).toBe(false);
+  });
+
+  it('tells whether a competency list is open to those who open the assessment and the reminder job only',async()=>{
+    const open=async(ctx:SessionContext)=>(await withTenant(ctx,tx=>tx.execute<{v:boolean}>(sql`select app.onehr_competency_add_open(${reviewId}::uuid) as v`)))[0].v;
+    const job:SessionContext={...a,userId:undefined,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]};
+    expect([await open(a),await open(job),await open(self),await open(mgr)]).toEqual([true,true,true,true]);
+    expect(await open(peers[0].ctx)).toBe(false);
+  });
+
+  it('tells whether a release notice stands to the person and to group administrators only',async()=>{
+    const release=randomUUID();
+    await seed(tx=>tx.execute(sql`insert into onehr_gradeh_release(id,tenant_id,cycle_id,company_id,people,released_by) values (${release},${b.tenantId},${cycleId},${b.companyId},1,${a.userId})`));
+    const stands=async(ctx:SessionContext)=>(await withTenant(ctx,tx=>tx.execute<{v:boolean}>(sql`select app.onehr_gradeh_notice_stands(${release}::uuid,${subject.employmentId}::uuid) as v`)))[0].v;
+    const job:SessionContext={...a,userId:undefined,personId:null,roles:['hr_admin'],grants:[{role:'hr_admin',companyId:null}]};
+    expect([await stands(a),await stands(job),await stands(self)]).toEqual([true,true,true]);
+    expect([await stands(mgr),await stands(peers[0].ctx)]).toEqual([false,false]);
   });
 
   it('counts one person with two employments once',async()=>{

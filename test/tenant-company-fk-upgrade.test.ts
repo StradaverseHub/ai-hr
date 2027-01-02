@@ -965,6 +965,11 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23449,version:'7',when:1795495020049,tag:'20049_onehr_hod_seat_scopes',breakpoints:true},
  {idx:23450,version:'7',when:1795495020050,tag:'20050_onehr_led_one_person',breakpoints:true},
  {idx:23451,version:'7',when:1795495020051,tag:'20051_onehr_chair_offline_filters',breakpoints:true},
+ {idx:23452,version:'7',when:1795495020052,tag:'20052_onehr_gradeh_owner_rules',breakpoints:true},
+ {idx:23453,version:'7',when:1795495020053,tag:'20053_onehr_leader_owner_rules',breakpoints:true},
+ {idx:23454,version:'7',when:1795495020054,tag:'20054_onehr_assessment_owner_rules',breakpoints:true},
+ {idx:23455,version:'7',when:1795495020055,tag:'20055_onehr_talent_history_and_owner_rules',breakpoints:true},
+ {idx:23456,version:'7',when:1795495020056,tag:'20056_onehr_yes_no_checks',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3071,7 +3076,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // 12280, 12310, 12340 and 12350: plan, career and KPI answer rules, the reminder job's reads and the audit chain check.
   const planPrivateFunctions=['app.onehr_career_shared(uuid,uuid)','app.onehr_kpi_answer_guard()','app.onehr_plan_privacy_guard()',
    'app.onehr_review_released(uuid)'];
-  addedFunctions.push(...planPrivateFunctions,'app.assessment_career_access(uuid,uuid)','app.onehr_career_self_profile(uuid)',
+  addedFunctions.push(...planPrivateFunctions,'app.assessment_career_access(uuid,uuid)','app.assessment_promotion_standing(uuid,uuid,date)','app.onehr_career_self_profile(uuid)',
    'app.onehr_json_normal(jsonb)','app.onehr_kpi_moderated(jsonb)','app.onehr_kpi_steps(jsonb)','app.onehr_plan_reminder_status(uuid,uuid)',
    'app.onehr_plan_status_for_admin(uuid)','app.onehr_plan_year(uuid)','app.onehr_reopen_kpi_results(uuid,integer,text)','app.onehr_reopen_plan(uuid,integer,text)','app.onehr_review_task_facts(uuid)',
    'app.verify_audit_chain()');

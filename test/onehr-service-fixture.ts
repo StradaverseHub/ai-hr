@@ -83,11 +83,11 @@ export function createOnehrServiceFixtures(fixtureState: {readonly b: Base; read
     // into explicit native Demonstrate answers with no supporting examples, creating a real question.
     const selfAnswer=selfDemonstrates?'yes':'no';
     await perf.submitOnehrCompetencies(fixtureState.self,fixtureState.reviewId,(await view(fixtureState.self)).revision,{'skill-1':{answer:selfAnswer,remark:''},'skill-2':{answer:selfAnswer,remark:''}},false,'I am developing these skills through assigned work.',sections?{Technical:'Employee category history.'}:{});
-    if(reviewCompetencies)await perf.submitOnehrCompetencies(fixtureState.mgr,fixtureState.reviewId,(await view()).revision,{'skill-1':{answer:'yes',remark:'Observed delivery'},'skill-2':{answer:'yes',remark:'Observed future skill'}},true,'',sections?{Technical:'Manager category history.'}:{});
+    if(reviewCompetencies)await perf.submitOnehrCompetencies(fixtureState.mgr,fixtureState.reviewId,(await view()).revision,{'skill-1':{answer:'yes',remark:'Observed delivery'},'skill-2':{answer:'yes',remark:'Observed future skill'}},true,'Ready for broader delivery work.',sections?{Technical:'Manager category history.'}:{});
     await perf.assignOnehrPanel(fixtureState.mgr,fixtureState.reviewId,(await view()).revision,fixtureState.peers.map(p=>({employmentId:p.employmentId,relationship:'peer'})));
     for(let i=0;i<fixtureState.peers.length;i++){
       const requests=await perf.onehrAssignments(fixtureState.peers[i].ctx);const request=requests.feedback.find(r=>r.subject==='Assessment subject')!;const card=await perf.getOnehrFeedback(fixtureState.peers[i].ctx,request.id);
-      const answer=i<2?'yes':'no';await perf.submitOnehrFeedback(fixtureState.peers[i].ctx,request.id,Object.fromEntries(card.statements.map(s=>[s.id,answer])),answer==='yes'?'Consistently observed these behaviours':'');
+      const answer=i<2?'yes':'no';await perf.submitOnehrFeedback(fixtureState.peers[i].ctx,request.id,Object.fromEntries(card.statements.map(s=>[s.id,answer])),answer==='yes'?'Consistently observed these behaviours':'These behaviours are still developing.');
     }
   }
   async function reviewerPlan(allMatrix=false){
