@@ -50,8 +50,10 @@ export function CloseTicksBar() {
         <p aria-hidden={count > 0 || undefined} className={`col-start-1 row-start-1 ${count ? 'invisible' : ''}`}>{t(scope.mayClose && scope.mayUnlock ? 'ticks.hint' : scope.mayClose ? 'ticks.hintClose' : 'ticks.hintUnlock')}</p>
         <p role="status" className="col-start-1 row-start-1">{count ? t('ticks.count', {count}) : ''}</p>
       </div>
-      <button type="button" disabled={!count} onClick={clear} className={`text-primary hover:underline ${off}`}>{t('ticks.clear')}</button>
-      {scope.mayUnlock && <button type="button" disabled={!count} aria-haspopup="dialog" onClick={() => open('unlock')} className={`${btnGhost} h-8 ${off}`}>{t('button.unlock')}</button>}
+      <div className="flex items-center gap-x-3">
+        <button type="button" disabled={!count} onClick={clear} className={`text-primary hover:underline ${off}`}>{t('ticks.clear')}</button>
+        {scope.mayUnlock && <button type="button" disabled={!count} aria-haspopup="dialog" onClick={() => open('unlock')} className={`${btnGhost} h-8 ${off}`}>{t('button.unlock')}</button>}
+      </div>
     </div>
   );
 }

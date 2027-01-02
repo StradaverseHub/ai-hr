@@ -267,6 +267,10 @@ describe('the list, the dates and the warning', () => {
       expect(boxes().every((one) => one.checked)).toBe(true);
       await drawnOnce();
       expect(at(table()).toJSON()).toEqual(before);
+      // Clear and Unlock Attendance go to the next line together.
+      const [clear, unlock] = [...document.querySelectorAll('[data-close-ticks] button')].map((one) => at(one));
+      expect(Math.abs(clear!.top + clear!.bottom - unlock!.top - unlock!.bottom) / 2, `${locale}: Clear and Unlock Attendance on one line`).toBeLessThanOrEqual(1);
+      expect(clear!.right, locale).toBeLessThan(unlock!.left);
       fits(main(), width);
       expect(await movedIn(main, async () => { await press(document.querySelector('[data-close-ticks] button[aria-haspopup="dialog"]')!); await waitFor(() => expect(closeWindow()).not.toBeNull()); }, 2)).toEqual([]);
       const r = at(closeWindow());
