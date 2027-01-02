@@ -58,6 +58,21 @@ administrator can unlock them with a reason. What is stored is what step 1 shows
 - What changed between two closes is derived from the two stored revisions when the history is read, and is not stored a third time.
 - Retrieving closed results into a payroll is step 3.
 
+## Measured
+
+5,000 employees and 31 days, on the runner of GitHub Actions (2 January 2027):
+
+| What | Time |
+|---|---|
+| The check, 100 employees in a step | 39 s |
+| The close, 25 employees in a step | 149 s, the longest step 0.9 s |
+| Unlocking 200 employees (6,200 dates) | 0.9 s |
+| A clock-in, without the lock / with it / with all 155,000 dates closed | 0.38 s / 0.37 s / 0.38 s |
+| An import of 200 clockings, the same three | 15.6 s / 15.3 s / 15.6 s |
+| The lock alone, for one row / for 5,000 rows, all dates closed | 0.04 ms / 9.5 ms |
+| Overtime records of 10 employees, before 11230 / with it, for HR of the whole customer | 1,292 ms / 0.7 ms |
+| The same, for the HR Admin of one company | 1,655 ms / 13 ms |
+
 ## Rejected
 
 - **Locking each employee while closing.** The employee's lock is the one a clocking takes: a close of thousands would make people wait at the
