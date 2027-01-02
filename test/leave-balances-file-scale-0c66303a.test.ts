@@ -151,8 +151,9 @@ describe('Leave Management, Export Balances', () => {
     expect(csv.statements, 'statements of the whole request').toBeLessThanOrEqual(45);
   }, 600_000);
 
-  it('ten leave types for nearly a thousand employees', async () => {
+  it('one and ten leave types for nearly a thousand employees', async () => {
     const { chosen, n } = await aThousand();
+    await measure('balances: one leave type, nearly 1,000 employees', balances, `asOf=2026-12-31${only('ANNUAL')}`, { rows: n, companies: chosen });
     for (const format of ['csv', 'xlsx'] as const) await measure('balances: ten leave types, nearly 1,000 employees', balances, `asOf=2026-12-31${only(...TEN)}`, { rows: n * 10, companies: chosen, format });
   }, 600_000);
 
