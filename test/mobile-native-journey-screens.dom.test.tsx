@@ -216,6 +216,21 @@ describe('native leave job',()=>{
     const [path,sent]=f.post.mock.calls.at(-1)! as [string,FormData];
     expect(path).toBe('leave-requests');expect(JSON.parse(String(sent.get('command')))).toMatchObject({leaveTypeId:'annual',reasonCategory:'illness',unpaidConsent:true});
   });
+  it('2bea4d8e: leave given per event: the server\'s own sentence stands on the form, and there is nothing to send',async()=>{
+    const said='Marriage Leave is given per event. Apply for it on the web, where you can enter the date of the event.';
+    const f=fixture();render(<f.App kind="leave"/>);startRequest();
+    f.post.mockResolvedValueOnce({days:1,unpaidDays:0,emergencySplit:false,overrides:[],refused:said});
+    fireEvent.click(screen.getByText('reviewRequest'));expect((await screen.findByRole('alert')).textContent).toBe(said);
+    expect(screen.queryByText('submitRequest')).toBeNull();expect(f.post.mock.calls.map(c=>c[0])).not.toContain('leave-requests');
+    // Nothing of it is a request on its way: another leave type is reviewed and sent as always.
+    expect(f.stage).not.toHaveBeenCalled();expect(f.drafts().leave).toMatchObject({phase:'edit'});
+    f.post.mockResolvedValueOnce({days:1,unpaidDays:0,emergencySplit:false,overrides:[],refused:null});
+    fireEvent.click(screen.getByText('reviewRequest'));await screen.findByText('submitRequest');expect(screen.queryByRole('alert')).toBeNull();
+    // An older server says it only when the request is sent: the sentence is shown as it came, not as a request nobody knows about.
+    f.post.mockResolvedValueOnce({outcome:'refused',code:'leave_refused',message:said});
+    fireEvent.click(screen.getByText('submitRequest'));expect((await screen.findByRole('alert')).textContent).toBe(said);
+    expect(screen.queryByText('leaveUncertain')).toBeNull();expect(f.post.mock.calls.filter(c=>c[0]==='leave-requests')).toHaveLength(1);
+  });
   it('shows half/hour pickers from eligibility, and cancellation never submits',()=>{
     const f=fixture();render(<f.App kind="leave"/>);startRequest();fireEvent.click(screen.getByText('hourly'));expect(screen.getByText('fromTime')).toBeTruthy();expect(screen.getByText('toTime')).toBeTruthy();expect(screen.queryByText('endDate')).toBeNull();expect(screen.queryByRole('textbox',{name:'fromTime'})).toBeNull();fireEvent.click(screen.getByText('cancel'));expect(f.post).not.toHaveBeenCalled();expect(f.drafts().leave).toBeNull();
   });
