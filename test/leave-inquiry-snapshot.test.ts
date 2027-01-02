@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as s from '../db/schema';
 import { hireEmployee } from '../core/org';
-import { collectInquiryExport, leaveInquirySnapshot, leaveInquiryContext, leaveInquiryBalancePairs, leaveInquiryRecordsPage, leaveInquiryRecordsPageTx } from '../core/leave-inquiry';
+import { collectInquiryExport, leaveInquirySnapshot, leaveInquiryContext, leaveInquiryBalancePairs, leaveInquiryRecordsKeysetPageTx, leaveInquiryRecordsPage, leaveInquiryRecordsPageTx } from '../core/leave-inquiry';
 import { inquiryBalanceFile } from '../app/leave/balance-rows/inquiry-data';
 import { parseInquiryQuery } from '../lib/leave-inquiry-query';
 import { todayInKualaLumpur } from '../lib/hr-date';
@@ -48,10 +48,10 @@ describe('23e87eef: one explicit authorized export snapshot', () => {
     const exported = await leaveInquirySnapshot(ctx, [b.companyId], q, async (tx, scope) => {
       const [state] = await tx.execute(sql`select current_setting('transaction_isolation') as isolation,current_setting('transaction_read_only') as readonly`) as unknown as { isolation: string; readonly: string }[];
       expect(state).toEqual({ isolation: 'repeatable read', readonly: 'on' });
-      return collectInquiryExport(async window => {
-        const page = await leaveInquiryRecordsPageTx(tx, ctx, scope, q, window);
-        if (window.offset === 0) {
-          expect(page.total).toBe(2_400); expect(page.rows).toHaveLength(2_000); // a file is read in steps of 2,000 rows
+      return collectInquiryExport(async step => {
+        const page = await leaveInquiryRecordsKeysetPageTx(tx, ctx, scope, q, step);
+        if (step.after === undefined) {
+          expect(page.total).toEqual({ count: 2_400, capped: false }); expect(page.rows).toHaveLength(2_000); // a file is read in steps of 2,000 rows
           const [added] = await owner.db.insert(s.leaveRequest).values({ tenantId: b.tenantId, employmentId: workers[0].employmentId, leaveTypeId: b.annualLeaveTypeId, startDate: today, endDate: today, days: '1', status: 'pending', createdAt: new Date(stamp + 5_000_000) }).returning({ id: s.leaveRequest.id }); inserted = added.id;
           await owner.db.update(s.leaveRequest).set({ status: 'approved' }).where(eq(s.leaveRequest.id, oldest.id));
         }
@@ -104,7 +104,7 @@ it('both export routes pass the same explicit snapshot through membership and ca
     expect(route).not.toContain('await leaveInquiryContext(');
   }
   expect(balances).toContain('inquiryBalanceFile(session, inquiry, query, locale, tx)');
-  expect(records).toContain('leaveInquiryRecordsPageTx(tx, session, inquiry, query, window)');
+  expect(records).toContain('leaveInquiryRecordsKeysetPageTx(tx, session, inquiry, query, page)');
   expect(hydration).toContain('leaveInquiryBalancePairsTx(tx, ctx, scope, query, locale)');
   expect(hydration).toContain('employeeBalanceRowsOfManyTx(tx, hydrationContext, typesOf, query.asOf, locale)');
   expect(rows).toContain('readManyOwnLeaveInputsTx(tx, {');

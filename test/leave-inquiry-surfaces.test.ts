@@ -300,9 +300,8 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
 
 describe('953be4b0: the leave records HR reads, on Application History since 0c66303a', () => {
   it('reads the canonical transaction projection within the authorized All/single scope and leave-type filter', () => {
-    // The file at its former address keeps leaveInquiryRecordsPageTx (pinned in test/leave-inquiry-employee-search.test.ts).
-    // ADR 0181 Phase 4: the keyset page is read under the same verified context and principal; Leave Management › Leave History
-    // and the assistant's leave tool use it.
+    // ADR 0181 Phase 4: the keyset page is read under the same verified context and principal; Leave Management › Leave History, the
+    // assistant's leave tool and the file at its former address (test/leave-inquiry-employee-search.test.ts) use it.
     expect(read('core/leave-management.ts') + read('packs/leave/tools.ts')).toContain('leaveInquiryRecordsKeysetPageTx(');
     {
       const owner = read('core/leave-inquiry.ts');

@@ -169,7 +169,7 @@ export async function EntitlementDetails({
   const figures = (label: string) => ({ label });
   /** One table of records, `label` says of what. Where it is wider than the panel it moves inside its own box, by touch and by keyboard. */
   const table_ = (label: string, head: (string | { label: string })[], body: ReactNode, testId: string) => (
-    <div className="relative"><ScrollRegion label={label} className="overflow-x-auto">
+    <div className="relative"><ScrollRegion label={label} className="overflow-x-auto pb-2">
       <table className="w-full text-xs" data-testid={testId}>
         <thead className="text-left text-muted-foreground"><tr>{head.map((h, i) => <th key={i} className={`${pad} font-medium${typeof h === 'string' ? '' : ' text-right'}`}>{typeof h === 'string' ? h : h.label}</th>)}</tr></thead>
         <tbody className="divide-y divide-border">{body}</tbody>
@@ -279,7 +279,7 @@ export async function EntitlementDetails({
               <td className={td}>{dated(e.date)}</td>
               <td className={td}>{t(`hist_${e.kind}`)}{detail && <span className="block text-muted-foreground">{detail}</span>}</td>
               <td className={`${td} tabular-nums`} data-col="reference">{e.reference ?? <span aria-label={t('noReference')}>—</span>}</td>
-              <td className={td}>{e.requestId ? <Link href={recordsHref(e.date)} className="text-primary hover:underline">{e.description}</Link> : (e.description ?? '—')}</td>
+              <td className={td}>{e.requestId ? <Link href={recordsHref(e.date)} className="text-primary hover:underline">{dated(e.description ?? '')}</Link> : e.description ? dated(e.description) : '—'}</td>
               <td className={`${tdNum} ${e.days < 0 ? 'text-foreground' : 'text-emerald-800 dark:text-emerald-400'}`} data-col="days">{signed(e.days)}</td>
               <td className={td}>{t(`src_${e.source}`)}</td>
             </tr>

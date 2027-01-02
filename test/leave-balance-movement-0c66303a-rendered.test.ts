@@ -116,18 +116,20 @@ it('the lines of a shared balance, and what is behind them', async ({ signal }) 
       await look('open');
 
       // A table that is wider than the panel moves in its own box, to its last column; the panel and the page stand still.
-      const reached: { table: string; last: boolean; still: number[] }[] = [];
+      const reached: { table: string; last: boolean; covered: number; still: number[] }[] = [];
       for (const box of await page.getByRole('dialog').locator('[role="region"]:has(> table)').all()) {
         await box.hover();
         await page.mouse.wheel(900, 0);
         await page.waitForTimeout(400);
         reached.push(await box.evaluate((el) => ({
           table: el.querySelector('table')!.dataset.testid!, last: el.scrollLeft > 0 && el.querySelector('th:last-child')!.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1,
+          // The bar of the box lies below the last row, not on it.
+          covered: Math.max(0, ...[...el.parentElement!.querySelectorAll<HTMLElement>(':scope > [data-scroll-bar="across"]')].filter((bar) => !bar.hidden).map((bar) => Math.round(el.querySelector('table')!.getBoundingClientRect().bottom - bar.getBoundingClientRect().top))),
           still: [el.closest('[data-drawer-body]')!.scrollLeft, document.documentElement.scrollLeft],
         })));
       }
       checks[`reached-${where}`] = reached;
-      for (const one of reached) expect.soft(one, where).toEqual({ table: one.table, last: true, still: [0, 0] });
+      for (const one of reached) expect.soft(one, where).toEqual({ table: one.table, last: true, covered: 0, still: [0, 0] });
       if (width === 375) await section.screenshot({ path: join(evidence, `balance-movement-moved-${where}.png`), animations: 'disabled' });
       if (width === 375 && locale === 'ta' && canDraw(locale)) expect.soft(reached.map((one) => one.table), where).toContain('leave-details-adjustments');
       expect.soft(await page.locator('body').innerText(), where).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);

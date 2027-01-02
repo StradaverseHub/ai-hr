@@ -3229,7 +3229,7 @@ function leaveRequestSortKey(sort: string | undefined) {
  *  listLeaveRequestsPageTx (the chosen column in the chosen direction, then newest application first, then id),
  *  continuing after (or, backwards, before) an anchor request read under the viewer's own row security, with a
  *  total that is exact below the count cap and "cap+" above it (`exactCount` lifts the cap). An invisible or
- *  removed anchor serves the first page. Exports and the mobile history keep listLeaveRequestsPageTx. */
+ *  removed anchor serves the first page. The mobile history keeps listLeaveRequestsPageTx. */
 export async function listLeaveRequestsKeysetPageTx(
   tx: Tx, ctx: SessionContext, p: Omit<LeaveRequestPageOptions, 'limit' | 'offset' | 'before'>,
   q: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>,

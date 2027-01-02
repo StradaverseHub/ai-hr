@@ -8,7 +8,7 @@ import type {EmployeeChoice,EmployeeChoiceInput,EmployeeChoicePage} from '../lib
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { isAdmin } from '../lib/authz-model';
 import { InquiryQueryError, type InquiryQuery } from '../lib/leave-inquiry-query';
-import type { KeysetPageQuery } from '../lib/pagination';
+import type { KeysetPageQuery, KeysetRead } from '../lib/pagination';
 import { adminCompanies, adminCompaniesTx, listLeaveInquiryEmployeesTx, leaveBalanceInquiryMembershipTx, listLeaveRequestsPageTx, listLeaveRequestsKeysetPageTx, type LeaveInquiryEmployee, listLeaveInquiryPickerIdentitiesTx,leaveInquiryPickerFacetsTx,leaveInquiryPickerDisplayRowsTx,leaveInquiryPickerOrgFacetsTx } from './read';
 import {isAiPresentationPrincipalCurrentTx,isAiPrincipalCurrentTx} from './ai-principal';
 import {boundPersonnelStatementTx} from './personnel-read-bounds';
@@ -100,9 +100,8 @@ export async function leaveInquiryRecordsPageTx(tx: Tx, ctx: SessionContext, sco
     sort: query.sort, dir: query.dir, limit: window.limit, offset: window.offset,
   });
 }
-/** ADR 0181 Phase 4: the Employee Leave Record screen's page by key, under the same authorization as
- *  leaveInquiryRecordsPageTx (the verified context, its transaction and the inquiry principal). The export keeps the
- *  exact OFFSET-batched reader above. */
+/** ADR 0181 Phase 4: the same page by key, under the same authorization as leaveInquiryRecordsPageTx (the verified context,
+ *  its transaction and the inquiry principal). Leave Management › Leave History reads it, and the file at its former address. */
 export async function leaveInquiryRecordsKeysetPageTx(tx: Tx, ctx: SessionContext, scope: LeaveInquiryContext, query: InquiryQuery,
   page: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>) {
   query=structuredClone(query);page={...page};
@@ -157,18 +156,21 @@ export const LEAVE_INQUIRY_EXPORT_LIMIT = 10_000;
 export function refuseLongLeaveFile(rows: number) {
   if (rows > LEAVE_INQUIRY_EXPORT_LIMIT) throw new InquiryQueryError('Export exceeds 10,000 rows. Narrow the filters and try again.');
 }
-/** Collect a complete filtered file, page by page, inside the caller's explicit read-only snapshot. */
-export async function collectInquiryExport<T>(read: (window: { limit: number; offset: number }) => Promise<{ rows: T[]; total: number }>): Promise<T[]> {
-  const step = 2_000; // the most `checkWindow` allows: every step works out and sorts the whole list again
-  const first = await read({ limit: step, offset: 0 });
-  refuseLongLeaveFile(first.total);
-  const rows = [...first.rows];
-  for (let offset = first.rows.length; offset < first.total; offset += step) {
-    const next = await read({ limit: step, offset });
-    if (next.total !== first.total || !next.rows.length) throw new InquiryQueryError('Results changed during export. Try again.');
-    rows.push(...next.rows);
+/** A complete filtered file inside the caller's explicit read-only snapshot, 2,000 rows at a time (the most `checkWindow` allows). Each step goes
+ *  on after the last row of the one before, so none works out again the rows that are already in the file (0c66303a). */
+export async function collectInquiryExport<T extends { id: string }>(
+  read: (page: Pick<KeysetPageQuery, 'limit' | 'after' | 'last' | 'exactCount' | 'size'>) => Promise<{ rows: T[] } & Pick<KeysetRead, 'total' | 'hasNext' | 'anchorFound'>>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  let total = 0, more = true;
+  while (more) {
+    const after = rows.at(-1)?.id, step = await read({ limit: 2_000, after, last: false, exactCount: after === undefined, size: 200 });
+    if (after === undefined) refuseLongLeaveFile(total = step.total.count);
+    rows.push(...step.rows);
+    more = step.hasNext;
+    if (!step.anchorFound || rows.length > total || (more && !step.rows.length)) throw new InquiryQueryError('Results changed during export. Try again.');
   }
-  if (rows.length !== first.total) throw new InquiryQueryError('Results changed during export. Try again.');
+  if (rows.length !== total) throw new InquiryQueryError('Results changed during export. Try again.');
   return rows;
 }
 

@@ -7,7 +7,7 @@ import { hireEmployee } from '../core/org';
 import { setLeaveTypeRules, updateLeaveType } from '../core/admin';
 import { decideLeave, openLeaveYear, requestLeave } from '../core/leave';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { leaveInquiryContext, leaveInquiryBalancePairs, leaveInquiryRecordsPage, collectInquiryExport } from '../core/leave-inquiry';
+import { leaveInquiryContext, leaveInquiryBalancePairs, leaveInquiryRecordsKeysetPageTx, leaveInquiryRecordsPage, leaveInquirySnapshotForContext, collectInquiryExport } from '../core/leave-inquiry';
 import { leaveBalances, leaveBalancesTx, leaveEntitlementBreakdown, leaveEntitlementBreakdownTx } from '../core/read';
 import { withTenant } from '../db/client';
 import { inquiryBalanceFile } from '../app/leave/balance-rows/inquiry-data';
@@ -137,7 +137,7 @@ describe('23e87eef: authorized All/single inquiry', () => {
   it('record count/page/export share scope, KL applied-day versus leave overlap and stable ties', async () => {
     const query = q({ from: '2026-10-15', to: '2026-10-15', dateMode: 'applied' }, 'records'); const scope = await leaveInquiryContext(ctx, [b.companyId], query);
     const page = await leaveInquiryRecordsPage(ctx, scope, query); expect(page.rows).toHaveLength(50); expect(page.total).toBe(103);
-    const all = await collectInquiryExport(window => leaveInquiryRecordsPage(ctx, scope, query, window)); expect(all).toHaveLength(103); expect(new Set(all.map(r => r.id)).size).toBe(103); expect(all.slice(0, 50)).toEqual(page.rows);
+    const all = await leaveInquirySnapshotForContext(ctx, scope, query, (tx, current) => collectInquiryExport(step => leaveInquiryRecordsKeysetPageTx(tx, ctx, current, query, step))); expect(all).toHaveLength(103); expect(new Set(all.map(r => r.id)).size).toBe(103); expect(all.slice(0, 50)).toEqual(page.rows);
     expect(all.every(r => r.company === 'Acme Sdn Bhd')).toBe(true);
     expect((await leaveInquiryRecordsPage(ctx, scope, q({ status: 'cancelled' }, 'records'))).total).toBe(51);
     const singleQuery = q({ emp: mine }, 'records');
@@ -148,8 +148,17 @@ describe('23e87eef: authorized All/single inquiry', () => {
     const both = await leaveInquiryContext(ctx, [b.companyId, company2], q({}, 'records')); expect((await leaveInquiryRecordsPage(ctx, both, q({}, 'records'))).total).toBe(105);
   });
   it('refuses oversized and changing exports instead of producing a partial file', async () => {
-    await expect(collectInquiryExport(async () => ({ rows: [], total: 10_001 }))).rejects.toThrow('Export exceeds');
-    await expect(collectInquiryExport(async w => ({ rows: [w.offset], total: w.offset ? 2 : 3 }))).rejects.toThrow('Results changed');
+    const step = (ids: string[], count: number, over = {}) => ({ rows: ids.map(id => ({ id })), total: { count, capped: false }, hasNext: false, anchorFound: true, ...over });
+    await expect(collectInquiryExport(async () => step([], 10_001))).rejects.toThrow('Export exceeds');
+    // A step too few, a row too many, a step without rows, and a last row that is gone.
+    await expect(collectInquiryExport(async () => step(['a'], 3))).rejects.toThrow('Results changed');
+    await expect(collectInquiryExport(async () => step(['a', 'b'], 1))).rejects.toThrow('Results changed');
+    await expect(collectInquiryExport(async () => step([], 3, { hasNext: true }))).rejects.toThrow('Results changed');
+    await expect(collectInquiryExport(async ({ after }) => step(['a'], 2, after ? { anchorFound: false } : { hasNext: true }))).rejects.toThrow('Results changed');
+    // Each step asks for what comes after the last row it has, and only the first counts everything.
+    const asked: unknown[] = [];
+    expect(await collectInquiryExport(async ({ after, exactCount }) => { asked.push([after, exactCount]); return after ? step(['c'], 1) : step(['a', 'b'], 3, { hasNext: true }); })).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    expect(asked).toEqual([[undefined, true], ['b', false]]);
   });
   it('explicit Tx seams equal standalone canonical defaults and dated reads', async () => {
     const opts = { includeHidden: true, includeArchived: true, includeIneligible: true, asOf: '2026-10-15' };
