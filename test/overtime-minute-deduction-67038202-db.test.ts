@@ -196,6 +196,8 @@ describe('67038202 · who it does not reach',()=>{
   // The group took its rules from the pattern when the request was filed, so the version in force on the day decides, not the one of the day it was filed.
   await work(employmentId,asked,'20:00:00');
   expect(await listAttendanceCorrections(approver.ctx,{requestId:id})).toMatchObject([{id,status:'pending',systemOtMinutes:120,minuteDeduction:WITHIN}]);
+  expect((await approveBy(approver,id)).status).toBe('approved');
+  expect((await recorded(employmentId,asked)).result).toMatchObject({minutes:'90/1',worked:[120]});
  },240_000);
  it('a Schedule Group that holds its own rules, whatever its pattern says',async()=>{
   const {employmentId}=await company({deduction:WITHIN,version:1}),date=day(source());
@@ -385,6 +387,11 @@ describe('67038202 · what is read afterwards',()=>{
   expect(waiting).toMatchObject({id,status:'pending',systemOtMinutes:180});expect(Object.hasOwn(waiting,'minuteDeduction')).toBe(false);
   const stored=await attendanceOf(employmentId,date);
   expect(stored.otMinutes).toBe(180);expect(JSON.stringify(stored.calcTrace)).not.toContain('minuteDeduction');
+  // Nor does the decision bring one.
+  expect((await approveBy(approver,id)).status).toBe('approved');
+  const decided=await attendanceOf(employmentId,date);
+  expect(decided.otMinutes).toBe(180);expect(JSON.stringify(decided.calcTrace)).not.toContain('minuteDeduction');
+  expect(JSON.stringify(await attendanceApplicationDetail(ctx,[b.companyId],id))).not.toContain('minuteDeduction');
  },180_000);
 });
 
