@@ -970,6 +970,13 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23454,version:'7',when:1795495020054,tag:'20054_onehr_assessment_owner_rules',breakpoints:true},
  {idx:23455,version:'7',when:1795495020055,tag:'20055_onehr_talent_history_and_owner_rules',breakpoints:true},
  {idx:23456,version:'7',when:1795495020056,tag:'20056_onehr_yes_no_checks',breakpoints:true},
+ {idx:23457,version:'7',when:1795495020057,tag:'20057_onehr_email_skip_gradeh',breakpoints:true},
+ {idx:23458,version:'7',when:1795495020058,tag:'20058_onehr_gradeh_released_super',breakpoints:true},
+ {idx:23459,version:'7',when:1795495020059,tag:'20059_onehr_reminder_left_out',breakpoints:true},
+ {idx:23460,version:'7',when:1795495020060,tag:'20060_onehr_gradeh_lm_pass_used',breakpoints:true},
+ {idx:23461,version:'7',when:1795495020061,tag:'20061_onehr_gradeh_reminder_appraisers',breakpoints:true},
+ {idx:23462,version:'7',when:1795495020062,tag:'20062_onehr_gradeh_appraisee_names',breakpoints:true},
+ {idx:23463,version:'7',when:1795495020063,tag:'20063_onehr_bg_admin_email_once',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

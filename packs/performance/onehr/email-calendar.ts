@@ -6,7 +6,11 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { DATED_EMAIL_KINDS, DATED_EMAILS, addDays, emailsOn, sendTimeOf, stillToGo, type DatedEmail, type ReminderTiming } from './email-days';
 import { EMAIL_TIMING } from './email-rules';
 import { catalogueEntry, emailSettings } from './email-service';
-import { beforeSendTime, emailSkips } from './email-skip';
+import { beforeSendTime, emailSkips, HELD_WITH_GRADEH } from './email-skip';
+import { gradehFallbacks } from './gradeh-lead-lines';
+import { gradehProgressCandidates, notedOn, readyNoted } from './gradeh-progress-people';
+import { gradehReminderDays } from './gradeh-reminder-email';
+import { gradehRunning, gradehWaiting } from './gradeh-reminder-people';
 import { datedSchedule } from './email-timing';
 import { loadCycle } from './review-access';
 import { requireYearendSuper } from './yearend-super-gate';
@@ -15,7 +19,8 @@ import { requireYearendSuper } from './yearend-super-gate';
  * off that day. `open` = that day's send time is still ahead, so it can be skipped or put back. */
 export type CalendarEntry = {
   email: DatedEmail; state: 'to_go' | 'off' | 'went' | 'skipped'; time: string; n: number | null; open: boolean;
-  skip?: { id: string; reason: string };
+  /** `held`: skipped with the Grade H reminder, so it is put back there. */
+  skip?: { id: string; reason: string; held?: boolean };
 };
 export type EmailCalendar = { today: string; from: string; to: string; days: Record<string, CalendarEntry[]>; timing: ReminderTiming & { bgaSendTime: string };
   events: EventEmail[] };
@@ -60,16 +65,39 @@ export async function emailCalendar(session: SessionContext, cycleId: string, no
 
     // Only a running cycle sends anything.
     if (['open', 'calibration'].includes(cycle.native.status)) {
+      const add = (day: string, email: DatedEmail, n: number | null) => {
+        const time = sendTimeOf(schedule, email);
+        if (day < today || day > to || !stillToGo(day, time, now) || days[day]?.some((x) => x.email === email)) return;
+        const state = DATED_EMAIL_KINDS[email].some((k) => on.has(k)) ? 'to_go' : 'off';
+        (days[day] ??= []).push({ email, state, time, n, open: beforeSendTime(day, time, now) });
+      };
+      const lead = await gradehFallbacks(tx, session.tenantId, cycleId);
       for (let day = today; day <= to; day = addDays(day, 1)) {
-        for (const { email, time } of emailsOn(cycle.policy, schedule, day)) {
-          if (!stillToGo(day, time, now) || days[day]?.some((x) => x.email === email)) continue;
-          const state = DATED_EMAIL_KINDS[email].some((k) => on.has(k)) ? 'to_go' : 'off';
-          (days[day] ??= []).push({ email, state, time, n: null, open: beforeSendTime(day, time, now) });
+        for (const { email } of emailsOn(cycle.policy, schedule, day, lead)) add(day, email, null);
+      }
+      const running = await gradehRunning(tx, session.tenantId);
+      if (running?.cycle.id === cycleId) {
+        const waiting = await gradehWaiting(tx, session.tenantId, now);
+        for (const day of gradehReminderDays(running.policy, waiting?.people ?? [], schedule.reminder.daysBefore)) add(day, 'gradeh', null);
+        const found = await gradehProgressCandidates(tx, session.tenantId, now);
+        const noted = await notedOn(tx, session.tenantId, today);
+        const counts = new Map<string, number>();
+        for (const c of found?.candidates ?? []) {
+          for (const day of c.days) {
+            if (day === today && readyNoted(noted, c)) continue;
+            const key = `${day} gh_lp_${c.kind}`;
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+          }
+        }
+        for (const [key, n] of counts) {
+          const [day, email] = key.split(' ') as [string, DatedEmail];
+          add(day, email, n);
         }
       }
     }
     // A skipped day is shown as skipped, past ones too. One that had already gone keeps what went.
-    for (const s of await emailSkips(tx, session.tenantId, from, to)) {
+    const skips = await emailSkips(tx, session.tenantId, from, to);
+    for (const s of skips) {
       const list = (days[s.day] ??= []);
       const had = list.find((x) => x.email === s.email);
       if (had?.state === 'went') continue;
@@ -78,6 +106,12 @@ export async function emailCalendar(session: SessionContext, cycleId: string, no
         skip: { id: s.id, reason: s.reason } };
       if (had) Object.assign(had, entry);
       else list.push(entry);
+    }
+    for (const s of skips.filter((x) => x.email === 'gradeh')) {
+      for (const had of days[s.day] ?? []) {
+        if (!HELD_WITH_GRADEH.includes(had.email) || had.state === 'went' || had.state === 'skipped') continue;
+        Object.assign(had, { state: 'skipped', open: false, skip: { id: s.id, reason: s.reason, held: true } });
+      }
     }
     for (const list of Object.values(days)) list.sort((a, b) => DATED_EMAILS.indexOf(a.email) - DATED_EMAILS.indexOf(b.email));
     const events = settings.filter((s) => !kinds.includes(s.kind))

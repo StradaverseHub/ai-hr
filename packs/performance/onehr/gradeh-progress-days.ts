@@ -1,15 +1,14 @@
 // The days a Grade H leader's progress email goes (live OneHR's `gradeh_lead_send_days`), with no database in it: the day
 // their part opened for them, 3 days before it closes and the day it closes. Days are Malaysia days.
 import { todayInKualaLumpur } from '../../../lib/hr-date';
-import { addDays } from './email-days';
+import { addDays, firstSendDay, LEAD_DAYS_BEFORE } from './email-days';
 
-export const LEAD_DAYS_BEFORE = [3, 0] as const;
 /** Everyone the part waits for: whether all are done, and when the last one was (null: from the start). */
 export type Awaited = { all: boolean; last: Date | null };
 type Window = { opensAt?: string | null; closesAt?: string | null } | undefined;
 
 /** `fallbackAt` is UTC 'YYYY-MM-DD HH:MM:SS'; blank means the part waits for nobody. */
-const utcDate = (v: string) => new Date(`${v.replace(' ', 'T')}Z`);
+export const utcDate = (v: string) => new Date(`${v.replace(' ', 'T')}Z`);
 
 /** When a part first opened, or opens, for one leader: the earlier of the fallback time and the moment everyone it waits for
  * was done, never before its window. Null: no such time, so it has not opened. */
@@ -28,8 +27,7 @@ export function firstOpen(window: Window, fallbackAt: string, waits: Awaited): D
 export function sendDays(window: Window, opened: Date | null, sendTime: string): Set<string> {
   const days = new Set<string>();
   if (!opened) return days;
-  const day = todayInKualaLumpur(opened);
-  const first = opened.getTime() > Date.parse(`${day}T${sendTime}:00+08:00`) ? addDays(day, 1) : day;
+  const first = firstSendDay(opened, sendTime);
   days.add(first);
   if (window?.closesAt) {
     const close = todayInKualaLumpur(new Date(window.closesAt));

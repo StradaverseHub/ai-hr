@@ -6,7 +6,7 @@
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { partState } from './access-rules';
 import type { Opening } from './late-pass-store';
-import type { Policy, WindowCell } from './model';
+import { partDates, type Policy, type WindowCell } from './model';
 
 export type HomePartDates = { state: 'before' | 'open' | 'closed'; canAct: boolean; opensOn: string | null; closesOn: string | null;
   openUntil?: string | null; again?: boolean };
@@ -25,7 +25,7 @@ const klDate = (iso: string) => todayInKualaLumpur(new Date(iso));
 /** A part's own dates and whether it is open, as the dashboard draws it. */
 export function stepDates(policy: CycleDates, cell: WindowCell, now: Date, opening?: Opening): HomePartDates {
   const w = policy.windows[cell];
-  const p = partState({ opensAt: w?.opensAt ?? null, closesAt: w?.closesAt ?? null, opensByDate: policy.opensByDate, ...opening }, now);
+  const p = partState({ ...partDates(policy, cell), ...opening }, now);
   const dates = { opensOn: w?.opensAt ? klDate(w.opensAt) : null, closesOn: w?.closesAt ? klDate(w.closesAt) : null };
   const again = opening?.reopenUntil !== undefined;
   // Closed to everyone else but open to them: the card says until when, never why or by whom.
@@ -46,9 +46,8 @@ export function partWindow(policy: CycleDates, cell: WindowCell, now: Date, open
 
 /** The same answer with the exact times, for a sentence that says the hour. */
 export function partTimes(policy: CycleDates, cell: WindowCell | null | undefined, now: Date) {
-  const w = cell ? policy.windows[cell] : undefined;
-  const opensAt = w?.opensAt ?? null, closesAt = w?.closesAt ?? null;
-  return { state: partState({ opensAt, closesAt, opensByDate: policy.opensByDate }, now).state, opensAt, closesAt };
+  const dates = cell ? partDates(policy, cell) : { opensAt: null, closesAt: null, opensByDate: policy.opensByDate };
+  return { state: partState(dates, now).state, opensAt: dates.opensAt, closesAt: dates.closesAt };
 }
 
 export type PartOutside = 'opensBefore' | 'closesAfter' | 'opensAfter' | 'closesBefore';

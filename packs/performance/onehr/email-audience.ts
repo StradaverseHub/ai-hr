@@ -59,21 +59,26 @@ export async function loadAudienceWorld(tx: Tx, tenantId: string): Promise<Audie
   };
 }
 
-/** Everyone who holds one of the ticked roles, one entry a person from the highest of them (OneHR `lp_leaders`). */
-export function leaderRoles(w: AudienceWorld, ticked: readonly LeaderRole[], f: AudienceFacts): Leader[] {
-  const eligible = (p: AudiencePerson | undefined): p is AudiencePerson =>
-    !!p && !p.left && !f.adminIds.has(p.id) && p.id !== f.chairId;
+/** Who holds each leader role, whatever becomes of them afterwards. */
+export function roleHolders(w: AudienceWorld, f: AudienceFacts): Record<LeaderRole, Iterable<number>> {
   const hods = new Set<number>();
   for (const p of w.people.values()) {
     if (p.hodId !== null && p.hodId !== p.id && !p.left && !f.adminIds.has(p.id) && !f.demoIds.has(p.id)
       && hodHasRole(w.seats, String(p.hodId))) hods.add(p.hodId);
   }
-  const holders: Record<LeaderRole, Iterable<number>> = {
+  return {
     bgceo: [...w.people.values()].filter((p) => (p.bgCeoOf ?? '').trim() !== '').map((p) => p.id),
     buceo: w.buCeoHolders,
     cg: w.calibrators,
     hod: hods,
   };
+}
+
+/** Everyone who holds one of the ticked roles, one entry a person from the highest of them (OneHR `lp_leaders`). */
+export function leaderRoles(w: AudienceWorld, ticked: readonly LeaderRole[], f: AudienceFacts): Leader[] {
+  const eligible = (p: AudiencePerson | undefined): p is AudiencePerson =>
+    !!p && !p.left && !f.adminIds.has(p.id) && p.id !== f.chairId;
+  const holders = roleHolders(w, f);
   const out = new Map<number, Leader>();
   for (const role of LEADER_ORDER) {
     if (!ticked.includes(role)) continue;

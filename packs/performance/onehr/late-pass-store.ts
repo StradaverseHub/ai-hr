@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../../../db/client';
 import { partState, type PartDates } from './access-rules';
-import type { Policy, WindowCell } from './model';
+import { partDates, type Policy, type WindowCell } from './model';
 
 export type Opening = Pick<PartDates, 'latePassUntil' | 'reopenUntil'>;
 export interface Openings {
@@ -61,7 +61,6 @@ export async function useOpenings(tx: Tx, cycleId: string, holderEmploymentId: s
 }
 
 type Dated = Pick<Policy, 'windows' | 'opensByDate'>;
-const datesOf = (policy: Dated, part: WindowCell) => ({ opensAt: policy.windows[part]?.opensAt ?? null, closesAt: policy.windows[part]?.closesAt ?? null, opensByDate: policy.opensByDate });
 
 /** The cycle's dates as these holders have them: a closed step held open by a late pass or a reopen closes when that ends.
  * Every window check on a policy then answers for them. */
@@ -69,7 +68,7 @@ export function withOpenings<P extends Dated>(policy: P, openings: Openings, par
   const windows: Policy['windows'] = { ...policy.windows };
   let changed = false;
   for (const part of parts) {
-    const own = datesOf(policy, part);
+    const own = partDates(policy, part);
     if (partState(own, now).state !== 'closed') continue;
     for (const holder of holderEmploymentIds) {
       const opening = openings.get(holder, part, subjectEmploymentId);
@@ -87,11 +86,16 @@ export function withOpenings<P extends Dated>(policy: P, openings: Openings, par
 /** `withOpenings`, reading the openings first. No read when none of the steps has closed. */
 export async function openedPolicy<P extends Dated>(tx: Tx, ctx: Pick<SessionContext, 'tenantId'>, cycleId: string, policy: P,
   parts: readonly WindowCell[], holderEmploymentIds: readonly string[], subjectEmploymentId?: string, now = new Date(), unitId?: string): Promise<P> {
-  if (!holderEmploymentIds.length || !parts.some(part => partState(datesOf(policy, part), now).state === 'closed')) return policy;
+  if (!holderEmploymentIds.length || !parts.some(part => partState(partDates(policy, part), now).state === 'closed')) return policy;
   return withOpenings(policy, await loadOpenings(tx, ctx, cycleId, holderEmploymentIds, unitId), parts, holderEmploymentIds, subjectEmploymentId, now);
 }
 
 /** The same for a step taken one unit at a time: only a pass given for that unit is used up. */
 export async function useUnitPass(tx: Tx, cycleId: string, holderEmploymentId: string, part: WindowCell, unitId: string): Promise<void> {
   await tx.execute(sql`select app.onehr_unit_pass_used(${cycleId}::uuid, ${holderEmploymentId}::uuid, ${storedCell(part)}, ${unitId}::uuid)`);
+}
+
+/** After a line manager submits a Grade H appraisal: their pass for that person ends, and one for the whole team once everyone is in. */
+export async function useManagerPass(tx: Tx, cycleId: string, holderEmploymentId: string) {
+  await tx.execute(sql`select app.onehr_gradeh_lm_pass_used(${cycleId}::uuid, ${holderEmploymentId}::uuid)`);
 }

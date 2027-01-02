@@ -1,10 +1,11 @@
 // Grade H: sends a submitted appraisal, a head of department's review or a unit's sign-off back. One writer for the three,
 // app.onehr_gradeh_reopen: it alone says whose it is, clears what was built on the step and keeps the copy of a fresh start.
 import { createHash } from 'node:crypto';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { SessionContext, Tx } from '../../../db/client';
 import { actorOf, appendEvent } from '../../../db/events';
+import { onehrGradehPerson } from '../../../db/onehr-gradeh-schema';
 import { withPerformanceTenant } from '../../../core/module-gate';
 import type { Access } from './access';
 import { partState } from './access-rules';
@@ -13,7 +14,7 @@ import { NOT_RUNNING, NO_RIGHT, dayWords, lateFor, lateUntil, mytDay, passesToGi
   type LateCell, type LateNeed, type ReopenBox, type ReopenForm, type ReopenKind, type ReopenPart } from './gradeh-reopen-model';
 import { insertLatePass, openingDenied } from './late-pass-service';
 import { loadOpenings } from './late-pass-store';
-import { policySchema, type Policy } from './model';
+import { partDates, policySchema, type Policy } from './model';
 import { storedTextRefusal } from './source-screen';
 
 const STALE = 'This page is out of date. Open it again.';
@@ -52,18 +53,26 @@ async function stateOf(tx: Tx, cycleId: string, kind: ReopenKind, target: string
   return row?.s ?? null;
 }
 
-/** Whose window has closed on what would come back. A line manager's step has no window of its own. */
+/** Who appraises them now: the appraiser set for the cycle, or their line manager. It may not be who submitted. */
+async function appraiserOf(tx: Tx, a: Access, cycleId: string, employmentId: string): Promise<string | null> {
+  const [row] = await tx.select({ id: onehrGradehPerson.appraiserEmploymentId }).from(onehrGradehPerson)
+    .where(and(eq(onehrGradehPerson.cycleId, cycleId), eq(onehrGradehPerson.employmentId, employmentId)));
+  return row?.id ?? a.link.managerOf(employmentId)?.employmentId ?? null;
+}
+
+/** Whose window has closed on what would come back. */
 async function lateNeeds(tx: Tx, ctx: SessionContext, a: Access, cycle: Cycle, level: Level, s: State, now: Date): Promise<LateNeed[]> {
-  const closed = (cell: LateCell) => {
-    const w = cycle.policy.windows[cell];
-    return partState({ opensAt: w?.opensAt ?? null, closesAt: w?.closesAt ?? null }, now).state === 'closed';
-  };
+  const closed = (cell: LateCell) => partState(partDates(cycle.policy, cell), now).state === 'closed';
   const out: LateNeed[] = [];
-  const need = async (holder: string, cell: LateCell, unitId: string | null) => {
-    const held = (await loadOpenings(tx, ctx, cycle.cycleId, [holder], unitId ?? undefined)).get(holder, cell).latePassUntil;
+  const need = async (holder: string, cell: LateCell, unitId: string | null, subject?: string) => {
+    const held = (await loadOpenings(tx, ctx, cycle.cycleId, [holder], unitId ?? undefined)).get(holder, cell, subject).latePassUntil;
     out.push({ holder, name: a.link.person(holder)?.name ?? 'The leader', cell, unitId, standing: held ? dayWords(held) : null,
       can: openingDenied(a, 'cycle.late_pass', holder) === null });
   };
+  if (level.kind === 'lm' && closed('gradeh_lm')) {
+    const appraiser = await appraiserOf(tx, a, cycle.cycleId, level.target);
+    if (appraiser) await need(appraiser, 'gradeh_lm', null, level.target);
+  }
   if (level.kind === 'hod' && level.holder) {
     for (const cell of ['gradeh_hod_pot', 'gradeh_hod_perf'] as const) if (closed(cell)) await need(level.holder, cell, null);
   }

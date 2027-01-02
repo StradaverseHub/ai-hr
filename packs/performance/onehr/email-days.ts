@@ -2,13 +2,19 @@
 // calendar draws and that a send timer must ask. No database. Every other email goes when something happens, not on a day.
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import type { ProgressSchedule } from './email-schedule';
+import { GH_PROG_KIND } from './midyear-outbox-model';
 import { windowCells, type Policy, type WindowCell } from './model';
 
 export type EmailDayCycle = Pick<Policy, 'windows' | 'opensByDate' | 'modules' | 'kind' | 'half'>;
-export const DATED_EMAILS = ['reminder', 'lp', 'bga'] as const;
+/** In the order a day lists them. The three whose days come from the cycle's windows alone are `WINDOW_EMAILS`; Grade H's days
+ * turn on each person's or leader's own opening, so the calendar asks the senders' readers for them. */
+export const DATED_EMAILS = ['gradeh', 'reminder', 'gh_lp_hod', 'gh_lp_buceo', 'lp', 'bga'] as const;
 export type DatedEmail = typeof DATED_EMAILS[number];
+export const WINDOW_EMAILS = ['reminder', 'lp', 'bga'] as const;
+type WindowEmail = typeof WINDOW_EMAILS[number];
 /** The switches that turn each on: any one of them. */
 export const DATED_EMAIL_KINDS: Record<DatedEmail, readonly string[]> = {
+  gradeh: ['gradeh_reminder'], gh_lp_hod: [GH_PROG_KIND.hod], gh_lp_buceo: [GH_PROG_KIND.buceo],
   reminder: ['reminder'], lp: ['lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod'], bga: ['lp_bgadmin'],
 };
 /** When Everyone's reminder goes: the super admin's saved timing (email-timing.ts), else OneHR's defaults. */
@@ -19,8 +25,12 @@ export type DatedSchedule = { lp: ProgressSchedule; reminder: ReminderTiming; bg
 export const DEFAULT_REMINDER: ReminderTiming = { daysBefore: [7, 3, 1], sendTime: '09:00', everyDays: 0, everyFrom: '', everyTo: '' };
 export const DEFAULT_SEND_TIME = '09:00';
 export const sendTimeOf = (s: DatedSchedule, email: DatedEmail) =>
-  email === 'lp' ? s.lp.sendTime : email === 'reminder' ? s.reminder.sendTime : s.bga.sendTime;
+  email === 'lp' ? s.lp.sendTime : email === 'bga' ? s.bga.sendTime : s.reminder.sendTime;
 const LATE_HOURS = 3;
+/** The days before its close on which a Grade H leader's part is reminded, whatever days are saved for the others. */
+export const LEAD_DAYS_BEFORE = [3, 0] as const;
+/** The times the head of department's and the BU CEO's Grade H parts open at the latest; null when there is none. */
+export type GradehFallbacks = { hod: Date | null; buceo: Date | null };
 
 type Module = 'pm' | 'tm' | 'idp' | 'calibration';
 const CELL_MODULE: Partial<Record<WindowCell, Module>> = {
@@ -39,14 +49,34 @@ const moduleOn = (c: EmailDayCycle, cell: WindowCell) => {
 const klDay = (iso: string | null | undefined) => (iso ? todayInKualaLumpur(new Date(iso)) : null);
 const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
 export const addDays = (day: string, n: number) => new Date((dayNumber(day) + n) * 86_400_000).toISOString().slice(0, 10);
+/** The first day something opened at `at` is open at the send time: opened after it, the next day. */
+export const firstSendDay = (at: Date, sendTime: string) => {
+  const day = todayInKualaLumpur(at);
+  return at.getTime() > Date.parse(`${day}T${sendTime}:00+08:00`) ? addDays(day, 1) : day;
+};
 /** Monday is 0. */
 export const weekdayOf = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
 
+const GRADEH_LEAD: Partial<Record<WindowCell, (f: GradehFallbacks) => Date | null>> = {
+  gradeh_lm: () => null, gradeh_hod_pot: (f) => f.hod, gradeh_hod_perf: (f) => f.hod, gradeh_buceo: (f) => f.buceo,
+};
+
+/** A Grade H leader's part: the day it opens, 3 days before it closes and its last day, and the first day after its latest
+ * opening time while it is open. */
+function gradehLeadGoes(c: EmailDayCycle, cell: WindowCell, latest: Date | null, day: string, sendTime: string): boolean {
+  const w = c.windows[cell], o = klDay(w?.opensAt), x = klDay(w?.closesAt);
+  if (o === day) return true;
+  if ((o === null && c.opensByDate) || (o !== null && o > day) || (x !== null && x < day)) return false;
+  if (latest && (!w?.opensAt || latest > new Date(w.opensAt)) && firstSendDay(latest, sendTime) === day) return true;
+  return x !== null && LEAD_DAYS_BEFORE.some((n) => addDays(x, -n) === day);
+}
+
 /**
  * Everyone's reminder: a part opens that day, or closes in one of the saved numbers of days, or the repeat falls on it
- * while a part is open. Grade H's own emails are not here.
+ * while a part is open. The Grade H staff's own parts have their own email and are not here. The Grade H leaders' parts
+ * have their own days, only while Grade H is on (`lead`, null when it is not), and never hold the repeat open.
  */
-export function reminderGoes(c: EmailDayCycle, day: string, r: ReminderTiming): boolean {
+export function reminderGoes(c: EmailDayCycle, day: string, r: ReminderTiming, lead: GradehFallbacks | null): boolean {
   const { everyDays: every, everyFrom: from, everyTo: to } = r;
   const onRepeat = (since: string) => {
     const n = dayNumber(day) - dayNumber(since);
@@ -54,7 +84,9 @@ export function reminderGoes(c: EmailDayCycle, day: string, r: ReminderTiming): 
   };
   let anyOpen = false;
   const goes = windowCells.some((cell) => {
-    if (cell.startsWith('gradeh_') || !moduleOn(c, cell)) return false;
+    const latest = GRADEH_LEAD[cell];
+    if (latest) return lead !== null && c.modules.gradeh === true && gradehLeadGoes(c, cell, latest(lead), day, r.sendTime);
+    if (cell === 'gradeh_kpi' || cell === 'gradeh_ack' || !moduleOn(c, cell)) return false;
     const o = klDay(c.windows[cell]?.opensAt), x = klDay(c.windows[cell]?.closesAt);
     const open = (o !== null || !c.opensByDate) && (o === null || o <= day) && (x === null || x >= day);
     anyOpen ||= open;
@@ -88,12 +120,12 @@ function progressDay(s: ProgressSchedule, day: string): boolean {
 export const progressGoes = (c: EmailDayCycle, s: ProgressSchedule, day: string) => progressDay(s, day) && counted(c, OWN_PARTS, day);
 export const bgAdminGoes = (c: EmailDayCycle, day: string) => counted(c, ALL_PARTS, day);
 
-/** The dated emails of one day, each with its send time. */
-export function emailsOn(c: EmailDayCycle, s: DatedSchedule, day: string): { email: DatedEmail; time: string }[] {
-  const goes: Record<DatedEmail, boolean> = {
-    reminder: reminderGoes(c, day, s.reminder), lp: progressGoes(c, s.lp, day), bga: bgAdminGoes(c, day),
+/** The window-dated emails of one day, each with its send time. `lead` is `reminderGoes`'s: only Everyone's reminder reads it. */
+export function emailsOn(c: EmailDayCycle, s: DatedSchedule, day: string, lead: GradehFallbacks | null): { email: WindowEmail; time: string }[] {
+  const goes: Record<WindowEmail, boolean> = {
+    reminder: reminderGoes(c, day, s.reminder, lead), lp: progressGoes(c, s.lp, day), bga: bgAdminGoes(c, day),
   };
-  return DATED_EMAILS.filter((e) => goes[e]).map((email) => ({ email, time: sendTimeOf(s, email) }));
+  return WINDOW_EMAILS.filter((e) => goes[e]).map((email) => ({ email, time: sendTimeOf(s, email) }));
 }
 
 /** Can an email still go on `day`: a later day, or today within 3 hours of its send time (Malaysia). */

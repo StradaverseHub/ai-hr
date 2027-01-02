@@ -2,7 +2,7 @@
 
 export type ReopenKind = 'lm' | 'hod' | 'bu';
 export type ReopenPart = 'pot' | 'perf';
-export type LateCell = 'gradeh_hod_pot' | 'gradeh_hod_perf' | 'gradeh_buceo';
+export type LateCell = 'gradeh_lm' | 'gradeh_hod_pot' | 'gradeh_hod_perf' | 'gradeh_buceo';
 
 /** Someone whose window has closed. `standing`: when a pass they already hold ends. `can`: this admin may give one. */
 export interface LateNeed { holder: string; name: string; cell: LateCell; unitId: string | null; standing: string | null; can: boolean }

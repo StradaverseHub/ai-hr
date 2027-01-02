@@ -32766,7 +32766,7 @@
     },
     "groupAdminHelp": "只有集团管理员可更改整个组织的类别设置。",
     "assessmentReminder": {
-      "mail": {"gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
+      "mail": {"gradehLm": "Appraise your Grade H team", "gradehHod": "Review your Grade H people: potential, then performance", "gradehBu": "Sign off Grade H for {unit}", "gradehPerson": "1 person", "gradehPeople": "{n} people", "gradehKpi": "Enter your KPI achievement", "gradehAck": "Read and acknowledge your appraisal", "closesFirst": "Closes first", "daysLeft": "days left", "lastDay": "last day", "today": "Today", "readyForYou": "Ready for you", "beforeYouStart": "Before you start", "allDoneTitle": "Every line manager has finished", "allDoneLine": "Teams finished: {n}. KPI moderation and Competency review are done, so you can start your Department Review now.", "teamsDoneTitle": "Your line managers: {done} of {teams} teams done", "teamsDoneLine": "Line managers moderate KPIs and review competencies{until}. A team still in progress can change what you review, so check where each one stands first.", "until": " until {day}", "allDoneSuffix": "every line manager is done", "teamsDoneSuffix": "{done} of {teams} line managers' teams done"},
       "subject": "评估：您有 {count} 项待办任务",
       "opening": "以下评估任务目前等待您处理。",
       "count": "{count} 项待处理",
@@ -33258,6 +33258,10 @@
       "link": "Participants"
     },
     "emailCalendar": {
+      "gradeh": "H 级提醒",
+      "gh_lp_hod": "H 级进度 · 部门主管",
+      "gh_lp_buceo": "H 级进度 · BU CEO",
+      "held": "已随 H 级提醒一起跳过。请在那里恢复。",
       "every": "Repeat every (days)",
       "everyFrom": "From",
       "everyTo": "To",
@@ -33346,6 +33350,7 @@
       "pot_buceo": "[[legalEntity.short]] potential calibration",
       "tb_bgceo": "[[groupRoot.short]] talent calibration",
       "gradeh_kpi": "Grade H KPI achievement",
+      "gradeh_lm": "Grade H appraisal, line manager",
       "gradeh_ack": "Grade H acknowledgement",
       "gradeh_hod_pot": "Grade H potential, head of department",
       "gradeh_hod_perf": "Grade H performance, head of department",
@@ -62904,6 +62909,8 @@
     "continue": "Continue",
     "view": "View",
     "waiting": "Waiting",
+    "opens": "{date} 开始",
+    "closes": "{date} 截止",
     "none": "None of the Grade H staff are yours to appraise in this cycle.",
     "open": "Open",
     "back": "Back to Grade H Appraisal",

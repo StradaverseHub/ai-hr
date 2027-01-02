@@ -1254,6 +1254,13 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:23454,when:1795495020054,tag:'20054_onehr_assessment_owner_rules'},
  {idx:23455,when:1795495020055,tag:'20055_onehr_talent_history_and_owner_rules'},
  {idx:23456,when:1795495020056,tag:'20056_onehr_yes_no_checks'},
+ {idx:23457,when:1795495020057,tag:'20057_onehr_email_skip_gradeh'},
+ {idx:23458,when:1795495020058,tag:'20058_onehr_gradeh_released_super'},
+ {idx:23459,when:1795495020059,tag:'20059_onehr_reminder_left_out'},
+ {idx:23460,when:1795495020060,tag:'20060_onehr_gradeh_lm_pass_used'},
+ {idx:23461,when:1795495020061,tag:'20061_onehr_gradeh_reminder_appraisers'},
+ {idx:23462,when:1795495020062,tag:'20062_onehr_gradeh_appraisee_names'},
+ {idx:23463,when:1795495020063,tag:'20063_onehr_bg_admin_email_once'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -2191,6 +2198,13 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '20054_onehr_assessment_owner_rules':'4bc44870fd41d5787fe6f514afd44b3cb63ce668696c4ea0c79bbaf2e390f537',
  '20055_onehr_talent_history_and_owner_rules':'85c8ff46adf0b6d5520a9a1f9e891a22d3c98e35506d430a9a41c4955d974d34',
  '20056_onehr_yes_no_checks':'76d5bb7d6e0e0149936fce804cefadec2a06519502e38624a02f897dad8396bb',
+ '20057_onehr_email_skip_gradeh':'d090d50802f27eda9a1535a33e708caea6fe3391922ea36f3befd5e289e8f94a',
+ '20058_onehr_gradeh_released_super':'ae6ec0ebf129ec28615277a6594c2ec1646651b8db5a489bc77550f7b5b38c68',
+ '20059_onehr_reminder_left_out':'778c16bb7832f44adf1cd7f2db4c6a4fedef41c05d9f71a9777507e4ed1c7b60',
+ '20060_onehr_gradeh_lm_pass_used':'886d3cdae243225d1802411c53fa1f3969420fdf0a604b8063bb79a63d081a5a',
+ '20061_onehr_gradeh_reminder_appraisers':'6f99096b4304b4d7391df008c544aa16999e8273e033b97a2cca142200f7a5e2',
+ '20062_onehr_gradeh_appraisee_names':'8f838ba31307cd37c6b353cd5fc2a530a04468ce7756caf2b5974652b8860de6',
+ '20063_onehr_bg_admin_email_once':'0c25a18f2b8fab281466a523bc8969c711d304d4d7d693f34e1202740c56e585',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);
