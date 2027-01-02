@@ -115,7 +115,7 @@ export async function bgAdminMailSweep(tx: Tx, tenantId: string, actorId: string
   const admins = await groupAdmins(tx, tenantId, companies);
   const out: EmailToQueue[] = [];
   for (const cycle of admins.length ? await lpCycles(tx) : []) {
-    const goes = emailsOn(cycle.policy, schedule, today).find((e) => e.email === 'bga');
+    const goes = emailsOn(cycle.policy, schedule, today, null).find((e) => e.email === 'bga');
     if (!goes || now.getTime() < Date.parse(`${today}T${goes.time}:00+08:00`) || !stillToGo(today, goes.time, now)) continue;
     if (await skipReason(tx, tenantId, 'bga', today)) continue;
     const world = await loadLpWorld(tx, tenantId, cycle.id, today);

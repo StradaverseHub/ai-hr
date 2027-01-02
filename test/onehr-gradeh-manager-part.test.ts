@@ -30,6 +30,7 @@ import { teamChatStart } from '../packs/performance/onehr/team-chat-service';
 import { gradehReopenForm, reopenGradeh } from '../packs/performance/onehr/gradeh-reopen-service';
 import { endLatePass, giveLatePass } from '../packs/performance/onehr/late-pass-service';
 import { getOnehrReview, updateOnehrWindows } from '../packs/performance/onehr/service';
+import { giveOnehrRole } from './onehr-admin-role-fixture';
 import { closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
@@ -275,6 +276,17 @@ describe('a late pass for the part', () => {
     expect(left.find((p) => p.holder === other.employmentId)!.kind).toBeNull();
   });
 
+  const gone: [string, (p: Person) => Promise<unknown>][] = [
+    ['has left', (p) => owner.db.update(schema.employment).set({ terminatedOn: addDays(today, -1) }).where(eq(schema.employment.id, p.employmentId))],
+    ['has an import not released yet', (p) => owner.db.execute(sql`update employment set import_pending_attempt_id = ${randomUUID()}::uuid where id = ${p.employmentId}`)],
+  ];
+  it.each(gone)('for the team does not wait for someone who %s', async (_why, change) => {
+    await pass(manager);
+    await change(staff[1]!);
+    await appraise(manager, staff[0]!);
+    expect((await passes()).map((p) => p.kind)).toEqual(['used']);
+  });
+
   it('ended early, it is closed again', async () => {
     const given = await giveLatePass(starter, { cycleId, personId: manager.employmentId, parts: ['gradeh_lm'], until: new Date(Date.now() + 86_400_000), reason: 'Example' });
     if (!given.ok) throw new Error(given.refusal);
@@ -374,6 +386,39 @@ describe('beside the other leaders and other places', () => {
     await expect(partDateList(there, cycleId)).rejects.toThrow();
     await expect(saveGradehDraft(there, { cycleId, employmentId: staff[0]!.employmentId, version: 0, step: STEPS[0]! })).rejects.toThrow('Not found.');
     expect(await held()).toEqual(before);
+  });
+});
+
+describe("an administrator's account appraises nobody", () => {
+  const assign = (who: Person, role: 'super_admin' | 'hr_admin', companyId: string | null) =>
+    owner.db.insert(schema.roleAssignment).values({ tenantId: b.tenantId, appUserId: who.userId, companyId, role });
+  const kinds: [string, (who: Person) => Promise<unknown>][] = [
+    ['a super admin', (who) => assign(who, 'super_admin', null)],
+    ['an HR admin of one company', (who) => assign(who, 'hr_admin', b.companyId)],
+    ['an HR admin', (who) => assign(who, 'hr_admin', null)],
+    ['a custom admin role', (who) => giveOnehrRole(b.tenantId, who.userId, ['cycle.view'], [b.companyId])],
+    ['a custom admin role with nothing ticked', (who) => giveOnehrRole(b.tenantId, who.userId, [], [])],
+  ];
+  // One is the line manager of the person, the other is set as their appraiser from outside the line.
+  for (const way of ['their own line', 'a person set to them'] as const) it.each(kinds)(`${way}: %s`, async (_kind, give) => {
+    const who = way === 'their own line' ? manager : other, subject = staff[0]!;
+    await owner.db.update(onehrGradehPerson).set({ appraiserEmploymentId: way === 'their own line' ? null : other.employmentId }).where(eq(onehrGradehPerson.employmentId, subject.employmentId));
+    await dates(OPEN);
+    for (const step of STEPS) await save(who, subject, step);
+    const team = () => gradehTeam(who.ctx).then((t) => t.people.map((p) => p.employmentId));
+    const ack = () => ackGradehInPerson(who.ctx, { cycleId, employmentId: subject.employmentId, talkedOn: today });
+    expect(await team()).toContain(subject.employmentId);
+    await give(who);
+    const stopped = async () => {
+      await expect(team()).rejects.toThrow('Not found.');
+      await expect(gradehDraft(who.ctx, subject.employmentId)).rejects.toThrow('Not found.');
+      await refused(who, subject, 'Not found.');
+      await expect(ack()).rejects.toThrow('Not found.');
+    };
+    await stopped();
+    // Submitted before the role came: the talk is no longer theirs to record either.
+    await asStarter(sql`update onehr_gradeh_record set lm_submitted_at = now() where cycle_id = ${cycleId} and employment_id = ${subject.employmentId}`);
+    await expect(ack()).rejects.toThrow('Not found.');
   });
 });
 

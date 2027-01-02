@@ -9,6 +9,7 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
 import { hodHasRole } from './core-seats';
 import type { GradehLeadLine } from './gradeh-progress-people';
+import { gradehFallbacks } from './gradeh-lead-lines';
 import { gradehWaiting, type GradehMine } from './gradeh-reminder-people';
 import { stillToGo } from './email-days';
 import { emEsc, para, renderTemplate, whiteBox } from './email-layout';
@@ -227,7 +228,7 @@ export async function reminderMailSweep(tx: Tx, tenantId: string, actorId: strin
     JOIN public.performance_onehr_cycle o ON o.cycle_id = c.id WHERE c.status IN ('open', 'calibration') ORDER BY c.id`);
   const out: EmailToQueue[] = [];
   for (const { id, policy } of cycles) {
-    const time = reminderTime(policy, schedule, today);
+    const time = reminderTime(policy, schedule, today, await gradehFallbacks(tx, tenantId, id));
     if (!time || now.getTime() < Date.parse(`${today}T${time}:00+08:00`) || !stillToGo(today, time, now)) continue;
     const pick = await everyoneReminderPick(tx, tenantId, id, today, now);
     if (!pick) continue;

@@ -1,5 +1,6 @@
 -- The line manager's Grade H appraisal has its own dates. A late pass for one person ends when that person's appraisal is
--- submitted; a pass for the whole team ends once everyone this manager appraises is submitted.
+-- submitted; a pass for the whole team ends once everyone this manager appraises is submitted, someone who has left or whose
+-- import is not released yet aside.
 CREATE FUNCTION app.onehr_gradeh_lm_pass_used(wanted_cycle uuid, wanted_holder uuid) RETURNS void
   LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 BEGIN
@@ -12,6 +13,9 @@ BEGIN
       AND CASE WHEN l.subject_employment_id IS NOT NULL THEN EXISTS (SELECT 1 FROM onehr_gradeh_record r
           WHERE r.tenant_id = l.tenant_id AND r.cycle_id = l.cycle_id AND r.employment_id = l.subject_employment_id AND r.lm_submitted_at IS NOT NULL)
         ELSE NOT EXISTS (SELECT 1 FROM onehr_gradeh_person p
+          JOIN employment e ON e.tenant_id = p.tenant_id AND e.id = p.employment_id AND e.voided_at IS NULL
+            AND (e.terminated_on IS NULL OR e.terminated_on > (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)
+            AND NOT (e.id = ANY (app.import_pending_employment_ids()))
           WHERE p.tenant_id = l.tenant_id AND p.cycle_id = l.cycle_id AND app.onehr_gradeh_appraises(p.employment_id, p.appraiser_employment_id)
             AND NOT EXISTS (SELECT 1 FROM onehr_gradeh_held h WHERE h.tenant_id = p.tenant_id AND h.cycle_id = p.cycle_id AND h.employment_id = p.employment_id)
             AND NOT EXISTS (SELECT 1 FROM onehr_gradeh_record r WHERE r.tenant_id = p.tenant_id AND r.cycle_id = p.cycle_id

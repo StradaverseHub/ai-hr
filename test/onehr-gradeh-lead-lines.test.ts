@@ -18,7 +18,7 @@ import { recheckReminderMail, reminderMailSweep } from '../packs/performance/one
 import { everyoneReminderPick, reminderCounts } from '../packs/performance/onehr/reminder-pick';
 import { gradehTeam } from '../packs/performance/onehr/gradeh-appraisal-service';
 import { GH_PROG_KIND, GH_READY_KIND } from '../packs/performance/onehr/midyear-outbox-model';
-import { addDays, reminderGoes } from '../packs/performance/onehr/email-days';
+import { addDays } from '../packs/performance/onehr/email-days';
 import { adminCtx, closeAll, createAppUser, entitledCtx, owner, resetDb, seedBase, setModule, type Base } from './harness';
 import { todayInKualaLumpur } from '../lib/hr-date';
 
@@ -91,6 +91,9 @@ const send = async (when = NOW) => {
   expect((await queue()).filter((r) => r.status === 'queued')).toHaveLength(people.length);
   return withLine();
 };
+/** A part of everybody's with the same last day, reminded on the saved days too. */
+const otherPart = () => owner.db.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{windows,pm_results}', ${JSON.stringify(
+  { opensAt: `${addDays(today, -5)}T00:00:00+08:00`, closesAt: `${addDays(today, 3)}T23:00:00+08:00` })}::jsonb) where cycle_id = ${cycleId}`);
 const optOut = (who: Person, kind: string) => owner.db.execute(sql`insert into onehr_email_optout(tenant_id,person_id,kind,reason,set_by)
   values (${b.tenantId},${who.personId},${kind},'Example',${starter.userId})`);
 
@@ -148,21 +151,35 @@ describe("Grade H leaders in Everyone's reminder", () => {
     expect(await send()).toEqual(left);
   });
 
-  it("counts the leaders' Grade H parts among the reminder's days, not the staff's own", () => {
+  it("counts the leaders' Grade H parts among the reminder's days, not the staff's own, while Grade H runs", async () => {
     const part = { opensAt: `${addDays(today, -5)}T00:00:00+08:00`, closesAt: `${addDays(today, 3)}T23:00:00+08:00` };
-    const cycle = { ...defaultPolicy(framework), modules: { ...defaultPolicy(framework).modules, gradeh: true } };
-    const timing = { daysBefore: [3], everyDays: 0, everyFrom: '', everyTo: '', sendTime: '09:00' };
-    for (const [cell, goes] of [['gradeh_hod_pot', true], ['gradeh_buceo', true], ['gradeh_kpi', false], ['gradeh_lm', true], ['gradeh_ack', false]] as const) {
-      expect(reminderGoes({ ...cycle, windows: { [cell]: part } }, today, timing), cell).toBe(goes);
+    const windows = (value: object) => owner.db.execute(sql`update performance_onehr_cycle
+      set policy = jsonb_set(policy, '{windows}', ${JSON.stringify(value)}::jsonb) where cycle_id = ${cycleId}`);
+    const goes = async (day: string) => (await run((tx) => everyoneReminderPick(tx, b.tenantId, cycleId, day, at(day))))!.recipients.length > 0;
+    for (const [cell, yes] of [['gradeh_hod_pot', true], ['gradeh_buceo', true], ['gradeh_kpi', false], ['gradeh_lm', true], ['gradeh_ack', false]] as const) {
+      await windows({ [cell]: part });
+      expect([await goes(today), await goes(addDays(today, 2))], cell).toEqual([yes, false]);
     }
-    // A line manager's part the cycle doesn't name sends nothing, repeats included.
-    const repeats = { ...timing, daysBefore: [], everyDays: 1, everyFrom: addDays(today, -1) };
-    expect(reminderGoes({ ...cycle, opensByDate: false, windows: { gradeh_lm: part } }, today, repeats)).toBe(true);
-    expect(reminderGoes({ ...cycle, opensByDate: true, windows: {} }, today, repeats)).toBe(false);
+    await windows({ gradeh_lm: part });
+    expect(await goes(today)).toBe(true);
+    await on('gradeh_reminder', false);
+    expect(await goes(today)).toBe(false);
+  });
+
+  it('goes the day a part opens at the latest, by the cycle\'s own setting', async () => {
+    const settings = (key: string) => asStarter(sql`insert into onehr_gradeh_setting(tenant_id,key,value,updated_by)
+      values (${b.tenantId},${key},${`${today} 00:30:00`},${starter.userId})`);
+    await owner.db.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{windows}', ${JSON.stringify({
+      gradeh_hod_pot: { opensAt: `${addDays(today, -5)}T00:00:00+08:00`, closesAt: `${addDays(today, 9)}T23:00:00+08:00` } })}::jsonb) where cycle_id = ${cycleId}`);
+    const goes = async () => (await run((tx) => everyoneReminderPick(tx, b.tenantId, cycleId, today, NOW)))!.recipients.length > 0;
+    expect(await goes()).toBe(false);
+    await settings(`hod_fallback_at@${cycleId}`);
+    expect(await goes()).toBe(true);
   });
 
   it('keeps a line to the days its part gives', async () => {
-    // One day before the close is a reminder day for everyone, but not one of the leader's.
+    // One day before the close is a day of another part's, but not one of the leader's.
+    await otherPart();
     await sweep(at(addDays(today, 2)));
     expect((await queue()).length).toBeGreaterThan(0);
     expect(await withLine()).toEqual([]);
@@ -276,19 +293,25 @@ describe("The line manager's Grade H line in Everyone's reminder", () => {
       .people.filter((x) => x.status === 'Ready for you').length;
     await person(staff[0]!, sql`appraiser_employment_id = null`);
     await record(staff[1]!, 'lm_submitted_at');
+    // Set to the same appraiser, with their import not released yet.
+    const waiting = await hire('Example Joiner');
+    await owner.db.insert(onehrGradehPerson).values({ tenantId: b.tenantId, cycleId, employmentId: waiting.employmentId, route: 'B', appraiserEmploymentId: who.employmentId, addedBy: starter.userId!, addedReason: 'Example' });
+    expect(await page(who)).toBe(2);
+    await owner.db.execute(sql`update employment set import_pending_attempt_id = ${randomUUID()}::uuid where id = ${waiting.employmentId}`);
     expect([await page(who), await page(manager)]).toEqual([1, 1]);
     expect([await count(who), await count(manager)]).toEqual([1, 1]);
   });
 
   it("keeps to the part's three days", async () => {
-    // One day before the close is a reminder day for everyone, but not one of the appraiser's.
+    // One day before the close is a day of another part's, but not one of the appraiser's.
+    await otherPart();
     expect(await count(appraiser, at(addDays(today, 2)))).toBeNull();
     expect((await queue()).length).toBeGreaterThan(0);
   });
 
   it('says the right is off, to nobody else and only on a day of theirs', async () => {
     const who = await newAppraiser();
-    await rightOff();
+    await rightOff(); await otherPart();
     expect(await reason(who)).toEqual(['role_off']);
     expect(await reason(who, at(addDays(today, 2)))).toEqual([]);
     expect(await reason(staff[0]!)).not.toContain('role_off');

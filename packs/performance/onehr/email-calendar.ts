@@ -7,6 +7,7 @@ import { DATED_EMAIL_KINDS, DATED_EMAILS, addDays, emailsOn, sendTimeOf, stillTo
 import { EMAIL_TIMING } from './email-rules';
 import { catalogueEntry, emailSettings } from './email-service';
 import { beforeSendTime, emailSkips, HELD_WITH_GRADEH } from './email-skip';
+import { gradehFallbacks } from './gradeh-lead-lines';
 import { gradehProgressCandidates, notedOn, readyNoted } from './gradeh-progress-people';
 import { gradehReminderDays } from './gradeh-reminder-email';
 import { gradehRunning, gradehWaiting } from './gradeh-reminder-people';
@@ -70,8 +71,9 @@ export async function emailCalendar(session: SessionContext, cycleId: string, no
         const state = DATED_EMAIL_KINDS[email].some((k) => on.has(k)) ? 'to_go' : 'off';
         (days[day] ??= []).push({ email, state, time, n, open: beforeSendTime(day, time, now) });
       };
+      const lead = await gradehFallbacks(tx, session.tenantId, cycleId);
       for (let day = today; day <= to; day = addDays(day, 1)) {
-        for (const { email } of emailsOn(cycle.policy, schedule, day)) add(day, email, null);
+        for (const { email } of emailsOn(cycle.policy, schedule, day, lead)) add(day, email, null);
       }
       const running = await gradehRunning(tx, session.tenantId);
       if (running?.cycle.id === cycleId) {

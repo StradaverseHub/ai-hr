@@ -14,7 +14,7 @@ CREATE FUNCTION app.onehr_gradeh_reminder_appraisers(wanted_cycle uuid, wanted_u
     SELECT p.employment_id, COALESCE(p.appraiser_employment_id, l.manager_employment_id) AS appraiser
     FROM review_cycle c
     JOIN onehr_gradeh_person p ON p.tenant_id = c.tenant_id AND p.cycle_id = c.id
-    -- Someone who has left is off the list, as their appraiser's page drops them.
+    -- Someone who has left, or whose import is not released yet, is off the list, as their appraiser's page drops them.
     JOIN employment e ON e.tenant_id = c.tenant_id AND e.id = p.employment_id AND e.voided_at IS NULL
       AND (e.terminated_on IS NULL OR e.terminated_on > (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)
     LEFT JOIN onehr_gradeh_record r ON r.tenant_id = p.tenant_id AND r.cycle_id = p.cycle_id AND r.employment_id = p.employment_id
@@ -23,6 +23,7 @@ CREATE FUNCTION app.onehr_gradeh_reminder_appraisers(wanted_cycle uuid, wanted_u
       AND l.valid_from <= (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date
       AND (l.valid_to IS NULL OR l.valid_to > (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date)
     WHERE c.tenant_id = app.current_tenant_id() AND c.id = wanted_cycle AND c.status IN ('open', 'calibration')
+      AND NOT (p.employment_id = ANY (app.import_pending_employment_ids()))
       AND r.lm_submitted_at IS NULL AND (p.route <> 'A' OR r.staff_submitted_at IS NOT NULL)
       AND NOT EXISTS (SELECT 1 FROM onehr_gradeh_held x WHERE x.tenant_id = p.tenant_id AND x.cycle_id = p.cycle_id
         AND x.employment_id = p.employment_id)

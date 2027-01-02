@@ -6,13 +6,13 @@ import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { isCanonicalEmailAddress } from '../../../lib/email-address';
-import { emailsOn } from './email-days';
+import { emailsOn, type GradehFallbacks } from './email-days';
 import { optedOutUsers, stoppedBy } from './email-optout';
 import type { EmailPick, LeftOut, LeftOutReason } from './email-pick';
 import { emailKindOn } from './email-service';
 import { skipReason } from './email-skip';
 import { datedSchedule } from './email-timing';
-import { gradehLeadLines } from './gradeh-lead-lines';
+import { gradehFallbacks, gradehLeadLines } from './gradeh-lead-lines';
 import { remindedAlready } from './reminder-email';
 import { assessmentReminderIdleTx, assessmentReminderWaitingTx } from './reminder-service';
 import { requireYearendSuper } from './yearend-super-gate';
@@ -26,8 +26,8 @@ export type EveryoneReminderPick = EmailPick<ReminderRecipient> & {
 };
 
 /** The time it goes on `day`; undefined on a day it does not. */
-export const reminderTime = (policy: unknown, schedule: Awaited<ReturnType<typeof datedSchedule>>, day: string) =>
-  emailsOn(policy as Parameters<typeof emailsOn>[0], schedule, day).find((e) => e.email === KIND)?.time;
+export const reminderTime = (policy: unknown, schedule: Awaited<ReturnType<typeof datedSchedule>>, day: string, lead: GradehFallbacks | null) =>
+  emailsOn(policy as Parameters<typeof emailsOn>[0], schedule, day, lead).find((e) => e.email === KIND)?.time;
 
 /** Every employment the reader answered for, as an array literal. */
 function seenIds({ reviews, panels }: Waiting['graph']): string {
@@ -55,7 +55,7 @@ export async function everyoneReminderPick(tx: Tx, tenantId: string, cycleId: st
   if (!waiting) return null;
   const { cycle } = waiting.graph;
   const today = day ?? todayInKualaLumpur(now);
-  if (!queuedFor && !reminderTime(cycle.policy, await datedSchedule(tx, tenantId), today)) {
+  if (!queuedFor && !reminderTime(cycle.policy, await datedSchedule(tx, tenantId), today, await gradehFallbacks(tx, tenantId, cycleId))) {
     return { cycle, recipients: [], held: null, leftOut: [], lead: new Map() };
   }
   const { lines: lead, roleOff } = await gradehLeadLines(tx, tenantId, cycleId, now, queuedFor);

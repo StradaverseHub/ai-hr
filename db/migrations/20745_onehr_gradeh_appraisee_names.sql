@@ -1,3 +1,10 @@
+-- Whether the signed-in account holds an administrator's role: such an account appraises nobody in Grade H.
+CREATE FUNCTION app.onehr_own_admin_login() RETURNS boolean
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT app.onehr_admin_login(app.current_user_id())
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION app.onehr_own_admin_login() FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION app.onehr_own_admin_login() TO ai_hr_app;--> statement-breakpoint
 -- Grade H: the name and department of each person the signed-in account is the set appraiser of, in one open cycle.
 -- Only what the appraisal page shows, only while the appraisal is theirs: a live employment of their own, the line
 -- manager's Grade H right, no admin role, and a person who is in the part and still employed. Never themself.
@@ -13,9 +20,7 @@ CREATE FUNCTION app.onehr_gradeh_appraisee_names(wanted_cycle uuid) RETURNS TABL
     JOIN public.tenant_module m ON m.tenant_id = u.tenant_id AND m.module_code = 'performance' AND m.company_id IS NULL
       AND m.status IN ('active', 'trial') AND m.activated_at <= now() AND (m.expires_at IS NULL OR m.expires_at > now())
     WHERE u.id = app.current_user_id() AND u.tenant_id = app.current_tenant_id() AND u.archived_at IS NULL AND NOT app.login_blocked(u.id)
-      AND NOT EXISTS (SELECT 1 FROM public.role_assignment r WHERE r.tenant_id = u.tenant_id AND r.app_user_id = u.id
-        AND r.role::text IN ('super_admin', 'hr_admin', 'bg_admin', 'bu_admin'))
-      AND jsonb_array_length(COALESCE(app.onehr_my_access() #> '{adminRole,items}', '[]'::jsonb)) = 0
+      AND NOT app.onehr_own_admin_login()
       AND NOT COALESCE((app.onehr_my_access() -> 'abilitiesOff') ? 'lm.gradeh', false)
   )
   SELECT e.id, n.full_name::text, a.department_name

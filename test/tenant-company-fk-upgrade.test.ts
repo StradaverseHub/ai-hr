@@ -956,6 +956,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:23440,version:'7',when:1795495020741,tag:'20741_onehr_gradeh_released_super',breakpoints:true},
  {idx:23441,version:'7',when:1795495020742,tag:'20742_onehr_reminder_left_out',breakpoints:true},
  {idx:23442,version:'7',when:1795495020743,tag:'20743_onehr_gradeh_lm_pass_used',breakpoints:true},
+ {idx:23443,version:'7',when:1795495020744,tag:'20744_onehr_gradeh_reminder_appraisers',breakpoints:true},
+ {idx:23444,version:'7',when:1795495020745,tag:'20745_onehr_gradeh_appraisee_names',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{

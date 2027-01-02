@@ -4,11 +4,13 @@
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../../../db/client';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
-import { addDays } from './email-days';
+import { addDays, LEAD_DAYS_BEFORE, type GradehFallbacks } from './email-days';
 import { skipReason } from './email-skip';
 import { emailKindOn } from './email-service';
-import { LEAD_DAYS_BEFORE, sendDays } from './gradeh-progress-days';
+import { gradehSetting } from './gradeh-model';
+import { sendDays, utcDate } from './gradeh-progress-days';
 import { everyGradehLeader, notedOn, readyNoted, type GradehLeadLine } from './gradeh-progress-people';
+import { gradehRunning } from './gradeh-reminder-people';
 import { gradehWindowShut } from './gradeh-window';
 import { GH_PROG_KIND } from './midyear-outbox-model';
 
@@ -23,6 +25,18 @@ function appraisingDay({ policy, sendTime }: Found, day: string, now: Date) {
   if (window.opensAt) return sendDays(window, new Date(window.opensAt), sendTime).has(day);
   const close = window.closesAt ? todayInKualaLumpur(new Date(window.closesAt)) : null;
   return close !== null && LEAD_DAYS_BEFORE.some((n) => addDays(close, -n) === day);
+}
+
+/** What Everyone's reminder needs to know of the leaders' parts to work out its days. Null while this cycle has no Grade H
+ * running or the Grade H email is off: no day is theirs then. */
+export async function gradehFallbacks(tx: Tx, tenantId: string, cycleId: string): Promise<GradehFallbacks | null> {
+  const running = await gradehRunning(tx, tenantId);
+  if (running?.cycle.id !== cycleId || !(await emailKindOn(tx, tenantId, 'gradeh_reminder'))) return null;
+  const at = (name: 'hod_fallback_at' | 'bu_fallback_at') => {
+    const when = utcDate(gradehSetting(name, running.stored, cycleId));
+    return Number.isNaN(when.getTime()) ? null : when;
+  };
+  return { hod: at('hod_fallback_at'), buceo: at('bu_fallback_at') };
 }
 
 /**

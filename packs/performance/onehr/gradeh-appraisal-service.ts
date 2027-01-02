@@ -43,6 +43,9 @@ async function open(tx: Tx, ctx: SessionContext) {
   const policy = policySchema.parse(cycle.policy);
   if (!policy.modules.gradeh) throw new Error(NOT_FOUND);
   if (a.leaderRefusal('lm.gradeh', { name: cycle.name, unitOut: null })) throw new Error(NOT_FOUND);
+  // An administrator's account appraises nobody, whatever its role may do and whoever reports to it.
+  const [admin] = await tx.execute<{ yes: boolean }>(sql`select app.onehr_own_admin_login() as yes`);
+  if (admin?.yes !== false) throw new Error(NOT_FOUND);
   const stored = new Map((await tx.select({ key: S.key, value: S.value }).from(S)).map((r) => [r.key, r.value]));
   const settings = {
     perfCuts: gradehSetting('gradeh_perf_cuts', stored, cycle.cycleId),

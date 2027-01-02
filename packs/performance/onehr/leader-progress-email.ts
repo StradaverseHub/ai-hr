@@ -354,7 +354,7 @@ export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId:
     FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind IN ('lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod') AND detail->>'day' = ${today}`)]
     .map((r) => r.key));
   for (const cycle of await lpCycles(tx)) {
-    const goes = emailsOn(cycle.policy, schedule, today).find((e) => e.email === 'lp');
+    const goes = emailsOn(cycle.policy, schedule, today, null).find((e) => e.email === 'lp');
     if (!goes || now.getTime() < Date.parse(`${today}T${goes.time}:00+08:00`) || !stillToGo(today, goes.time, now)) continue;
     if (await skipReason(tx, tenantId, 'lp', today)) continue;
     const parts = liveParts(cycle.policy, LEADER_PARTS, today);
