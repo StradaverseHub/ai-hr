@@ -115,8 +115,9 @@ describe('every cell is the figure the Leave Entitlement tab reads for that one 
   it('at the end of a year, for everybody, as CSV and as Excel', async () => {
     const want = await expected(w.people, END);
     expect(want).toHaveLength(44 * EVERYBODY.length + 4 * 3);
-    // HR took three of these four out of Chosen Leave from June on, and its days stay recorded.
-    expect(want.filter((row) => row[4] === 'TAKEN' && row[21] === 'No entitlement table applies').map((row) => row[0])).toEqual([0, 1, 3].map((copy) => w.of('rules', copy).code));
+    // HR took three of these four out of Chosen Leave from June on, and its days stay recorded. A table no longer applies to the four who left either.
+    expect(want.filter((row) => row[4] === 'TAKEN' && row[21] === 'No entitlement table applies').map((row) => row[0]))
+      .toEqual([...[0, 1, 2, 3].map((copy) => w.of('leaver', copy).code), ...[0, 1, 3].map((copy) => w.of('rules', copy).code)]);
     expect(await file(`asOf=${END}`)).toEqual(inCsv(want));
     expect(cellsOf(await ask(`asOf=${END}&format=xlsx`))).toEqual(want);
     // Worked out by hand from the rows of the fixture: 12 - 4 - 2 brought 6 forward, of which 1 was over the limit and 2 expired; 14 and 1.25
