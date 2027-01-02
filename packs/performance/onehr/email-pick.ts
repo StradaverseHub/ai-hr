@@ -5,7 +5,7 @@
  */
 export const LEFT_OUT_REASONS = [
   'opted_out', 'sign_in_blocked', 'left', 'admin_account', 'executive_chairman', 'role_off', 'nothing_to_do', 'part_closed',
-  'results_released', 'already_sent', 'day_skipped', 'email_off', 'other_email_today', 'no_email',
+  'results_released', 'already_sent', 'day_skipped', 'email_off', 'other_email_today', 'no_email', 'not_send_day',
 ] as const;
 export type LeftOutReason = (typeof LEFT_OUT_REASONS)[number];
 export type LeftOut = { userId: string; reason: LeftOutReason };

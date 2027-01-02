@@ -8,7 +8,7 @@ import { EMAIL_TIMING } from './email-rules';
 import { catalogueEntry, emailSettings } from './email-service';
 import { beforeSendTime, emailSkips, HELD_WITH_GRADEH } from './email-skip';
 import { gradehFallbacks } from './gradeh-lead-lines';
-import { gradehProgressCandidates, notedOn, readyNoted } from './gradeh-progress-people';
+import { gradehProgressDays } from './gradeh-progress-pick';
 import { gradehReminderDays } from './gradeh-reminder-email';
 import { gradehRunning, gradehWaiting } from './gradeh-reminder-people';
 import { datedSchedule } from './email-timing';
@@ -79,20 +79,7 @@ export async function emailCalendar(session: SessionContext, cycleId: string, no
       if (running?.cycle.id === cycleId) {
         const waiting = await gradehWaiting(tx, session.tenantId, now);
         for (const day of gradehReminderDays(running.policy, waiting?.people ?? [], schedule.reminder.daysBefore)) add(day, 'gradeh', null);
-        const found = await gradehProgressCandidates(tx, session.tenantId, now);
-        const noted = await notedOn(tx, session.tenantId, today);
-        const counts = new Map<string, number>();
-        for (const c of found?.candidates ?? []) {
-          for (const day of c.days) {
-            if (day === today && readyNoted(noted, c)) continue;
-            const key = `${day} gh_lp_${c.kind}`;
-            counts.set(key, (counts.get(key) ?? 0) + 1);
-          }
-        }
-        for (const [key, n] of counts) {
-          const [day, email] = key.split(' ') as [string, DatedEmail];
-          add(day, email, n);
-        }
+        for (const { day, role, people } of await gradehProgressDays(tx, session.tenantId, today, now)) add(day, `gh_lp_${role}`, people);
       }
     }
     // A skipped day is shown as skipped, past ones too. One that had already gone keeps what went.

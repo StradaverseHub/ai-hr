@@ -23,15 +23,22 @@ export function firstOpen(window: Window, fallbackAt: string, waits: Awaited): D
   return at ? (at > start ? at : start) : null;
 }
 
-/** The send days of one part. Opened after the send time: the next day. A closing day before the first one is dropped. */
-export function sendDays(window: Window, opened: Date | null, sendTime: string): Set<string> {
+/** The send days of one part. Opened after the send time: the next day. A closing day before the first one is dropped.
+ * `noFirstDay`: the part has no day it opens on, so only the days counted back from the close go. */
+export function sendDays(window: Window, opened: Date | null, sendTime: string, noFirstDay = false): Set<string> {
   const days = new Set<string>();
-  if (!opened) return days;
-  const first = firstSendDay(opened, sendTime);
-  days.add(first);
+  if (!opened && !noFirstDay) return days;
+  const first = opened ? firstSendDay(opened, sendTime) : '';
+  if (first) days.add(first);
   if (window?.closesAt) {
     const close = todayInKualaLumpur(new Date(window.closesAt));
     for (const n of LEAD_DAYS_BEFORE) if (addDays(close, -n) >= first) days.add(addDays(close, -n));
   }
   return days;
+}
+
+/** A part's send days for one leader. As live OneHR, a part with no opening date and no fallback time has no first day and
+ * still goes 3 days before it closes and the day it closes. */
+export function leadDays(window: Window, fallbackAt: string, waits: Awaited, sendTime: string): Set<string> {
+  return sendDays(window, firstOpen(window, fallbackAt, waits), sendTime, !window?.opensAt && !fallbackAt);
 }

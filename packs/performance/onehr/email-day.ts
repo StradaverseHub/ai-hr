@@ -7,7 +7,7 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { bgAdminCounts } from './bg-admin-progress-email';
 import { emailCalendar, type CalendarEntry } from './email-calendar';
 import type { LeftOutReason } from './email-pick';
-import { gradehProgressPlan } from './gradeh-progress-people';
+import { gradehProgressPick } from './gradeh-progress-pick';
 import { gradehReminderPick } from './gradeh-reminder-email';
 import { leaderCounts, lpCycles } from './leader-progress-email';
 import { reminderCounts } from './reminder-pick';
@@ -40,8 +40,10 @@ export async function emailDay(session: SessionContext, cycleId: string, raw: st
         Object.assign(row, { people: mine?.recipients.length ?? 0, optedOut: out('opted_out'), noEmail: out('no_email') });
       } else if (entry.email === 'gh_lp_hod' || entry.email === 'gh_lp_buceo') {
         // A skipped day still says how many it would have gone to.
-        const plan = await gradehProgressPlan(tx, session.tenantId, date, now);
-        row.people = plan?.cycle.id === cycleId ? plan.leaders.filter((p) => `gh_lp_${p.kind}` === entry.email).length : 0;
+        const pick = await gradehProgressPick(tx, session.tenantId, date, now);
+        const mine = pick?.cycle.id === cycleId ? pick.roles[entry.email === 'gh_lp_hod' ? 'hod' : 'buceo'] : null;
+        const out = (reason: LeftOutReason) => mine?.leftOut.filter((p) => p.reason === reason).length ?? 0;
+        Object.assign(row, { people: mine?.recipients.length ?? 0, optedOut: out('opted_out'), noEmail: out('no_email') });
       } else if (entry.email === 'reminder') {
         const c = await reminderCounts(tx, session.tenantId, cycleId, at, had);
         Object.assign(row, { people: c.people.length, optedOut: c.optedOut, noEmail: c.noEmail });
