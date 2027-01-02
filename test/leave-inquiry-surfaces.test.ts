@@ -181,7 +181,7 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
     // asking for the per-line working HR's Explain panel prints (`derivation: true`). Still ONE read.
     // Inquiry exports pass an explicit snapshot tx; both branches retain the same options/owners.
     expect(rowsHelper).toContain('leaveBalances(ctx, employmentId, locale, balanceOptions)');
-    expect(rowsHelper).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs)');
+    expect(rowsHelper).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, inputs)');
     expect(rowsHelper).toContain('leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })');
     expect(rowsHelper).toContain('leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true })');
     expect(rowsHelper).toContain('deriveBalanceRow(');
@@ -255,7 +255,7 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
     // pool's own row are indistinguishable from inside the panel — and without it the panel printed the pool's
     // Entitlement one click from a grid row reading 0.00. Both halves are read off `row`/`fromPool` here, which
     // is what this case exists to protect.
-    expect(rowsHelper).toContain('hrExplanation: { sharedBalance: row.sharedBalance, entitlementFromPool: fromPool },');
+    expect(rowsHelper).toMatch(/hrExplanation: \{\s+sharedBalance: row\.sharedBalance, entitlementFromPool: fromPool,/);
     expect(rowsHelper, 'and that fact is decided by the ONE shared predicate, not re-derived').toContain(
       'const fromPool = borrower ? (row.sharedBalance?.sourceLeaveTypeName ?? null) : null;',
     );

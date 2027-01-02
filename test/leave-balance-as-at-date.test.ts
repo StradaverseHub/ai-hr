@@ -282,7 +282,7 @@ describe('3ddae357: one date for every figure of a row', () => {
     );
     // r303 (31492f74): the breakdown read now also asks for HR's per-line working. The decision this guard pins is
     // untouched — the SAME asOf reaches both reads — so the pin is updated to the new call, not loosened.
-    expect(rows).toContain('opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs) : await leaveBalances(ctx, employmentId, locale, balanceOptions)');
+    expect(rows).toContain('opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, inputs) : await leaveBalances(ctx, employmentId, locale, balanceOptions)');
     expect(rows).toContain('opts.tx ? leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true }) : leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })');
   });
 });

@@ -1,6 +1,6 @@
-import type { SessionContext, Tx } from '@/db/client';
-import { readManyOwnLeaveInputsTx, type OwnLeaveInputs } from '@/core/own-leave-inputs';
-import { leaveBalances, leaveEntitlementBreakdown, leaveBalancesTx, leaveEntitlementBreakdownTx, leaveBalancesOfManyTx } from '@/core/read';
+import { withTenant, type SessionContext, type Tx } from '@/db/client';
+import { readManyOwnLeaveInputsTx, readOwnLeaveInputsTx, type DaysTaken, type OwnLeaveInputs } from '@/core/own-leave-inputs';
+import { leaveBalances, leaveEntitlementBreakdown, leaveBalancesTx, leaveEntitlementBreakdownTx, leaveBalancesOfManyTx, pickName } from '@/core/read';
 // r367 — the leave YEAR this row's figures belong to, as a WINDOW rather than as a four-digit label. The
 // Taken drill-down needs both ends of it (Employee Leave Record filters on a leave-date window), and
 // `leaveCycleEnd` is the one definition of where a cycle closes — see its header in core/leave.ts for the
@@ -107,9 +107,22 @@ export type EmployeeBalanceRow = {
    *  2a57a007 (r340) — and `entitlementFromPool`, the one fact the panel cannot derive for itself: for a
    *  borrower the breakdown it is handed IS the pool's, so the borrower's row and the pool's own row look
    *  identical from inside the panel. Structural mirror of `HrLeaveSummaryExplanation`
-   *  (components/leave/EntitlementBreakdown.tsx), which is where the consequence is documented. */
-  hrExplanation: { sharedBalance: SharedLeaveBalanceInfo | null; entitlementFromPool: string | null };
+   *  (components/leave/EntitlementBreakdown.tsx), which is where the consequence is documented.
+   *  `leaveYearUse`: what joins Leave Taken, which counts leave, and the days deducted from this balance (`LeaveYearUse`). */
+  hrExplanation: { sharedBalance: SharedLeaveBalanceInfo | null; entitlementFromPool: string | null; leaveYearUse?: { withoutBalance: number; noLongerShared: number } };
+  /** HR's rows only: the parts of this leave year's leave that keep Leave Taken and Share from being the days deducted from the balance. */
+  leaveYearUse?: LeaveYearUse;
+  /** HR's rows only: leave was taken under this leave type, or from its balance by another one, in whatever leave year. Leave Taken says
+   *  only the leave year shown, and a leave type whose leave is all in an earlier one still has records (`hasAnyFigure`). */
+  everTaken?: boolean;
 };
+
+/**
+ * THE LEAVE OF ONE LEAVE YEAR, AND THE BALANCE IT WAS DEDUCTED FROM. Leave Taken and Share count leave: also unpaid leave, leave without a balance,
+ * and leave that was deducted from another leave type's balance while the two were linked. The balance counts what was deducted from it: also
+ * what a leave type took that shares it no longer, or not for this employee. Leave Taken + Share - `withoutBalance` + `noLongerShared` is what was deducted.
+ */
+export type LeaveYearUse = { withoutBalance: DaysTaken[]; noLongerShared: { leaveTypeId: string; leaveType: string; days: number }[] };
 
 /**
  * r404 (42e55e2b) — WHO IS READING THE ROWS. `'hr'` is Employee Balances and its export, and is the default,
@@ -200,13 +213,54 @@ export function hasAnyFigure(hr: EmployeeBalanceRow): boolean {
     hr.forfeitedBf,
     hr.balance,
     hr.available,
-  ].some((v) => v != null && v !== 0);
+  ].some((v) => v != null && v !== 0) || hr.everTaken === true;
 }
 
 type BalanceRead = Awaited<ReturnType<typeof leaveBalancesTx>>[number];
 type BreakdownRead = NonNullable<Awaited<ReturnType<typeof leaveEntitlementBreakdownTx>>>;
-/** One row, as every surface that shows it has it. `bd` is the breakdown of `balanceStoryTypeId(b)`, as at the same date. */
-function balanceRowOf(b: BalanceRead, bd: BreakdownRead | null): EmployeeBalanceRow {
+
+/** The leave taken by the date of the rows, and the name of a leave type, for the screens that print one that is not theirs. */
+type LeaveTakenRead = { days: readonly DaysTaken[]; nameOf?: (leaveTypeId: string) => string | undefined };
+
+/** The sum of some days, in the two decimals the columns store; never -0. */
+const daysIn = (parts: readonly { days: number }[]) => Math.round(parts.reduce((sum, part) => sum + part.days, 0) * 100) / 100 || 0;
+
+/**
+ * LEAVE TAKEN AND SHARE OF THE LEAVE YEAR SHOWN, for HR (the page, its details and explanation, Leave History and the file of leave balances).
+ * The balance read counts the leave of every leave year up to the date, which is what its other readers ask for; beside an entitlement of one
+ * leave year it was too much. The leave year is the breakdown's, so for a shared balance it is the leave year of the leave type that
+ * holds it, also in the rows of the ones that use it: their days are parts of that one balance.
+ */
+function ofLeaveYear(b: BalanceRead, bd: BreakdownRead, taken: LeaveTakenRead): { b: BalanceRead; use: LeaveYearUse } {
+  const inYear = taken.days.filter((part) => part.on >= bd.cycleStart);
+  const daysOf = (parts: readonly DaysTaken[], leaveTypeId: string) => daysIn(parts.filter((part) => part.filedTypeId === leaveTypeId));
+  const balanceTypeId = balanceStoryTypeId(b);
+  const contributions = b.sharedBalance?.contributions?.map((c) => ({ ...c, share: daysOf(inYear, c.leaveTypeId) }));
+  const sharing = new Set([balanceTypeId, ...(contributions ?? []).map((c) => c.leaveTypeId)]);
+  const own = daysOf(inYear, b.leaveTypeId);
+  const notSharing = inYear.filter((part) => part.balanceTypeId === balanceTypeId && !sharing.has(part.filedTypeId));
+  return {
+    b: {
+      ...b,
+      taken: own,
+      ...(b.sharedBalance ? {
+        sharedBalance: { ...b.sharedBalance, contributions },
+        share: b.leaveTypeId === balanceTypeId ? daysIn((contributions ?? []).map((c) => ({ days: c.share }))) : own,
+      } : {}),
+    },
+    use: {
+      withoutBalance: inYear.filter((part) => sharing.has(part.filedTypeId) && part.balanceTypeId !== balanceTypeId),
+      noLongerShared: [...new Set(notSharing.map((part) => part.filedTypeId))]
+        .map((leaveTypeId) => ({ leaveTypeId, leaveType: taken.nameOf?.(leaveTypeId) ?? '', days: daysOf(notSharing, leaveTypeId) }))
+        .filter((c) => c.days !== 0),
+    },
+  };
+}
+
+/** One row, as every surface that shows it has it. `bd` is the breakdown of `balanceStoryTypeId(b)`, as at the same date. `taken`: for HR, the
+ *  leave taken by that date, which is then counted for the leave year shown; without it Leave Taken and Share stay the balance read's own. */
+function balanceRowOf(read: BalanceRead, bd: BreakdownRead | null, taken?: LeaveTakenRead): EmployeeBalanceRow {
+  const { b, use } = taken && bd ? ofLeaveYear(read, bd, taken) : { b: read, use: undefined };
   // r209 — a BORROWER's figures are the pool's, so its entitlement story must be the pool's too
   // (`balanceStoryTypeId`). Reading its own empty breakdown here printed "YTD Entitled 0.00" and a red
   // "create an entitlement table for it" beside a balance the employee can spend — on this screen, in
@@ -299,7 +353,11 @@ function balanceRowOf(b: BalanceRead, bd: BreakdownRead | null): EmployeeBalance
     // See components/leave/LeaveDetailsPanel.tsx: the figures below the statement stay the POOL's whole
     // closing column (zeroing them there would break the identity §1 adds up to and trip the explain
     // module's sum-guards); what the panel gains is the borrower's own fact, said before they are read.
-    hrExplanation: { sharedBalance: row.sharedBalance, entitlementFromPool: fromPool },
+    hrExplanation: {
+      sharedBalance: row.sharedBalance, entitlementFromPool: fromPool,
+      ...(use ? { leaveYearUse: { withoutBalance: daysIn(use.withoutBalance), noLongerShared: daysIn(use.noLongerShared) } } : {}),
+    },
+    ...(use ? { leaveYearUse: use, everTaken: read.taken !== 0 || read.share !== 0 } : {}),
   };
 }
 
@@ -319,7 +377,8 @@ export async function employeeBalanceRowsOfManyTx(tx: Tx, ctx: SessionContext, t
     const wanted = balances.filter((b) => typeIds.includes(b.leaveTypeId));
     const stories = new Map<string, BreakdownRead | null>();
     for (const b of wanted) { const id = balanceStoryTypeId(b); if (!stories.has(id)) stories.set(id, await breakdown(id)); }
-    out.set(employmentId, wanted.map((b) => ({ ...balanceRowOf(b, stories.get(balanceStoryTypeId(b)) ?? null), breakdown: null })));
+    const taken = { days: inputs.of(employmentId).daysTaken(asOf) };
+    out.set(employmentId, wanted.map((b) => ({ ...balanceRowOf(b, stories.get(balanceStoryTypeId(b)) ?? null, taken), breakdown: null })));
   }
   return out;
 }
@@ -349,6 +408,11 @@ export async function employeeBalanceRows(
   opts: { audience?: BalanceAudience; requestedTypeIds?: string[]; tx?: Tx; includeIneligible?: boolean; inputs?: OwnLeaveInputs; onTypesRead?: (leaveTypeIds: string[]) => void } = {},
 ): Promise<EmployeeBalanceRow[] | SelfBalanceRow[]> {
   const self = opts.audience === 'self';
+  const hrTx = self ? undefined : opts.tx;
+  if (!self && !hrTx) return withTenant(ctx, (tx) => employeeBalanceRows(ctx, employmentId, asOf, locale, filter, { ...opts, audience: 'hr', tx }));
+  // HR's Leave Taken and Share are those of the leave year shown, so HR's rows always have the dated leave behind them, in one statement that
+  // also answers the balance read below. The employee's own Leave Details explains the whole balance, earlier leave years included: it stays as it is.
+  const inputs = hrTx ? opts.inputs ?? await readOwnLeaveInputsTx(hrTx, employmentId, asOf) : undefined;
   // 994a5287: `includeHidden` — this is HR's own screen, so a leave type HR has hidden from EMPLOYEE
   // self-service must still be listed here. Without it the reporter's "some Leave Types may not appear"
   // reproduced exactly: a visible_to_employee=false type was absent from these rows. The eligible-but-
@@ -381,7 +445,7 @@ export async function employeeBalanceRows(
   // types that apply to the employee and names the ineligible ones that still hold days in a line under its table
   // instead. Omitted, HR reads exactly as above (Employee Balances and its export are unchanged).
   if (!self && opts.includeIneligible === false) balanceOptions.includeIneligible = false;
-  const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs) : await leaveBalances(ctx, employmentId, locale, balanceOptions);
+  const balances = opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, inputs) : await leaveBalances(ctx, employmentId, locale, balanceOptions);
   // 6c8fb705 — Leave Details offers the leave years of every type the employee may see, whatever is searched for and
   // whether or not it holds anything on this date. Told here rather than read again.
   opts.onTypesRead?.(balances.map((b) => b.leaveTypeId));
@@ -396,8 +460,12 @@ export async function employeeBalanceRows(
 
   const typeIds = filter.typeIds ?? [];
   const needle = filter.q?.trim().toLowerCase();
+  const taken = inputs && {
+    days: inputs.daysTaken(asOf),
+    nameOf: (leaveTypeId: string) => { const type = inputs.types.find((t) => t.id === leaveTypeId); return type && pickName(type.name, type.i18n, locale); },
+  };
   const rows = selectedBalances
-    .map((b) => balanceRowOf(b, byType.get(balanceStoryTypeId(b)) ?? null))
+    .map((b) => balanceRowOf(b, byType.get(balanceStoryTypeId(b)) ?? null, taken))
     .filter((r) => (typeIds.length ? typeIds.includes(r.leaveTypeId) : true))
     // Search is on the leave CODE, with the type name folded in so searching "Annual" also works — a
     // code-only match would strand anyone who knows the type by name and not by its three letters.

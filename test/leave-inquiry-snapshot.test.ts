@@ -108,6 +108,6 @@ it('both export routes pass the same explicit snapshot through membership and ca
   expect(hydration).toContain('employeeBalanceRowsOfManyTx(tx, hydrationContext, typesOf, query.asOf, locale)');
   expect(rows).toContain('readManyOwnLeaveInputsTx(tx, {');
   expect(rows).toContain('leaveBalancesOfManyTx(tx, ctx, employmentIds, locale, { includeHidden: true, includeArchived: true, includeIneligible: true }, inputs)');
-  expect(rows).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs)');
+  expect(rows).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, inputs)');
   expect(rows).toContain('leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true })');
 });

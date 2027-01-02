@@ -29,12 +29,15 @@ const dayBefore = (iso: string) => new Date(Date.parse(`${iso}T00:00:00Z`) - 86_
  *      effective date, period, earning method, carry-forward rule;
  *   B. Entitlement Calculation (was "Entitlement Summary") — expected entitlement, earned to date, proration,
  *      calculation method and the existing step-by-step explanation;
- *   C. Balance Movement — Earned to Date + Brought Forward − Expired + Adjustment − Taken − shared use − Pending =
- *      Available Balance (was "Current Balance", now its total), then Overutilized; each line opens its records;
+ *   C. Balance Movement — Earned to Date + the balance the leave year opened with − Expired + Adjustment − Taken − shared use −
+ *      Pending = Available Balance (was "Current Balance", now its total), then Overutilized; each line opens its records;
  *   D. Transaction History (new) — every credit, carry forward, expiry, adjustment and leave taken, oldest first
  *      (`entitlementTransactionHistory`, lib/leave-entitlement-overview.ts).
- * The lines of C are the row's own figures, printed as they are: the total is the row's Available Balance, never a
- * sum computed here.
+ * The lines of C are figures of the row and its breakdown, printed as they are: the total is the row's Available Balance, never a
+ * sum computed here, and the lines above it add up to it (test/leave-balance-movement-adds-up-db.test.ts). So whatever keeps two figures
+ * of the screen from adding up has a line of its own, shown when it is not 0: days over the carry-forward limit are in what the year opened
+ * with and come off under Expired; the rounding of Earned to Date; leave that did not use this balance; days of it used by a leave
+ * type that shares it no longer; and the pending days of the ones that share it.
  *
  * ⚠️ EVERY FIGURE IS THE OVERVIEW ROW'S OWN (Employee Balances' row, its breakdown and the breakdown's derivation),
  * so this section and the row above it cannot disagree. The supporting read (`details.records`) adds only who and
@@ -68,6 +71,14 @@ export async function EntitlementDetails({
   const recordsHref = (on?: string) => leaveHistoryHref(employmentId, { type: row.leaveTypeId, on });
   const borrower = isPoolBorrower(row);
   const pool = row.sharedBalance?.sourceLeaveTypeName ?? '';
+  // What the leave year opened with. Brought Forward on the overview is the part of it within the limit.
+  const opening = row.broughtForward == null ? null : bd.broughtForward;
+  const rounding = borrower || row.ytdEntitled == null ? 0 : Math.round((bd.currentYearEntitlement - row.ytdEntitled) * 100) / 100;
+  const daysWithoutBalance = row.hrExplanation.leaveYearUse?.withoutBalance ?? 0, daysNoLongerShared = row.hrExplanation.leaveYearUse?.noLongerShared ?? 0;
+  const withoutBalance = row.leaveYearUse?.withoutBalance ?? [], ownWithoutBalance = withoutBalance.filter((part) => part.filedTypeId === row.leaveTypeId);
+  const sharing = row.sharedBalance?.contributions ?? [];
+  /** A figure of the balance: a leave type that uses another one's has none of its own, as on the overview. */
+  const ofBalance = (v: number | null) => (borrower ? '—' : days(v));
 
   const recordsError = (
     <div role="alert" className="space-y-1 text-xs" data-testid="leave-details-records-error">
@@ -192,11 +203,18 @@ export async function EntitlementDetails({
     <div className="min-w-0" data-field={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-sm text-foreground">{value}</dd></div>
   );
 
+  const datedDays = (parts: readonly { on: string; days: number }[], testId: string) => table_([t('colDate'), t('colDays')],
+    [...parts].sort((a, b) => a.on.localeCompare(b.on)).map((part, i) => (
+      <tr key={`${part.on}-${i}`}><td className={td}>{part.on}</td><td className={tdNum}>{formatDays(part.days)}</td></tr>
+    )), testId);
+  const daysByType = (parts: readonly { leaveTypeId: string; leaveType: string; days: number }[], testId: string) => table_([t('colLeaveType'), t('colDays')],
+    parts.filter((c) => c.days !== 0).map((c) => <tr key={c.leaveTypeId}><td className={td}>{c.leaveType}</td><td className={tdNum}>{formatDays(c.days)}</td></tr>), testId);
+
   const taken = borrower
     ? empty(t('borrowerNote', { pool }), 'leave-details-borrower-taken')
     : records == null ? recordsError : (
       <>
-        {records.applications.length === 0 && (dv?.taken.other.length ?? 0) === 0 ? empty(t('noTaken'), 'leave-details-no-taken') : null}
+        {records.applications.length === 0 && (dv?.taken.other.length ?? 0) === 0 && ownWithoutBalance.length === 0 ? empty(t('noTaken'), 'leave-details-no-taken') : null}
         {records.applications.length > 0 && table_([t('colLeaveDates'), t('colDuration'), t('colStatus')], records.applications.map((a) => (
           <tr key={a.requestId} data-request-id={a.requestId}>
             <td className={td}><Link href={recordsHref(a.startDate)} className="text-primary hover:underline">{a.startDate === a.endDate ? a.startDate : `${a.startDate} – ${a.endDate}`}</Link></td>
@@ -205,6 +223,7 @@ export async function EntitlementDetails({
           </tr>
         )), 'leave-details-taken')}
         {more(records.applicationsMore)}
+        {ownWithoutBalance.length > 0 && <><p className="pt-1 text-muted-foreground">{t('lineWithoutBalance')}</p>{datedDays(ownWithoutBalance, 'leave-details-taken-without-balance')}</>}
         {(dv?.taken.other.length ?? 0) > 0 && (
           <>
             <p className="pt-1 text-muted-foreground">{t('otherDeductions')}</p>
@@ -319,23 +338,27 @@ export async function EntitlementDetails({
       {section('movement', t('sectionMovement'), (
         <div>
           {movement('ytdEntitled', '', tf(LEAVE_FIGURE_LABEL_KEY.ytdEntitled), days(row.ytdEntitled), borrower ? empty(t('borrowerNote', { pool }), 'leave-details-borrower-earned') : credits)}
-          {movement('broughtForward', '+', tInq('colBroughtForward'), days(row.broughtForward), (
+          {rounding !== 0 && movement('rounding', rounding > 0 ? '+' : '−', t('lineRounding'), formatDays(Math.abs(rounding)), <p>{t('roundingNote', { days: formatDays(bd.currentYearEntitlement) })}</p>)}
+          {movement('broughtForward', '+', opening === row.broughtForward ? tInq('colBroughtForward') : t('lineOpening'), ofBalance(opening), borrower || (opening ?? 0) < 0 ? null : (
             bd.carriedForward > 0 || bd.broughtForward > 0 ? (
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4" data-testid="leave-details-bf">
                 <div><dt className="text-muted-foreground">{t('bfFrom', { date: row.cycleStart ? dayBefore(row.cycleStart) : '—' })}</dt></div>
-                <div><dt className="text-muted-foreground">{t('bfAmount')}</dt><dd>{formatDays(bd.carriedForward)}</dd></div>
+                <div><dt className="text-muted-foreground">{t(bd.carriedForward === bd.broughtForward ? 'bfAmount' : 'bfWithinLimit')}</dt><dd>{formatDays(bd.carriedForward)}</dd></div>
                 <div><dt className="text-muted-foreground">{t('bfRemaining')}</dt><dd>{formatDays(bd.carryForwardRemaining)}</dd></div>
                 <div><dt className="text-muted-foreground">{t('bfExpiry')}</dt><dd>{bd.carryForwardExpiryDate ?? notRecorded}</dd></div>
               </dl>
             ) : empty(t('noBroughtForward'), 'leave-details-no-bf')
           ))}
-          {movement('forfeitedBf', '−', tLm('colExpiredBf'), days(row.forfeitedBf), (
-            (dv?.forfeited.length ?? 0) === 0 ? empty(t('noForfeits'), 'leave-details-no-forfeits')
-              : table_([t('colDate'), t('colDays'), t('colReason')], dv!.forfeited.map((f, i) => (
-                <tr key={`${f.effectiveOn}-${i}`} data-kind={f.kind}><td className={td}>{f.effectiveOn}</td><td className={tdNum}>{formatDays(f.days)}</td><td className={td}>{t(`forfeit_${f.kind}`)}</td></tr>
-              )), 'leave-details-forfeits')
+          {movement('forfeitedBf', '−', tLm('colExpiredBf'), ofBalance(row.forfeitedBf == null ? null : bd.forfeitedThisCycle), borrower ? null : (
+            <>
+              {(dv?.forfeited.length ?? 0) === 0 ? empty(t('noForfeits'), 'leave-details-no-forfeits')
+                : table_([t('colDate'), t('colDays'), t('colReason')], dv!.forfeited.map((f, i) => (
+                  <tr key={`${f.effectiveOn}-${i}`} data-kind={f.kind}><td className={td}>{f.effectiveOn}</td><td className={tdNum}>{formatDays(f.days)}</td><td className={td}>{t(`forfeit_${f.kind}`)}</td></tr>
+                )), 'leave-details-forfeits')}
+              {bd.forfeited > bd.forfeitedThisCycle && <p className="text-muted-foreground" data-testid="leave-details-forfeit-counted">{t('forfeitStillCounted', { days: formatDays(bd.forfeited - bd.forfeitedThisCycle) })}</p>}
+            </>
           ))}
-          {movement('adjustment', '+', tMe('leaveBalanceTable.colAdjustment'), days(row.adjustment), (
+          {movement('adjustment', '+', tMe('leaveBalanceTable.colAdjustment'), ofBalance(row.adjustment), borrower ? null : (
             manual.length === 0 && system.length === 0 ? empty(t('noAdjustments'), 'leave-details-no-adjustments') : (
               <>
                 {table_([t('colDate'), t('colDays'), t('colReason'), t('colMadeBy'), t('colMadeAt')], [
@@ -365,12 +388,15 @@ export async function EntitlementDetails({
             )
           ))}
           {movement('taken', '−', tLm('colLeaveTaken'), days(row.taken), taken)}
-          {!borrower && (row.share ?? 0) > 0 && movement('share', '−', t('lineSharedUse'), days(row.share), (
-            table_([t('colLeaveType'), t('colDays')], (row.sharedBalance?.contributions ?? []).filter((c) => c.share > 0).map((c) => (
-              <tr key={c.leaveTypeId}><td className={td}>{c.leaveType}</td><td className={tdNum}>{formatDays(c.share)}</td></tr>
-            )), 'leave-details-shared-use')
-          ))}
+          {!borrower && (
+            <>
+              {(row.share ?? 0) !== 0 && movement('share', '−', t('lineSharedUse'), days(row.share), daysByType(sharing.map((c) => ({ ...c, days: c.share })), 'leave-details-shared-use'))}
+              {daysNoLongerShared !== 0 && movement('noLongerShared', '−', t('lineNoLongerShared'), formatDays(daysNoLongerShared), daysByType(row.leaveYearUse?.noLongerShared ?? [], 'leave-details-no-longer-shared'))}
+              {daysWithoutBalance !== 0 && movement('withoutBalance', '+', t('lineWithoutBalance'), formatDays(daysWithoutBalance), datedDays(withoutBalance, 'leave-details-without-balance'))}
+            </>
+          )}
           {movement('pending', '−', tLm('colPendingDuration'), days(row.pending), pendingList)}
+          {!borrower && (row.pendingShare ?? 0) !== 0 && movement('pendingShare', '−', t('linePendingShared'), days(row.pendingShare), daysByType(sharing.map((c) => ({ ...c, days: c.pendingShare })), 'leave-details-pending-shared'))}
           <dl>
             <div className="flex items-baseline justify-between gap-3 pt-2" data-field="available" data-testid="leave-details-movement-total">
               <dt className="text-sm font-semibold text-foreground"><span aria-hidden className="inline-block w-4 text-muted-foreground">=</span>{tf(LEAVE_FIGURE_LABEL_KEY.available)}</dt>

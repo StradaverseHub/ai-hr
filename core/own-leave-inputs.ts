@@ -135,6 +135,11 @@ const decodedCatalogue=(raw:Pick<Raw,'types'|'templates'|'rules'>)=>new LeaveCat
 const decodedRows=(raw:RawRows):OwnRows=>({catalogue:decodedCatalogue(raw),ledger:raw.ledger.map(row=>decodeJsonColumns(LEDGER_COLUMNS,row) as OwnLeaveLedgerRow),
  requests:raw.requests.map(row=>({...decodeJsonColumns(REQUEST_COLUMNS,row),approvedWithoutBalance:(row.approvedWithoutBalance as string|null|undefined)??null}) as OwnLeaveRequestRow)});
 
+/** A part of the leave taken: the leave type applied for, and the one whose balance it was deducted from (null: no balance was used). */
+export type DaysTaken={filedTypeId:string;balanceTypeId:string|null;on:string;days:number};
+/** The approved days of a request that no balance paid for, as text; null when it has none. */
+const daysOutsideBalance=(row:OwnLeaveRequestRow)=>row.approvedWithoutBalance??row.unpaidDays;
+
 export class OwnLeaveInputs extends LeaveCatalogueInputs implements TemplateResolverInputs,EligibilityExplanationInputs{
  readonly ledger:readonly OwnLeaveLedgerRow[];
  readonly requests:readonly OwnLeaveRequestRow[];
@@ -181,6 +186,10 @@ export class OwnLeaveInputs extends LeaveCatalogueInputs implements TemplateReso
  /** leaveBalancesTx: `select member.leave_type_id, group.ess_placement from leave_shared_group_member join leave_shared_group`. */
  sharedGroupMembers(){return this.raw.groupMembers.map(row=>({leaveTypeId:row.leaveTypeId,placement:row.placement}));}
 
+ /** The leave type applied for, for a ledger row with an application behind it; the ledger's own for any other. */
+ private filedTypeOf(row:OwnLeaveLedgerRow):string{
+  return (row.sourceRequestId?(this.requestById.get(row.sourceRequestId)?.leaveTypeId??this.dated?.filedElsewhere.get(row.sourceRequestId)):undefined)??row.leaveTypeId;
+ }
  /** leaveBalancesTx `rows`: per visible leave type, accrual + in-lieu, negated debits and the signed balance. */
  ledgerTotalsByType(asOf?:string){
   const rows=this.ownLedger(asOf).filter(row=>this.typeById.has(row.leaveTypeId));
@@ -195,13 +204,20 @@ export class OwnLeaveInputs extends LeaveCatalogueInputs implements TemplateReso
  }
  /** leaveBalancesTx `takenFiled`: negated debits per coalesce(filed request's type, ledger type). */
  debitsByFiledType(asOf?:string){
-  const groups=groupBy(this.ownLedger(asOf),row=>(row.sourceRequestId?(this.requestById.get(row.sourceRequestId)?.leaveTypeId??this.dated?.filedElsewhere.get(row.sourceRequestId)):undefined)??row.leaveTypeId);
-  return [...groups].map(([filedTypeId,group])=>({filedTypeId,taken:negatedSumText(group.filter(row=>row.entryType==='debit'))}));
+  return [...groupBy(this.ownLedger(asOf),row=>this.filedTypeOf(row))].map(([filedTypeId,group])=>({filedTypeId,taken:negatedSumText(group.filter(row=>row.entryType==='debit'))}));
  }
  /** leaveBalancesTx `unpaidFiled`: the approved days no balance paid for (daysOutsideBalanceSql), per filed type. */
  unpaidDaysByType(asOf?:string){
   return [...groupBy(this.ownRequests('approved',asOf),row=>row.leaveTypeId)].map(([leaveTypeId,group])=>({leaveTypeId,
-   unpaid:coalescedSumText(group.flatMap(row=>row.approvedWithoutBalance!=null?[dec(row.approvedWithoutBalance)]:row.unpaidDays==null?[]:[dec(row.unpaidDays)]))}));
+   unpaid:coalescedSumText(group.flatMap(row=>{const days=daysOutsideBalance(row);return days==null?[]:[dec(days)];}))}));
+ }
+ /** The leave taken by `asOf`, each part with its date: the very rows that debitsByFiledType and unpaidDaysByType add up, so a reader that
+  *  counts one leave year of them (app/leave/balance-rows/rows.ts) counts the same days. */
+ daysTaken(asOf:string):DaysTaken[]{
+  return [...this.ownLedger(asOf).filter(row=>row.entryType==='debit')
+    .map(row=>({filedTypeId:this.filedTypeOf(row),balanceTypeId:row.leaveTypeId,on:row.effectiveOn,days:-Number(row.days)})),
+   ...this.ownRequests('approved',asOf).map(row=>({filedTypeId:row.leaveTypeId,balanceTypeId:null,on:row.startDate,days:Number(daysOutsideBalance(row)??0)})),
+  ].filter(part=>part.days!==0);
  }
  /** earnedRecalcDaysBy: policy, profile and Anniversary-to-Calendar recalculation rows. */
  recalculationRows(asOf?:string){

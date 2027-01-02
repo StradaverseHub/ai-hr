@@ -128,6 +128,8 @@ export type HrLeaveSummaryExplanation = {
    * byte-identical to what it rendered before.
    */
   entitlementFromPool?: string | null;
+  /** Leave Management only: what makes its Leave Taken differ from the days off this balance (`explainLeaveSummary`). */
+  leaveYearUse?: { withoutBalance: number; noLongerShared: number };
 };
 
 export function EntitlementBreakdown({

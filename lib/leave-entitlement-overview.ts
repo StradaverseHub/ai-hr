@@ -21,7 +21,13 @@ export type OverviewRowFacts = {
   entitlementFromPool: string | null;
   sharedBalance: SharedLeaveBalanceInfo | null;
   available: number;
+  /** The leave of the leave year shown, and that of the leave types sharing the balance. */
   taken: number | null;
+  share?: number | null;
+  /** Leave was taken from this balance, in whatever leave year. */
+  everTaken?: boolean;
+  /** What the leave year opened with: below 0, more was taken before it than there was, and that is off this year's days already. */
+  breakdown?: { broughtForward: number } | null;
   /** 639fc85c — the leave is given per event (Marriage Leave): its days never come from an entitlement table. */
   perEvent?: boolean;
   /** 639fc85c — days are recorded for this employee under this leave type: a balance, an adjustment, leave taken or pending. */
@@ -88,7 +94,7 @@ export type ZeroReason =
   | { kind: 'per_event'; tone: 'muted' }
   /** 639fc85c — no table covers the employee; the leave type is listed because days are recorded for it. */
   | { kind: 'recorded_only'; tone: 'muted' }
-  /** Days were credited and all of them are taken. Muted: nothing is wrong. */
+  /** Days were credited and leave has used all of them. Muted: nothing is wrong. */
   | { kind: 'fully_used'; tone: 'muted' };
 
 /**
@@ -98,7 +104,8 @@ export type ZeroReason =
  *   2. no table covers the employee: "Per event" where the leave is given that way, otherwise that it is listed for the days
  *      recorded on it (639fc85c). Grey: neither is anything HR has to act on;
  *   3. any other announced status (`entitlementStatusNeedsNotice`), amber when HR must act, grey otherwise;
- *   4. "Fully used" when the entitlement was generated, nothing is left and days were taken.
+ *   4. "Fully used" when the entitlement was generated, nothing is left and leave used it: leave of this leave year, also of a leave type
+ *      sharing the balance, or more leave before it than there were days. Days that HR took back are not used: no label.
  * A generated row with a balance gets no label: a zero is not automatically an error.
  */
 export function zeroBalanceReason(row: OverviewRowFacts): ZeroReason | null {
@@ -115,7 +122,8 @@ export function zeroBalanceReason(row: OverviewRowFacts): ZeroReason | null {
       tone: NEEDS_HR.has(row.entitlementStatus) ? 'warn' : 'muted',
     };
   }
-  if (row.entitlementStatus === 'granted' && row.available === 0 && (row.taken ?? 0) > 0) return { kind: 'fully_used', tone: 'muted' };
+  const used = (row.taken ?? 0) > 0 || (row.share ?? 0) > 0 || (row.everTaken === true && (row.breakdown?.broughtForward ?? 0) < 0);
+  if (row.entitlementStatus === 'granted' && row.available === 0 && used) return { kind: 'fully_used', tone: 'muted' };
   return null;
 }
 
@@ -199,7 +207,8 @@ export type HistoryRecords = {
 /** The breakdown's fields this list reads (the overview row's own breakdown and derivation). */
 export type HistoryBreakdown = {
   cycleStart: string;
-  carriedForward: number;
+  /** The balance the leave year opened with, before any of it is taken off as over the limit or expired. */
+  broughtForward: number;
   derivation?: LeaveSummaryDerivation | null;
 };
 
@@ -242,7 +251,7 @@ export type TransactionHistory = {
  *
  * Merged from the two sources the drawer already holds, and nothing else:
  *   · the breakdown's derivation — the credits, forfeits, automatic adjustments and other deductions the ledger walk
- *     pushed beside each figure (lib/leave-summary-explain.ts), and the carried-forward amount the year opened with;
+ *     pushed beside each figure (lib/leave-summary-explain.ts), and the balance the year opened with, from which those forfeits come off;
  *   · the records read — each manual adjustment's Leave Adjustments action (its reference) and each leave application
  *     with the days this leave year debited (reference: the imported leave's own, else the application's).
  * Manual adjustments come from the derivation (which decides WHICH rows are adjustments) and take their reference
@@ -260,8 +269,8 @@ export function entitlementTransactionHistory(
   const dv = bd.derivation ?? null;
   const entries: HistoryEntry[] = [];
   if (!opts.borrower) {
-    if (bd.carriedForward > 0) {
-      entries.push({ date: bd.cycleStart, kind: 'carry_forward', detail: null, reference: null, description: null, days: bd.carriedForward, source: 'year_opening' });
+    if (bd.broughtForward !== 0) {
+      entries.push({ date: bd.cycleStart, kind: 'carry_forward', detail: null, reference: null, description: null, days: bd.broughtForward, source: 'year_opening' });
     }
     for (const f of dv?.forfeited ?? []) {
       entries.push({ date: f.effectiveOn, kind: 'forfeit', detail: f.kind, reference: null, description: null, days: -f.days, source: f.kind === 'carry_cap' ? 'year_opening' : 'automatic' });
