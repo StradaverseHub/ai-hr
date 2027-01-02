@@ -1,6 +1,8 @@
 import {useLocale, useTranslations} from 'next-intl';
+import {AttendanceCloseStatus} from '@/components/attendance-close-status';
 import {DayField} from '@/components/attendance-day-parts';
 import {AttendancePayFigures} from '@/components/attendance-pay-figures';
+import type {AttendanceCloseState} from '@/lib/attendance-close';
 import {attendancePayOfDate, type AttendancePayDate, type AttendancePayLine, type AttendancePayOvertimeDay} from '@/lib/attendance-pay-results';
 import {payCategoryText, payHours, payItemText, payOvertimeStateText, payPeriodText, payPostingText, payRefusalTexts, payResultText, paySourceText, payUndeductedText,
   type AttendancePayClock, type AttendancePaySay} from '@/lib/attendance-pay-text';
@@ -78,15 +80,16 @@ export function payClockText(clock: AttendancePayClock, t: AttendancePaySay): st
   return t(clock.out < clock.in ? 'clockNextDay' : 'clock', {in: clock.in, out: clock.out});
 }
 
-/** One date opened from Attendance Payroll Results: the facts of the day, then its table. */
-export function AttendancePayDay({day, facts}: {day: AttendancePayDate; facts: AttendancePayDayFacts | null}) {
-  const say = useTranslations('attendance.payResults'), t = say as unknown as AttendancePaySay;
+/** One date opened from Attendance Payroll Results: the facts of the day with its closing status, then its table. */
+export function AttendancePayDay({day, facts, state}: {day: AttendancePayDate; facts: AttendancePayDayFacts | null; state: AttendanceCloseState | null}) {
+  const say = useTranslations('attendance.payResults'), close = useTranslations('attendance.closing'), t = say as unknown as AttendancePaySay;
   const counted = day.overtime.filter((one) => one.state === 'counted' && one.minutes);
   return (
     <div className="space-y-4" data-pay-day={day.date}>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <DayField label={say('field.dayType')} value={facts?.dayType ? facts.shift ? say('dayShift', {dayType: facts.dayType, shift: facts.shift}) : facts.dayType : '-'} />
         <DayField label={say('field.clock')} value={facts ? payClockText(facts.clock, t) : say('clockNone')} />
+        <DayField label={close('title')} value={<AttendanceCloseStatus state={state} />} />
         <DayField label={say('field.overtime')} value={counted.length ? counted.map((one) => say('hours', {hours: payHours(one.minutes!)})).join(', ') : '-'} />
       </div>
       <AttendancePayLines day={day} clock={facts?.clock} />

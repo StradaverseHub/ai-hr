@@ -3,6 +3,7 @@
  *   · the list, the dates of one employee and the warning stay inside the page: only a table scrolls sideways, inside its own box;
  *   · a date opens in the side panel and closes again, and nothing behind it moves in any frame on the way; focus returns to the date;
  *   · the question before closing a payroll opens with its warning in it: nothing behind it moves, and it keeps its size;
+ *   · the numbers for each Attendance Status come after the page, and nothing below them moves when they or a sentence take their place;
  *   · no words come out of their box in six languages, and every word can be read, in every look, light and dark.
  * The pictures are printed once, for whoever compares them with the approved sketches. Fictional data only.
  */
@@ -33,12 +34,13 @@ import zh from '../messages/zh.json';
 import { AttendancePayDates } from '../app/attendance/payroll-results/[employmentId]/dates-table';
 import { ConfirmSubmitAfterCheck } from '../app/payroll/[batchId]/confirm-submit-after-check';
 import { AttendancePayRemarks, AttendancePayTable } from '../app/attendance/payroll-results/list-table';
+import { AttendanceCloseCounts } from '../app/attendance/payroll-results/status-counts';
 import { OvertimeNotSent } from '../components/overtime-not-sent';
 import { attendancePayDates } from '../lib/attendance-pay-results';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { UI_THEMES, type UiTheme } from '../lib/ui-theme';
 import { at, drawnOnce, movedIn, overruns, picture, spills, unreadable } from './helpers/drawn-screen';
-import { FACTS, FULL, REFUSED, ROWS, UNDEDUCTED } from './helpers/attendance-pay-data';
+import { FACTS, FULL, REFUSED, ROWS, UNDEDUCTED, closeState } from './helpers/attendance-pay-data';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -64,7 +66,12 @@ async function open(width: Width, locale: Locale, children: React.ReactNode, loo
 }
 const Box = ({ children }: { children: React.ReactNode }) => <div data-box="" className="rounded-xl border border-border bg-card pt-4 text-card-foreground">{children}</div>;
 const list = <Box><AttendancePayTable rows={ROWS} showCompany /></Box>;
-const employee = (result = FULL) => <><AttendancePayRemarks result={result} /><Box><AttendancePayDates name="Nurul Aina binti Contoh" dates={attendancePayDates([result])} facts={FACTS} /></Box></>;
+const employee = (result = FULL) => <><AttendancePayRemarks result={result} /><Box><AttendancePayDates name="Nurul Aina binti Contoh" dates={attendancePayDates([result])} facts={FACTS} states={STATES} /></Box></>;
+const STATES = new Map([['2026-05-04', closeState({ status: 'pending', days: 1, overtimeRequests: 1, missingClock: 1, waiting: 1 })], ['2026-05-05', closeState({ status: 'closed', days: 1, closed: 1, closedOn: '2026-06-01', leaveChanged: 1 })], ['2026-05-06', closeState({ status: 'unlocked', days: 1, unlocked: 1 })]]);
+/** The four numbers below the filters, as the server answers them in the test. */
+const numbers = (query = 'month=2026-05') => <div data-numbers=""><AttendanceCloseCounts query={query} hrefs={{ open: '/r?status=open', pending: '/r?status=pending', closed: '/r', unlocked: '/r?status=unlocked' }} status="closed" max={10_000} /><p data-below="">Below the numbers</p></div>;
+const answerWith = (body: () => Promise<unknown>) => vi.stubGlobal('fetch', vi.fn(async () => Response.json(await body())));
+const answered = async () => { await waitFor(() => expect(document.querySelector('[data-close-counts]')!.getAttribute('data-close-counts')).not.toBe('loading')); };
 const main = () => document.querySelector('main')!;
 const panel = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
 const dateButton = (iso: string) => document.querySelector<HTMLButtonElement>(`[data-pay-date="${iso}"] button`)!;
@@ -80,6 +87,7 @@ async function openDate(iso: string) {
 }
 afterEach(async () => {
   cleanup();
+  vi.unstubAllGlobals();
   document.documentElement.removeAttribute('data-ui-theme');
   document.documentElement.classList.remove('dark');
   document.body.style.margin = '';
@@ -119,6 +127,24 @@ describe('the list, the dates and the warning', () => {
     }
   }, 60_000);
 
+  it.each(LOCALES.flatMap((locale) => WIDTHS.map((width) => [locale, width] as const)))('%s, %i pixels: the numbers for each status, or the sentence in their place, move nothing', async (locale, width) => {
+    for (const body of [{ counts: { open: 1234, pending: 56, closed: 10000, unlocked: 7 } }, { unknown: 'many' }, { unknown: 'slow' }]) {
+      let answer!: (value: unknown) => void;
+      answerWith(() => new Promise((resolve) => { answer = resolve; }));
+      await open(width, locale, numbers());
+      await drawnOnce();
+      const places = () => [...document.querySelectorAll('[data-close-count], [data-below]')].map((one) => at(one).toJSON());
+      const before = places();
+      expect(before).toHaveLength(5);
+      await act(async () => { answer(body); });
+      await answered();
+      await drawnOnce();
+      expect(places()).toEqual(before);
+      fits(main(), width);
+      cleanup();
+    }
+  }, 60_000);
+
   it.each(WIDTHS)('%i pixels: Close asks with the warning in the question, and nothing behind it moves', async (width) => {
     const question = () => document.querySelector<HTMLElement>('[role="alertdialog"]')!;
     const close = () => document.querySelector<HTMLButtonElement>('[data-close] button')!;
@@ -145,7 +171,8 @@ describe('the list, the dates and the warning', () => {
   }, 60_000);
 
   it.each(UI_THEMES.flatMap((look) => [false, true].map((dark) => [look, dark] as const)))('%s, dark %s: every word can be read', async (look, dark) => {
-    for (const screen of [list, employee(REFUSED), <OvertimeNotSent key="w" rows={MISSING} />]) {
+    answerWith(async () => ({ counts: { open: 1234, pending: 56, closed: 10000, unlocked: 7 } }));
+    for (const screen of [list, employee(REFUSED), <OvertimeNotSent key="w" rows={MISSING} />, numbers()]) {
       await open(1280, 'en', screen, look, dark);
       await drawnOnce();
       expect(unreadable(main())).toEqual([]);
@@ -160,7 +187,9 @@ describe('the list, the dates and the warning', () => {
   it('pictures, for whoever compares them with the approved ones', async () => {
     const framed = () => document.querySelector<HTMLElement>('[data-picture]')!;
     for (const [name, width, locale] of [['list', 1280, 'en'], ['list-375', 375, 'en'], ['list-ta', 768, 'ta']] as const) {
-      await open(width, locale, <div data-picture="">{list}</div>);
+      answerWith(async () => ({ counts: { open: 1, pending: 1, closed: 1, unlocked: 1 } }));
+      await open(width, locale, <div data-picture="" className="space-y-2">{numbers()}{list}</div>);
+      await answered();
       await picture('77cc26d7', name, framed());
       cleanup();
     }

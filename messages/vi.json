@@ -6570,6 +6570,40 @@
       "alsoMoved": "Ngày lễ, đã chuyển sang {date}",
       "alsoShift": "{day}, {shift}",
       "alsoReference": "{text} (chỉ để tham khảo)"
+    },
+    "closing": {
+      "title": "Trạng thái chấm công",
+      "all": "Tất cả",
+      "status": {
+        "open": "Chưa đóng",
+        "pending": "Chờ đóng",
+        "closed": "Đã đóng",
+        "unlocked": "Đã mở khóa"
+      },
+      "line": {
+        "notOver": "Chưa có ngày nào kết thúc",
+        "until": "Các ngày đến {date}",
+        "closing": "Đang đóng",
+        "dates": "{count, plural, other {# ngày}}",
+        "overtimeRequests": "{count, plural, other {# yêu cầu tăng ca}} đang chờ",
+        "otherRequests": "{count, plural, other {# yêu cầu chấm công}} đang chờ",
+        "offline": "{count, plural, other {# ngày}} có lượt chấm công ngoại tuyến cần kiểm tra",
+        "offlineHere": "Có lượt chấm công ngoại tuyến cần kiểm tra",
+        "missingClock": "{count, plural, other {# ngày}} thiếu giờ vào hoặc giờ ra",
+        "missingClockHere": "Thiếu giờ vào hoặc giờ ra",
+        "partly": "Đã đóng {closed} trong {days} ngày",
+        "leaveChanged": "Nghỉ phép thay đổi sau khi đóng vào {count, plural, other {# ngày}}",
+        "leaveChangedHere": "Nghỉ phép thay đổi sau khi đóng"
+      },
+      "counts": {
+        "title": "Số nhân viên theo từng Trạng thái chấm công",
+        "loading": "Đang đếm nhân viên theo từng Trạng thái chấm công.",
+        "slow": "Việc đếm nhân viên theo từng Trạng thái chấm công mất quá nhiều thời gian. Chọn phòng ban hoặc tìm nhân viên, rồi chọn Áp dụng.",
+        "many": "Số nhân viên theo từng Trạng thái chấm công chỉ được đếm cho tối đa {max, number} nhân viên. Chọn [[legalEntity.oneLower]] hoặc phòng ban, rồi chọn Áp dụng.",
+        "failed": "Không thể đếm nhân viên theo từng Trạng thái chấm công. Tải lại trang để thử lại."
+      },
+      "listSlow": "Việc tìm nhân viên ở Trạng thái chấm công này mất quá nhiều thời gian. Chọn phòng ban hoặc tìm nhân viên, rồi chọn Áp dụng.",
+      "listMany": "Bộ lọc Trạng thái chấm công chỉ dùng được cho tối đa {max, number} nhân viên. Chọn [[legalEntity.oneLower]] hoặc phòng ban, rồi chọn Áp dụng."
     }
   },
   "org": {

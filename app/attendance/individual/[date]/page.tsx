@@ -9,6 +9,7 @@ import { AttendanceDayApplications } from '@/components/attendance-day-applicati
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { adminCompanyContextForPage, scopedSession } from '@/lib/scope';
+import { AttendanceCloseStatus } from '@/components/attendance-close-status';
 import { AttendancePayLines } from '@/components/attendance-pay-lines';
 import { attendancePayDates } from '@/lib/attendance-pay-results';
 import { isAdmin } from '@/lib/authz';
@@ -19,7 +20,7 @@ import { breakMinutesOf, otByRate, flagOf, statusOf, type AttendanceStatus, type
 import { explainAttendanceDay } from '@/core/attendance-explain';
 import { listEmployees } from '@/core/read';
 import { employmentScheduleGroupName } from '@/core/roster';
-import { canSubmitUnclockedAttendanceWork, attendanceClockData, clockCaptureEvidence, attendanceDayEditor, attendanceIrregularitiesForDate, attendancePayForDates } from '@/packs/attendance/service';
+import { canSubmitUnclockedAttendanceWork, attendanceClockData, clockCaptureEvidence, attendanceDayEditor, attendanceIrregularitiesForDate, attendancePayDay } from '@/packs/attendance/service';
 import { Card, ErrorBanner, PageHeader, SectionHeader, Button, inputCls, pageWideCls } from '@/components/ui';
 import { AttendanceDayTypeFields, DayField, DayFieldGrid, DayOvertimeRows } from '@/components/attendance-day-parts';
 import { fmtMin, fmtDayDate, fmtCoord, osmPointHref } from '@/components/attendance-format';
@@ -113,10 +114,11 @@ export default async function IndividualAttendanceDayPage({
   /** dae7a10f — the one-action correction is an ADMIN affordance; everyone else keeps the link. */
   const admin = isAdmin(s);
   const [clockData,dayEditor,applications]=await Promise.all([admin?attendanceClockData(s,selected.employmentId,date):null,admin?attendanceDayEditor(s,selected.employmentId,date):null,attendanceIrregularitiesForDate(s,selected.employmentId,date)]);
-  // 77cc26d7 — what this date gives to Payroll, for administrators of the company that employed the person on it, and nobody else.
-  const payResults=admin?await attendancePayForDates(s,{employmentId:selected.employmentId,companyIds:(await adminCompanyContextForPage(s)).scopeIds,from:date,to:date}):[];
-  const paySection=payResults.length?<Card className="overflow-hidden" data-day-section="payroll-results"><SectionHeader title={t('payResults.dailyTitle')}/><div className="p-4">
-    <AttendancePayLines day={attendancePayDates(payResults,{from:date,to:date})[0]??null} clock={row?{in:row.checkInAt?.slice(0,5)??null,out:row.checkOutAt?.slice(0,5)??null,start:row.shiftStart?.slice(0,5)??null,end:row.shiftEnd?.slice(0,5)??null}:null}/></div></Card>:null;
+  // 77cc26d7 — what this date gives to Payroll and whether HR has closed it, for administrators of the company that employed the person on it, and nobody else.
+  const pay=admin?await attendancePayDay(s,{employmentId:selected.employmentId,companyIds:(await adminCompanyContextForPage(s)).scopeIds,date}):null;
+  const paySection=pay?.results.length?<Card className="overflow-hidden" data-day-section="payroll-results"><SectionHeader title={t('payResults.dailyTitle')}/><div className="space-y-4 p-4">
+    {pay.state&&<DayField label={t('closing.title')} value={<AttendanceCloseStatus state={pay.state}/>}/>}
+    <AttendancePayLines day={attendancePayDates(pay.results,{from:date,to:date})[0]??null} clock={row?{in:row.checkInAt?.slice(0,5)??null,out:row.checkOutAt?.slice(0,5)??null,start:row.shiftStart?.slice(0,5)??null,end:row.shiftEnd?.slice(0,5)??null}:null}/></div></Card>:null;
   const unclockedAvailable=admin?await canSubmitUnclockedAttendanceWork(s,selected.employmentId,date):false;
   const unclockedForm=unclockedAvailable?<AttendanceUnclockedWork employmentId={selected.employmentId} date={date}/>:null;
   const applicationsSection=await AttendanceDayApplications({data:dayEditor,applications,detected:row?classifyDay(row)?.section??null:null,employmentId:selected.employmentId,date});

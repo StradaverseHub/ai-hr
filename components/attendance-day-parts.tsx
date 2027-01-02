@@ -12,7 +12,7 @@ import { AttendanceFigureCells, type AttendanceFigureCellsProps } from '@/compon
  */
 
 /** One label over one value. `min-w-0` + `break-words` so a long name or company wraps inside its column. */
-export function DayField({ label, value }: { label: string; value: string }) {
+export function DayField({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="min-w-0">
       <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</div>

@@ -59,9 +59,9 @@ import {resolveServerTree} from './helpers/server-tree';
 import {observeStatements} from './helpers/statement-observer';
 
 /** Recorded budgets (transactions, statements), as measured; they only go down (ADR 0181). A fixed number, each for all the
- * employees of the page. 28 of them are the one read of the
- * absent dates (core/absence-days.ts), and 32 of one employee are the day itself (attendanceForEmploymentRange). */
-const BUDGET={list:{transactions:3,statements:72},employee:{transactions:3,statements:98},start:{transactions:2,statements:8},warning:{transactions:3,statements:17}};
+ * employees of the page. 28 of them are the one read of the absent dates (core/absence-days.ts), and 32 of one employee are the day itself
+ * (attendanceForEmploymentRange). The list had 3 transactions before the closing status came: what the filters offer and the page are one now. */
+const BUDGET={list:{transactions:2,statements:72},employee:{transactions:3,statements:98},start:{transactions:2,statements:8},warning:{transactions:3,statements:17}};
 let f:Deductions;
 beforeAll(migrateTestDb);afterAll(closeAll);
 
@@ -77,8 +77,8 @@ const html=async(page:Promise<ReactNode>)=>renderToStaticMarkup(createElement(Ne
 const words=(part:string)=>part.replace(/<[^>]+>/g,' ').replace(/&#x27;/g,"'").replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
 const list=(search:Record<string,string>={})=>html(ListPage({searchParams:Promise.resolve(search)}));
 const employeePage=(employmentId:string,search:Record<string,string>={})=>html(EmployeePage({params:Promise.resolve({employmentId}),searchParams:Promise.resolve(search)}));
-/** The cells of the list's row of one employee, as words. */
-const row=(page:string,employmentId:string)=>[...(page.split('<tr').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(cell=>words(cell[1]));
+/** The cells of the list's row of one employee, as words, and last its remarks. */
+const row=(page:string,employmentId:string)=>[...(page.split('<tbody').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').split('</tbody>')[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(cell=>words(cell[1]));
 const dateRow=(page:string,date:string)=>[...(page.split('<tr').find(part=>part.includes(`data-pay-date="${date}"`))??'').matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(cell=>words(cell[1]));
 
 describe('77cc26d7 · the list, one employee and the file',()=>{
@@ -94,8 +94,8 @@ describe('77cc26d7 · the list, one employee and the file',()=>{
   expect(cells[0]).toContain('Fictional Aina');
   expect(cells).toEqual(expect.arrayContaining(['Late In: 30 minutes Early Out: 15 minutes 45 minutes deducted','1 day 1 day deducted']));
   expect(page).toContain('01-May-2026 to 31-May-2026');expect(page).toContain(`/attendance/payroll-results/${id}?month=2026-05`);
-  // Nothing that a later step brings: no status, no closing, no retrieving.
-  expect(words(page)).not.toMatch(/Retrieve|Unlock|Close Attendance|Attendance closed|Open status/i);
+  // The closing status of the month stands before the remarks (test/attendance-close-screens-77cc26d7-db.test.ts has the others), and nothing of a later step is there.
+  expect(cells[7]).toBe('Open');expect(words(page)).not.toMatch(/Retrieve/i);
 
   const one=await employeePage(id,{month:'2026-05'});
   expect(words(one)).toContain('Late In: 30 minutes');
@@ -204,10 +204,10 @@ describe('77cc26d7 · what is recorded and not deducted',()=>{
   const day=async(date:string)=>{const shown=await html(IndividualDayPage({params:Promise.resolve({date}),searchParams:Promise.resolve({emp:id})})),at=shown.indexOf('data-day-section="payroll-results"');expect(at,date).toBeGreaterThan(0);return words(shown.slice(at).replace(/^[^>]*>/,''));};
   const breakdown=words(await html(BreakdownPage({searchParams:Promise.resolve({emp:id,from:LATE,to:WORKED_HOLIDAY})} as never)));
   for(const [date,said] of [[WORKDAY,`Absent ${ABSENCE}`],[WORKED_HOLIDAY,`Absent ${ABSENCE}`],...([[LATE,MINUTES],[EARLY,LEFT],[BOTH,TWICE]] as const).map(([date,said])=>[date,`Late In and Early Out ${said}`] as const)] as const){
-   expect(opened(date),date).toContain(said);expect(opened(date),date).not.toContain('There is no result for Payroll on this date.');expect((await day(date)).startsWith(`Payroll results ${said}`),date).toBe(true);}
+   expect(opened(date),date).toContain(said);expect(opened(date),date).not.toContain('There is no result for Payroll on this date.');expect((await day(date)).startsWith(`Payroll results Attendance Status Open ${said}`),date).toBe(true);}
   expect(breakdown.split(`Payroll results Absent ${ABSENCE}`)).toHaveLength(3);for(const said of [MINUTES,LEFT,TWICE])expect(breakdown).toContain(`Payroll results Late In and Early Out ${said}`);
   // The holiday itself has nothing for Payroll, and says so.
-  expect(await day(HOLIDAY)).toMatch(/^Payroll results There is no result for Payroll on this date\./);
+  expect(await day(HOLIDAY)).toMatch(/^Payroll results Attendance Status Open There is no result for Payroll on this date\./);
  },240_000);
 });
 
@@ -241,7 +241,7 @@ describe('77cc26d7 · approved overtime that Payroll does not have',()=>{
   // no zero. Where the filters are smaller the same question is asked about fewer employees.
   as(admin);await owner.client.begin(async other=>{await other`lock table overtime_source_settlement in access exclusive mode`;
    const slow=await list({month:period.period,company:f.b.companyId,show:'unsent'});
-   expect(words(slow)).toContain('took too long. Choose a department or search for an employee, then select Apply.');expect(slow).not.toContain('data-pay-row');expect(words(slow)).not.toContain('No approved overtime is waiting');
+   expect(words(/<p[^>]*data-pay-empty="unsent"[^>]*>([^<]*)/.exec(slow)?.[1]??'')).toBe('Finding the employees with approved overtime that was not sent to Payroll took too long. Choose a department or search for an employee, then select Apply.');expect(slow).not.toContain('data-pay-row');expect(words(slow)).not.toContain('No approved overtime is waiting');
    expect(await checkOvertimeNotSent(ask)).toBeNull();});
   const narrowed=await list({month:period.period,company:f.b.companyId,show:'unsent',q:'Fictional Gita'});expect(workers.map(one=>row(narrowed,one).length>0)).toEqual([false,true]);
 

@@ -31,7 +31,7 @@ import {addMonths} from '../../lib/roster-month';
 import {exactOvertimeMinutesText} from '../../lib/overtime-records';
 import {ordinaryHourlyRate,shiftPremiumAmount} from '../../lib/shift-premium';
 import {EXCLUDE_TOIL_BANKED_DAYS,attendanceDeductionItemsTx,companyPaidDaysTx,daysCreditedByHrTx,employmentCutOffPeriodsTx,overtimeSourceUnavailable,payrollCompensationEffectiveOn,
- payrollEmploymentEnd,payrollPairKey} from '../payroll/service';
+ payrollEmploymentEnd,payrollPairKey,type CompanyPaidDays,type PaidDaysEmployee,type PaidPeriod} from '../payroll/service';
 import {attendanceDeductionDaysTx,type AttendanceDeductionPerson,type AttendanceDeductionRefused} from './deduction-days';
 import {attendanceDeductionPayable} from './deduction-settings';
 import {companiesWithOvertimeMonthlyLimitTx} from './overtime-monthly-limit';
@@ -47,13 +47,20 @@ const inSpans=(spans:readonly Span[],date:string)=>spans.some(span=>date>=span.f
 const narrowed=(spans:readonly Span[],from?:string,to?:string)=>spans.flatMap(span=>{const start=from&&from>span.from?from:span.from,end=to&&to<span.to?to:span.to;return start<=end?[{from:start,to:end}]:[];});
 const dayKey=(employmentId:string,date:string)=>`${employmentId}|${date}`;
 
+/** What bounds the payroll days of an employee, for a caller that reads the employees anyway (`employees` below). */
+export const paidDaysFields=()=>({currentCompanyId:employment.companyId,hiredOn:employment.hiredOn,terminatedOn:payrollEmploymentEnd,employedUntil:employment.terminatedOn});
+/** The first and the last of some dates. */
+export const spanOf=(spans:readonly Span[]):Span|null=>spans.length?{from:spans.reduce((least,span)=>span.from<least?span.from:least,spans[0].from),to:spans.reduce((most,span)=>span.to>most?span.to:most,spans[0].to)}:null;
+/** The dates of overtime and attendance that one company pays one employee for in a payroll month, inside the dates asked for. */
+export const coveredSpans=(days:CompanyPaidDays,own:{overtime:PaidPeriod;attendance:PaidPeriod},from?:string,to?:string)=>({overtime:narrowed(days.within(own.overtime),from,to),attendance:narrowed(days.within(own.attendance),from,to)});
+
 /** One result for each employee, each of these companies that employed them on a day of the month, and each payroll month.
- * `from` and `to` narrow the dates inside the periods of those months. */
-export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];companyIds:readonly string[];payMonths:readonly string[];from?:string;to?:string}):Promise<AttendancePayResult[]>{
+ * `from` and `to` narrow the dates inside the periods of those months. `employees`: the same people, where the caller has just read them. */
+export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];employees?:readonly PaidDaysEmployee[];companyIds:readonly string[];payMonths:readonly string[];from?:string;to?:string}):Promise<AttendancePayResult[]>{
  const ids=[...new Set(p.employmentIds)],months=[...new Set(p.payMonths)].sort();
  if(ids.length>PAGE_MAX)throw new RangeError('Ask for the results of fewer employees at a time.');
  if(!ids.length||!p.companyIds.length||!months.length)return [];
- const employees=await tx.select({employmentId:employment.id,currentCompanyId:employment.companyId,hiredOn:employment.hiredOn,terminatedOn:payrollEmploymentEnd}).from(employment)
+ const employees=p.employees?[...p.employees].sort((a,b)=>a.employmentId<b.employmentId?-1:1):await tx.select({employmentId:employment.id,...paidDaysFields()}).from(employment)
   .where(and(eq(employment.tenantId,ctx.tenantId),rosterUuidSet(employment.id,ids))).orderBy(asc(employment.id));
  const scopes:Scope[]=[],endOf=new Map(employees.map(row=>[row.employmentId,row.terminatedOn]));
  // A list asks for one month; the dates of one employee touch the few months whose cut-off periods hold them.
@@ -68,10 +75,11 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
   for(const days of paid){
    const own=periods.get(payrollPairKey(days))!,salary=pay.get(days.employmentId),notes:AttendancePayNote[]=[];
    if([own.overtime,own.attendance,month].some(period=>days.excluded(period)))notes.push({kind:'excluded'});
+   const dated=coveredSpans(days,own,p.from,p.to);
    scopes.push({month,payMode:salary?.payMode??null,hourlyRate:salary?ordinaryHourlyRate(salary.basic,salary.allowance):0,terminatedOn:endOf.get(days.employmentId)??null,
     attendanceOn:isModuleEnabled(ctx,'attendance',days.companyId),
-    overtime:narrowed(days.within(own.overtime),p.from,p.to),attendance:narrowed(days.within(own.attendance),p.from,p.to),leave:narrowed(days.within(own.leave),p.from,p.to),
-    result:{employmentId:days.employmentId,companyId:days.companyId,payMonth,periods:{overtime:own.overtime,attendance:own.attendance,leave:own.leave},amountsVisible:false,lines:[],overtimeDays:[],recordedDays:[],refusals:[],notes}});
+    ...dated,leave:narrowed(days.within(own.leave),p.from,p.to),
+    result:{employmentId:days.employmentId,companyId:days.companyId,payMonth,periods:{overtime:own.overtime,attendance:own.attendance,leave:own.leave},covered:spanOf([...dated.overtime,...dated.attendance]),amountsVisible:false,lines:[],overtimeDays:[],recordedDays:[],refusals:[],notes}});
   }
  }
  if(!scopes.length)return [];

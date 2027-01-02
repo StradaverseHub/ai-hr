@@ -6570,6 +6570,40 @@
       "alsoMoved": "Cuti umum, dipindahkan ke {date}",
       "alsoShift": "{day}, {shift}",
       "alsoReference": "{text} (untuk rujukan sahaja)"
+    },
+    "closing": {
+      "title": "Status Kehadiran",
+      "all": "Semua",
+      "status": {
+        "open": "Terbuka",
+        "pending": "Menunggu Ditutup",
+        "closed": "Ditutup",
+        "unlocked": "Kunci Dibuka"
+      },
+      "line": {
+        "notOver": "Belum ada tarikh yang berlalu",
+        "until": "Tarikh hingga {date}",
+        "closing": "Sedang ditutup",
+        "dates": "{count, plural, other {# tarikh}}",
+        "overtimeRequests": "{count, plural, other {# permohonan kerja lebih masa}} menunggu",
+        "otherRequests": "{count, plural, other {# permohonan kehadiran}} menunggu",
+        "offline": "{count, plural, other {# tarikh}} ada rekod masa luar talian untuk disemak",
+        "offlineHere": "Rekod masa luar talian menunggu semakan",
+        "missingClock": "{count, plural, other {# tarikh}} tanpa waktu masuk atau waktu keluar",
+        "missingClockHere": "Waktu masuk atau waktu keluar tiada",
+        "partly": "{closed} daripada {days} tarikh ditutup",
+        "leaveChanged": "Cuti berubah selepas ditutup pada {count, plural, other {# tarikh}}",
+        "leaveChangedHere": "Cuti berubah selepas ditutup"
+      },
+      "counts": {
+        "title": "Bilangan pekerja bagi setiap Status Kehadiran",
+        "loading": "Mengira pekerja bagi setiap Status Kehadiran.",
+        "slow": "Pengiraan pekerja bagi setiap Status Kehadiran mengambil masa terlalu lama. Pilih jabatan atau cari pekerja, kemudian pilih Guna.",
+        "many": "Pekerja dikira bagi setiap Status Kehadiran sehingga {max, number} pekerja sahaja. Pilih [[legalEntity.oneLower]] atau jabatan, kemudian pilih Guna.",
+        "failed": "Pekerja bagi setiap Status Kehadiran tidak dapat dikira. Muat semula halaman untuk mencuba lagi."
+      },
+      "listSlow": "Carian pekerja dengan Status Kehadiran ini mengambil masa terlalu lama. Pilih jabatan atau cari pekerja, kemudian pilih Guna.",
+      "listMany": "Penapis Status Kehadiran berfungsi untuk sehingga {max, number} pekerja sahaja. Pilih [[legalEntity.oneLower]] atau jabatan, kemudian pilih Guna."
     }
   },
   "org": {

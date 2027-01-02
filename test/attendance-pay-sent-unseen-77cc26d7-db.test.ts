@@ -70,7 +70,7 @@ const as=(ctx:SessionContext)=>{state.session=ctx;};
 const html=async(page:Promise<ReactNode>)=>renderToStaticMarkup(createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'Asia/Kuala_Lumpur'} as never,await resolveServerTree(await page)));
 const words=(part:string)=>part.replace(/<[^>]+>/g,' ').replace(/&#x27;/g,"'").replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
 const list=(search:Record<string,string>={})=>html(ListPage({searchParams:Promise.resolve({month,...search})}));
-const row=(page:string,employmentId:string)=>words((page.split('<tr').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').split('</tr>')[0].replace(/^[^>]*>/,''));
+const row=(page:string,employmentId:string)=>words((page.split('<tbody').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').split('</tbody>')[0].replace(/^[^>]*>/,''));
 /** The day in Attendance Breakdown: what its table of results says of Payroll (nothing where the reader is not HR: there is no such table), and
  * what the details of the overtime say. */
 const daySays=async(employmentId:string)=>{const page=await html(BreakdownPage({searchParams:Promise.resolve({emp:employmentId,from:date,to:date})} as never));

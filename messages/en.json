@@ -6570,6 +6570,40 @@
       "alsoMoved": "Public holiday, moved to {date}",
       "alsoShift": "{day}, {shift}",
       "alsoReference": "{text} (for reference only)"
+    },
+    "closing": {
+      "title": "Attendance Status",
+      "all": "All",
+      "status": {
+        "open": "Open",
+        "pending": "Pending Closing",
+        "closed": "Closed",
+        "unlocked": "Unlocked"
+      },
+      "line": {
+        "notOver": "No date is over yet",
+        "until": "Dates up to {date}",
+        "closing": "Being closed now",
+        "dates": "{count, plural, one {# date} other {# dates}}",
+        "overtimeRequests": "{count, plural, one {# overtime request} other {# overtime requests}} waiting",
+        "otherRequests": "{count, plural, one {# attendance request} other {# attendance requests}} waiting",
+        "offline": "{count, plural, one {# date has} other {# dates have}} an offline clocking to check",
+        "offlineHere": "An offline clocking waits to be checked",
+        "missingClock": "{count, plural, one {# date} other {# dates}} without a clock in or clock out",
+        "missingClockHere": "Clock in or clock out is missing",
+        "partly": "{closed} of {days} dates closed",
+        "leaveChanged": "Leave changed after closing on {count, plural, one {# date} other {# dates}}",
+        "leaveChangedHere": "Leave changed after closing"
+      },
+      "counts": {
+        "title": "Number of employees for each Attendance Status",
+        "loading": "Counting the employees for each Attendance Status.",
+        "slow": "Counting the employees for each Attendance Status took too long. Choose a department or search for an employee, then select Apply.",
+        "many": "Employees are counted for each Attendance Status up to {max, number} employees. Choose a [[legalEntity.oneLower]] or a department, then select Apply.",
+        "failed": "The employees for each Attendance Status could not be counted. Reload the page to try again."
+      },
+      "listSlow": "Finding the employees with this Attendance Status took too long. Choose a department or search for an employee, then select Apply.",
+      "listMany": "The Attendance Status filter works for up to {max, number} employees. Choose a [[legalEntity.oneLower]] or a department, then select Apply."
     }
   },
   "org": {

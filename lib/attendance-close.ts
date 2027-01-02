@@ -137,7 +137,8 @@ export function closedDaysOf(p:{dates:readonly string[];results:readonly Attenda
 }
 
 /** Open, Pending Closing, Closed or Unlocked. Pending Closing is never stored: it is an open date with something that needs action. */
-export type CloseStatus='open'|'pending'|'closed'|'unlocked';
+export const CLOSE_STATUSES=['open','pending','closed','unlocked'] as const;
+export type CloseStatus=typeof CLOSE_STATUSES[number];
 /** The status of some dates of one employee. `days`: how many of them there are to close; `unlocked` wins over what waits, because it
  * says that an administrator opened them again. Dates a job is storing now count as not closed yet. */
 export const closeStatus=(p:{days:number;closed:number;unlocked:number;waiting:number}):CloseStatus=>

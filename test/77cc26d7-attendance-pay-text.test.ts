@@ -50,7 +50,7 @@ describe('77cc26d7 · totals, dates and reasons',()=>{
  });
 
  it('the list says what was recorded and why the rest cannot be given, and shows hidden amounts as hidden',async()=>{
-  const messages=await messagesForLocale('en'),html=render(messages,'en',AttendancePayTable,{rows:ROWS,showCompany:true}),row=(id:string)=>words('<tr'+html.split('<tr').find(part=>part.includes(`data-pay-row="${id}"`)));
+  const messages=await messagesForLocale('en'),html=render(messages,'en',AttendancePayTable,{rows:ROWS,showCompany:true}),row=(id:string)=>words('<tbody'+html.split('<tbody').find(part=>part.includes(`data-pay-row="${id}"`)));
   expect(row('e1')).toContain('2.50 hours 1 date not sent to Payroll 1.50 hours waiting for approval RM 112.50 Late In: 10 minutes Early Out: 15 minutes 25 minutes deducted 1 day 1 day deducted RM 19.79 Shift premium');
   expect(row('e2')).toContain('1 date cannot be worked out Not calculated yet Late In: 45 minutes 1 date cannot be worked out');
   expect(row('e2')).toContain('The approved leave on 11-May-2026 does not say how much of the day it covers');expect(row('e2')).toContain('The dates from 16-May-2026 belong to the next payroll month');
@@ -64,7 +64,7 @@ describe('77cc26d7 · totals, dates and reasons',()=>{
   // Different cut-off periods are both shown, on the row that has them.
   expect(row('e3')).toContain('Overtime: 16-Apr-2026 to 15-May-2026 Attendance: 21-Apr-2026 to 20-May-2026');
   // Nothing of the later steps.
-  expect(words(html)).not.toMatch(/Retrieve|Unlock|Open|Closed Attendance/);
+  expect(words(html)).not.toMatch(/Retrieve/);
  });
 
  it('one date: each line with its Pay Item, quantity, unit and where it comes from',async()=>{
@@ -89,9 +89,9 @@ describe('77cc26d7 · a date says the same in the list and when it is opened',()
   const hourly=result({recordedDays:[LATE,ABSENT,EARLY],notes:[{kind:'hourly'}]}),closedOut=result({recordedDays:[LATE,ABSENT,EARLY],amountsVisible:false,refusals:[{reason:'payHidden',date:null}]});
   let looked=0;
   for(const one of [FULL,REFUSED,HIDDEN,UNDEDUCTED,hourly,closedOut]){
-   const list=render(messages,'en',AttendancePayDates,{name:'Nurul Aina binti Contoh',dates:attendancePayDates([one]),facts:FACTS}),panel=await panels(one);
+   const list=render(messages,'en',AttendancePayDates,{name:'Nurul Aina binti Contoh',dates:attendancePayDates([one]),facts:FACTS,states:new Map()}),panel=await panels(one);
    for(const [date,opened] of panel){
-    const cells=[...list.split('<tr').find(part=>part.includes(`data-pay-date="${date}"`))!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(3).map(cell=>words(cell[1]));expect(cells).toHaveLength(CELLS.length);
+    const cells=[...list.split('<tr').find(part=>part.includes(`data-pay-date="${date}"`))!.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(3).map(cell=>words(cell[1]));expect(cells).toHaveLength(CELLS.length+1);
     expect(words(opened),date).not.toContain('There is no result for Payroll on this date.');
     for(const [at,only] of CELLS.entries())if(cells[at]!=='-'){looked++;expect(LINES[only].test(opened)||words(opened).includes(cells[at]),`${one.employmentId} ${date} ${only}: "${cells[at]}" against "${words(opened)}"`).toBe(true);}
    }
@@ -130,8 +130,9 @@ describe('77cc26d7 · the address of the page',()=>{
  it('never widens: an unknown company, month, department or date is left out, and the dates only narrow',()=>{
   expect(attendancePayFilterOf({month:'2026-05',company:COMPANY_A,q:'  aina ',from:'2026-05-04',to:'2026-05-08',show:'unsent'},[COMPANY_A,other])).toMatchObject({inverted:false,companyId:COMPANY_A,
    filter:{companyIds:[COMPANY_A],payMonth:'2026-05',q:'aina',from:'2026-05-04',to:'2026-05-08',unsentOnly:true},params:{month:'2026-05',company:COMPANY_A,q:'aina',from:'2026-05-04',to:'2026-05-08',show:'unsent'}});
-  const wrong=attendancePayFilterOf({month:'2026-13',company:COMPANY_A,department:"' or 1=1",from:'2026-02-30',show:'everything'},[other]);
+  const wrong=attendancePayFilterOf({month:'2026-13',company:COMPANY_A,department:"' or 1=1",from:'2026-02-30',show:'everything',status:'closing'},[other]);
   expect(wrong.filter.companyIds).toEqual([other]);expect(wrong.companyId).toBeUndefined();expect(wrong.params).toEqual({});expect(Object.keys(wrong.filter).sort()).toEqual(['companyIds','payMonth']);
+  expect(attendancePayFilterOf({month:'2026-05',status:'pending'},[other])).toMatchObject({filter:{status:'pending'},params:{status:'pending'}});
   const inverted=attendancePayFilterOf({month:'2026-05',from:'2026-05-08',to:'2026-05-04'},[other]);expect(inverted.inverted).toBe(true);expect(inverted.filter).not.toHaveProperty('from');
  });
 });

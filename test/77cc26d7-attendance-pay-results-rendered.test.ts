@@ -107,7 +107,9 @@ it('loads, filters and opens a date without moving anything, at three widths and
     await page.waitForFunction((selector) => { const found = document.querySelectorAll<HTMLElement>(selector); return found.length === 1 && found[0]!.offsetParent !== null; }, marker);
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);
-    expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|payResults\.|\[\[/);
+    // The four numbers below the filters come after the list; whatever moves for them is measured with the rest.
+    if (marker === '[data-pay-table]') await page.locator('[data-close-counts="shown"]').waitFor();
+    expect(await page.locator('main').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|payResults\.|closing\.|\[\[/);
   };
   const open = async (page: Page, query: string) => {
     expect((await page.goto(`${origin}${PATH}?${query}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);

@@ -7,6 +7,7 @@ import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { CLOSE_STATUSES } from '../lib/attendance-close';
 import { isCalendarDate } from '../lib/calendar-date';
 import { type SessionContext, type Tx } from '../db/client';
 import { withPayrollTenant as withTenant } from './module-gate';
@@ -71,7 +72,7 @@ const attendanceWorkbook = z.object({
   kind: z.literal('attendance'),
   filters: scope.extend({
     payMonth: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), from: calendarDate.optional(), to: calendarDate.optional(),
-    departmentId: guid.optional(), q: caption(100).optional(), unsentOnly: z.boolean().optional(), locale: z.string().min(2).max(16),
+    departmentId: guid.optional(), q: caption(100).optional(), unsentOnly: z.boolean().optional(), status: z.enum(CLOSE_STATUSES).optional(), locale: z.string().min(2).max(16),
   }).omit({ employmentId: true }).strict(),
 }).strict();
 export type AttendanceWorkbookQuery = z.infer<typeof attendanceWorkbook>;

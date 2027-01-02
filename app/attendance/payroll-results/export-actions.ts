@@ -16,7 +16,7 @@ export async function startAttendancePayExportAction(formData: FormData): Promis
   await requireModule('attendance', s);
   const {scopeIds} = await attendancePayScope(s);
   const value = (key: keyof AttendancePaySearch) => {const raw = formData.get(key); return typeof raw === 'string' && raw ? raw : undefined;};
-  const {filter, inverted} = attendancePayFilterOf({month: value('month'), company: value('company'), department: value('department'), q: value('q'), from: value('from'), to: value('to'), show: value('show')}, scopeIds);
+  const {filter, inverted} = attendancePayFilterOf({month: value('month'), company: value('company'), department: value('department'), q: value('q'), from: value('from'), to: value('to'), show: value('show'), status: value('status')}, scopeIds);
   if (!filter.companyIds.length || inverted) return `${WORKBOOKS}&unavailable=1`;
   try {
     const {row} = await enqueueTransactionExport(s, {kind: 'attendance', filters: {...filter, locale: await getLocale()}});

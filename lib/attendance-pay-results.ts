@@ -65,6 +65,9 @@ export type AttendancePayResult={
  employmentId:string;companyId:string;payMonth:string;
  /** Each type has its own cut-off. `leave` only where the Payroll Policy deducts absent days: those follow the leave cut-off. */
  periods:{overtime:AttendancePayPeriod;attendance:AttendancePayPeriod;leave:AttendancePayPeriod|null};
+ /** The first and the last date of overtime and attendance that this result can hold: inside those periods, the days this company pays and the
+  * dates that were asked for. Null where there is none. Its closing status is about these dates. */
+ covered:{from:string;to:string}|null;
  amountsVisible:boolean;
  lines:AttendancePayLine[];overtimeDays:AttendancePayOvertimeDay[];recordedDays:AttendancePayRecordedDay[];
  refusals:AttendancePayRefusal[];notes:AttendancePayNote[]};
@@ -119,13 +122,15 @@ export type AttendancePayDate={date:string;lines:AttendancePayLine[];overtime:At
  undeducted:AttendancePayUndeducted[];
  /** Results of several days that count this date: a weekly or monthly allowance. */
  within:AttendancePayLine[]};
+/** A date without any result, for a list that names the date for another reason. */
+export const attendancePayNoDate=(date:string):AttendancePayDate=>({date,lines:[],overtime:[],recorded:null,refusals:[],undeducted:[],within:[]});
 export type AttendancePayUndeducted={kind:'hourly'|'daily'|'noSalary'|'deductionsOff'}|Extract<AttendancePayNote,{kind:'chargedEarlier'}>;
 /** The remarks of a result that explain a recorded day without a deduction. Somebody paid by the day keeps the minutes of Late In and Early Out. */
 const undeductedOn=(notes:readonly AttendancePayNote[],day:AttendancePayRecordedDay):AttendancePayUndeducted[]=>notes.flatMap((note):AttendancePayUndeducted[]=>note.kind==='chargedEarlier'?note.date===day.date?[note]:[]
  :note.kind==='hourly'||note.kind==='noSalary'||note.kind==='deductionsOff'||note.kind==='daily'&&day.absent?[{kind:note.kind}]:[]);
 export function attendancePayDates(results:readonly AttendancePayResult[],only?:{from:string;to:string}):AttendancePayDate[]{
  const dates=new Map<string,AttendancePayDate>(),inside=(date:string)=>!only||date>=only.from&&date<=only.to;
- const at=(date:string)=>{const found=dates.get(date)??{date,lines:[],overtime:[],recorded:null,refusals:[],undeducted:[],within:[]};dates.set(date,found);return found;};
+ const at=(date:string)=>{const found=dates.get(date)??attendancePayNoDate(date);dates.set(date,found);return found;};
  for(const result of results){
   for(const line of result.lines)if(line.date!==null&&inside(line.date))at(line.date).lines.push(line);
   for(const day of result.overtimeDays)if(inside(day.date))at(day.date).overtime.push(day);

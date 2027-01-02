@@ -44,7 +44,7 @@ import {setPayrollConfig} from '../core/payroll-config';
 import {enqueueTransactionExport,transactionExportJobHandler} from '../core/payroll-transaction-export';
 import {addMonths} from '../lib/roster-month';
 import {parseKeysetPageQuery} from '../lib/pagination';
-import {attendanceCloseAccess,attendanceCloseStates,attendancePayEmployee,attendancePayFilters,attendancePayForDates,attendancePayListPage,startAttendanceCloseCheck} from '../packs/attendance/service';
+import {attendanceCloseAccess,attendanceCloseStates,attendancePayCloseCounts,attendancePayEmployee,attendancePayForDates,attendancePayListIds,attendancePayListPage,startAttendanceCloseCheck} from '../packs/attendance/service';
 import {closeAll,entitledCtx,harnessSnapshot,migrateTestDb,owner,setModule,setSetting} from './harness';
 import {clocked,deductionBase,group,may,minutesItem,savedSetting,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 import {hourPattern,limitGroup,limitWorker,overtimeDay,settingPolicy} from './helpers/overtime-limit-fixture';
@@ -91,7 +91,7 @@ const words=(part:string)=>part.replace(/<[^>]+>/g,' ').replace(/&#x27;/g,"'").r
 const list=(search:Record<string,string>={})=>html(ListPage({searchParams:Promise.resolve(search)}));
 const employeePage=(employmentId:string,search:Record<string,string>={})=>html(EmployeePage({params:Promise.resolve({employmentId}),searchParams:Promise.resolve(search)}));
 const rowsOf=(page:string)=>sorted([...page.matchAll(/data-pay-row="([^"]+)"/g)].map(found=>found[1]));
-const row=(page:string,employmentId:string)=>words((page.split('<tr').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').split('</tr>')[0].replace(/^[^>]*>/,''));
+const row=(page:string,employmentId:string)=>words((page.split('<tbody').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').split('</tbody>')[0].replace(/^[^>]*>/,''));
 const offered=(page:string,name:string)=>sorted([...(new RegExp(`<select[^>]*name="${name}"[^>]*>([\\s\\S]*?)</select>`).exec(page)?.[1]??'').matchAll(/<option[^>]*value="([^"]+)"/g)].map(found=>found[1]));
 const count=(page:string)=>words(/<span[^>]*data-ui-section-count[^>]*>([\s\S]*?)<\/span>/.exec(page)?.[1]??'');
 const jobOf=(url:string)=>/job=([0-9a-f-]{36})$/.exec(url)?.[1]??'';
@@ -146,7 +146,11 @@ describe('77cc26d7 · the companies of Attendance Payroll Results',()=>{
    expect(dated.filter(result=>result.lines.length).map(result=>[result.companyId,result.payMonth]),key).toEqual(mineToo?[[companyId,MONTH]]:[]);
   }
   const asked=await attendancePayListPage(ctx,{companyIds:all,payMonth:MONTH,page:parseKeysetPageQuery({})});expect(sorted(asked.rows.map(one=>one.employmentId))).toEqual(mine);expect(asked.total).toEqual({count:mine.length,capped:false});
-  expect(sorted((await attendancePayFilters(ctx,{companyIds:all,payMonth:MONTH,payMonths:[MONTH]})).departments.map(one=>one.id))).toEqual(sorted(hr.map(key=>place[key].departmentId)));
+  expect(sorted(asked.departments.map(one=>one.id))).toEqual(sorted(hr.map(key=>place[key].departmentId)));
+  // Closing starts from the companies where the permission holds too: for an HR administrator at the start, each of them. The counts and the employees of a narrowed list follow.
+  expect(sorted(asked.closing.companyIds)).toEqual(sorted(ids(hr)));
+  const counted=await attendancePayCloseCounts(ctx,{companyIds:all,payMonth:MONTH});expect('counts' in counted&&Object.values(counted.counts).reduce((sum,count)=>sum+count,0)).toBe(mine.length);
+  expect(await attendancePayListIds(ctx,{companyIds:all,payMonth:MONTH})).toEqual(mine);
  },240_000);
 
  it.each(READERS)('$name: the file, and closing attendance, take the same companies',async({grants,hr})=>{

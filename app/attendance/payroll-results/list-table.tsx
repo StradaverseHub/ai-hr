@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import {useLocale, useTranslations} from 'next-intl';
+import {AttendanceCloseStatus} from '@/components/attendance-close-status';
 import {AttendancePayFigures} from '@/components/attendance-pay-figures';
+import type {AttendanceCloseState} from '@/lib/attendance-close';
 import type {AttendancePayResult} from '@/lib/attendance-pay-results';
 import {payNoteText, payPeriodText, payRefusalTexts, type AttendancePaySay} from '@/lib/attendance-pay-text';
 import {formatPayPeriodMonth} from '@/lib/hr-date';
 
-export type AttendancePayTableRow = {employmentId: string; name: string; employeeCode: string | null; department: string | null; href: string; results: {company: string; result: AttendancePayResult}[]};
+export type AttendancePayTableRow = {employmentId: string; name: string; employeeCode: string | null; department: string | null; href: string; results: {company: string; result: AttendancePayResult; state: AttendanceCloseState | null}[]};
 
 /** One period line for each date range of a result: the same dates for overtime and attendance are said once. */
 export function payPeriodLines(result: AttendancePayResult, t: AttendancePaySay): string[] {
@@ -28,10 +30,11 @@ export function AttendancePayRemarks({result}: {result: AttendancePayResult}) {
 
 /**
  * Board 77cc26d7 — one page of Attendance Payroll Results. Somebody who moved company in the month has one line for each
- * company, because each company's payroll pays its own days. Nothing opens inside the table, so a row never moves.
+ * company, because each company's payroll pays its own days. The reasons and remarks of a line stand below it over the whole width, so that
+ * the closing status is in sight beside the figures on a desktop. Nothing opens inside the table, so a row never moves.
  */
 export function AttendancePayTable({rows, showCompany}: {rows: readonly AttendancePayTableRow[]; showCompany: boolean}) {
-  const say = useTranslations('attendance.payResults'), locale = useLocale(), t = say as unknown as AttendancePaySay;
+  const say = useTranslations('attendance.payResults'), close = useTranslations('attendance.closing'), locale = useLocale(), t = say as unknown as AttendancePaySay;
   const th = 'px-2 py-2 font-medium', td = 'px-2 py-3 align-top', uniform = samePeriods(rows), first = rows.flatMap((row) => row.results)[0]?.result;
   return (
     <>
@@ -42,25 +45,29 @@ export function AttendancePayTable({rows, showCompany}: {rows: readonly Attendan
             <tr>
               <th scope="col" className={`${th} pl-4`}>{say('col.employee')}</th><th scope="col" className={th}>{say('col.department')}</th>
               <th scope="col" className={th}>{say('col.overtime')}</th><th scope="col" className={th}>{say('col.allowances')}</th><th scope="col" className={th}>{say('col.lateEarly')}</th>
-              <th scope="col" className={th}>{say('col.absent')}</th><th scope="col" className={th}>{say('col.other')}</th><th scope="col" className={`${th} pr-4`}>{say('col.remarks')}</th>
+              <th scope="col" className={th}>{say('col.absent')}</th><th scope="col" className={th}>{say('col.other')}</th><th scope="col" className={`${th} pr-4`}>{close('title')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
-            {rows.flatMap((row) => row.results.map(({company, result}) => (
-              <tr key={`${row.employmentId}|${result.companyId}`} className="hover:bg-muted/40" data-pay-row={row.employmentId}>
-                <td className={`${td} pl-4`}><Link href={row.href} className="font-medium text-primary hover:underline">{row.name}</Link><span className="block text-xs text-muted-foreground">{row.employeeCode ?? '-'}</span>
-                  {showCompany && <span className="block text-xs text-muted-foreground" data-pay-company="">{company}</span>}
-                  {!uniform && payPeriodLines(result, t).map((text) => <span key={text} className="block text-xs text-muted-foreground" data-pay-periods="">{text}</span>)}</td>
-                <td className={td}>{row.department ?? '-'}</td>
-                <td className={td}><AttendancePayFigures result={result} only="overtime" /></td>
-                <td className={td}><AttendancePayFigures result={result} only="allowances" /></td>
-                <td className={td}><AttendancePayFigures result={result} only="lateEarly" /></td>
-                <td className={td}><AttendancePayFigures result={result} only="absent" /></td>
-                <td className={td}><AttendancePayFigures result={result} only="other" /></td>
-                <td className={`${td} min-w-[12rem] pr-4`}><AttendancePayRemarks result={result} /></td>
-              </tr>
-            )))}
-          </tbody>
+          {rows.flatMap((row) => row.results.map(({company, result, state}) => {
+            const remarks = result.refusals.length > 0 || result.notes.length > 0;
+            return (
+              <tbody key={`${row.employmentId}|${result.companyId}`} className="border-t border-border hover:bg-muted/40" data-pay-row={row.employmentId}>
+                <tr>
+                  <td className={`${td} pl-4`}><Link href={row.href} className="font-medium text-primary hover:underline">{row.name}</Link><span className="block text-xs text-muted-foreground">{row.employeeCode ?? '-'}</span>
+                    {showCompany && <span className="block text-xs text-muted-foreground" data-pay-company="">{company}</span>}
+                    {!uniform && payPeriodLines(result, t).map((text) => <span key={text} className="block text-xs text-muted-foreground" data-pay-periods="">{text}</span>)}</td>
+                  <td className={td}>{row.department ?? '-'}</td>
+                  <td className={td}><AttendancePayFigures result={result} only="overtime" /></td>
+                  <td className={td}><AttendancePayFigures result={result} only="allowances" /></td>
+                  <td className={td}><AttendancePayFigures result={result} only="lateEarly" /></td>
+                  <td className={td}><AttendancePayFigures result={result} only="absent" /></td>
+                  <td className={td}><AttendancePayFigures result={result} only="other" /></td>
+                  <td className={`${td} min-w-[9rem] pr-4`} data-pay-status={state?.status ?? ''}><AttendanceCloseStatus state={state} to={result.covered?.to} /></td>
+                </tr>
+                {remarks && <tr><td colSpan={8} className="px-4 pb-3 align-top"><span className="sr-only">{say('col.remarks')}</span><AttendancePayRemarks result={result} /></td></tr>}
+              </tbody>
+            );
+          }))}
         </table>
       </div>
     </>

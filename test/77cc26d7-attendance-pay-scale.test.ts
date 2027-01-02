@@ -19,7 +19,7 @@ import type {SessionContext} from '../db/client';
 import {attendancePayWorkbook} from '../core/attendance-pay-export';
 import {attendancePayTotals} from '../lib/attendance-pay-results';
 import {parseKeysetPageQuery} from '../lib/pagination';
-import {attendancePayEmployee,attendancePayFilters,attendancePayListPage,attendancePayUnsentCompanies} from '../packs/attendance/service';
+import {attendancePayCloseCounts,attendancePayEmployee,attendancePayListPage,attendancePayUnsentCompanies} from '../packs/attendance/service';
 import {closeAll,entitledCtx,migrateTestDb} from './harness';
 import {OVERTIME,attendancePayScale} from './helpers/attendance-pay-scale-fixture';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
@@ -36,7 +36,7 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
 
  const report:Record<string,unknown>={employees:EMPLOYEES,attendanceRows:EMPLOYEES*30,overtimeDays:EMPLOYEES*3,earlierOvertimeDays:EMPLOYEES*HISTORY,buildMs};
  const ctx:SessionContext={...await entitledCtx(f.b),grants:[{role:'hr_admin',companyId:null}]} as SessionContext,companyIds=[f.b.companyId],filter={companyIds,payMonth:'2026-05'};
- const page=(limit:number,more:Partial<Parameters<typeof attendancePayListPage>[1]>={})=>attendancePayListPage(ctx,{...filter,page:parseKeysetPageQuery({size:String(limit)}),...more});
+ const page=(limit:number,more:Partial<Parameters<typeof attendancePayListPage>[1]>={})=>attendancePayListPage(ctx,{...filter,payMonths:['2026-06','2026-05','2026-04'],page:parseKeysetPageQuery({size:String(limit)}),...more});
  /** The middle of three, after one warm read. */
  const timed=async<T,>(name:string,work:()=>Promise<T>)=>{
   await work();const seen=[];
@@ -59,13 +59,17 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  // The statements of a page do not grow with the employees on it.
  expect(large.statements.length).toBe(small.statements.length);
  const named=await timed('page of 50, name',()=>page(50,{q:'scale 04999'}));expect(named.result.rows.map(row=>row.name)).toEqual(['Fictional scale 04999']);
- await timed('filters',()=>attendancePayFilters(ctx,{companyIds,payMonth:'2026-05',payMonths:['2026-06','2026-05','2026-04']}));
+ // The closing status of everybody: the numbers below the filters, which the page reads after it has opened, and the filter itself.
+ const counted=await timed('closing status, all employees',()=>attendancePayCloseCounts(ctx,filter));expect(counted.result).toEqual({counts:{open:expect.any(Number),pending:expect.any(Number),closed:0,unlocked:0}});
+ if('counts' in counted.result)expect(counted.result.counts.open).toBeGreaterThanOrEqual(EMPLOYEES);
+ const open=await timed('page of 50, Open',()=>page(50,{status:'open'}));expect(open.result.unknown).toBeUndefined();expect(open.result.rows).toHaveLength(50);
+ expect((await page(50,{status:'closed'})).rows).toEqual([]);
  // Who has overtime that nobody sent is asked about every overtime date of two months. Since migration 11230 the row rule of the overtime
  // records is asked once for a statement and not again for each date, so the answer comes in the time a screen waits: all 1,000 employees
  // and their 3,000 dates.
- const unsent=await timed('page of 50, overtime not sent',()=>page(50,{unsentOnly:true}));expect(unsent.result.unsentUnknown).toBeUndefined();expect(unsent.result.rows).toHaveLength(50);expect(unsent.result.total).toEqual({count:UNSENT,capped:false});
+ const unsent=await timed('page of 50, overtime not sent',()=>page(50,{unsentOnly:true}));expect(unsent.result.unknown).toBeUndefined();expect(unsent.result.rows).toHaveLength(50);expect(unsent.result.total).toEqual({count:UNSENT,capped:false});
  const warning=await timed('warning',()=>attendancePayUnsentCompanies(ctx,{companyIds,payMonth:'2026-05'}));expect(warning.result).toEqual([expect.objectContaining({companyId:f.b.companyId,employees:UNSENT,days:UNSENT*OVERTIME.length})]);
- const few=await timed('page of 50, overtime not sent, name',()=>page(50,{unsentOnly:true,q:'scale 0099'}));expect(few.result.unsentUnknown).toBeUndefined();
+ const few=await timed('page of 50, overtime not sent, name',()=>page(50,{unsentOnly:true,q:'scale 0099'}));expect(few.result.unknown).toBeUndefined();
  expect(few.result.rows.map(row=>[row.name,attendancePayTotals(row.results[0]).unsentDays])).toEqual(Array.from({length:10},(_,at)=>[`Fictional scale 0099${at}`,3]));
  expect((await page(50,{unsentOnly:true,q:'scale 04999'})).rows).toEqual([]);
  const one=await timed('one employee',()=>attendancePayEmployee(ctx,{employmentId:named.result.rows[0].employmentId,companyIds,payMonth:'2026-05'}));expect(one.result?.results[0].lines).toHaveLength(10);
@@ -86,5 +90,5 @@ it('5,000 employees and 31 days: fixed statements, no exclusive lock, and the ti
  // rule of the overtime records is asked once for a statement (migration 11230): when it was asked for every row, a page of 200 took 5 to 10
  // seconds. The warning's limit only stops a read that starts to grow with the company.
  const atMost=(name:string,limit:number)=>expect((report[name] as {ms:number}).ms,`${name}, in ms`).toBeLessThanOrEqual(limit);
- atMost('page of 50',1_500);atMost('page of 200',3_000);atMost('page of 200, overtime sent',3_000);atMost('warning',8_000);
+ atMost('page of 50',1_500);atMost('page of 200',3_000);atMost('page of 200, overtime sent',3_000);atMost('warning',8_000);atMost('closing status, all employees',4_000);
 },900_000);
