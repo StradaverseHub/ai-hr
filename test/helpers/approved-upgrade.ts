@@ -1142,7 +1142,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '11190_payroll_history_effective_steady_plan':'83439aba85a63702d1767f71f006965f0e8f636f5b50ada78843a337f387cc99',
  '11200_replacement_holidays_always_on':'258c94c7164ac56a68a480bff80129fa5d2d0c95ff42ee06fe74059fc2dde022',
  '11220_leave_replaces_annual_leave':'05a7daf3c51aa1f39145cc796ddef7982c9cd45d6bc251bbdedc3aa8b06141a7',
- '11230_attendance_close':'20d4b273508bf112c341cd2ff5e7bd16afaa83993802bb786e32646dbe95213b',
+ '11230_attendance_close':'278cd09d2a63d51730484362f9160006463ce5d79563345c6e8ad490bfb201fa',
  '8670_reward_recipient_rules':'6e48a16d65c3dfda66961bd0d8ef6a9d23ed86f27014c27df6964efaaba0966f',
  '8690_reward_upload_checker_rule':'5e779f70c0ad1ac1e33840a592122e2ea2b12b888463059acc788e04be0cd5d9',
  '8830_access_role_group_delete_guard':'144ef70949c939f84828b4e85bdb8d443d3c050725cbc6650da849755ed24565',

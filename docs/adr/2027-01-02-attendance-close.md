@@ -40,7 +40,10 @@ administrator can unlock them with a reason. What is stored is what step 1 shows
    many of the chosen employees had nothing to unlock.
 7. **Leave may still be approved or cancelled on a closed date** (owner decision D3). The date keeps its stored result and is marked; the
    list shows that it has to be unlocked and closed again. Leave history that is imported is noted as well, also when the opening balances
-   already have it: the day is a day of leave either way.
+   already have it: the day is a day of leave either way. Approved Sick Leave that takes a date out of approved Annual Leave
+   (`docs/adr/2027-01-02-approved-sick-leave-replaces-annual-leave.md`) marks the date once, as one change, and its history names both leave
+   types. The mark is never left out because the employee was on leave before and after: an allowance rule can count the days or the times of
+   one leave type (`leaveDays`, `leaveCount`), so an allowance stored from the date can be wrong although the day looks the same.
 8. **Settings do not move a closed date**: a rule, a shift, a holiday, a pay item or a transfer can change, and the stored result stays. The
    employee's own dated shift decides each date, so it is refused for a closed one. Saving the same entry again writes nothing. Saving
    another one without an effective date would replace the entry from its own start, so HR is asked for a date after the closed ones.
@@ -85,7 +88,7 @@ administrator can unlock them with a reason. What is stored is what step 1 shows
 Evidence: `test/attendance-close-result-77cc26d7-db.test.ts` (what is stored, unlocking, history), `test/attendance-close-compare-77cc26d7.test.ts` (the
 comparison), `test/attendance-close-digest-77cc26d7-db.test.ts` (the digest's columns), `test/attendance-close-payroll-77cc26d7-db.test.ts` (payroll
 over closed dates), `test/attendance-close-paths-77cc26d7-db.test.ts`
-(every way attendance is written), `test/attendance-close-race-77cc26d7.test.ts` (the same moment), `test/attendance-close-access-77cc26d7-db.test.ts`
+(every way attendance is written), `test/attendance-close-replaced-leave-77cc26d7-db.test.ts` (Sick Leave that replaces Annual Leave), `test/attendance-close-race-77cc26d7.test.ts` (the same moment), `test/attendance-close-access-77cc26d7-db.test.ts`
 (who may), `test/attendance-close-row-rule-77cc26d7.test.ts` and `test/attendance-close-11230-timing.test.ts` (the row rule),
 `test/attendance-close-11230-upgrade.test.ts` (the migration over existing data) and `test/attendance-close-scale-77cc26d7.test.ts` (5,000
 employees and 31 days, and what the lock costs a clocking).

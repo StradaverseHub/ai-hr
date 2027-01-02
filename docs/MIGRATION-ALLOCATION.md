@@ -1,7 +1,7 @@
 # HR closes attendance (board 77cc26d7, step 2), 2 January 2027
 
 Reserve `11230_attendance_close`, journal index `14630`, timestamp `1795495011230`, SQL SHA-256
-`20d4b273508bf112c341cd2ff5e7bd16afaa83993802bb786e32646dbe95213b`. PROVISIONAL: allocated by the release
+`278cd09d2a63d51730484362f9160006463ce5d79563345c6e8ad490bfb201fa`. PROVISIONAL: allocated by the release
 coordinator on 2 January 2027. Follows `11220` (index `14620`), which belongs to board a57a182b and arrives first; `11210` is dropped and
 must not be used. A lower number arriving after a higher one is applied would be silently skipped, so nothing below 11230 may be
 installed after it. It needs none of its neighbours. Admission must recheck both installations' watermarks, ordered applied hashes and

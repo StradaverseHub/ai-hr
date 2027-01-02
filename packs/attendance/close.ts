@@ -169,17 +169,24 @@ export const storedCloseDays=(ctx:SessionContext,p:{employmentIds:readonly strin
 export type CloseHistoryEntry=
  |{kind:'closed';at:string;by:string|null;revision:number;missingClock:'in'|'out'|null;remark:string|null;/** Against the close before it. Null: the first close. */changes:CloseDifference[]|null}
  |{kind:'unlocked';at:string;by:string|null;revision:number;reason:string}
- |{kind:'leave_changed';at:string;by:string|null;revision:number;action:string};
+ |{kind:'leave_changed';at:string;by:string|null;revision:number;action:string;/** The leave that changed. Null: the reader may not see it. */leave:LeaveNamed|null;/** The leave that took its place on the date, when one leave replaced another. */replacedBy:LeaveNamed|null};
+/** A leave type with its names in the other languages. */
+export type LeaveNamed={name:string;i18n:Record<string,{name:string}>|null};
 /** Everything that happened to one date, oldest first: who, when, why, and what the next close changed. The differences are worked out from the
  * stored results, which never change. */
 export const attendanceCloseHistory=(ctx:SessionContext,p:{employmentId:string;date:string})=>withAttendanceTenant(ctx,async(tx):Promise<CloseHistoryEntry[]>=>{
  if(!isCalendarDate(p.date))throw new AttendanceCloseRefused('range','Choose the date again.');
  const days=await storedCloseDaysTx(tx,ctx,{employmentIds:[p.employmentId],from:p.date,to:p.date,every:true});
- const events=Array.from(await tx.execute<{kind:'unlocked'|'leave_changed';at:string;by:string|null;revision:number;reason:string|null;action:string|null}>(sql`select kind,to_json(created_at)#>>'{}' as at,actor_user_id::text as by,revision,reason,leave_action as action from attendance_close_event
-  where tenant_id=${ctx.tenantId}::uuid and employment_id=${p.employmentId}::uuid and attendance_date=${p.date}::date order by created_at,id`));
+ // A leave that was replaced on some of its dates is split: the part of this date says which leave took them (11220).
+ const events=Array.from(await tx.execute<{kind:'unlocked'|'leave_changed';at:string;by:string|null;revision:number;reason:string|null;action:string|null;leave:LeaveNamed|null;replacedBy:LeaveNamed|null}>(sql`select v.kind,to_json(v.created_at)#>>'{}' as at,v.actor_user_id::text as by,v.revision,v.reason,v.leave_action as action,
+   case when t.id is not null then jsonb_build_object('name',t.name,'i18n',t.i18n) end as leave,
+   case when v.leave_action='replacement' then (select jsonb_build_object('name',bt.name,'i18n',bt.i18n) from leave_request part join leave_request taken on taken.id=part.replaced_by_request_id join leave_type bt on bt.id=taken.leave_type_id
+    where part.tenant_id=r.tenant_id and part.employment_id=r.employment_id and (part.id=r.id or part.parent_group_id=r.parent_group_id) and v.attendance_date between part.start_date and part.end_date order by part.id limit 1) end as "replacedBy"
+  from attendance_close_event v left join leave_request r on r.id=v.leave_request_id and r.tenant_id=v.tenant_id left join leave_type t on t.id=r.leave_type_id
+  where v.tenant_id=${ctx.tenantId}::uuid and v.employment_id=${p.employmentId}::uuid and v.attendance_date=${p.date}::date order by v.created_at,v.id`));
  const names=await actorDisplayNamesTx(tx,[...new Set([...days.map(day=>day.closedBy),...events.flatMap(event=>event.by??[])])]),nameOf=(id:string|null)=>id?names.get(id.toLowerCase())??null:null;
  const entries:CloseHistoryEntry[]=[...days.map((day,index):CloseHistoryEntry=>({kind:'closed',at:day.closedAt,by:nameOf(day.closedBy),revision:day.revision,missingClock:day.missingClock,remark:day.remark,changes:index?closeDifferences(days[index-1],day):null})),
-  ...events.map((event):CloseHistoryEntry=>event.kind==='unlocked'?{kind:'unlocked',at:event.at,by:nameOf(event.by),revision:event.revision,reason:event.reason!}:{kind:'leave_changed',at:event.at,by:nameOf(event.by),revision:event.revision,action:event.action!})];
+  ...events.map((event):CloseHistoryEntry=>event.kind==='unlocked'?{kind:'unlocked',at:event.at,by:nameOf(event.by),revision:event.revision,reason:event.reason!}:{kind:'leave_changed',at:event.at,by:nameOf(event.by),revision:event.revision,action:event.action!,leave:event.leave,replacedBy:event.replacedBy})];
  const order=(entry:CloseHistoryEntry)=>entry.kind==='closed'?0:entry.kind==='leave_changed'?1:2;
  return entries.sort((a,b)=>a.revision-b.revision||order(a)-order(b)||Date.parse(a.at)-Date.parse(b.at));
 });

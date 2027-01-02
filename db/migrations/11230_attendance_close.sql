@@ -578,6 +578,8 @@ $$;
 -- Approved, cancelled or replaced leave on a closed date: noted, never refused. The table lock makes this transaction one that
 -- app.attendance_close_writers names, before it asks which dates are closed: a close that starts at the same moment waits for it and then
 -- finds the leave changed. The note holds a key share lock on the closed date (foreign key), which closing and unlocking leave room for.
+-- Approved Sick Leave can take dates out of approved Annual Leave (11220): one approval, told first as the replacement of the Annual Leave
+-- and then as the approval of the Sick Leave. Such a date gets the first note only, which names both. now() is the time the transaction began.
 CREATE FUNCTION app.mark_closed_attendance_leave(p_action text, p_changes jsonb) RETURNS integer LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE marked integer;
 BEGIN
@@ -588,6 +590,8 @@ BEGIN
  FROM jsonb_array_elements(p_changes) e(v) JOIN public.leave_request l ON l.id = (e.v->>'requestId')::uuid AND l.tenant_id = app.current_tenant_id()
  JOIN public.attendance_close c ON c.tenant_id = l.tenant_id AND c.employment_id = l.employment_id AND c.state IN ('closing', 'closed')
   AND c.attendance_date BETWEEN l.start_date AND l.end_date AND c.attendance_date = ANY (ARRAY(SELECT jsonb_array_elements_text(e.v->'dates'))::date[])
+ WHERE p_action <> 'approval' OR NOT EXISTS (SELECT 1 FROM public.attendance_close_event n WHERE n.tenant_id = c.tenant_id AND n.employment_id = c.employment_id
+  AND n.attendance_date = c.attendance_date AND n.job_id = c.job_id AND n.kind = 'leave_changed' AND n.leave_action = 'replacement' AND n.created_at = now())
  ON CONFLICT (tenant_id, employment_id, attendance_date, job_id, leave_request_id, leave_action) WHERE kind = 'leave_changed' DO NOTHING;
  GET DIAGNOSTICS marked = ROW_COUNT;
  RETURN marked;
