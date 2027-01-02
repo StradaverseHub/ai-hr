@@ -170,14 +170,17 @@ describe('77cc26d7 · the companies of Attendance Payroll Results',()=>{
   const states=await attendanceCloseStates(ctx,{employmentIds:Object.values(late),from:may(4),to:may(8),companyIds:ids(KEYS)});expect(sorted([...states.keys()])).toEqual(sorted(hr.map(key=>late[key])));
  },240_000);
 
- it('a file asked for as HR Admin is not made, not listed and not given out, once they only run the payroll of that company',async()=>{
-  const ctx=await signIn([['hr_admin','one'],['hr_admin','other']]);as(ctx);const ask=(key:Key='one')=>enqueueTransactionExport(ctx,{kind:'attendance',filters:{companyIds:[place[key].companyId],payMonth:MONTH,locale:'en'}});
-  const made=(await ask()).row.id,kept=(await prepared(made),await ask('other')).row.id;expect(await prepared(kept)).toMatchObject({state:'completed'});for(const id of [made,kept])expect((await download(id)).status).toBe(200);
-  const waiting=(await ask()).row.id;expect(waiting).not.toBe(made);
+ it('a file asked for as HR Admin is not made, not listed and not given out, once they only run the payroll of that company; one of their own company is',async()=>{
+  const ctx=await signIn([['hr_admin','one'],['hr_admin','other']]);as(ctx);const ask=(who:SessionContext,key:Key)=>enqueueTransactionExport(who,{kind:'attendance',filters:{companyIds:[place[key].companyId],payMonth:MONTH,locale:'en'}});
+  const made=(await ask(ctx,'one')).row.id;expect(await prepared(made)).toMatchObject({state:'completed'});expect((await download(made)).status).toBe(200);
+  const waiting=(await ask(ctx,'one')).row.id;expect(waiting).not.toBe(made);
   await owner.db.update(s.roleAssignment).set({role:'payroll_partner'}).where(and(eq(s.roleAssignment.appUserId,ctx.userId!),eq(s.roleAssignment.companyId,place.one.companyId)));
   expect(await prepared(waiting)).toMatchObject({state:'failed'});
-  as({...ctx,roles:['payroll_partner','hr_admin'],grants:[{role:'payroll_partner',companyId:place.one.companyId},{role:'hr_admin',companyId:place.other.companyId}]} as SessionContext);
-  expect([(await download(made)).status,(await download(kept)).status]).toEqual([404,200]);const files=await html(WorkbooksPage({searchParams:Promise.resolve({tab:'attendance'})}));expect([made,kept].map(id=>files.includes(id))).toEqual([false,true]);
+  // The same person with the roles of now. Files asked for with roles that are gone are gone with them (the read rule of bulk_job).
+  const now={...ctx,roles:['payroll_partner','hr_admin'],grants:[{role:'payroll_partner',companyId:place.one.companyId},{role:'hr_admin',companyId:place.other.companyId}]} as SessionContext;as(now);
+  await expect(ask(now,'one')).rejects.toMatchObject({name:'BulkJobAuthorityLost'});const own=(await ask(now,'other')).row.id;expect(await prepared(own)).toMatchObject({state:'completed'});
+  expect([(await download(made)).status,(await download(own)).status]).toEqual([404,200]);
+  const files=await html(WorkbooksPage({searchParams:Promise.resolve({tab:'attendance'})}));expect([made,own].map(id=>files.includes(id))).toEqual([false,true]);
  },180_000);
 
  it('without a company where they are HR there is no page, as for a manager',async()=>{
