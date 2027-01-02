@@ -1252,6 +1252,8 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:24200,when:1795495020800,tag:'20800_onehr_gradeh_owner_rules'},
  {idx:24201,when:1795495020801,tag:'20801_onehr_leader_owner_rules'},
  {idx:24202,when:1795495020802,tag:'20802_onehr_assessment_owner_rules'},
+ {idx:24203,when:1795495020803,tag:'20803_onehr_talent_history_and_owner_rules'},
+ {idx:24204,when:1795495020804,tag:'20804_onehr_yes_no_checks'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -2187,6 +2189,8 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '20800_onehr_gradeh_owner_rules':'45c0d34ec56082b50068e9c905552e13d9dd95a47b4aec76c54d846e218150d6',
  '20801_onehr_leader_owner_rules':'e75db9e64fc1ae13696dff0cc0a200cf370afe4bbb0ed1224e6df7d5c159a174',
  '20802_onehr_assessment_owner_rules':'4bc44870fd41d5787fe6f514afd44b3cb63ce668696c4ea0c79bbaf2e390f537',
+ '20803_onehr_talent_history_and_owner_rules':'85c8ff46adf0b6d5520a9a1f9e891a22d3c98e35506d430a9a41c4955d974d34',
+ '20804_onehr_yes_no_checks':'76d5bb7d6e0e0149936fce804cefadec2a06519502e38624a02f897dad8396bb',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

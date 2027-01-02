@@ -11467,6 +11467,20 @@
       "when": 1795495020802,
       "tag": "20802_onehr_assessment_owner_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 24203,
+      "version": "7",
+      "when": 1795495020803,
+      "tag": "20803_onehr_talent_history_and_owner_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 24204,
+      "version": "7",
+      "when": 1795495020804,
+      "tag": "20804_onehr_yes_no_checks",
+      "breakpoints": true
     }
   ]
 }

@@ -62,7 +62,7 @@ export async function AssessmentCalibrationView({v,error,embedded=false,standalo
               {fields}<input type="hidden" name="action" value="talent-save"/><input type="hidden" name="kind" value={kind}/><input type="hidden" name="reviewId" value={r.entry.reviewId}/><input type="hidden" name="talentRevision" value={r.talent?.revision}/>
               <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" name="selected" defaultChecked={r.entry[kind]} disabled={!!locked||r.finalized}/>{r.name}</label>
               {kind==='promotion'&&<>
-                <p className="text-sm text-muted-foreground">{(r.talent?.actions.nominations??[]).length?t('nominationCount',{count:(r.talent?.actions.nominations??[]).length}):r.talent?.standingReason}</p>
+                {!!r.talent?.actions.nominations.length&&<p className="text-sm text-muted-foreground">{t('nominationCount',{count:r.talent.actions.nominations.length})}</p>}
                 {(r.talent?.actions.nominations??[]).map(n=><p key={n.userId} className="text-sm">{[n.grade,n.title,n.reason].filter(Boolean).join(' · ')}</p>)}
                 <div className="grid gap-3 sm:grid-cols-2"><Field label={t('confirmedGrade')}><input name="grade" maxLength={20} defaultValue={r.entry.confirmedGrade} disabled={!!locked||r.finalized} className={inputCls}/></Field><Field label={t('confirmedTitle')}><input name="title" maxLength={120} defaultValue={r.entry.confirmedTitle} disabled={!!locked||r.finalized} className={inputCls}/></Field></div>
               </>}

@@ -968,6 +968,8 @@ const APPROVED_BOARD_PENDING_TAIL:Entry[]=[
  {idx:24200,version:'7',when:1795495020800,tag:'20800_onehr_gradeh_owner_rules',breakpoints:true},
  {idx:24201,version:'7',when:1795495020801,tag:'20801_onehr_leader_owner_rules',breakpoints:true},
  {idx:24202,version:'7',when:1795495020802,tag:'20802_onehr_assessment_owner_rules',breakpoints:true},
+ {idx:24203,version:'7',when:1795495020803,tag:'20803_onehr_talent_history_and_owner_rules',breakpoints:true},
+ {idx:24204,version:'7',when:1795495020804,tag:'20804_onehr_yes_no_checks',breakpoints:true},
 ];
 
 it('stops on a cross-tenant row, then validates every company/tenant key without changing data or grants',async()=>{
@@ -3074,7 +3076,7 @@ it('stops on a cross-tenant row, then validates every company/tenant key without
   // 12280, 12310, 12340 and 12350: plan, career and KPI answer rules, the reminder job's reads and the audit chain check.
   const planPrivateFunctions=['app.onehr_career_shared(uuid,uuid)','app.onehr_kpi_answer_guard()','app.onehr_plan_privacy_guard()',
    'app.onehr_review_released(uuid)'];
-  addedFunctions.push(...planPrivateFunctions,'app.assessment_career_access(uuid,uuid)','app.onehr_career_self_profile(uuid)',
+  addedFunctions.push(...planPrivateFunctions,'app.assessment_career_access(uuid,uuid)','app.assessment_promotion_standing(uuid,uuid,date)','app.onehr_career_self_profile(uuid)',
    'app.onehr_json_normal(jsonb)','app.onehr_kpi_moderated(jsonb)','app.onehr_kpi_steps(jsonb)','app.onehr_plan_reminder_status(uuid,uuid)',
    'app.onehr_plan_status_for_admin(uuid)','app.onehr_plan_year(uuid)','app.onehr_reopen_kpi_results(uuid,integer,text)','app.onehr_reopen_plan(uuid,integer,text)','app.onehr_review_task_facts(uuid)',
    'app.verify_audit_chain()');

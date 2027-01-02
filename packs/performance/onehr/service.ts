@@ -1045,7 +1045,7 @@ export async function exportAssessmentFinalBands(ctx:SessionContext,sessionId:st
 
 async function calibrationRow(tx:Tx,ctx:SessionContext,entry:typeof onehrCalibrationEntry.$inferSelect,policy:Policy,session:typeof onehrCalibration.$inferSelect,status:string,viewAxis:Axis='both',resolvedInput?:Awaited<ReturnType<typeof resolved>>,includeTalent=true){
  const tier=session.tier;
- const r=resolvedInput??await resolved(tx,entry.reviewId,policy),talent=includeTalent?await talentContext(tx,ctx.tenantId,entry.reviewId,entry.employmentId,policy):null,bands=boxBands(r,tier,viewAxis);
+ const r=resolvedInput??await resolved(tx,entry.reviewId,policy),talent=includeTalent?await talentContext(tx,ctx.tenantId,session,entry.reviewId,entry.employmentId):null,bands=boxBands(r,tier,viewAxis);
  const placed={performance:z.enum(pmBands).nullable().parse(entry.performance??bands.performance),potential:z.enum(potentialBands).nullable().parse(entry.potential??bands.potential)};
  const movement={...talentMovement(entry,placed),from:talentOrigin(entry,placed)};
  const managerPotential=potentialReviewReady(r.input.potential.valid,r.input.competencyAssigned,r.input.competencyStatus)?r.input.potential.band:null;
@@ -2026,7 +2026,7 @@ export async function saveAssessmentTalentDecision(ctx:SessionContext,sessionId:
   calibrationWindows(cycle.policy,session.tier as Tier,'both');
   if(kind==='specialReward'||kind==='nomination'){if(entry.lockedAt)throw Error('This business unit is already locked.');assertPrecedingTier(current.rows,session.tier as Tier,session.mode,true,true);}
   const category=talentCategory(z.enum(pmBands).nullable().parse(entry.performance??boxBands(current,session.tier).performance),z.enum(potentialBands).nullable().parse(entry.potential??boxBands(current,session.tier).potential));
-  const talent=await talentContext(tx,ctx.tenantId,reviewId,entry.employmentId,cycle.policy);
+  const talent=await talentContext(tx,ctx.tenantId,session,reviewId,entry.employmentId);
   if(kind==='promotion'&&!talent.promotionEligible)throw Error('This person has no nomination or qualifying promotion history.');
   if(kind==='pip'&&category!=='PIP/Improvement'||(kind==='specialReward'||kind==='nomination')&&(category==null||category==='PIP/Improvement'))throw Error('This decision is not available for the calibrated talent category.');
   if(kind==='specialReward'&&!selected)reason='';

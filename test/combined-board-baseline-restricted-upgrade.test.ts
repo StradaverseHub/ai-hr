@@ -759,6 +759,8 @@ const PAYROLL_REVIEW_TAIL:readonly Entry[]=[
  {idx:24200,version:'7',when:1795495020800,tag:'20800_onehr_gradeh_owner_rules',breakpoints:true},
  {idx:24201,version:'7',when:1795495020801,tag:'20801_onehr_leader_owner_rules',breakpoints:true},
  {idx:24202,version:'7',when:1795495020802,tag:'20802_onehr_assessment_owner_rules',breakpoints:true},
+ {idx:24203,version:'7',when:1795495020803,tag:'20803_onehr_talent_history_and_owner_rules',breakpoints:true},
+ {idx:24204,version:'7',when:1795495020804,tag:'20804_onehr_yes_no_checks',breakpoints:true},
 ];
 const REPORTING_INDEX_TAIL:readonly Entry[]=[
  {idx:10480,version:'7',when:1795028007080,tag:'7080_job_run_deterministic_order',breakpoints:true},
