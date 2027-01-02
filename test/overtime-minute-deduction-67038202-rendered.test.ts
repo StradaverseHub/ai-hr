@@ -1,0 +1,158 @@
+/**
+ * Board 67038202 — OVERTIME MINUTE DEDUCTION RENDERED on the real pages (Turbopack preview, test database, fictional people) in a real
+ * browser, 1280, 768 and 375 wide, in the light and the dark theme. Pictures and measurements go to AIHR_FOCUSED_EVIDENCE_DIR.
+ *
+ *  · Step 3 of an Overtime Pattern: the three cards that were there and the new one under them, in all six languages on a phone.
+ *    Ticking and unticking the new box moves nothing above it, brings back what was typed, and leaves the page where it was.
+ *  · What people read afterwards: the employee's own day, HR's Attendance Breakdown, the approver's request and the decided request.
+ *  · No page slides sideways, nothing that is drawn moves while it loads, and no text is missing.
+ */
+import {mkdirSync,writeFileSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {eq} from 'drizzle-orm';
+import {chromium,type Browser,type Page} from 'playwright';
+import {afterAll,expect,it} from 'vitest';
+import * as s from '../db/schema';
+import {LOCALE_COOKIE,locales} from '../i18n/config';
+import {addCalendarDays} from '../lib/hr-date-calendar';
+import {todayInKualaLumpur} from '../lib/hr-date';
+import en from '../messages/en.json';
+import {saveOvertimePatternDraft} from '../packs/attendance/service';
+import {adminCtx,closeAll,createAppUser,migrateTestDb,owner,resetDb,seedBase,setModule} from './harness';
+import {OwnedVisualPreview} from './helpers/owned-visual-preview';
+import {PLAIN_RULES,assignPattern,clock,hourlyEarning,insertRevision,rulesPattern,rulesWorker,scheduleGroup,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
+
+let preview:OwnedVisualPreview|undefined,browser:Browser|undefined;
+afterAll(async()=>{
+ const results=await Promise.allSettled([browser?.close(),preview?.close()]);await closeAll();
+ const failures=results.flatMap(r=>r.status==='rejected'?[r.reason]:[]);if(failures.length)throw new AggregateError(failures,'67038202 rendered cleanup failed');
+},30_000);
+
+const SIZES={wide:{width:1280,height:900},tablet:{width:768,height:1024},phone:{width:375,height:812}} as const;
+type Size=keyof typeof SIZES;type Theme='light'|'dark';
+const PATTERNS='/admin/attendance/settings/overtime-patterns',BOX='[data-ot-minute-deduction]';
+const RULES={...PLAIN_RULES,minuteDeduction:{condition:'upTo' as const,minutes:30,upToMinutes:180,breakConfirmed:true as const}};
+const words=en.overtimePatterns.calculationRules.deduction;
+
+it('shows the setting and its results at three widths, in both themes, and moves nothing',async({signal})=>{
+ const database=new URL(process.env.TEST_DATABASE_URL!);expect(['127.0.0.1','localhost'].includes(database.hostname)).toBe(true);expect(database.pathname).toMatch(/test/);
+ const evidence=resolve(process.env.AIHR_FOCUSED_EVIDENCE_DIR??'/tmp/aihr-67038202-evidence');mkdirSync(evidence,{recursive:true});
+ await migrateTestDb();await resetDb();
+ const b=await seedBase(),today=todayInKualaLumpur(),day=(offset:number)=>addCalendarDays(today,offset),f:FixtureScope={b,ctx:adminCtx(b),day};
+ await setModule(b.tenantId,'attendance','active');await setModule(b.tenantId,'payroll','active');
+ const earningId=await hourlyEarning(f,'Fictional overtime by the hour'),ruleId=await scheduleGroup(f,'Fictional store group');
+ const versionId=await rulesPattern(f,{earningId,name:'Fictional store overtime',rules:RULES,hours:true});
+ await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(1),policy:versionTwo()});
+ const employmentId=await rulesWorker(f,ruleId,'Nurul Aina binti Contoh');await assignPattern(f,versionId,[employmentId]);
+ // A setting starts tomorrow at the earliest, so the days are tomorrow and the day after: 180 minutes, and 181 that stay whole.
+ const first=day(1),second=day(2);
+ for(const [date,until] of [[first,'21:00:00'],[second,'21:01:00']] as const){await clock(f,employmentId,date,'in','09:00:00');await clock(f,employmentId,date,'out',until);}
+ const [version]=await owner.db.select().from(s.overtimePatternVersion).where(eq(s.overtimePatternVersion.id,versionId));
+ const draft=await saveOvertimePatternDraft(f.ctx,{draft:{code:'OT_BREAK',name:'Fictional overtime with a break',creationCompanyId:b.companyId,companyIds:[b.companyId],definition:version.definition as never}});
+ const request=(date:string,status:string)=>owner.client.begin(async tx=>{
+  await tx`set local session_replication_role = replica`;
+  return (await tx`insert into attendance_correction(tenant_id,employment_id,attendance_date,requested_ot_minutes,planned_start_time,planned_end_time,reason,request_kind,status)
+   values(${b.tenantId}::uuid,${employmentId}::uuid,${date}::date,180,'18:00','21:00','Fictional month end stock count','self_overtime',${status}) returning id`)[0].id as string;
+ });
+ const approved=await request(first,'approved');await request(second,'pending');
+ const [person]=await owner.db.select({id:s.employment.personId}).from(s.employment).where(eq(s.employment.id,employmentId));
+ const hr=await createAppUser(b.tenantId,null,'hr_admin'),own=await createAppUser(b.tenantId,person.id,'employee');
+ await owner.db.update(s.appUser).set({onboardedAt:new Date()}).where(eq(s.appUser.tenantId,b.tenantId));
+
+ const origin='http://127.0.0.1:3208';
+ preview=new OwnedVisualPreview(origin,join(evidence,'67038202-preview.log'),signal,evidence);
+ browser=await chromium.launch({channel:'chrome',headless:true});await preview.start();
+ const checks:Record<string,unknown>={},errors:string[]=[];
+ const check=(name:string,value:unknown,expected:unknown)=>{checks[name]=value;writeFileSync(join(evidence,'67038202-checks.json'),JSON.stringify({checks,errors},null,1));expect.soft(value,name).toEqual(expected);};
+ const settled=async(page:Page)=>{await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));await page.waitForFunction(()=>document.getAnimations().every(a=>a.playState!=='running'));};
+ const moved=(page:Page)=>page.evaluate(()=>(window as unknown as {__moved:string[]}).__moved);
+ const open=async(name:string,who:string,address:string,ready:string,size:Size,theme:Theme='light',locale='en')=>{
+  const context=await browser!.newContext({viewport:SIZES[size],colorScheme:theme,timezoneId:'Asia/Kuala_Lumpur'});
+  await context.addCookies([{name:'dev_user',value:who,url:origin},{name:LOCALE_COOKIE,value:locale,url:origin}]);
+  const page=await context.newPage();page.setDefaultTimeout(60_000);page.on('pageerror',error=>errors.push(`${name}: ${error.message}`.slice(0,400)));
+  await page.addInitScript(chosen=>{
+   try{localStorage.setItem('theme',chosen);}catch{/* blank page */}
+   const list:string[]=((window as unknown as {__moved:string[]}).__moved=[]);
+   new PerformanceObserver(entries=>{for(const entry of entries.getEntries() as unknown as {sources:{node:Node|null;previousRect:DOMRect;currentRect:DOMRect}[]}[])for(const one of entry.sources){
+    const el=one.node instanceof Element?one.node:one.node?.parentElement;
+    if(el?.closest('main')&&one.previousRect.width>0&&one.currentRect.width>0)list.push(`${el.tagName} ${(el.textContent??'').trim().slice(0,40)} from ${Math.round(one.previousRect.x)},${Math.round(one.previousRect.y)} to ${Math.round(one.currentRect.x)},${Math.round(one.currentRect.y)}`);
+   }}).observe({type:'layout-shift',buffered:true});
+  },theme);
+  expect((await preview!.goto(page,address,{waitUntil:'domcontentloaded',timeout:180_000}))?.status(),name).toBe(200);
+  await page.locator(ready).first().waitFor({state:'attached'});await page.waitForLoadState('networkidle');await page.evaluate(()=>document.fonts.ready);await settled(page);
+  return page;
+ };
+ const fits=async(page:Page,name:string)=>{
+  check(`${name}: slides sideways`,await page.evaluate(()=>{const main=document.querySelector('main')!,doc=document.documentElement;return {page:Math.max(0,doc.scrollWidth-doc.clientWidth),main:Math.max(0,main.scrollWidth-main.clientWidth)};}),{page:0,main:0});
+  expect.soft(await page.locator('main').innerText(),name).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error|calculationRules\.|minuteDeduction\./);
+ };
+ /** From the top of the page, wherever it is scrolled to: every heading, field and text of Step 3 above the new card, and its own heading and tick box. */
+ const above=(page:Page)=>page.evaluate(box=>{
+  const card=document.querySelector(box)!,panel=card.parentElement!,parts=[...panel.children].filter(el=>el!==card).flatMap(el=>[el,...el.querySelectorAll('h4, label, select, input')]);
+  const at=(el:Element)=>{let down=0;for(let up=el.parentElement;up;up=up.parentElement)down+=up.scrollTop;const r=el.getBoundingClientRect();return [r.x,r.y+down+scrollY,r.width,r.height].map(Math.round).join(' ');};
+  return [...parts,card.querySelector('h4')!,card.querySelector('input[type=checkbox]')!].map(at);
+ },BOX);
+ const scrolled=(page:Page)=>page.evaluate(()=>{const main=document.querySelector('main')!;return [Math.round(main.scrollTop),Math.round(scrollY)];});
+
+ // The first visit compiles each page, so nothing is measured on it.
+ const editor=`${PATTERNS}?pattern=${draft.patternId}&version=${draft.versionId}`;
+ for(const [who,address,ready] of [[hr,editor,BOX],[own,`/attendance/my-records/${first}`,'main h1'],[hr,`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${second}`,'main table'],[hr,'/approvals?category=overtime','main h1'],
+  [hr,`/attendance/application-history/${approved}`,'main h1']] as const)await (await open('first visit',who,address,ready,'wide')).context().close();
+
+ for(const [size,theme] of [['wide','light'],['wide','dark'],['tablet','light'],['phone','light'],['phone','dark']] as const){
+  const name=`editor-${size}-${theme}`,page=await open(name,hr,editor,BOX,size,theme);
+  check(`${name}: moved while loading`,await moved(page),[]);
+  await page.locator('#ot-tab-calculation').click();
+  const card=page.locator(BOX),enable=card.getByRole('checkbox',{name:words.enable});
+  await card.waitFor();await settled(page);await fits(page,name);
+  await page.screenshot({path:join(evidence,`67038202-${name}-1-step.png`),fullPage:true});
+  await card.scrollIntoViewIfNeeded();await page.screenshot({path:join(evidence,`67038202-${name}-2-card.png`)});
+  expect.soft(await card.getByLabel(words.minutes).inputValue()).toBe('30');expect.soft(await card.getByLabel(words.upToMinutes).inputValue()).toBe('180');
+  expect.soft(await card.getByRole('checkbox',{name:words.confirm}).isChecked()).toBe(true);
+  // Off and on again, by keyboard.
+  await enable.focus();const before=await above(page),where=await scrolled(page);
+  await page.keyboard.press('Space');await expect.poll(()=>card.getAttribute('data-ot-minute-deduction')).toBe('off');await settled(page);
+  check(`${name}: unticking moved`,await above(page),before);
+  await page.screenshot({path:join(evidence,`67038202-${name}-3-off.png`)});
+  await page.keyboard.press('Space');await expect.poll(()=>card.getAttribute('data-ot-minute-deduction')).toBe('on');await settled(page);
+  check(`${name}: ticking moved`,await above(page),before);
+  // On a page that became shorter the browser may have to scroll up; where there was room, it stays.
+  checks[`${name}: scrolled from and to`]=[where,await scrolled(page)];
+  expect.soft(await card.getByLabel(words.minutes).inputValue()).toBe('30');
+  // The second condition takes the limit's field away and leaves the deduction minutes in their place.
+  const field=()=>card.getByLabel(words.minutes).evaluate(el=>{const r=el.getBoundingClientRect(),c=el.closest('section')!.getBoundingClientRect();return [r.x,r.y-c.y,r.width].map(Math.round);});
+  const place=await field();await card.getByRole('radio',{name:words.always}).click();await settled(page);
+  check(`${name}: the other condition moved the minutes`,await field(),place);expect.soft(await card.getByLabel(words.upToMinutes).count()).toBe(0);
+  await card.scrollIntoViewIfNeeded();await page.screenshot({path:join(evidence,`67038202-${name}-4-always.png`)});
+  await page.context().close();
+ }
+ for(const locale of locales){
+  const name=`editor-phone-${locale}`,page=await open(name,hr,editor,BOX,'phone','light',locale);
+  await page.locator('#ot-tab-calculation').click();await page.locator(BOX).waitFor();await settled(page);await fits(page,name);
+  await page.locator(BOX).scrollIntoViewIfNeeded();await page.screenshot({path:join(evidence,`67038202-${name}.png`),fullPage:true});
+  await page.context().close();
+ }
+ // The Preview step: 180 minutes, and the minutes after the deduction.
+ {const page=await open('editor-preview',hr,editor,BOX,'wide');await page.locator('#ot-tab-preview').click();await settled(page);await fits(page,'editor-preview');
+  await page.screenshot({path:join(evidence,'67038202-editor-preview.png'),fullPage:true});await page.context().close();}
+
+ const reads:readonly {name:string;who:string;address:string;ready:string;says:string[];details?:boolean}[]=[
+  {name:'my-day',who:own,address:`/attendance/my-records/${first}`,ready:'main h1',says:['2h 30m','3h 00m less 30 minutes for a break']},
+  {name:'my-day-above',who:own,address:`/attendance/my-records/${second}`,ready:'main h1',says:['3h 01m','No break deducted: more than 180 minutes']},
+  {name:'breakdown',who:hr,address:`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${first}`,ready:'main table',says:['3h 00m less 30 minutes for a break'],details:true},
+  {name:'approval',who:hr,address:'/approvals?category=overtime',ready:'[data-overtime-deduction-rule]',says:['Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.']},
+  {name:'request',who:hr,address:`/attendance/application-history/${approved}`,ready:'[data-overtime-deduction-result]',says:['Actual overtime','3h 00m','Overtime Minute Deduction','30 minutes','Payable overtime','2h 30m']},
+ ];
+ for(const at of reads)for(const [size,theme] of [['wide','light'],['tablet','light'],['phone','dark']] as const){
+  const name=`${at.name}-${size}-${theme}`,page=await open(name,at.who,at.address,at.ready,size,theme);
+  check(`${name}: moved while loading`,await moved(page),[]);
+  if(at.details){await page.locator('main details summary').filter({hasText:en.attendance.breakdownReview.details}).first().click();await settled(page);}
+  await fits(page,name);
+  const said=(await page.locator('main').innerText()).replace(/\s+/g,' ');
+  for(const text of at.says)expect.soft(said,name).toContain(text);
+  await page.screenshot({path:join(evidence,`67038202-${name}.png`),fullPage:true});
+  await page.context().close();
+ }
+ check('page errors',errors,[]);
+ await preview.stop();
+},1_200_000);
