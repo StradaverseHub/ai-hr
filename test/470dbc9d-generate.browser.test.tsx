@@ -86,8 +86,8 @@ async function mount(width: Width, locale: Locale, { look = 'atelier', dark = fa
             {all
               ? <GenerateRunCard run={run(1, { given: 5, already: 2, failed: thirty.length, notApplicable: 4 })} readFailed={failedServer(thirty)} />
               : <GenerateRunCard run={run(1, { given: 38, already: 7, failed: 3, notApplicable: 0 })} readFailed={failedServer(three)} />}
-            {/* The form has no box of its own (598a34e2): what is around it has. */}
-            <div data-testid="form-place">
+            {/* The form has no box of its own (598a34e2): the page around it is a column, as here. */}
+            <div data-testid="form-place" className="flex flex-col gap-3">
               <GenerateForm action={server.action} selectEmployees={server.select} searchEmployees={server.search} readPasted={server.readPasted}
                 years={[2026, 2027, 2028]} defaultYear={2027} today={TODAY} criteriaSections={sections}
                 leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave' }, { value: 'lt-sick', label: 'Sick Leave' }]} />

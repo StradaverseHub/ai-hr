@@ -64,8 +64,8 @@ async function mount(locale: Locale, width: Width) {
     render(
       <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as never}>
         <ActionFeedbackProvider><main style={{ boxSizing: 'border-box', width, padding: width === 375 ? '0 16px' : '0 32px' }}>
-          {/* The form has no box of its own (598a34e2): what is around it has. */}
-          <div data-testid="form-place">
+          {/* The form has no box of its own (598a34e2): the page around it is a column, as here. */}
+          <div data-testid="form-place" className="flex flex-col gap-3">
             <GenerateForm action={server.action} selectEmployees={server.select} searchEmployees={server.search} readPasted={server.readPasted}
               years={[2025, 2026, 2027]} defaultYear={2026} today={TODAY} criteriaSections={criteriaSections}
               leaveTypes={[{ value: 'lt-annual', label: 'Annual Leave', usesMonthlyAccrual: true }, { value: 'lt-medical', label: 'Medical Leave', usesMonthlyAccrual: false }]} />
