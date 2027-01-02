@@ -169,7 +169,9 @@ const tooWide = () => {
     .map((e) => e.outerHTML.slice(0, 120))
     .concat(panel.right > window.innerWidth + 0.5 || panel.left < -0.5 ? ['the drawer itself'] : []);
 };
-/** What stands under the choice: with the preview open it is all there is below the reason of a refused save. */
+/** What a refused save moves: what stands under its reason on the card, with the preview open all there is below it, and the line in the
+ *  drawer's foot, which grows upwards. The buttons beside it, and the choice itself, stay. */
+const AFTER_REFUSAL = ['entitlement-drawer-says'];
 const UNDER = ['selected', 'selected control 1', 'selected control 2', 'selected control 3', 'selected control 4', 'figures', 'figure 1', 'figure 2', 'figure 3', 'figure 4', 'figure 5', 'list-heading', 'list control 1', 'list control 2', 'list-note', 'list'];
 
 describe('the drawer holds still', () => {
@@ -250,14 +252,15 @@ describe('the drawer holds still', () => {
     step('saving');
     // 0daeb440: the longest thing a refused save says. It stands on the card, over what is under it, which goes down together.
     await act(async () => { saves[0]!({ ok: false, errors: [{ index: 0, error: words.errorStale.replace('{leaveType}', 'Fictional Annual Leave'), code: 'stale' }] }); });
-    step('refused', UNDER);
+    step('refused', [...UNDER, ...AFTER_REFUSAL]);
     const down = new Set(UNDER.map((name) => places().get(name)![1]! - start.get(name)![1]!));
     expect(Math.max(...down) - Math.min(...down), 'together').toBeLessThanOrEqual(0.5);
     await answer('plain');
-    step('refused, read again', UNDER);
+    step('refused, read again', [...UNDER, ...AFTER_REFUSAL]);
     await press(block('mode').querySelectorAll('input')[0]!);
     await answer('plain');
-    step('by group again');
+    // The reason stays on the card until the next save.
+    step('by group again', [...UNDER, ...AFTER_REFUSAL]);
     expect(steps).toEqual(Object.fromEntries(Object.keys(steps).map((name) => [name, []])));
   }, 90_000);
 

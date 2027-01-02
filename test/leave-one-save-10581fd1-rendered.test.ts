@@ -3,8 +3,10 @@
  * database, two fictional HR administrators). Pictures and measures go to AIHR_FOCUSED_EVIDENCE_DIR, the focused evidence artifact.
  *
  *   · Annual Leave with every step opened and a table open for editing has as many cards as the Save accepts, and not one more;
+ *   · 45febbb2: a table changed in its drawer is saved there by that same Save: one request with that one card, and the drawer closes; a
+ *     reload keeps the drawer of the address open;
  *   · a setting changed on each of the four steps is saved by one Save: one request, all of it in the database, and afterwards every step
- *     starts from what is saved, the table still open;
+ *     starts from what is saved;
  *   · Back and Forward go through the steps, and none of them asks or loses anything; reload and closing ask in the browser's words;
  *   · a card the server refuses on one step: nothing of any step is saved, that step opens, everything typed is still there;
  *   · two administrators: the same section is refused, also after another step was read meanwhile; different sections are both saved;
@@ -12,7 +14,8 @@
  *   · without a connection nothing is lost, and the same Save goes through once it is back;
  *   · a Save that is stored and whose answer is lost: the page says that it cannot know, and does not blame somebody else afterwards;
  *   · the switch of carry forward to the tables asks HR to save first, then its own question;
- *   · Entitlement Tables without a leave type: a table keeps its own Save there, and a new one starts with its leave type;
+ *   · Entitlement Tables without a leave type: Edit opens the table in the drawer of its leave type's step, and a new one starts with its
+ *     leave type and opens there too;
  *   · No Balance chosen with unsaved settings it does not use: they are named, and not saved;
  *   · the old addresses of the steps, with their place on the page, open the step on the one address;
  *   · the links of Generate Entitlement (470dbc9d) open the right step at the section, the table or the employee they name;
@@ -119,7 +122,8 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
     /** The step is on the screen, and React has taken it over: a press or a word before that would be lost. */
     const shown = async (view: View) => {
       await expect.poll(current, { ...soon, message: view }).toBe(ITEM[view]);
-      await step(view).filter({ visible: true }).waitFor();
+      // The drawer of a table belongs to its step and stands outside the step's box, so there can be two.
+      await step(view).filter({ visible: true }).first().waitFor();
       await page.waitForLoadState('networkidle');
       await page.waitForFunction((wanted) => {
         const controls = [...document.querySelectorAll(`[data-leave-step="${wanted}"] :is(button, input:not([type="hidden"]), select, textarea)`)];
@@ -141,7 +145,10 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
       notice: step('application').locator('input[name="minAdvanceDays"]'),
       backdating: step('application').locator('input[name="backdatingLimitDays"]'),
       defaultTable: page.getByTestId('default-table-select'),
+      drawer: page.getByTestId('entitlement-table-drawer'),
       tableName: page.getByTestId('entitlement-table-form').locator('input[name="name"]'),
+      /** The drawer has slid in, so what is in it can be pressed. */
+      table: async () => { await page.getByTestId('entitlement-table-form').locator('input[name="name"]').waitFor(); await page.waitForTimeout(600); },
       saved: async () => { await saveBar.getByText(BAR.saved, { exact: true }).waitFor(); await page.waitForLoadState('networkidle'); },
       picture: async (name: string) => { await page.waitForTimeout(250); await page.screenshot({ path: join(evidence, `10581fd1-one-save-${name}.png`) }); },
     };
@@ -162,15 +169,26 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   for (const view of ['policy', 'application'] as const) await a.go(view);
   await a.go('tables');
   await page.locator(`a[href*="editTemplate=${clerk}"]`).first().click();
-  await a.tableName.waitFor();
+  await a.table();
   await a.shown('tables');
   const cards = Object.fromEntries(await Promise.all(VIEWS.map(async (view) => [view, await a.step(view).locator('[data-tab-card]').count()] as const)));
   checks.cards = cards;
-  expect(cards).toEqual({ type: 3, policy: 7, application: 11, tables: 2 });
+  expect(cards).toEqual({ type: 3, policy: 7, application: 11, tables: 3 });
   expect(Object.values(cards).reduce((sum, n) => sum + n, 0)).toBe(LEAVE_TYPE_TAB_MAX_CARDS);
 
-  // ── Changed on each step, saved once ─────────────────────────────────────────────────────────────────────────────
+  // ── A table changed in its drawer ────────────────────────────────────────────────────────────────────────────────
+  const beforeTable = await lastEvent();
+  posts.length = 0;
   await a.tableName.fill('Fictional Clerk Table');
+  await expect.poll(a.marks, soon).toEqual([`${ITEM.tables} unsaved`]);
+  await page.getByTestId('entitlement-drawer-save').dblclick();
+  await a.drawer.waitFor({ state: 'detached' });
+  await a.saved();
+  expect(posts.filter((body) => body.includes('Fictional Clerk Table')).length, 'a double click, one Save').toBe(1);
+  expect((await version(clerk)).map((v) => v.name)).toEqual(['Fictional Clerk Table']);
+  expect([await eventsSince(beforeTable), await a.marks(), a.address()], 'the table alone').toEqual([['entitlement-template.updated'], [], addressOf('tables', annual)]);
+
+  // ── Changed on each step, saved once ─────────────────────────────────────────────────────────────────────────────
   await a.defaultTable.selectOption(standard);
   await a.go('application');
   await a.notice.fill('7');
@@ -198,15 +216,18 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
   await a.saved();
   expect(posts.length, 'a double click, four steps, one request').toBe(1);
   expect(await typeRow()).toMatchObject({ name: 'Fictional Annual Leave', allowNegativeBalance: true, maxNegativeBalance: '5.00', minAdvanceDays: 7, defaultEntitlementTemplateLineageId: standard });
-  expect((await version(clerk)).map((v) => v.name)).toEqual(['Fictional Clerk Table']);
-  expect((await eventsSince(at)).sort()).toEqual(['entitlement-template.updated', 'leave-type.default-entitlement-table.set', 'leave-type.updated', 'leave-type.updated', 'leave-type.updated']);
+  expect((await eventsSince(at)).sort()).toEqual(['leave-type.default-entitlement-table.set', 'leave-type.updated', 'leave-type.updated', 'leave-type.updated']);
   expect([await a.marks(), await a.save.isDisabled(), a.address()]).toEqual([[], true, addressOf('policy', annual)]);
   await a.go('tables');
-  expect([await a.tableName.inputValue(), await a.defaultTable.inputValue(), await a.marks()], 'the table is still open, as it is saved').toEqual(['Fictional Clerk Table', standard, []]);
+  expect([await a.defaultTable.inputValue(), await a.marks()]).toEqual([standard, []]);
   await a.picture('saved-tables');
+  await page.locator(`a[href*="editTemplate=${clerk}"]`).first().click();
+  await a.table();
+  expect([await a.tableName.inputValue(), a.address()], 'the table opens as it is saved').toEqual(['Fictional Clerk Table', addressOf('tables', annual, `&editTemplate=${clerk}`)]);
   expect(closing, 'nothing is unsaved, so nothing asks').toEqual([]);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await a.shown('tables');
+  await a.table();
   expect([await a.tableName.inputValue(), closing], 'a reload opens the same step with the same table').toEqual(['Fictional Clerk Table', []]);
 
   // ── Refused on one step ──────────────────────────────────────────────────────────────────────────────────────────
@@ -346,23 +367,28 @@ it('one Save for all the steps, on the real pages', async ({ signal }) => {
 
   // ── Entitlement Tables without a leave type ──────────────────────────────────────────────────────────────────────
   const ALL = '/admin/leave-config/entitlement-tables';
-  const visit = async (path: string) => {
-    expect((await preview!.goto(page, path, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), path).toBe(200);
-    await page.getByTestId('entitlement-table-form').or(page.getByTestId('entitlement-table-choose-type')).first().waitFor();
+  const visit = async () => {
+    expect((await preview!.goto(page, ALL, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status(), ALL).toBe(200);
+    await page.getByTestId('entitlement-table-choose-type').waitFor();
     await page.waitForLoadState('networkidle');
   };
-  await visit(`${ALL}?editTemplate=${clerk}`);
-  expect(await a.saveBar.count(), 'no Save for all steps where there are no steps').toBe(0);
-  await expect.poll(() => a.tableName.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber'))), soon).toBe(true);
+  await visit();
+  expect([await a.saveBar.count(), await page.getByTestId('entitlement-table-form').count()], 'no Save and no form where there are no steps').toEqual([0, 0]);
+  await page.locator(`a[href*="editTemplate=${clerk}"]`).first().click();
+  await a.shown('tables');
+  await a.table();
+  expect(a.address(), 'Edit opens the table on its own step').toBe(addressOf('tables', annual, `&editTemplate=${clerk}`));
   await a.tableName.fill('Fictional Clerk Table Two');
-  await page.getByTestId('entitlement-table-form').getByRole('button', { name: en.admin.entitlementTemplates.saveThisVersion, exact: true }).click();
-  await expect.poll(async () => (await version(clerk)).map((v) => v.name), soon).toEqual(['Fictional Clerk Table Two']);
-  await visit(ALL);
+  await page.getByTestId('entitlement-drawer-save').click();
+  await a.drawer.waitFor({ state: 'detached' });
+  await a.saved();
+  expect((await version(clerk)).map((v) => v.name)).toEqual(['Fictional Clerk Table Two']);
+  await visit();
   const choose = page.getByTestId('entitlement-table-choose-type');
   await choose.locator('select').selectOption(annual);
   await choose.getByRole('button').click();
   await a.shown('tables');
-  await expect.poll(a.address, soon).toBe(addressOf('tables', annual));
+  await expect.poll(() => Object.fromEntries(new URL(page.url()).searchParams), soon).toEqual({ view: 'tables', leaveType: annual, newTable: '1' });
   await page.getByTestId('entitlement-table-create').waitFor();
 
   // ── No Balance ───────────────────────────────────────────────────────────────────────────────────────────────────

@@ -7,7 +7,8 @@
  *  §B it is a part of the leave type's one Save: the drawer stands outside the step's box, and a change in it still belongs to the step;
  *     a Save that went through closes it, a refused one leaves everything as HR typed it, with the reason in the drawer;
  *  §C every table has its own rows and dates, also when one follows another without the page being drawn again;
- *  §D X, Escape, a click beside it, Cancel and Back ask while something is not saved, and ask nothing otherwise;
+ *  §D X, Escape, a click beside it, Cancel and Back ask while something is not saved, and ask nothing otherwise; the question before
+ *     employees move stands in the same drawer, and walking away from it saves nothing;
  *  §E opened again before the page after a Save is there, it waits for it;
  *  §F a new table: no part of the Save, and its drawer closes with the same question.
  * Server and router are the stand-ins of test/helpers/leave-one-save-screen.tsx. Every name is invented.
@@ -28,7 +29,8 @@ import { TableDrawer } from '../app/admin/leave-config/entitlement-tables/table-
 import type { LeaveTypeScreenView } from '../lib/leave-configuration-tabs';
 import { addressNow, openAddress } from './helpers/address-store';
 import { drawerProps } from './helpers/entitlement-create-screens';
-import { OFFICE_TABLE, OneLeaveType, OneSaveServer, STANDARD_TABLE, at, inWords, leaveLeaveType, openLeaveType, shownStep, stepBox } from './helpers/leave-one-save-screen';
+import { FILTERS, groupOf, selectionActions, selectionPage } from './helpers/entitlement-selection-answers';
+import { OFFICE_TABLE, OneLeaveType, OneSaveServer, STANDARD_TABLE, at, inWords, leaveLeaveType, openLeaveType, shownStep, stepBox, storedAnnual } from './helpers/leave-one-save-screen';
 
 const BAR = en.admin.leaveConfigTypes.saveBar;
 const LEAVE = en.admin.leave;
@@ -283,6 +285,59 @@ describe('§D closing', () => {
     await closed();
     await click(user, editLink());
     expect([days(), save().disabled]).toEqual([['18.00'], true]);
+  });
+});
+
+describe('§D the question before employees move', () => {
+  const view = () => screen.queryByTestId('entitlement-selection-confirm-step');
+  const tick = () => screen.getByRole<HTMLInputElement>('checkbox', { name: 'Include Fictional Person 0003' });
+  afterEach(() => { selectionActions.searchEntitlementSelectionAction.mockImplementation(async () => selectionPage()); });
+
+  it('stands in the same drawer: Escape is one step back, Back asks about what is unsaved, and a Save that HR walked away from saves nothing', async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const stored = storedAnnual();
+    const server = new OneSaveServer(en, { ...stored, tables: { ...stored.tables, [STANDARD_TABLE]: { ...stored.tables[STANDARD_TABLE]!, selection: { mode: 'criteria', criteria: { gradeIds: ['g1'] }, rules: 1 } } } });
+    server.drawer = { filterFields: FILTERS, today: '2027-01-01' };
+    selectionActions.searchEntitlementSelectionAction.mockImplementation(groupOf({ lineageId: STANDARD_TABLE, name: 'Standard Table' }).answer);
+    await open(server);
+    await click(user, editLink());
+    await click(user, screen.getByTestId('entitlement-selection-preview'));
+    await settle(300);
+    await click(user, tick());
+    await settle(300);
+    const asks = async () => { await click(user, save()); await waitFor(() => expect(view()).not.toBeNull()); };
+
+    await asks();
+    expect([screen.getAllByRole('dialog').length, drawer()!.getAttribute('aria-labelledby') !== null, screen.queryByRole('alertdialog')]).toEqual([1, true, null]);
+    expect(drawer()).toHaveAccessibleName(en.admin.entitlementSelection.panel.confirm.title.replace('{table}', 'Standard Table'));
+    await user.keyboard('{Escape}');
+    await settle();
+    expect([view(), tick().checked, document.activeElement === save(), server.saves.length]).toEqual([null, false, true, 0]);
+
+    await asks();
+    await back();
+    await settle();
+    expect(question(LEAVE.workspaceCloseTableTitle)).not.toBeNull();
+    await answer(user, 'Stay');
+    expect([view() !== null, addressNow()], 'the question of the Save still waits').toEqual([true, { view: 'tables', editTemplate: STANDARD_TABLE }]);
+    await back();
+    await settle();
+    await answer(user, LEAVE.workspaceCloseTableLeave);
+    await closed();
+    expect([addressNow(), server.saves.length, barSays()]).toEqual([{ view: 'tables' }, 0, '']);
+
+    // And the next Save is not held up by the one that was left.
+    await click(user, editLink());
+    await settle(300);
+    expect(save().disabled, 'as it is stored').toBe(true);
+    await click(user, screen.getByTestId('entitlement-selection-preview'));
+    await settle(300);
+    await click(user, tick());
+    await settle(300);
+    await asks();
+    await click(user, screen.getByTestId('entitlement-selection-confirm'));
+    await closed();
+    expect(server.saves.map(({ cards }) => cards.map((card) => card.kind))).toEqual([['selection']]);
   });
 });
 
