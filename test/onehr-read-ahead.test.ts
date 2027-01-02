@@ -1,19 +1,20 @@
 /** OneHR's AI reading of a team member worked out ahead: the switch, the queue, the timer and who can read what. Invented people and replies. */
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {randomUUID} from 'node:crypto';
 import {and,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
-const hooks=vi.hoisted(()=>({review:'approved' as 'approved'|'pending',ahead:'approved' as 'approved'|'pending',rule:'',asked:0,configured:0}));
+const hooks=vi.hoisted(()=>({review:'approved' as 'approved'|'pending',ahead:'approved' as 'approved'|'pending',rule:'',asked:0,configured:0,signIn:null as Error|null,lookup:null as Error|null}));
 vi.mock('../lib/ai/provider-data-reviews',async importActual=>{const actual=await importActual<typeof import('../lib/ai/provider-data-reviews')>();return{...actual,providerDataReviewStatus:(id:string)=>id==='performance_narrative_selection_v1'?hooks.review:actual.providerDataReviewStatus(id)};});
 vi.mock('../lib/ai/onehr-read-ahead-approvals',async importActual=>({...await importActual<typeof import('../lib/ai/onehr-read-ahead-approvals')>(),readAheadReviewStatus:()=>hooks.ahead}));
 // Counted, not replaced: a stop rule must hold before the reading is asked for at all.
 vi.mock('../packs/performance/onehr/insight-service',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/insight-service')>();return{...actual,readAheadPerformanceInsight:(...args:Parameters<typeof actual.readAheadPerformanceInsight>)=>{hooks.asked++;return actual.readAheadPerformanceInsight(...args);}};});
-vi.mock('../packs/performance/onehr/ai-settings',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/ai-settings')>();return{...actual,assessmentAiConfigTx:(...args:Parameters<typeof actual.assessmentAiConfigTx>)=>{hooks.configured++;return actual.assessmentAiConfigTx(...args);}};});
+vi.mock('../packs/performance/onehr/ai-settings',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/ai-settings')>();return{...actual,assessmentAiConfigTx:(...args:Parameters<typeof actual.assessmentAiConfigTx>)=>{hooks.configured++;if(hooks.lookup)return Promise.reject(hooks.lookup);return actual.assessmentAiConfigTx(...args);}};});
+vi.mock('../lib/session',async importActual=>{const actual=await importActual<typeof import('../lib/session')>();return{...actual,readerSession:(id:string)=>hooks.signIn?Promise.reject(hooks.signIn):actual.readerSession(id)};});
 vi.mock('../packs/performance/onehr/insight-prompt',async importActual=>{const actual=await importActual<typeof import('../packs/performance/onehr/insight-prompt')>();return{...actual,performanceInsightInstruction:(calibrator:boolean)=>actual.performanceInsightInstruction(calibrator)+hooks.rule};});
 import {client,withTenant,type SessionContext} from '../db/client';
 import {writeRecord} from '../lib/internal-auth/record-store';
@@ -31,13 +32,16 @@ import {createJobGrade} from '../core/admin';
 import {closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,type Base} from './harness';
 import {getAssessmentPerformanceInsight} from '../packs/performance/onehr/insight-service';
 import {runReadAhead,type ReadAheadOptions} from '../packs/performance/onehr/read-ahead';
+import {readerSession} from '../lib/session';
+import {AuthRequiredError} from '../lib/auth-errors';
+import {InternalAuthError} from '../lib/internal-auth/errors';
 import {AiAllowanceError} from '../lib/ai/types';
 let b:Base,a:SessionContext,self:SessionContext,mgr:SessionContext,subject:{personId:string;employmentId:string},manager:{personId:string;employmentId:string},reviewId:string,kpiId:string;
 const year=Number(todayInKualaLumpur().slice(0,4));
 const runs=()=>owner.db.select().from(schema.aiModelRun).where(eq(schema.aiModelRun.tenantId,b.tenantId));
 const view=async(ctx=self)=>{const v=await perf.getOnehrReview(ctx,reviewId);if(!v)throw Error('Fictional fixture review missing');return v;};
 beforeAll(async()=>{vi.stubEnv('AI_CONFIG_SECRET','fictional-read-ahead-secret-01234567890123456789');await migrateTestDb();});
-beforeEach(async()=>{hooks.review='approved';hooks.ahead='approved';hooks.rule='';hooks.asked=0;hooks.configured=0;vi.stubEnv('ONEHR_READ_AHEAD','1');await resetDb();b=await seedBase();await setModule(b.tenantId,'performance','active');a={...await entitledCtx(b,['super_admin']),userId:await createAppUser(b.tenantId,null,'super_admin'),personId:null,grants:[{role:'super_admin',companyId:null}]};
+beforeEach(async()=>{hooks.review='approved';hooks.ahead='approved';hooks.rule='';hooks.asked=0;hooks.configured=0;hooks.signIn=null;hooks.lookup=null;vi.stubEnv('ONEHR_READ_AHEAD','1');await resetDb();b=await seedBase();await setModule(b.tenantId,'performance','active');a={...await entitledCtx(b,['super_admin']),userId:await createAppUser(b.tenantId,null,'super_admin'),personId:null,grants:[{role:'super_admin',companyId:null}]};
  await withTenant(a,async tx=>{const [proof]=await tx.execute<{ok:boolean}>(sql`select app.principal_snapshot_current() and app.is_group_admin() as ok`);expect(proof.ok).toBe(true);});
  // A real grade must match exactly one native framework before opening the cycle.
  const grade=await createJobGrade(a,{code:'JG12',name:'Fictional grade 12'});
@@ -90,6 +94,20 @@ describe('switched off',()=>{
  });
 });
 
+describe('the reader context',()=>{
+ it('is imported only by the timer pass, apart from tests',async()=>{
+  const skipped=new Set(['node_modules','test','tmp','coverage']),found:string[]=[];
+  const walk=async(folder:string):Promise<void>=>{for(const entry of await readdir(folder||'.',{withFileTypes:true})){
+   const path=folder?`${folder}/${entry.name}`:entry.name;
+   if(entry.isDirectory()){if(!entry.name.startsWith('.')&&!skipped.has(entry.name))await walk(path);}
+   else if(/\.[cm]?[jt]sx?$/.test(entry.name)&&/\breaderSession\b/.test(await readFile(path,'utf8')))found.push(path);
+  }};
+  await walk('');
+  // lib/session.ts defines it.
+  expect(found.sort()).toEqual(['lib/session.ts','packs/performance/onehr/read-ahead.ts']);
+ });
+});
+
 describe('the queue',()=>{
  it('holds one job for the moderator after a submit, and a later rating or file change queues the same row again',async()=>{
   await submit();
@@ -101,6 +119,24 @@ describe('the queue',()=>{
   await perf.addPerformanceAttachment(self,{reviewId,evidenceId,stageKind:null,fileName:'synthetic.txt',mimeType:'text/plain',content:Buffer.from('Invented note')});
   expect(await jobs()).toMatchObject([{state:'queued',attempts:0}]);
   expect(await jobs()).toHaveLength(1);
+ });
+ it('queues a job when an evidence file is updated and when one is deleted',async()=>{
+  await submit();
+  const evidenceId=await perf.addOnehrEvidence(self,reviewId,{kind:'recognition',body:'Invented supporting note.',occurredOn:todayInKualaLumpur(),state:'shared',supersedesId:null,links:[{kind:'kpi',id:kpiId}]});
+  await perf.addPerformanceAttachment(self,{reviewId,evidenceId,stageKind:null,fileName:'synthetic.txt',mimeType:'text/plain',content:Buffer.from('Invented note')});
+  /** The change alone, marked as the application marks it, with only the queue's own trigger on. */
+  const change=(text:ReturnType<typeof sql>)=>owner.db.transaction(async tx=>{
+   await tx.execute(sql`select set_config('app.onehr_read_ahead','1',true),set_config('app.tenant_id',${b.tenantId},true)`);
+   await tx.execute(sql`alter table performance_attachment disable trigger user`);
+   await tx.execute(sql`alter table performance_attachment enable trigger onehr_read_ahead_file`);
+   expect(Array.from(await tx.execute(text))).toHaveLength(1);
+   await tx.execute(sql`alter table performance_attachment enable trigger user`);
+  });
+  for(const text of [sql`update performance_attachment set file_name='renamed.txt' where review_id=${reviewId} returning id`,sql`delete from performance_attachment where review_id=${reviewId} returning id`]){
+   await set(sql`delete from onehr_read_ahead_job`);
+   await change(text);
+   expect(await jobs()).toMatchObject([{kind:'pm_lm',reader_user_id:mgr.userId,state:'queued'}]);
+  }
  });
  it('never fails the save',async()=>{
   await set(sql`alter table onehr_read_ahead_job add constraint read_ahead_broken check (false) not valid`);
@@ -222,6 +258,35 @@ registerHooks({resolve(name,context,next){if(name.endsWith('/onehr-read-ahead-ap
   await expect(script('1',timerUrl(),process.env.TEST_DATABASE_URL!,['--import',approved])).resolves.toBeDefined();
   await rm(folder,{recursive:true,force:true});
  },120_000); // Five fresh processes, each loading the application.
+ it.each([['signing the reader in','signIn'],['reading the AI switch','lookup']] as const)('tries again when %s fails with an ordinary error',async(_name,step)=>{
+  const adapter=answers();hooks[step]=Error('Invented dropped connection');
+  expect(await run()).toMatchObject({retried:1,skipped:0,done:0});expect(await jobs()).toMatchObject([{state:'queued',attempts:1}]);
+  for(const minutes of [10,20])expect(await run({now:later(minutes)})).toMatchObject({retried:1});
+  expect(await jobs()).toMatchObject([{state:'failed',attempts:3}]);expect(adapter).not.toHaveBeenCalled();
+ });
+ it.each([['no session',new AuthRequiredError()],['a refused built-in login',new InternalAuthError('invalidLogin')]])('skips the job at once for %s',async(_name,refusal)=>{
+  const adapter=refuses();hooks.signIn=refusal;
+  expect(await run()).toMatchObject({skipped:1,retried:0});expect(await jobs()).toMatchObject([{state:'skipped',attempts:1}]);expect(adapter).not.toHaveBeenCalled();
+ });
+ it.each([
+  ['the built-in login',{AUTH_PROVIDER:'internal',AUTH_PUBLIC_ORIGIN:'https://hr.test',AUTH_SESSION_KEY:'7'.repeat(64)},'credential'],
+  ['the demo',{NODE_ENV:'production',ALLOW_DEMO_SESSION:'true'},'context'],
+  ['Keycloak',{AUTH_PROVIDER:'keycloak'},'refused'],
+  ['WorkOS',{AUTH_PROVIDER:'workos',NODE_ENV:'production',ALLOW_DEMO_SESSION:''},'refused'],
+  ['an invalid provider setting',{AUTH_PROVIDER:'invented'},'refused'],
+ ] as const)('makes or refuses a reader context under %s',async(_name,settings,result)=>{
+  for(const [key,value] of Object.entries(settings))vi.stubEnv(key,value);
+  try{
+   if(result==='credential'){
+    const subject=randomUUID(),issuer=internalIssuer(b.tenantId);
+    await owner.client`insert into app_external_identity(issuer,subject,app_user_id) values(${issuer},${subject},${mgr.userId})`;
+    const credential:Credential={subject,tenantId:b.tenantId,issuer,organization:'fixture',username:'fixture',email:'fictional@example.test',emailVerified:true,enabled:true,password:'fictional-auth-fixture',mustChange:false,version:randomUUID(),totpSecret:'FictionalFixtureOnly',lastStep:-1,recoveryHashes:[],passwordChangedAt:Date.now()};
+    await writeRecord(client,'credential:'+subject,credential,subject);
+   }
+   if(result==='refused')await expect(readerSession(mgr.userId)).rejects.toBeInstanceOf(AuthRequiredError);
+   else expect(await readerSession(mgr.userId)).toMatchObject({userId:mgr.userId,tenantId:b.tenantId});
+  }finally{vi.unstubAllEnvs();vi.stubEnv('AI_CONFIG_SECRET','fictional-read-ahead-secret-01234567890123456789');}
+ });
  // The built-in login: a reading is made only for a reader who could sign in now.
  it.each([
   ['can sign in',{},1],['is disabled',{enabled:false},0],['is suspended',{suspended:true},0],['must change the password',{mustChange:true},0],['has no credential',null,0],

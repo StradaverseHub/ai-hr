@@ -5,6 +5,8 @@ import { readAheadKindOn, readAheadOn } from '../../../db/onehr-read-ahead-switc
 import { withPerformanceTenant } from '../../../core/module-gate';
 import { AiAllowanceError } from '../../../lib/ai/types';
 import { readerSession } from '../../../lib/session';
+import { AuthRequiredError } from '../../../lib/auth-errors';
+import { InternalAuthError } from '../../../lib/internal-auth/errors';
 import { todayInKualaLumpur } from '../../../lib/hr-date';
 import { assessmentAiConfigTx } from './ai-settings';
 import { partWindow } from './cycle-window-model';
@@ -74,12 +76,16 @@ const KINDS = {
   },
 } as const;
 
-/** The reader as signed in now, or null where the account can no longer sign in or the AI switch is off for them. */
+/** The reader as signed in now, or null where the account can no longer sign in or the AI switch is off for them.
+ * Any other error is thrown, for the job to be tried again. */
 async function reader(tenantId: string, job: Job, feature: 'pm' | 'tc'): Promise<SessionContext | null> {
   let ctx: SessionContext;
-  try { ctx = await readerSession(job.reader_user_id); } catch { return null; }
+  try { ctx = await readerSession(job.reader_user_id); } catch (error) {
+    if (error instanceof AuthRequiredError || (error instanceof InternalAuthError && error.code === 'invalidLogin')) return null;
+    throw error;
+  }
   if (ctx.tenantId !== tenantId) return null;
-  try { return await withPerformanceTenant(ctx, (tx) => assessmentAiConfigTx(tx, ctx, feature)) ? ctx : null; } catch { return null; }
+  return await withPerformanceTenant(ctx, (tx) => assessmentAiConfigTx(tx, ctx, feature)) ? ctx : null;
 }
 
 type Outcome = { state: 'done' | 'skipped' | 'failed' } | { state: 'held' };
@@ -88,7 +94,8 @@ async function work(timer: Db, tenantId: string, job: Job, now: Date): Promise<O
   if (job.kind !== 'pm_lm' && job.kind !== 'comp_lm') return { state: 'skipped' };
   if (!readAheadKindOn(job.kind)) return { state: 'skipped' };
   const kind = KINDS[job.kind];
-  const ctx = await reader(tenantId, job, kind.feature);
+  let ctx: SessionContext | null;
+  try { ctx = await reader(tenantId, job, kind.feature); } catch { return { state: 'failed' }; }
   if (!ctx || !await kind.due(timer, tenantId, job, now)) return { state: 'skipped' };
   const heard: unknown[] = [];
   try {

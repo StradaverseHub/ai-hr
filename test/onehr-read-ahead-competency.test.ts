@@ -1,7 +1,9 @@
 /** OneHR's AI competency reading of a team member worked out ahead: its switch, when it queues, its stop rules. Invented people and replies. */
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-const hooks = vi.hoisted(() => ({ review: 'approved', comp: 'approved', pm: 'pending', rule: '', asked: 0 }));
+const hooks = vi.hoisted(() => ({ review: 'approved', comp: 'approved', pm: 'pending', rule: '', asked: 0, signIn: null as Error | null, lookup: null as Error | null }));
+vi.mock('../lib/session', async (importActual) => { const actual = await importActual<typeof import('../lib/session')>(); return { ...actual, readerSession: (id: string) => hooks.signIn ? Promise.reject(hooks.signIn) : actual.readerSession(id) }; });
+vi.mock('../packs/performance/onehr/ai-settings', async (importActual) => { const actual = await importActual<typeof import('../packs/performance/onehr/ai-settings')>(); return { ...actual, assessmentAiConfigTx: (...args: Parameters<typeof actual.assessmentAiConfigTx>) => hooks.lookup ? Promise.reject(hooks.lookup) : actual.assessmentAiConfigTx(...args) }; });
 vi.mock('../lib/ai/provider-data-reviews', async (importActual) => { const actual = await importActual<typeof import('../lib/ai/provider-data-reviews')>(); return { ...actual, providerDataReviewStatus: (id: string) => id === 'performance_narrative_selection_v1' ? hooks.review : actual.providerDataReviewStatus(id) }; });
 vi.mock('../lib/ai/onehr-read-ahead-approvals', async (importActual) => ({ ...await importActual<typeof import('../lib/ai/onehr-read-ahead-approvals')>(), readAheadReviewStatus: (kind: string) => kind === 'comp_lm' ? hooks.comp : hooks.pm }));
 // Counted, not replaced: a stop rule must hold before the reading is asked for at all.
@@ -10,6 +12,8 @@ vi.mock('../packs/performance/onehr/competency-insight-model', async (importActu
 import { withTenant, type SessionContext } from '../db/client';
 import * as schema from '../db/schema';
 import { anthropicAdapter } from '../lib/ai/providers/anthropic';
+import { AuthRequiredError } from '../lib/auth-errors';
+import { InternalAuthError } from '../lib/internal-auth/errors';
 import { saveCompetencyAnswers, saveCompetencyRemark, submitCompetencySelf } from '../packs/performance/onehr/competency-self-service';
 import { getAssessmentCompetencyInsight } from '../packs/performance/onehr/competency-insight-service';
 import { runReadAhead, type ReadAheadOptions } from '../packs/performance/onehr/read-ahead';
@@ -20,7 +24,7 @@ import { buildFixture, reviewOf, type Fixture } from './performance-unit-exclusi
 let f: Fixture;
 let C: string;
 beforeEach(async () => {
-  Object.assign(hooks, { review: 'approved', comp: 'approved', pm: 'pending', rule: '', asked: 0 });
+  Object.assign(hooks, { review: 'approved', comp: 'approved', pm: 'pending', rule: '', asked: 0, signIn: null, lookup: null });
   vi.stubEnv('AI_CONFIG_SECRET', 'fictional-read-ahead-secret-01234567890123456789');
   vi.stubEnv('ONEHR_READ_AHEAD', '1');
   f = await buildFixture();
@@ -243,6 +247,24 @@ describe('the timer', () => {
     for (const minutes of [0, 5, 15, 60]) await run({ now: () => new Date(Date.now() + minutes * 60000) });
     expect(await jobs()).toMatchObject([{ state: 'failed', attempts: 3, calls: 3 }]);
     expect(adapter).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([['signing the reader in', 'signIn'], ['reading the AI switch', 'lookup']] as const)('tries again when %s fails with an ordinary error', async (_name, step) => {
+    const adapter = answers();
+    hooks[step] = Error('Invented dropped connection');
+    expect(await run()).toMatchObject({ retried: 1, skipped: 0, done: 0 });
+    expect(await jobs()).toMatchObject([{ state: 'queued', attempts: 1 }]);
+    for (const minutes of [10, 20]) expect(await run({ now: () => new Date(Date.now() + minutes * 60000) })).toMatchObject({ retried: 1 });
+    expect(await jobs()).toMatchObject([{ state: 'failed', attempts: 3 }]);
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it.each([['no session', new AuthRequiredError()], ['a refused built-in login', new InternalAuthError('invalidLogin')]])('skips the job at once for %s', async (_name, refusal) => {
+    const adapter = refuses();
+    hooks.signIn = refusal;
+    expect(await run()).toMatchObject({ skipped: 1, retried: 0 });
+    expect(await jobs()).toMatchObject([{ state: 'skipped', attempts: 1 }]);
+    expect(adapter).not.toHaveBeenCalled();
   });
 
   it('counts the other kind against the one day cap', async () => {

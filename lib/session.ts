@@ -296,9 +296,9 @@ const loginBlockedOnce = perRequest(async (id: string) => {
 
 /** One named account's context for server work outside a request, by the same loaders. No cookie or session is made. */
 export async function readerSession(userId: string): Promise<SessionContext> {
-  const session = await withEntitlements(await resolveDevPrincipal(devPrincipalOnce, userId, undefined, loginBlockedOnce));
   // An outside identity provider's account state cannot be read here, so no context is made under it.
-  if (keycloakSelected()) throw new AuthRequiredError('No active session.');
+  if (!internalSelected() && !demoSwitcherEnabled()) throw new AuthRequiredError('No active session.');
+  const session = await withEntitlements(await resolveDevPrincipal(devPrincipalOnce, userId, undefined, loginBlockedOnce));
   if (internalSelected()) await assertReaderCredential(session);
   return session;
 }
