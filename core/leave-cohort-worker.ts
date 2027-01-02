@@ -225,7 +225,7 @@ async function openBatchTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, plan: L
 function accrualOfDays([first, ...rest]: AccrualBatchOutcome[]): GenerationAccrualOutcome {
   if (!rest.length) return first;
   const all = [first, ...rest];
-  return {summary: first.summary, others: rest.flatMap(o => o.summary ?? []), granted: all.reduce((n, o) => n + o.granted, 0), forfeits: all.reduce((n, o) => n + o.forfeits, 0),
+  return {summary: first.summary, others: rest.flatMap(o => o.summary ? [o.summary] : []), granted: all.reduce((n, o) => n + o.granted, 0), forfeits: all.reduce((n, o) => n + o.forfeits, 0),
     pairs: all.flatMap(o => o.pairs), typeNames: [...new Map(all.flatMap(o => o.typeNames)).entries()]};
 }
 /** One earned batch of one part, staged: the batch's own handed employees across the part's handed leave types. A
