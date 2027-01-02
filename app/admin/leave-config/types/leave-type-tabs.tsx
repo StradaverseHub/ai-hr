@@ -660,6 +660,7 @@ export function LeaveTypeStep({
                     onValueChange={setCycleChoice}
                     placeholder={t('subStep.yearTypeChoose')}
                     required
+                    requiredMark
                     showChosenDescription={false}
                     testId="leave-cycle-field"
                     className="lg:max-w-none"
@@ -680,8 +681,8 @@ export function LeaveTypeStep({
                     ]}
                   />
                   {cycleChoice === 'event' ? (
-                    <div data-testid="event-quota-fields" className="grid gap-2 sm:grid-cols-3">
-                      <Field label={t('subStep.eventDaysPerEvent')}>
+                    <div data-testid="event-quota-fields" className="grid items-end gap-2 sm:grid-cols-3">
+                      <Field label={t('subStep.eventDaysPerEvent')} required requiredAriaLabel={tTabs('step1Layout.required')}>
                         <input
                           type="number"
                           name="eventDaysPerEvent"

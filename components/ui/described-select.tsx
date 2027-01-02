@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, ty
 import { Check, ChevronDown } from 'lucide-react';
 import { inputCls } from '@/components/ui';
 import { useFitToView } from '@/components/ui/fit-to-view';
+import { RequiredMark } from '@/components/ui/section-card';
 import { ENTER_OWNER_ATTR } from '@/lib/tab-save-dom';
 import { cn } from '@/lib/utils';
 
@@ -68,6 +69,7 @@ export function DescribedSelect({
   onValueChange,
   placeholder,
   required = false,
+  requiredMark = false,
   testId,
   className,
   showChosenDescription = true,
@@ -82,6 +84,8 @@ export function DescribedSelect({
   /** Shown on the closed field while `value` matches no option (for example a blank required choice). */
   placeholder?: string;
   required?: boolean;
+  /** The red asterisk of a required field after the caption. Off by default. */
+  requiredMark?: boolean;
   testId?: string;
   className?: string;
   /** The chosen option's description under the closed field. On by default. */
@@ -256,8 +260,9 @@ export function DescribedSelect({
 
   return (
     <div className={cn('flex w-full max-w-md flex-col gap-1.5', className)} data-testid={testId}>
-      <span id={labelId} className="text-xs font-medium text-muted-foreground">
-        {label}
+      <span className="text-xs font-medium text-muted-foreground">
+        <span id={labelId}>{label}</span>
+        {requiredMark ? <RequiredMark /> : null}
       </span>
       <div ref={rootRef} className="relative" {...{ [ENTER_OWNER_ATTR]: 'described-select' }} onBlur={onBlur}>
         {name !== undefined && <input type="hidden" name={name} value={value} />}

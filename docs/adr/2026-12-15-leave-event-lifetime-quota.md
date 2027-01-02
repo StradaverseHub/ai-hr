@@ -54,6 +54,9 @@ re-granted the days every year and had no notion of "this event".
      annual (off the screen since 31 December 2026, [proration ticks](2026-12-31-leave-proration-ticks.md); support uses the service).
    - The settings screen shows the option disabled.
    - A DB CHECK (`leave_type_event_quota_statutory_check`) is defence in depth.
+
+   *Amended 2 January 2027 (board 2bea4d8e):* for Annual Leave only. Maternity and Paternity Leave may be on the cycle, the option
+   says why it is closed, and the phone app points to the web ([decision](2027-01-02-leave-event-quota-maternity-paternity.md)).
 7. **No balance sharing.** An event type has no balance to lend or borrow. The service refuses three things:
    - an event type with a Balance Deduction Source;
    - a type that deducts from an event type;

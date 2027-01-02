@@ -67,7 +67,8 @@ Replaces "three more names" above. The owner approved the plan and its decisions
 - **When an employee resigns has two items**, Leave Encashment and Overtaken Leave, on Annual Leave only and saved together.
   "Leavers this period" shows Leave Encashment above zero and Overtaken Leave below it. A leaver's balance is what was earned
   less what was taken, so below zero is leave taken beyond what was earned. No figure on the list changes. Where the whole
-  year is given on the first day, the list does not cut it back to the last day, as before.
+  year is given on the first day, the list does not cut it back to the last day, as before. Since 2 January 2027 each of the two is
+  optional by itself ([decision](2027-01-02-leave-event-quota-maternity-paternity.md)).
 - **Negative Leave is a setting of its own**, for a balance that drops below zero while the employee stays. It is optional, and
   taken only on a leave type that allows a negative balance (`leaveTypeAllowsNegativeBalance`, the one reading of Allow Negative
   Balance that leaves out a No Balance type). It has its own writer, `setLeaveTypeNegativePayItem`, audited as

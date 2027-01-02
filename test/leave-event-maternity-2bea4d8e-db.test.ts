@@ -7,6 +7,7 @@
  *  §3 the change itself moves nothing: the balance, the leave taken and the application that waits stay as they are, the days given
  *     earlier are not used for a new application, and leave taken earlier does not count towards the new limit;
  *  §4 together with board a57a182b: Maternity Leave given per event, over approved Annual Leave, approved and then cancelled.
+ *  §5 the Assistant prepares no card that must be refused: it sends the person to the Leave page, where the event date is asked.
  * What the screen shows is test/leave-event-maternity-2bea4d8e.dom.test.tsx. Fictional people only. */
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -14,6 +15,10 @@ import * as schema from '../db/schema';
 import { LeaveTypeRuleError, updateLeaveType } from '../core/admin';
 import { adminCancelLeave, EventLeaveQuotaExceededError, leaveTypeApplySummary, previewLeaveDeduction } from '../core/leave';
 import { listLeaveTypes } from '../core/read';
+import { withTenant } from '../db/client';
+import { todayInKualaLumpur } from '../lib/hr-date';
+import { APPLY_STEPS } from '../packs/leave/changes';
+import { bookableWeekdays } from './helpers/leave-year-days';
 import { APPLY_ON, D, addDays, sickReplacesAnnualFixture, type SickReplacesAnnualFixture } from './helpers/sick-replaces-annual-fixture';
 import { adminCtx, closeAll, ledgerBalance, migrateTestDb, owner, resetDb, seedBase } from './harness';
 
@@ -215,5 +220,21 @@ describe('§4 over approved Annual Leave (board a57a182b)', () => {
     expect(await quotaRefusal(f.approve(birth))).toMatchObject({ limit: 'per_event', requestedDays: 5 });
     expect(await f.rowsOf()).toEqual(before);
     expect((await f.balance()).annual).toBe(6);
+  });
+});
+
+describe('§5 the Assistant', () => {
+  it('sends leave given per event to the Leave page, and still draws a card for the same leave on a yearly cycle', async () => {
+    const id = await f.addType({ ...MATERNITY, yearCycleOverride: 'c2c' });
+    // The Assistant applies on the HR day itself, so its date is one of today's leave year.
+    const [day] = bookableWeekdays(1);
+    await f.grant(f.employee, id, 98, `${todayInKualaLumpur().slice(0, 4)}-01-01`);
+    const asked = { employmentId: f.employee.employmentId, leaveTypeId: id, startDate: day!, endDate: day! };
+    const card = () => withTenant(f.employee.ctx, (tx) => APPLY_STEPS.preview(tx, f.employee.ctx, asked));
+    expect(await card()).toMatchObject({ allowed: true, review: { leaveTypeName: 'Maternity Leave', days: 1 } });
+    await setEvent(id, 98);
+    const before = await f.rowsOf();
+    expect(await card()).toMatchObject({ allowed: false, code: 'use_leave_page' });
+    expect(await f.rowsOf()).toEqual(before);
   });
 });

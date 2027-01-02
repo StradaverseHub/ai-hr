@@ -68,7 +68,8 @@ descriptions to sit inside the dropdown.
 6. **One dropdown component, `DescribedSelect`** (`components/ui/described-select.tsx`), replaces OptionGuide for Leave
    Cycle, Earning Method and both Credit on fields. Each choice carries its description inside the list; disabled
    choices are greyed with no reason text; the chosen description shows under the closed field; a hidden input posts
-   the value under the same name, so the save path is unchanged.
+   the value under the same name, so the save path is unchanged. Since 2 January 2027 a greyed choice may carry its reason, as
+   Event / Lifetime Quota does in the Leave Cycle list ([decision](2027-01-02-leave-event-quota-maternity-paternity.md)).
 
 Permissions are unchanged: the Leave Cycle and Earning Method cards save through the existing leave-type settings
 actions, and the services decide.

@@ -23,7 +23,8 @@
  *
  * Phase 0 keeps each change to what a card can show faithfully; everything else answers `use_leave_page`:
  *  - apply is for the caller's own employment only (an administrator applying for someone else uses the Leave page),
- *    and refuses a type that needs a document, a split, unpaid days or an application rule that would change it;
+ *    and refuses a type that needs a document, leave given per event (only the Leave page asks for the date of the event), a split,
+ *    unpaid days or an application rule that would change it;
  *  - request_cancellation refuses a leave type that cancels approved leave without an approver, so nothing takes
  *    effect before a person decides; and leave that is split, part-day or has unpaid days;
  *  - decide_request answers only when the caller decides the current step (the same SQL as the Approvals task list);
@@ -274,6 +275,8 @@ export const APPLY_STEPS:ToolChangeSteps<ApplyInput>=Object.freeze({
   if(preview.halfDayEdgeNotWorkingDay?.length)return refused('use_leave_page',row.companyId,subject);
   // a57a182b: the approved Annual Leave the approval would take dates from is the Leave form's to explain too.
   if(preview.annualReplacement)return refused('use_leave_page',row.companyId,subject);
+  // 2bea4d8e: leave given per event is refused without the date of the event, which only the Leave form asks for.
+  if(preview.eventQuota)return refused('use_leave_page',row.companyId,subject);
   // Splits, unpaid portions and application rules are the Leave form's to explain; a card cannot show them faithfully.
   if(preview.isEmergencySplit||(preview.unpaidDays??0)>0||(preview.overrides?.length??0)>0)return refused('use_leave_page',row.companyId,subject);
   // Days the available balance does not cover are the Leave form's to explain, as the old candidate sent them there.

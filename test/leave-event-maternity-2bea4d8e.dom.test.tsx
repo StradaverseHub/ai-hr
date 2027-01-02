@@ -3,6 +3,7 @@
  *    country pack, and nothing is filled in or refused for it;
  *  - a leave type that may not choose it says why in the open list: Annual Leave, and Replacement Leave by the Follow RL Credit box as
  *    it is on the page;
+ *  - the two fields that cannot be empty, Leave cycle and Days per event, have an asterisk; the two that can have none;
  *  - "Days given earlier…" is said until the change is saved, and its place stays when it is.
  * The rules are test/leave-event-maternity-2bea4d8e-db.test.ts; how it looks is test/leave-type-setup-2bea4d8e-rendered.test.ts. */
 import { act, cleanup, render, screen, within } from '@testing-library/react';
@@ -104,6 +105,20 @@ describe.each(LOCALES)('%s', (locale) => {
     expect(described(await following.row('c2c'))).toBe(sub(locale).yearTypeC2cHelp);
     expect([...annual.errors, ...following.errors]).toEqual([]);
   });
+});
+
+it('the asterisk stands on Leave cycle and Days per event alone: the two that cannot be left empty', async () => {
+  const w = open('en', PATERNITY);
+  await w.choose('event');
+  const cycle = screen.getByTestId('leave-cycle-field'), mark = cycle.querySelector('[aria-hidden="true"]')!;
+  expect(mark).toHaveTextContent(/^\*$/);
+  expect(w.field(), 'the star is not part of the name that is read').toHaveAccessibleName('Leave cycle');
+  expect(w.field()).toHaveAttribute('aria-required', 'true');
+  const starred = ['Days per event', 'Maximum events', 'Maximum days over service'].map((name) => {
+    const field = screen.getByRole<HTMLInputElement>('spinbutton', { name });
+    return [name, field.required, field.labels![0]!.textContent!.endsWith('*')];
+  });
+  expect(starred).toEqual([['Days per event', true, true], ['Maximum events', false, false], ['Maximum days over service', false, false]]);
 });
 
 it('the English lines, word for word', async () => {
