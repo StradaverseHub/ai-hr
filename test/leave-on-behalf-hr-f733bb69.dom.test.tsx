@@ -82,7 +82,6 @@ describe('§2 HR administrator', () => {
     expect(hr).toEqual([
       '/admin/leave-config/adjustments',
       '/admin/leave-config/leave-credit',
-      '/leave/employee-balances',
       '/admin/leave-config/leave-management',
       '/leave/application-status',
       REQUEST,

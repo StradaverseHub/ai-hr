@@ -299,12 +299,10 @@ export const SCREENS: readonly ScreenEntry[] = [
     // every employee saw this calendar on their dashboard, and the sidebar row is ungated for the same
     // reason. The data is the viewer's own person + direct reports, which is what the scope note says.
     //
-    // 388e53c2 widened what this ONE screen key covers without changing its guard: an HR administrator
-    // opening the row now gets the leave-inquiry surface (Employee Details) instead of the calendar, via
+    // An HR administrator who opens the address without calendar intent is sent to Leave Management (388e53c2, 0c66303a), via
     // an in-page role branch. The guard stays `scopedSession` deliberately — a scopedAdmin guard here
     // would take the calendar away from every plain employee, which is the regression the ungated nav row
-    // exists to prevent. The two inquiry screens below keep their own scopedAdmin columns, so revoking
-    // this one still leaves an administrator without the lookups.
+    // exists to prevent.
     screenKey: 'leaveTracker',
     href: '/leave/tracker',
     labelKey: 'nav.teamLeaveTracker',
@@ -327,52 +325,11 @@ export const SCREENS: readonly ScreenEntry[] = [
     screenKey: 'myTeam', href: '/manage/my-team', labelKey: 'nav.myTeam',
     guard: 'requireTeamAccess', routes: ['/manage/my-team'], hasScopeNote: true,
   },
-  // 20c699f8 / 953be4b0 — the two HR-admin leave inquiry screens. They are scopedAdmin-guarded pages, so
-  // without a matrix column an administrator could reach them but Security & Permissions could neither
-  // grant nor revoke them: the reverse-completeness guard in test/function-access.test.ts is what caught
-  // it. Labels live under admin.users.screen.* rather than nav.* because neither screen is a sidebar row —
-  // both are reached from the leave-inquiry rail, whose first tab moved from My Absence to Team Leave
-  // Tracker in 388e53c2. Their own hrefs are UNCHANGED by that move, so these two rows are untouched.
-  //
-  // ⚠️ 5ca446db (r269) — THAT SENTENCE IS NOW HALF TRUE, and it is updated rather than deleted because the
-  // REASON still holds for the labels. Employee Balances IS a sidebar row now: the Leave Config fly-out's
-  // sixth child ("Employee Leave Inquiry", packs/leave/index.ts LEAVE_ADMIN_NAV) opens
-  // `/leave/employee-balances`, and that row also owns `/leave/employee-records` for highlighting. Employee
-  // Leave Record is still reached only from the rail.
-  //
-  // THE TWO `labelKey`s BELOW DO NOT MOVE TO `nav.*`. The menu ROW is called "Employee Leave Inquiry" (the
-  // area) while these matrix COLUMNS are called "Employee Balances" and "Employee Leave Record" (the
-  // screens) — the reporter's own point 7, and the same two-surfaces-two-names rule as
-  // nav.leaveApprovalWorkflow vs nav.leaveApproval (645e67c4, re-affirmed by r266's gate). Pointing this
-  // column at the row's key would silently rename an administrator's permission column.
-  //
-  // KNOWN, DISCLOSED EXPOSURE — and the verify pass CORRECTED how it was first written here. There is no
-  // per-screen grant to revoke: `canReach` is derived from the guard (see rolesForGuard below) and the
-  // Function Access grid is presentational, so "an admin whose leaveEmployeeBalances is revoked" cannot
-  // happen. The REAL exposure, which predates this row: app/layout.tsx passes
-  // `isAdmin={isAdmin(session) || canManagePayroll(session) || canManagePerfComp(session)}`, wider than
-  // requireAdmin's `isAdmin(s)`, so a payroll or perf-comp partner who is NOT an admin sees the whole
-  // adminOnly group — every Leave Config row, this one included — and is redirected at each page. Sixth
-  // instance of a five-instance class; the page guard below is the real one and is unchanged.
-  {
-    screenKey: 'leaveEmployeeBalances',
-    href: '/leave/employee-balances',
-    labelKey: 'admin.users.screen.leaveEmployeeBalances',
-    guard: 'scopedAdmin',
-    routes: ['/leave/employee-balances'],
-    hasScopeNote: false,
-  },
-  {
-    screenKey: 'leaveEmployeeRecords',
-    href: '/leave/employee-records',
-    labelKey: 'admin.users.screen.leaveEmployeeRecords',
-    guard: 'scopedAdmin',
-    routes: ['/leave/employee-records'],
-    hasScopeNote: false,
-  },
-  // 73772a36 — Leave > HR > Leave Management (revision 3; was a Leave > Settings card), the employee workspace. The same people as Employee Leave
-  // Inquiry (HR administrators, for the companies they administer): the page reads through the same inquiry
-  // snapshot, so the guard is the same `scopedAdmin`. Its own row so Function Access names it.
+  // 0c66303a — EMPLOYEE BALANCES and EMPLOYEE LEAVE RECORD stood here. Both addresses only forward now, to Leave Management and
+  // Application History, which have their own columns below; an address without a guarded page has no column.
+  // 73772a36 — Leave > HR > Leave Management (revision 3; was a Leave > Settings card), the employee workspace, for HR
+  // administrators and the companies they administer: the page reads through the leave inquiry
+  // snapshot, whose guard is `scopedAdmin`. Its own row so Function Access names it.
   {
     screenKey: 'leaveManagement',
     href: '/admin/leave-config/leave-management',
@@ -382,7 +339,7 @@ export const SCREENS: readonly ScreenEntry[] = [
     hasScopeNote: false,
   },
   // 40efe4ea — Leave > HR > Application History: every leave application in the companies an HR administrator may see, and who
-  // it waits for. View only. The same people as Employee Leave Inquiry and Leave Management, so the same guard; its own row
+  // it waits for. The same people as Leave Management, so the same guard; its own row
   // so Function Access names it.
   {
     screenKey: 'leaveApplicationStatus',

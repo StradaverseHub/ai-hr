@@ -8,9 +8,8 @@ import { EMPLOYEE_SEARCH_RESULT_CAP, matchEmployees } from '@/lib/employee-searc
 
 /**
  * WHO MOUNTS THIS (the header used to say "nobody", and that stopped being true):
- *   • the two Leave Inquiry pickers — app/leave/employee-balances + employee-records (38b94df7),
  *   • the authorised-signatory picker on each statutory card in components/company-panel.tsx (3c2f55d7
- *     rev 2), which is the first consumer to post a PERSON id rather than an employment id — `value` is
+ *     rev 2), which posts a PERSON id rather than an employment id — `value` is
  *     whatever the caller wants submitted, so that needed no change here.
  *
  * The two screens it was originally built for (98e69987 Transaction Detail, f35f758a Individual Payslip)

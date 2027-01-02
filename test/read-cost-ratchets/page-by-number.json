@@ -37,7 +37,6 @@
  "app/attendance/request-status/page.tsx | in-memory page": 1,
  "app/attendance/request-status/page.tsx | page-number query": 1,
  "app/feedback/bulk-table.tsx | in-memory page": 1,
- "app/leave/employee-balances/page.tsx | exact-total page state": 1,
  "app/lifecycle/contracts/postings/work/page.tsx | exact-total page state": 1,
  "app/lifecycle/contracts/postings/work/page.tsx | page-number query": 1,
  "app/payroll/[batchId]/leave-followup.tsx | exact-total page state": 1,

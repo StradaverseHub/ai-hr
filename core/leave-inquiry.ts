@@ -171,9 +171,12 @@ export async function leaveInquiryBalancePairsTx(tx: Tx, ctx: SessionContext, sc
 }
 /** Collect a complete filtered file inside the caller's explicit read-only snapshot. */
 export const LEAVE_INQUIRY_EXPORT_LIMIT = 10_000;
+export function refuseLongLeaveFile(rows: number) {
+  if (rows > LEAVE_INQUIRY_EXPORT_LIMIT) throw new InquiryQueryError('Export exceeds 10,000 rows. Narrow the filters and try again.');
+}
 export async function collectInquiryExport<T>(read: (window: { limit: number; offset: number }) => Promise<{ rows: T[]; total: number }>): Promise<T[]> {
   const first = await read({ limit: 200, offset: 0 });
-  if (first.total > LEAVE_INQUIRY_EXPORT_LIMIT) throw new InquiryQueryError('Export exceeds 10,000 rows. Narrow the filters and try again.');
+  refuseLongLeaveFile(first.total);
   const rows = [...first.rows];
   for (let offset = first.rows.length; offset < first.total; offset += 200) {
     const next = await read({ limit: 200, offset });

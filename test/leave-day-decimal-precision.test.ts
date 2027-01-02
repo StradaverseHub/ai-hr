@@ -313,8 +313,9 @@ describe('4a1abc4a · ONE formatter, and it stays one', () => {
     // file; `leave-type-tabs.tsx` composes them and renders no day count of its own, so listing it would
     // demand an import it has no use for — the kind of false requirement that gets a guard relaxed later.
     '/app/admin/leave-config/types/leave-type-sub-forms.tsx',
-    '/app/leave/employee-balances/page.tsx',
-    '/app/leave/employee-balances/export/route.ts',
+    // 0c66303a — HR's balances: the Leave Entitlement tab and the file of Export Balances.
+    '/app/admin/leave-config/leave-management/entitlement-overview.tsx',
+    '/app/admin/leave-config/leave-management/export/route.ts',
     // ee6b7c69 — the Entitlement Tables' day cells moved OUT of templates/page.tsx into the shared block
     // that page and each leave type's Entitlement step both mount. Repointed rather than dropped: this is
     // where the day figures are TYPED, so it is the one surface where the summary line and the editor cell
@@ -323,8 +324,8 @@ describe('4a1abc4a · ONE formatter, and it stays one', () => {
     '/components/leave/adjustment-form.tsx',
     // 864b2f2d — each employee's previous balance, the change and the new balance.
     '/components/leave/adjustment-balances.tsx',
-    '/app/leave/employee-records/page.tsx',
-    '/app/leave/employee-records/export/route.ts',
+    // 0c66303a — the file of leave records, for both of its addresses. (Its screen, Application History, says "2 days" in words.)
+    '/app/leave/leave-file.ts',
     '/app/approvals/leave-date-breakdown.tsx',
     '/components/leave-duration-fields.tsx',
     // ⚠️ r343 — components/leave/replacement-leave-request-dialog.tsx LEFT THIS LIST, and its removal is not

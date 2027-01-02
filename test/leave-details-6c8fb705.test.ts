@@ -36,7 +36,7 @@ import { hireEmployee, setReportingLine } from '../core/org';
 import { grantLeaveCredit, reverseLeaveCredit, runToilExpiry, setToilPolicy } from '../core/toil';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { spacedDate } from '../lib/leave-details';
-import { employeeBalanceRows } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
 import { LEAVE_DETAILS_FIGURES, loadLeaveDetails, loadLeaveDetailsScreen, type LeaveDetailsScreen } from '../app/leave/details/data';
 import LeaveDetailsPage from '../app/leave/details/page';
 import { addDays, leaveBookingFrame } from './helpers/leave-booking-frame';

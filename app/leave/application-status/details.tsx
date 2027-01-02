@@ -2,15 +2,18 @@ import { Check, X } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { DecideButtons } from '@/app/approvals/decide-buttons';
+import { DecisionButton, DecisionForm } from '@/app/approvals/decision-gate';
 import { LeaveRequestDecision, leaveTableTexts } from '@/app/approvals/leave-tables';
-import { ApplicationDecision } from '@/components/leave/application-status-decision';
+import { ApplicationDecision, CancelReason } from '@/components/leave/application-status-decision';
 import { Badge } from '@/components/ui';
 import { formatDmy, formatDmyTime } from '@/lib/date-display';
+import { formatDays } from '@/lib/day-format';
 import { approverKindText, durationText, leaveDatesText, levelLines, type ProgressLine, type StatusTextDeps } from '@/lib/leave-application-status';
+import { leaveDisplaySplit } from '@/lib/leave-split';
 import { actingDeciderName } from '@/lib/my-leave-history';
 import { cn } from '@/lib/utils';
 import type { ApplicationStatusDetails, ApplicationStatusRow, ApplicationTurn } from '@/packs/leave/service';
-import { decideLeaveApplicationAction, decideLeaveApplicationCancellationAction, decideLeaveApplicationDatesAction } from './actions';
+import { cancelLeaveApplicationAction, decideLeaveApplicationAction, decideLeaveApplicationCancellationAction, decideLeaveApplicationDatesAction } from './actions';
 
 const TONE = { pending: 'warning', approved: 'success', rejected: 'danger', cancelled: 'default' } as const;
 
@@ -75,7 +78,7 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 /**
  * Board 40efe4ea — VIEW DETAILS: one application, whole, and every level of its approval: done, waiting now, still to come.
  * Rendered on the server from the page's own snapshot. At its foot HR decides what waits: a pending application, its dates, or a
- * request to cancel approved leave (46df174c).
+ * request to cancel approved leave (46df174c), and cancels a pending or approved application for the employee (0c66303a).
  */
 export async function ApplicationDetails({ details, text }: { details: ApplicationStatusDetails; text: StatusTextDeps }) {
   const t = await getTranslations('leaveApplicationStatus');
@@ -83,11 +86,14 @@ export async function ApplicationDetails({ details, text }: { details: Applicati
   const now = new Date();
   const dates = (list: readonly string[]) => list.map(formatDmy).join(', ');
   const datesAndReasons = (list: readonly { date: string; reason: string | null }[]) => list.map((d) => (d.reason ? `${formatDmy(d.date)}: ${d.reason}` : formatDmy(d.date))).join('\n');
+  // fef49b9a — leave the balance covered only in part: how many of its days are paid and how many are not.
+  const split = leaveDisplaySplit({ leaveTypeName: row.leaveType, days: row.days, unpaidDays: details.unpaid?.days, unpaidTypeName: details.unpaid?.leaveType, unpaidFallbackLabel: text.tLeave('unpaidPortionLabel') });
   const facts: [string, ReactNode][] = [
     [t('col.leaveType'), row.emergencyPart ? `${row.leaveType}\n${text.tLeave('emergency.groupLabel')}` : row.leaveType],
     [t('col.leaveDate'), leaveDatesText(text.t, row.startDate, row.endDate)],
-    [t('col.duration'), durationText(text.t, row)],
+    [t('col.duration'), split.length > 1 ? `${durationText(text.t, row)}\n${split.map((part) => `${part.label} ${formatDays(part.days)}`).join(' · ')}` : durationText(text.t, row)],
     [t('panel.applied'), formatDmyTime(details.submittedAt ?? row.appliedAt)],
+    [text.tLeave('filters.reference'), `#${row.id.slice(0, 8)}`],
     [t('panel.reason'), details.reason ?? '—'],
   ];
   if (details.remark) facts.push([t('panel.remark'), details.remark]);
@@ -140,7 +146,15 @@ export async function ApplicationDetails({ details, text }: { details: Applicati
           {cancellation && <Progress lines={levelLines(cancellation.levels, cancellation.requestedAt, true, now, text)} />}
         </section>
       )}
-      {row.turn && <Decision details={details} turn={row.turn} text={text} />}
+      {(row.turn || details.cancellable) && (
+        // One after the other: while one of them is on its way no other is sent.
+        <ApplicationDecision key={row.id}>
+          <div className="space-y-5">
+            {row.turn && <Decision details={details} turn={row.turn} text={text} />}
+            {details.cancellable && <CancelLeave row={row} gives={details.cancellable} />}
+          </div>
+        </ApplicationDecision>
+      )}
     </div>
   );
 }
@@ -159,17 +173,38 @@ async function Decision({ details: { row, reason, remark, dates, cancellation },
       {turn.barred ? <p className="text-sm text-muted-foreground">{tDecide(`panel.${turn.barred}`)}</p> : (
         <>
           {turn.insteadOf && <p className="text-sm text-amber-700 dark:text-amber-400">{tDecide('panel.insteadOf', { kind: approverKindText(text.t, turn.insteadOf) })}</p>}
-          <ApplicationDecision key={row.id}>
-            {cancellation ? (
-              <DecideButtons action={decideLeaveApplicationCancellationAction} id={cancellation.id} nav={NO_NAV} fields={fields}
-                labels={{ yourRequest: '', approve: tDecide('panel.approveCancellation'), reject: tDecide('panel.rejectCancellation') }} />
-            ) : (
-              <LeaveRequestDecision row={{ id: row.id, employeeRemark: remark, reason }} dates={dates} texts={await leaveTableTexts()} nav={NO_NAV}
-                on={{ whole: decideLeaveApplicationAction, dates: decideLeaveApplicationDatesAction, fields }} />
-            )}
-          </ApplicationDecision>
+          {cancellation ? (
+            <DecideButtons action={decideLeaveApplicationCancellationAction} id={cancellation.id} nav={NO_NAV} fields={fields}
+              labels={{ yourRequest: '', approve: tDecide('panel.approveCancellation'), reject: tDecide('panel.rejectCancellation') }} />
+          ) : (
+            <LeaveRequestDecision row={{ id: row.id, employeeRemark: remark, reason }} dates={dates} texts={await leaveTableTexts()} nav={NO_NAV}
+              on={{ whole: decideLeaveApplicationAction, dates: decideLeaveApplicationDatesAction, fields }} />
+          )}
         </>
       )}
+    </section>
+  );
+}
+
+/**
+ * 0c66303a — CANCEL LEAVE: HR cancels this application for the employee, at once and without an approval. It says before the button which
+ * days go back. Every rule is asked again when it is sent (core/leave.ts adminCancelLeave): closed payroll, for example, is only known there.
+ */
+async function CancelLeave({ row, gives: { days, leaveType } }: { row: ApplicationStatusRow; gives: NonNullable<ApplicationStatusDetails['cancellable']> }) {
+  const tCancel = await getTranslations('leaveApplicationStatus.cancel');
+  return (
+    <section className="space-y-3 border-t border-border pt-4" data-testid="application-status-cancel">
+      <h3 className="text-sm font-semibold">{tCancel('title')}</h3>
+      <p className="text-sm">
+        {days > 0 ? tCancel('back', { days, leaveType: leaveType ?? row.leaveType }) : tCancel('none')}
+        {row.emergencyPart && ` ${tCancel('part')}`}
+      </p>
+      <DecisionForm action={cancelLeaveApplicationAction} className="space-y-3">
+        <input type="hidden" name="id" value={row.id} />
+        <CancelReason label={tCancel('reason')} placeholder={tCancel('placeholder')} />
+        {/* Beside Approve it is not the first thing to press. */}
+        <DecisionButton variant={row.turn && !row.turn.barred ? 'outline' : 'default'} className="ml-auto flex">{tCancel('button')}</DecisionButton>
+      </DecisionForm>
     </section>
   );
 }

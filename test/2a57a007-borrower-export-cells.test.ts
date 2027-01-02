@@ -11,7 +11,7 @@
  * handler, and the CSV it returns is parsed.
  *
  * WHAT IS MOCKED AND WHY THAT IS HONEST. Two things the route cannot have in vitest: the request-scoped
- * session (`scopedSession`) and next-intl's request-scoped catalogues (`getTranslations` / `getLocale`). The
+ * session with its companies (`getSession`, `adminCompanyContextForPage`) and next-intl's request-scoped catalogues (`getTranslations` / `getLocale`). The
  * catalogue mock reads the SHIPPING messages/*.json off disk and THROWS on a missing key, so a cell rendered
  * from a key that does not exist fails here rather than shipping as MISSING_MESSAGE. Everything else — the two
  * reads, `employeeBalanceRows`, the pooled decision, `toCsvReport` — is the production path, on a real database.
@@ -31,9 +31,10 @@ import type { SessionContext } from '../db/client';
 
 const ROOT = join(__dirname, '..');
 
-/** The mocked answer from `scopedSession`, set per test in `beforeEach`. */
-let scope: { s: SessionContext; scopeIds: string[]; allowedCount: number };
-vi.mock('@/lib/scope', () => ({ scopedSession: vi.fn(async () => scope) }));
+/** Who asks, and for which companies, set per test in `beforeEach`. */
+let scope: { s: SessionContext; scopeIds: string[] };
+vi.mock('@/lib/session', async (original) => ({ ...(await original<typeof import('../lib/session')>()), getSession: vi.fn(async () => scope.s) }));
+vi.mock('@/lib/scope', () => ({ adminCompanyContextForPage: vi.fn(async () => ({ allowed: [], scopeIds: scope.scopeIds })) }));
 
 // The SHIPPING catalogues, resolved without a request, and STRICT: a missing key throws here.
 vi.mock('next-intl/server', () => {
@@ -63,7 +64,7 @@ vi.mock('next-intl/server', () => {
   };
 });
 
-import { GET } from '../app/leave/employee-balances/export/route';
+import { GET } from '../app/admin/leave-config/leave-management/export/route';
 
 const en = JSON.parse(readFileSync(join(ROOT, 'messages/en.json'), 'utf8')) as {
   leave: { colType: string; inquiry: Record<string, string> };
@@ -122,7 +123,7 @@ const hire = () =>
 /** The route, invoked, and its CSV turned into one record per row keyed by the header the reader sees. */
 async function exportRows(employmentId: string) {
   const res = await GET(
-    new Request(`http://t.local/leave/employee-balances/export?emp=${employmentId}&asOf=${AS_OF}&format=csv`),
+    new Request(`http://t.local/admin/leave-config/leave-management/export?emp=${employmentId}&asOf=${AS_OF}&format=csv`),
   );
   expect(res.status, 'the export must have been produced').toBe(200);
   const grid = parseCsv(await res.text()).filter((r) => r.some((c) => c !== ''));
@@ -149,7 +150,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await resetDb();
   b = await seedBase();
-  scope = { s: adminCtx(b), scopeIds: [b.companyId], allowedCount: 1 };
+  scope = { s: adminCtx(b), scopeIds: [b.companyId] };
 });
 
 describe('2a57a007 (r340) · the downloaded file’s own cells', () => {

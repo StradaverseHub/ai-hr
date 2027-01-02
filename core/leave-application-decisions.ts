@@ -1,7 +1,8 @@
 /**
  * Board 46df174c — what HR decides on Leave > HR > Application History: one pending application, its dates, a request to cancel
- * approved leave, or up to 200 pending applications together. HUMAN ACTIONS ONLY: no assistant or agent tool calls this file
- * (packs/leave/tools.ts, lib/ai/agent-capability-inventory.ts).
+ * approved leave, or up to 200 pending applications together. And (0c66303a) cancelling one pending or approved application for the
+ * employee, which has no approval. HUMAN ACTIONS ONLY: no assistant or agent tool calls this file (packs/leave/tools.ts,
+ * lib/ai/agent-capability-inventory.ts).
  *
  * NO RULE OF ITS OWN. Every decision is decideLeave, decideLeaveDates or decideLeaveCancellation (core/leave.ts): the same step,
  * balance, payroll and notice as in Approvals. This file only asks first, under the locks of that decision, whether this screen
@@ -10,6 +11,9 @@
  *   - it is not the caller's own leave, also for a Super Admin, and not leave the caller applied for on the employee's behalf;
  *   - the caller's login and roles are still what they were when the request came in, asked for every application again.
  * An application of another company, one that is hidden and one that does not exist get the same answer.
+ * Cancelling for the employee asks here only that the application is one of the screen's companies and that login and roles are still
+ * the same. The rest are its own rules (core/leave.ts adminCancelLeave): the caller is HR for the employee's company, and nobody below a
+ * Super Admin cancels their own leave this way. Leave HR applied for may be cancelled.
  *
  * The step the caller saw always travels with the decision, so one that moved on is refused and never applied to the next level.
  *
@@ -18,7 +22,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { administersCompanySql } from './approvals';
-import { decideLeave, decideLeaveCancellation, decideLeaveDates, lockLeaveRequestDependenciesTx, MissingRejectReasonError } from './leave';
+import { adminCancelLeave, decideLeave, decideLeaveCancellation, decideLeaveDates, lockLeaveRequestDependenciesTx, MissingRejectReasonError } from './leave';
 import { leaveBusyBudget, retryWhileLeaveIsBusy, type LeaveBusyBudget } from './leave-busy-retry';
 import { myDecidingEmploymentIdTx } from './read';
 
@@ -67,20 +71,23 @@ function choiceOf(value: unknown): LeaveApplicationChoice {
 
 /** The transaction of one decision: the locks of the application, then who is asking, then the decision itself. When it is tried
  *  again, all of it is: every attempt reads and asks everything for itself. */
-function decideTx<T>(ctx: SessionContext, scopeIds: readonly string[], busy: LeaveBusyBudget, leaveRequestId: (tx: Tx) => Promise<string | null>, decide: (tx: Tx, deciderEmploymentId: string | undefined) => Promise<T>): Promise<T> {
+function decideTx<T>(ctx: SessionContext, scopeIds: readonly string[], busy: LeaveBusyBudget, leaveRequestId: (tx: Tx) => Promise<string | null>, decide: (tx: Tx, deciderEmploymentId: string | undefined) => Promise<T>,
+  admit: typeof assertListedTx = assertMayDecideTx): Promise<T> {
   return retryWhileLeaveIsBusy(() => withTenant(ctx, async (tx) => {
     const id = await leaveRequestId(tx);
     if (id !== null) await lockLeaveRequestDependenciesTx(tx, ctx, id).catch((error: unknown) => { if (!isNotVisible(error)) throw error; });
-    await assertMayDecideTx(tx, ctx, scopeIds, id === null ? sql`null::uuid` : sql`${id}::uuid`);
+    await admit(tx, ctx, scopeIds, id === null ? sql`null::uuid` : sql`${id}::uuid`);
     return decide(tx, (await myDecidingEmploymentIdTx(tx, ctx)) ?? undefined);
   }), busy);
 }
 const isNotVisible = (error: unknown) => error instanceof Error && error.message === 'leave request not found (or not visible)';
 
-/** One statement, asked under the locks: what it answers stays true until the decision is written. */
-async function assertMayDecideTx(tx: Tx, ctx: SessionContext, scopeIds: readonly string[], leaveRequestId: SQL): Promise<void> {
+type Asked = { administers: boolean; own: boolean; filed: boolean };
+/** One statement, asked under the locks: what it answers stays true until the decision is written. Refuses a login or role that ended,
+ *  and an application this screen does not list. */
+async function assertListedTx(tx: Tx, ctx: SessionContext, scopeIds: readonly string[], leaveRequestId: SQL): Promise<Asked> {
   const administers = administersCompanySql(ctx, sql`e.company_id`);
-  const [asked] = await tx.execute<{ current: boolean; companyId: string | null; administers: boolean; own: boolean; filed: boolean }>(sql`
+  const [asked] = await tx.execute<Asked & { current: boolean; companyId: string | null }>(sql`
     select coalesce(app.principal_snapshot_current(),false) as current,r.*
     from (select 1) one left join lateral (
       select e.company_id as "companyId",${typeof administers === 'boolean' ? sql.raw(String(administers)) : administers} as administers,
@@ -88,9 +95,15 @@ async function assertMayDecideTx(tx: Tx, ctx: SessionContext, scopeIds: readonly
       from leave_request lr join employment e on e.id=lr.employment_id where lr.id=${leaveRequestId}) r on true`);
   if (!asked?.current) throw new LeaveApplicationDecisionError('accessChanged');
   if (!asked.companyId || !scopeIds.includes(asked.companyId)) throw new LeaveApplicationDecisionError('notFound');
+  return asked;
+}
+/** …and whoever may not decide it here. */
+async function assertMayDecideTx(tx: Tx, ctx: SessionContext, scopeIds: readonly string[], leaveRequestId: SQL): Promise<Asked> {
+  const asked = await assertListedTx(tx, ctx, scopeIds, leaveRequestId);
   if (asked.own) throw new LeaveApplicationDecisionError('own');
   if (asked.filed) throw new LeaveApplicationDecisionError('filed');
   if (!asked.administers) throw new LeaveApplicationDecisionError('notHr');
+  return asked;
 }
 
 /** One application, whole. */
@@ -124,6 +137,14 @@ export async function decideLeaveApplicationCancellation(supplied: SessionContex
     const [cancellation] = await tx.execute<{ leaveRequestId: string }>(sql`select c.leave_request_id as "leaveRequestId" from leave_cancellation_request c where c.id=${id}::uuid`);
     return cancellation?.leaveRequestId ?? null;
   }, (tx, deciderEmploymentId) => decideLeaveCancellation(ctx, { cancellationRequestId: id, decision, deciderEmploymentId, expectedStepIndex }, tx));
+}
+
+/** 0c66303a — Cancel Leave: one pending or approved application, whole, for the employee and at once. Every rule is adminCancelLeave's. */
+export async function cancelLeaveApplication(supplied: SessionContext, scopeIds: readonly string[], p: { id: string; reason?: string }) {
+  const ctx = structuredClone(supplied), { id } = choiceOf({ id: p.id, expectedStepIndex: null }), reason = p.reason?.trim();
+  if (reason && reason.length > LEAVE_APPLICATION_REASON_MAX) throw new LeaveApplicationDecisionError('invalid');
+  return decideTx(ctx, [...scopeIds], leaveBusyBudget(), async () => id, (tx, cancelledByEmploymentId) =>
+    adminCancelLeave(ctx, { leaveRequestId: id, reason: reason || undefined, cancelledByEmploymentId }, tx), assertListedTx);
 }
 
 /**

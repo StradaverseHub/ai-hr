@@ -69,7 +69,6 @@ export async function EntitlementOverview({
   const tf = await getTranslations(LEAVE_FIGURE_NS);
   const { rows, years, selectedYear, currentYear } = overview;
   const missing = t('missingFigure');
-  const emp = encodeURIComponent(overview.employmentId);
   const tableId = 'leave-entitlement-overview-table';
 
   /** The column names: the headings, and above each figure where a row is a block (1e25a432). */
@@ -315,8 +314,7 @@ export async function EntitlementOverview({
       {overview.ineligibleWithDays > 0 && (
         <p className="text-xs text-muted-foreground" data-testid="leave-entitlement-overview-ineligible">
           {t('ineligibleNotice', { count: overview.ineligibleWithDays })}{' '}
-          {overview.ineligibleNames.length > 0 && <span data-testid="leave-entitlement-overview-ineligible-names">{t('ineligibleNames', { names: overview.ineligibleNames.join(', ') })}{' '}</span>}
-          <Link href={`/leave/employee-balances?emp=${emp}`} className="text-primary underline underline-offset-4">{t('ineligibleLink')}</Link>
+          <span data-testid="leave-entitlement-overview-ineligible-names">{t('ineligibleNames', { names: overview.ineligibleTypes.map(({ name, balance }) => t('ineligibleType', { name, days: formatDays(balance) })).join(', ') })}</span>
         </p>
       )}
     </Card>

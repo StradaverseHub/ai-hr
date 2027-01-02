@@ -12,9 +12,22 @@ import { unstable_rethrow, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { DecisionGateProvider, type DecisionGate } from '@/app/approvals/decision-gate';
+import { inputCls } from '@/components/ui';
 import { useActionFeedbackToast } from '@/components/ui/toast-trigger';
 import { redrawPageKeepingFrame, splitActionFeedback } from '@/lib/action-navigation';
 import { useFollowDecision } from './application-status-selection';
+
+/** 0c66303a — the reason for Cancel Leave. Kept here, because the browser empties a form that was sent: after a refusal HR still has the
+ *  words they wrote. */
+export function CancelReason({ label, placeholder }: { label: string; placeholder: string }) {
+  const [reason, setReason] = useState('');
+  return (
+    <label className="block space-y-1.5 text-sm font-medium">
+      <span className="block">{label}</span>
+      <input name="reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} autoComplete="off" placeholder={placeholder} className={`${inputCls} font-normal`} />
+    </label>
+  );
+}
 
 export function ApplicationDecision({ children }: { children: ReactNode }) {
   const t = useTranslations('leaveApplicationStatus.decide');

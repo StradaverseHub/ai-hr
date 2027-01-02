@@ -5,6 +5,7 @@ import { requireAdmin } from '@/lib/authz';
 import { publicErrorMessage } from '@/lib/public-error';
 import { parseCsvRecords } from '@/lib/csv';
 import { requireLeaveImportHeaders } from '@/lib/leave-data-import';
+import { LEAVE_MANAGEMENT_PATH } from '@/lib/leave-management-link';
 import {
   validateLeaveBfImport,
   commitLeaveBfImport,
@@ -91,14 +92,14 @@ export async function reverseLeaveBfImportAction(runId: string): Promise<{ rever
 /**
  * Every server-rendered surface a brought-forward figure appears on. There is NOTHING TO RECOMPUTE — a
  * balance is derived fresh on every read (`core/read.ts`'s signed ledger sum), so the moment a run
- * commits, Employee Balances and the employee's own My Leave both read the new figure. These calls exist
+ * commits, Leave Management and the employee's own My Leave both read the new figure. These calls exist
  * because those pages are CACHED, not because a figure needs rebuilding.
  */
 function revalidateBfSurfaces(): void {
   // The import log lives on this page and is server-rendered, so it must be re-read after a write.
   // 623cd002 — Import Carry Forward is its own page again; Import Leave History no longer shows these runs.
   revalidatePath('/admin/leave-config/bf-import');
-  // The balance surfaces. Employee Balances is the tab whose Brought Forward / B/F Forfeited columns move.
-  revalidatePath('/leave/employee-balances');
+  // The balance surfaces. Leave Entitlement is the tab whose Carry Forward figures move.
+  revalidatePath(LEAVE_MANAGEMENT_PATH);
   revalidatePath('/me');
 }

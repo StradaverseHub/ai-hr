@@ -112,7 +112,8 @@ describe('all four surfaces read the one derivation', () => {
   it.each([
     ['the Leave Application History (+ the detail panel)', '/components/leave/own-leave-history.tsx'],
     ["the Line Manager's Approval Items", '/app/approvals/leave-tables.tsx'],
-    ['the HR Admin Employee Leave Record', '/app/leave/employee-records/page.tsx'],
+    // 0c66303a: HR's Employee Leave Record is gone; View Details of Application History says it.
+    ['View Details of HR’s Application History', '/app/leave/application-status/details.tsx'],
   ])('%s calls leaveDisplaySplit', (_name, rel) => {
     expect(read(rel)).toContain('leaveDisplaySplit');
   });
@@ -122,7 +123,7 @@ describe('all four surfaces read the one derivation', () => {
       '/components/leave/own-leave-history.tsx',
       '/app/approvals/page.tsx',
       '/app/approvals/leave-tables.tsx',
-      '/app/leave/employee-records/page.tsx',
+      '/app/leave/application-status/details.tsx',
       '/components/leave/leave-history-cards.tsx',
       '/components/leave/leave-request-cells.tsx',
     ]) {

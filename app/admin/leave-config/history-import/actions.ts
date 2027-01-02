@@ -3,7 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/authz';
 import { parseCsvRecords } from '@/lib/csv';
+import { APPLICATION_STATUS_PATH } from '@/lib/leave-application-status';
 import { requireLeaveImportHeaders } from '@/lib/leave-data-import';
+import { LEAVE_MANAGEMENT_PATH } from '@/lib/leave-management-link';
 import {
   validateLeaveHistoryImport,
   commitLeaveHistoryImport,
@@ -68,10 +70,10 @@ export async function commitLeaveHistoryImportAction(
   revalidatePath('/admin/leave-config/data-import');
   // …and the records themselves land in leave history, on both the admin register and the self-view.
   revalidatePath('/leave');
-  revalidatePath('/leave/employee-records');
-  // r367 — …and, when the run deducted, the BALANCE surfaces move too. Employee Balances is the tab the
-  // reporter was looking at when Taken read 0.00 beside six records, and it is server-rendered.
-  revalidatePath('/leave/employee-balances');
+  revalidatePath(APPLICATION_STATUS_PATH);
+  // r367 — …and, when the run deducted, the BALANCE surfaces move too: Leave Management, where the records and the balance
+  // they were taken from stand together, server-rendered.
+  revalidatePath(LEAVE_MANAGEMENT_PATH);
   revalidatePath('/me');
   return result;
 }

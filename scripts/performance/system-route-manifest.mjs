@@ -16,7 +16,7 @@ export const hrRoutes=Object.freeze([
  '/personnel','/tasks','/org','/delegations','/roster/import','/roster/exceptions',
  '/letters/approval','/letters/templates','/letters/templates/new','/letters/fields','/letters/reports','/letters/settings',
  '/admin/claims','/admin/claims/forms','/admin/claims/limits','/admin/claims/mileage','/admin/claims/reimbursements',
- '/admin/notice-board','/admin/holidays','/admin/holidays/groups','/admin/settings/system-labels','/admin/settings/system-labels/profile-options','/leave/employee-balances','/leave/employee-records','/leave/application-status','/admin/locations','/admin/attendance/file-mappings','/admin/attendance/schedule',
+ '/admin/notice-board','/admin/holidays','/admin/holidays/groups','/admin/settings/system-labels','/admin/settings/system-labels/profile-options','/leave/application-status','/admin/locations','/admin/attendance/file-mappings','/admin/attendance/schedule',
  '/admin/rewards','/admin/rewards/plans','/admin/rewards/shared','/admin/rewards/review-plans','/admin/rewards/earlier-plans','/rewards/reviews','/rewards/approvals',
 ]);
 export const managerRoutes=Object.freeze([
@@ -70,7 +70,7 @@ const roleContentWitness=new Map([
 export function nativePreflightContentWitness(role,requested){
  return roleContentWitness.get(role+':'+requested)??null;
 }
-const expectedCounts=Object.freeze({employee:30,manager:16,companyHR:72,groupHR:74});
+const expectedCounts=Object.freeze({employee:30,manager:16,companyHR:70,groupHR:72});
 const nativeRoutes=Object.freeze(Object.entries(routePools).flatMap(([role,routes])=>
  routes.map(requested=>{
   const compatibility=compatibilityRoutes.get(requested);

@@ -14,6 +14,7 @@ import { DownloadTemplate } from '@/components/download-template';
 import { leaveBfImportTemplate, LEAVE_BF_XLSX_HEADERS } from '@/lib/import-template';
 import { toCsv, parseCsvRecords } from '@/lib/csv';
 import { requireLeaveImportHeaders } from '@/lib/leave-data-import';
+import { LEAVE_MANAGEMENT_PATH } from '@/lib/leave-management-link';
 import { IMPORT_FILE_ACCEPT, importFileMessageKey, readImportFile } from '@/lib/import-file';
 import {
   LEAVE_BF_COLUMNS,
@@ -408,7 +409,7 @@ export function LeaveBfImport({ runs, showRunLog = true, historyOnly = false, on
             <li className="text-xs text-muted-foreground">{t('resultNoRecord')}</li>
           </ul>
           <div className="flex flex-wrap items-center gap-3 border-t border-border px-4 py-3 text-sm">
-            <Link href="/leave/employee-balances" className="text-primary hover:underline">
+            <Link href={LEAVE_MANAGEMENT_PATH} className="text-primary hover:underline">
               {t('viewBalances')}
             </Link>
             {result.errors.length > 0 && (

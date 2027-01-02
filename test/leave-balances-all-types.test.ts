@@ -161,7 +161,7 @@ describe('994a5287 — a type hidden from self-service still appears on the ADMI
   });
 
   it('the retained HR balance inquiry includes hidden types while self-service keeps its visibility rule', () => {
-    const rows = readFileSync(new URL('../app/leave/employee-balances/rows.ts', import.meta.url), 'utf8');
+    const rows = readFileSync(new URL('../app/leave/balance-rows/rows.ts', import.meta.url), 'utf8');
     const personnel = readFileSync(
       new URL('../app/admin/personnel/[employmentId]/page.tsx', import.meta.url),
       'utf8',

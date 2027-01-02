@@ -6,7 +6,9 @@ import { toast } from 'sonner';
 import {usePendingAction} from '@/components/action-feedback';
 import { exportFilename } from '@/lib/export-download';
 
-export function useExportDownload() {
+/** `onRefused`: for a screen that says itself why there is no file. It gets the words of the address when the file is refused (400, in the
+ *  reader's language), and otherwise that the download failed. Without it a message appears, and never the address's own words. */
+export function useExportDownload({ onRefused }: { onRefused?: (why: string) => void } = {}) {
   const common = useTranslations('common');
   const report = useTranslations('letters.reports');
   const errors = useTranslations('labelExcelRoundTrip');
@@ -22,6 +24,10 @@ export function useExportDownload() {
     try {
       const response = await fetch(url, { ...options, cache: 'no-store', redirect: 'error' });
       const name = exportFilename(response.headers.get('content-disposition'));
+      if (onRefused && response.status === 400 && response.headers.get('content-type')?.startsWith('text/plain')) {
+        onRefused(await response.text() || errors('downloadFailed'));
+        return false;
+      }
       if (!response.ok || !name) throw new Error('Export did not return an attachment');
       setPhase('receiving');
       const blob = await response.blob();
@@ -38,7 +44,7 @@ export function useExportDownload() {
       toast.success(common('actionFeedback.downloadReady',{name}));
       return true;
     } catch {
-      toast.error(errors('downloadFailed'));
+      (onRefused ?? toast.error)(errors('downloadFailed'));
       return false;
     } finally {
       running.current = false;

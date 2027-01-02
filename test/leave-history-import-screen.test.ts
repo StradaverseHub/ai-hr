@@ -315,7 +315,7 @@ describe('r367 — the decision the reporter must not be surprised by is ON the 
     expect(src).toContain('validateLeaveHistoryImport(s, { records, openingBalancesAreNet })');
     expect(src).toContain('commitLeaveHistoryImport(s, { records, source, openingBalancesAreNet })');
     // The balance screens are server-rendered, so a run that deducted has to invalidate them too.
-    expect(src).toContain("revalidatePath('/leave/employee-balances')");
+    expect(src).toContain('revalidatePath(LEAVE_MANAGEMENT_PATH)');
   });
 });
 

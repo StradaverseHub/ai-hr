@@ -724,34 +724,25 @@ describe('31e39d74: every surface that shows the figure also shows the reason', 
     expect(src).toContain('{fmt(r.ytdEntitled)}');
   });
 
-  it('Employee Balances captions the same cell, in the same column count', () => {
-    const src = read('app/leave/employee-balances/page.tsx');
-    expect(src).toContain('entitlementStatusNeedsNotice(r.entitlementStatus)');
-    expect(src).toContain('{num(r.ytdEntitled)}');
-    // All-employees Inquiry adds four identity columns to the previous sixteen. The notice
-    // remains inside the earned figure's cell, while headers and the empty-state span agree exactly.
-    const headerStart = src.indexOf('<thead');
-    const headerEnd = src.indexOf('</thead>', headerStart);
-    expect(headerStart, 'the Inquiry header is present').toBeGreaterThanOrEqual(0);
-    expect(headerEnd, 'the Inquiry header is bounded').toBeGreaterThan(headerStart);
-    const header = src.slice(headerStart, headerEnd);
-    expect(header.length).toBeGreaterThan(1000);
-    expect(header.match(/<th\b/g) ?? []).toHaveLength(20);
-    expect(src).toContain('colSpan={20}');
-    const figureAt = src.indexOf('<span>{num(r.ytdEntitled)}</span>');
-    expect(figureAt, 'the earned figure is still rendered').toBeGreaterThanOrEqual(0);
-    const cellStart = src.lastIndexOf('<td', figureAt);
-    const cellEnd = src.indexOf('</td>', figureAt);
-    expect(cellStart, 'the earned figure belongs to a cell').toBeGreaterThanOrEqual(0);
-    expect(cellEnd, 'the earned cell is bounded').toBeGreaterThan(cellStart);
-    const earnedCell = src.slice(cellStart, cellEnd);
-    expect(earnedCell.length).toBeGreaterThan(100);
-    expect(earnedCell).toContain('{num(r.ytdEntitled)}');
-    expect(earnedCell, 'the explanation stays with the amount, rather than replacing or displacing it').toContain('{entitlementCaptionCell(r)}');
+  it('HR’s Leave Entitlement says it under the name, in every row, and the figure stays', () => {
+    // 0c66303a: Employee Balances is gone; HR reads the same rows on Leave Management. The reason has one owner.
+    const src = read('app/admin/leave-config/leave-management/entitlement-overview.tsx');
+    const owner = read('lib/leave-entitlement-overview.ts');
+    expect(src).toContain('const z = zeroBalanceReason(r);');
+    expect(owner).toContain('entitlementStatusNeedsNotice(row.entitlementStatus)');
+    expect(src).toContain('{figure(r.ytdEntitled)}');
+    const row = src.slice(src.indexOf('const rowFor ='), src.indexOf('<thead'));
+    const name = row.slice(row.indexOf('<th scope="row"'), row.indexOf('</th>'));
+    expect(name.length).toBeGreaterThan(100);
+    expect(name, 'the explanation stands beside the amounts, rather than replacing one').toContain('{reason(r)}');
+    // The headings, the cells of a row and the width of a heading line over all of them agree.
+    const header = src.slice(src.indexOf('<thead'), src.indexOf('</thead>'));
+    expect(header.match(/<th\b/g) ?? []).toHaveLength(9);
+    expect(src).toContain('const COLS = 9;');
   });
 
   it('the export carries it as a column, so the file cannot disagree with the screen', () => {
-    const src = read('app/leave/employee-balances/export/route.ts');
+    const src = read('app/admin/leave-config/leave-management/export/route.ts');
     expect(src).toContain("tInq('colEntitlementStatus')");
     expect(src).toContain('tMe(ENTITLEMENT_STATUS_LABEL_KEY[r.entitlementStatus])');
     // Header and cell must move together — a column added to one list only silently shifts every figure.
@@ -773,9 +764,9 @@ describe('31e39d74: every surface that shows the figure also shows the reason', 
   });
 
   it('the retained HR Leave inquiry captions configuration status after the Personnel duplicate is removed', () => {
-    const src = read('app/leave/employee-balances/page.tsx');
-    expect(src).toContain('entitlementStatusNeedsNotice(r.entitlementStatus)');
-    expect(src).toContain('ENTITLEMENT_STATUS_LABEL_KEY[r.entitlementStatus]');
+    const src = read('lib/leave-entitlement-overview.ts');
+    expect(src).toContain('entitlementStatusNeedsNotice(row.entitlementStatus)');
+    expect(src).toContain('ENTITLEMENT_STATUS_LABEL_KEY[row.entitlementStatus]');
     expect(read('app/admin/personnel/[employmentId]/page.tsx')).not.toContain('personnelLeaveBreakdowns');
   });
 

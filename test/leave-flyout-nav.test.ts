@@ -16,10 +16,9 @@
  *      A renamed route would 404 for anyone who saved a leave-config link.
  *   2. NO DEAD ENTRIES. Every href must resolve to a real route file, and must be a registered route on a
  *      NAMED screen in lib/permissions.ts — a menu row whose route is unregistered is either invisible or
- *      refused by our own access check (the trap 4b0e76ae's tab hit). Four are on the `leaveConfig`
- *      column; Approval Workflow is on `leaveApproval` (0d147b78) and 5ca446db's Employee Leave Inquiry row
- *      is on `leaveEmployeeBalances`, because its destination is a Leave Inquiry screen with its own column
- *      since 20c699f8. The guard names the owning column per child rather than relaxing the rule to
+ *      refused by our own access check (the trap 4b0e76ae's tab hit). Most are on the `leaveConfig`
+ *      column; Approval Workflow is on `leaveApproval` (0d147b78) and Leave Management on its own (73772a36).
+ *      The guard names the owning column per child rather than relaxing the rule to
  *      "registered somewhere" — and it was that strengthening which revealed the Approval Workflow case,
  *      which the substring scan it replaced had never checked.
  *   3. THE STRIP IS ACTUALLY GONE. Leaving it behind would give leave two navigations at once, which
@@ -106,15 +105,10 @@ const RETIRED_STRIP: readonly { href: string; labelKey: string }[] = [
  * a genuinely NEW row can be added by naming it here, in the commit that adds it — the same discipline the
  * `STOOD HERE` notes above apply to removals, in the other direction.
  *
- * · Employee Leave Inquiry — the reporter's second request for it ("add a new function under Leave Config:
- *   Leave Inquiry", item 1ff969ed, then this item). It is the ONLY child whose destination is not a Leave
- *   Config screen: it opens the existing Leave Inquiry surface at its unchanged `/leave/employee-balances`
- *   address, which is why it is absent from LEAVE_CONFIG_MAP and registered on its own permission column
- *   (both pinned by their own cases below). It replaces the single underlined link that used to sit in the
- *   Entitlements page header.
+ * · Employee Leave Inquiry (r269) STOOD HERE. 0c66303a removed the row with its two screens: Leave Management and Application History do
+ *   their work, and their old addresses forward (test/leave-inquiry-forward-0c66303a-db.test.ts).
  */
 const ADDED_SINCE: readonly { href: string; labelKey: string }[] = [
-  { href: '/leave/employee-balances', labelKey: 'employeeLeaveInquiry' },
   // a708233b — Special Setting (r281) STOOD HERE and is gone: the half-day deduction it held is on Leave Configuration.
   // f03e1456 — Leave Reasons, a Leave > Settings card (LEAVE_SETTINGS_KEYS), so the rail shows it under the Settings row.
   { href: '/admin/leave-config/reasons', labelKey: 'leaveReasons' },
@@ -122,7 +116,7 @@ const ADDED_SINCE: readonly { href: string; labelKey: string }[] = [
   // was the Rules tab of the Leave Credit row; the address did not move.
   { href: '/admin/leave-config/leave-credit/rules', labelKey: 'replacementCreditConfig' },
   // 73772a36 — Leave Management, appended after Leave Reasons. Revision 3 took it out of LEAVE_SETTINGS_KEYS: it is
-  // a Leave > HR rail row, directly after Employee Leave Inquiry (the Settings-key rows around it leave the rail).
+  // a Leave > HR rail row (the Settings-key rows around it leave the rail).
   { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement' },
   // 67ecc50f — Leave Data Import, MOVED here from ADDED_AFTER_ADJUSTMENTS: it is now the LAST Leave > Settings card
   // (LEAVE_SETTINGS_KEYS), so it left the HR group and every existing Settings card keeps its place ahead of it.
@@ -197,8 +191,6 @@ const EXPECTED_CHILDREN: readonly { href: string; labelKey: string }[] = [
   ...ADDED_SINCE,
 ];
 
-/** The child r269 added, resolved from the node so a rename here cannot silently pass. */
-const INQUIRY_ROW = DESTINATIONS.children.find((c) => c.labelKey === 'employeeLeaveInquiry')!;
 /** The child r279 added, resolved the same way. */
 const BALANCE_HEALTH_ROW = DESTINATIONS.children.find((c) => c.labelKey === 'leaveBalanceHealth')!;
 /** The child r281 added, resolved the same way. */
@@ -270,20 +262,11 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
       // that, so the old doc comment's "registered on the leaveConfig screen" was already untrue for this
       // row before r269; it is written down here rather than quietly generalised away.
       '/admin/leave-config/approval-chains': 'leaveApproval',
-      // THE EXCEPTION, named rather than tolerated: the Employee Leave Inquiry row opens a LEAVE INQUIRY
-      // screen, which has carried its own scopedAdmin matrix column since 20c699f8. ⚠️ The first version of
-      // this note said an admin could have leaveEmployeeBalances "revoked in Security & Permissions"; the
-      // verify pass showed that cannot happen — canReach is derived from the guard and the access grid is
-      // presentational. The real, pre-existing exposure is app/layout.tsx's wider isAdmin (it ORs in the
-      // payroll and perf-comp partners), which shows every adminOnly row to a non-admin partner who is then
-      // redirected at the page. Disclosed, predates this row, not fixed here with a bespoke flag.
-      '/leave/employee-balances': 'leaveEmployeeBalances',
         // f03e1456 — Leave Reasons is on `leaveConfig` like every Leave Settings page (configuration, requireAdmin).
         '/admin/leave-config/reasons': 'leaveConfig',
         // 75bdb706 — Replacement Credit Configuration keeps the column its page has always been on.
         '/admin/leave-config/leave-credit/rules': 'leaveConfig',
-        // 73772a36 — Leave Management is its own Function Access row, guarded like Employee Leave Inquiry
-        // (`scopedAdmin`): it reads the same employees through the same inquiry snapshot.
+        // 73772a36 — Leave Management is its own Function Access row, guarded by `scopedAdmin`.
         '/admin/leave-config/leave-management': 'leaveManagement',
       // db55d08a (r369) — Leave B/F Data Import, on `leaveConfig` like both importers beside it. A
       // screenKey of its own would invent a permission NOBODY HAS BEEN GRANTED and split one area's
@@ -303,27 +286,6 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     // Non-vacuity: the map above must describe exactly the children that exist, so a new row cannot be
     // added without deciding (and writing down) which permission column answers for it.
     expect(Object.keys(OWNING_SCREEN).sort()).toEqual(DESTINATIONS.children.map((c) => c.href).sort());
-  });
-
-  /**
-   * 5ca446db (r269) — the sixth row, and the four things about it that a later round could quietly undo.
-   */
-  it('the Employee Leave Inquiry row opens the existing Employee Balances screen and moves nothing', () => {
-    expect(INQUIRY_ROW, 'the sixth row is gone').toBeTruthy();
-    // THE ROUTE IS UNMOVED. Saved links, the export links already in circulation and the rail's own hrefs
-    // all depend on this address; the row is a new DOOR, not a new address.
-    expect(INQUIRY_ROW.href).toBe('/leave/employee-balances');
-    expect(exists('app/leave/employee-balances/page.tsx')).toBe(true);
-    // It stays lit on the rail's other admin tab, so stepping between them does not darken the menu.
-    expect(INQUIRY_ROW.ownedSubpaths).toEqual(['/leave/employee-records']);
-    // Highlighting is not a gate: adding one here would be a permission invented in the nav layer.
-    expect(INQUIRY_ROW.adminOnly, 'ownedSubpaths must not have become a gate').toBeUndefined();
-    expect(INQUIRY_ROW.managerUp, 'ownedSubpaths must not have become a gate').toBeUndefined();
-    // It is NOT a Leave Config screen: no page under the module directory, and no map group (its own case
-    // below and test/leave-config-map.test.ts pin the map half).
-    expect(exists('app/admin/leave-config/employee-balances/page.tsx')).toBe(false);
-    expect(LEAVE_CONFIG_MAP.flatMap((g) => g.items.map((i) => i.href))).not.toContain(INQUIRY_ROW.href);
-    expect(LEAVE_CONFIG_MAP.map((g) => g.navKey)).not.toContain('employeeLeaveInquiry');
   });
 
   /**
@@ -415,16 +377,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     //
     // 864b2f2d — and a second: Leave Balance Import, which was that row's tab and is a button at its top now.
     //
-    // 5ca446db (r269) — the loop runs over LEAVE_CONFIG_MAP, so the sixth row (Employee Leave Inquiry) is
-    // skipped by construction: it has no map group, deliberately, because its destination is not a Leave
-    // Config screen. It is NOT left unpinned — `MAPLESS_ROWS` names it and its owned path here, so the row
-    // is still held to an exact set and a future map group for it would fail the "every row is a group"
-    // half in test/r266-leave-config-rows.test.ts.
-    //
-    // r279 (3fbf7a02) — MAPLESS_ROWS DID NOT GROW. Leave Balance Health is a Leave Config page, so it
-    // took a map group of its own (of one item, drawing no tab row) and is covered by the loop above
-    // instead: its group has no tabs and its row owns no sub-screen, so the loop asserts an empty
-    // `ownedSubpaths` for it — which is the right answer and is derived, not written down here.
+    // The loop runs over LEAVE_CONFIG_MAP. A row without a map group would be named in MAPLESS_ROWS with the paths it owns, so that it
+    // is held to an exact set too. None is: the one there was, Employee Leave Inquiry, is gone (0c66303a).
     const SUB_SCREENS: Record<string, string[]> = {
       leaveAdjustments: [LEAVE_BALANCE_IMPORT_HREF, LEAVE_CONFIG_RECORDS_HREF],
       // 623cd002 — bf-import is Import Carry Forward's own row again.
@@ -432,7 +386,7 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
       // 3f49a779 — Add Replacement Credit, a page since it left its pop-up.
       leaveCredit: ['/admin/leave-config/leave-credit/new'],
     };
-    const MAPLESS_ROWS: Record<string, string[]> = { employeeLeaveInquiry: ['/leave/employee-records'] };
+    const MAPLESS_ROWS: Record<string, string[]> = {};
     for (const group of LEAVE_CONFIG_MAP) {
       const row = DESTINATIONS.children.find((c) => c.labelKey === group.navKey)!;
       expect(row, `${group.navKey} has no fly-out row`).toBeTruthy();
@@ -450,13 +404,12 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     }
     expect(Object.keys(MAPLESS_ROWS)).toEqual(DESTINATIONS.children.filter((c) => !mapped.has(c.labelKey)).map((c) => c.labelKey));
     expect(DESTINATIONS.children.find((c) => c.labelKey === 'leaveEntitlements')!.ownedSubpaths).not.toContain('/admin/leave-config/records/entitlement');
-    // Non-vacuity: two rows own two tabs each and the Leave Inquiry row owns the rail's other admin tab
-    // (2 → 3 at r269), and the sidebar consults them all (components/sidebar.tsx).
+    // Non-vacuity: these rows own other paths, and the sidebar consults them all (components/sidebar.tsx).
     // 3fb1a611 (r299) — 3 → 4: Leave Credit owns its Rules tab.
     // r378 adds the consolidated importer owner for both legacy bookmark paths.
     // 75bdb706 — 5 → 4: Leave Credit owns no tab; its rules are a Settings card with a row of their own.
-    // 3f49a779 — 4 → 5: it owns the page that adds a credit.
-    expect(DESTINATIONS.children.filter((c) => (c.ownedSubpaths ?? []).length > 0)).toHaveLength(5);
+    // 3f49a779 — 4 → 5: it owns the page that adds a credit. 0c66303a — 5 → 4: the inquiry row is gone.
+    expect(DESTINATIONS.children.filter((c) => (c.ownedSubpaths ?? []).length > 0)).toHaveLength(4);
     const sidebar = read('components/sidebar.tsx');
     expect(sidebar).toContain('const childPaths = (c: { href: string; ownedSubpaths?: string[] }) => [c.href, ...(c.ownedSubpaths ?? [])];');
     expect(sidebar).toContain('isParentActive(pathname, children.flatMap(childPaths))');
@@ -546,11 +499,10 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     expect(DESTINATIONS.children.map((c) => c.href)).not.toContain('/admin/leave/audit');
     // What each round promised is a NEIGHBOUR relationship, so the end of the list is pinned as a list: a row inserted
     // anywhere in it, or appended to it, has to name itself here, as the ADDED_SINCE list above asks.
-    // a708233b — UPDATED, NOT LOOSENED: Company rules (which closed the strip, directly before the inquiry row) and Special
-    // Setting (directly after it) are gone, so Approval Workflow is what the inquiry row follows now.
-    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-7)).toEqual([
+    // a708233b — Company rules (which closed the strip) and Special Setting are gone; 0c66303a — so is Employee Leave Inquiry, which
+    // followed Approval Workflow.
+    expect(DESTINATIONS.children.map((c) => c.labelKey).slice(-6)).toEqual([
       'leaveApprovalWorkflow',
-      'employeeLeaveInquiry',
       'leaveReasons',
       'replacementCreditConfig',
       'leaveManagement',
@@ -632,8 +584,8 @@ describe('645e67c4 — Leave config is a sidebar fly-out, not a tab strip', () =
     const dailyHr = new Set(['/admin/leave-config/balance-health','/admin/leave-config/adjustments',
       // 67ecc50f: data-import left daily HR work; it is a Leave > Settings card under Configuration.
       '/admin/leave-config/leave-credit','/admin/leave-config/generate',
-      '/admin/leave-config/earned-accrual','/leave/employee-balances',
-      // 73772a36 (revision 3): Leave Management is daily HR work beside Employee Leave Inquiry, not Configuration.
+      '/admin/leave-config/earned-accrual',
+      // 73772a36 (revision 3): Leave Management is daily HR work, not Configuration.
       '/admin/leave-config/leave-management']);
     expect(DESTINATIONS.children.length, 'the pack descriptor is not an empty placement sweep').toBe(EXPECTED_CHILDREN.length);
     for (const child of DESTINATIONS.children) {

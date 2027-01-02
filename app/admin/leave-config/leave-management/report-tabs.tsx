@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { EntitlementRecalcHistory } from '@/components/leave/entitlement-recalc-history';
 import { Card, btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { formatDays } from '@/lib/day-format';
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -15,6 +16,9 @@ import type { AdjustmentsTabData, PeriodRefused } from './tab-data';
  * The period selector sits at the top with the chosen dates always written out. Applying a period keeps the tab's filter;
  * Reset filters returns to This Year with no filter. Nothing here calculates: every figure arrives from
  * core/leave-management.ts.
+ *
+ * 0c66303a — under the list, the entitlement recalculations of the employee (they stood on Employee Balances): all of them, whatever the
+ * period, as there.
  */
 
 /** A tab's address before its own filters: the employee, the tab and the employee list's search. */
@@ -190,6 +194,7 @@ export async function AdjustmentsTab({ data, base }: { data: AdjustmentsTabData;
           </div>
         )}
       </Card>
+      <EntitlementRecalcHistory rows={data.recalculations} />
     </div>
   );
 }

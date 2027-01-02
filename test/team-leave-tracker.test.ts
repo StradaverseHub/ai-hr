@@ -213,10 +213,9 @@ describe('r378 · legacy HR inquiry links redirect while explicit calendar inten
     expect(trackerPage).toContain("const calendarIntent = sp.calendar === '1' || ['abs', 'view', 'cal', 'focus'].some((key) => key in sp);");
     const legacy = adminBranch();
     expect(legacy.length).toBeGreaterThan(0);
-    expect(legacy).toContain("redirect(`/leave/employee-balances${p.size ? `?${p}` : ''}`)");
+    expect(legacy).toContain("redirect(`${LEAVE_MANAGEMENT_PATH}${p.size ? `?${p}` : ''}`)");
     expect(legacy).not.toContain('plannedAbsences(');
     expect(calendarBranch()).not.toContain('listEmployeesPage(');
-    expect(trackerPage).not.toContain('<LeaveInquiryNav active="details"');
   });
 
   it('forwards the selected employee and legacy search/filter meanings into the picker namespace', () => {
@@ -229,56 +228,13 @@ describe('r378 · legacy HR inquiry links redirect while explicit calendar inten
     expect(legacy).not.toContain("p.set('edPage'");
   });
 
-  it('the moved picker stays scoped and navigates to balances instead of posting to the retired listing', () => {
-    const balances = read('app/leave/employee-balances/page.tsx');
-    expect(balances).toContain('await scopedAdmin()');
-    expect(balances).toContain('scopeIds');
-    expect(balances).toContain('<EmployeeScopePanel');
-    expect(balances).toContain('basePath="/leave/employee-balances"');
-    expect(balances).toContain('selectParam="emp"');
+  it('the picker it leads to stays scoped and keeps to its own address', () => {
+    const management = read('app/admin/leave-config/leave-management/page.tsx');
+    expect(management).toContain('await scopedAdmin()');
+    expect(management).toContain('scopeIds');
+    expect(management).toContain('<EmployeeScopePanel');
+    expect(management).toContain('selectParam="emp"');
     expect(trackerPage).not.toContain('action="/leave/tracker"');
-  });
-
-  it('the balances and records routes remain registered at their saved/export addresses', () => {
-    for (const href of ['/leave/employee-balances', '/leave/employee-records']) {
-      expect(REGISTERED_ROUTES.has(href)).toBe(true);
-      expect(fs.existsSync(path.join(root, `app${href}/page.tsx`))).toBe(true);
-      expect(read(`app${href}/page.tsx`)).toContain('await scopedAdmin()');
-    }
-  });
-
-  it('every string it prints is pinned per locale — this file is multi-namespace, so check C skips it', () => {
-    // i18n-coverage check C only reads single-namespace files, and the admin branch pulls four namespaces
-    // (leave, leave.inquiry, people.list, people.employeeStatus). Without this, a typo'd key ships green
-    // and paints its own path on the screen.
-    for (const loc of LOCALES) {
-      const m = JSON.parse(read(`messages/${loc}.json`)) as Record<string, Record<string, unknown>>;
-      const inquiry = (m.leave as Record<string, Record<string, string>>).inquiry;
-      for (const k of [
-        'employeeDetails',
-        'detailsDescription',
-        'detailsSearchPlaceholder',
-        'colEmployeeName',
-        'colPosition',
-        'openBalances',
-        'pagePrev',
-        'pageNext',
-        'pageAria',
-        'noEmployees',
-        'noEmployeesFiltered',
-      ]) {
-        expect(inquiry?.[k], `${loc} leave.inquiry.${k}`).toBeTruthy();
-      }
-      // The page header calls tInq('detailsDescription') with NO arguments — a {brace} throws
-      // FORMATTING_ERROR at render, which tsc, the suite and `next build` all pass.
-      expect(String(inquiry.detailsDescription), `${loc}: no ICU arguments`).not.toMatch(/[{}]/);
-      const people = m.people as Record<string, Record<string, string>>;
-      expect(people.list.colStatus, `${loc} people.list.colStatus`).toBeTruthy();
-      const filters = (m.leave as Record<string, Record<string, string>>).filters;
-      for (const k of ['employeeId', 'company', 'department', 'search', 'showingOf']) {
-        expect(filters?.[k], `${loc} leave.filters.${k}`).toBeTruthy();
-      }
-    }
   });
 });
 
@@ -356,7 +312,7 @@ describe('every pointer at the old location follows the calendar', () => {
 
   it('the HR-admin cancel dialog returns to the calendar, and the action whitelists that surface', () => {
     expect(read('components/planned-absences-grid.tsx')).toContain('back="/leave/tracker"');
-    expect(read('app/leave/actions.ts')).toContain("if (backRaw === '/leave/tracker') back = '/leave/tracker?calendar=1';");
+    expect(read('app/leave/actions.ts')).toContain("const back = formData.get('back') === '/leave/tracker' ? '/leave/tracker?calendar=1' : '/leave';");
     // The cancel paths must also refresh the page they were posted from.
     expect(read('app/leave/actions.ts')).toContain("revalidatePath('/leave/tracker')");
   });

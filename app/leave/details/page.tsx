@@ -17,24 +17,24 @@ import {
 import { leaveDetailsButtonId, spacedDate, spacedRange } from '@/lib/leave-details';
 import { isPoolBorrower, pooledEntitlementCaption } from '@/lib/shared-leave-balance';
 import { cn } from '@/lib/utils';
-import type { SelfBalanceRow } from '../employee-balances/rows';
+import type { SelfBalanceRow } from '../balance-rows/rows';
 import { LEAVE_DETAILS_SCREEN_COLUMNS, leaveDetailsExportHref, leaveDetailsHref, leaveDetailsScreenFigures, loadLeaveDetailsScreen, type LeaveDetailsRow } from './data';
 import { LeaveDetailsPanelBody } from './panel';
 
 /**
  * r404 (42e55e2b) · MY LEAVE › LEAVE DETAILS (`/leave/details`).
  *
- * The employee's own balance for every leave type, as at a date they choose, laid out like HR's Leave Config ›
- * Employee Leave Inquiry › Employee Balances — so "why is my balance 9 days?" can be answered without HR.
+ * The employee's own balance for every leave type, as at a date they choose, with the figures of HR's file of leave balances —
+ * so "why is my balance 9 days?" can be answered without HR.
  *
  * ── WHOSE ROWS ───────────────────────────────────────────────────────────────────────────────────────────
  * The signed-in person's: `loadLeaveDetailsScreen` resolves `myEmployment(session)` and reads only the date, the search
  * and which of the listed leave types is open off the address (./data.ts says why that is the entire security design). There is no employee picker, no
- * company filter, no Edit or Adjust, no Employee Leave Record tab, and the leave code and Taken figure are
- * plain text (on HR's screen they open Employee Leave Record, which employees do not have).
+ * company filter, no Edit or Adjust, and the leave code and Taken figure are plain text (in HR's
+ * Leave Management a leave type opens its records in Leave History, which employees do not have).
  *
  * ── WHICH FIGURES ─────────────────────────────────────────────────────────────────────────────────────────
- * HR's own row builder with `audience: 'self'` (app/leave/employee-balances/rows.ts). This page computes no
+ * HR's own row builder with `audience: 'self'` (app/leave/balance-rows/rows.ts). This page computes no
  * figure; every cell prints a field of the row through the shared `formatDays`, a hidden figure (Employee
  * Leave View Configuration) prints "—", exactly as HR's grid prints a figure nobody computed.
  *

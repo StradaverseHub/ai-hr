@@ -34,7 +34,7 @@ import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { leaveBalances } from '../core/read';
 import { todayInKualaLumpur } from '../core/leave';
-import { employeeBalanceRows } from '../app/leave/employee-balances/rows';
+import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 
 let b: Base;
@@ -249,12 +249,11 @@ describe('3ddae357: the four columns the ticket is about now move with the date'
     const exported = await employeeBalanceRows(adminCtx(b), emp, asOf, 'en', { q: undefined, typeIds: [], dir: 'asc' });
     expect(exported).toEqual(screen);
 
-    const route = read('app/leave/employee-balances/export/route.ts');
-    const page = read('app/leave/employee-balances/page.tsx');
-    // Same validation and same fallback on both sides, so an export link can never resolve to a
-    // different date than the page it was clicked from.
+    // 0c66303a: the date is chosen for the file (Leave Management › Export Balances); the screen answers for a leave year.
+    const route = read('app/admin/leave-config/leave-management/export/route.ts');
+    const overview = read('app/admin/leave-config/leave-management/overview-data.ts');
     expect(route).toContain("parseInquiryQuery(inquirySearchParams(sp), 'balances')");
-    expect(page).toContain("parseInquiryQuery(sp, 'balances')");
+    expect(overview, 'the screen reads the same builder').toMatch(/employeeBalanceRows\(|inquiryBalancePage\(/);
     expect(read('lib/leave-inquiry-query.ts')).toContain('inquiryDate(v)');
     // Every export page must keep the same dated membership and balances snapshot.
     expect(route).toContain('leaveInquirySnapshot(session, scopeIds, query, async (tx, inquiry)');
@@ -269,19 +268,9 @@ describe('3ddae357: the four columns the ticket is about now move with the date'
   });
 });
 
-describe('3ddae357: the page comment no longer claims something false', () => {
-  it('the header records which columns move and why, instead of asserting all of them do', () => {
-    const page = read('app/leave/employee-balances/page.tsx');
-    // The retired claim, verbatim from before this change.
-    expect(
-      page.includes('Changing the as-at date re-runs the breakdown, so YTD Entitled / Taken / Pending / Adjustment /'),
-    ).toBe(false);
-    expect(page).toContain('THE AS-AT DATE (3ddae357)');
-    expect(page).toContain('THAT WAS FALSE');
-  });
-
+describe('3ddae357: one date for every figure of a row', () => {
   it('rows.ts passes the SAME asOf to both of its reads', () => {
-    const rows = read('app/leave/employee-balances/rows.ts');
+    const rows = read('app/leave/balance-rows/rows.ts');
     // ec991c2a: `includeArchived: true` joined `includeHidden: true` here — this is an ADMIN read and an
     // archived leave type must keep showing the balance standing under it. The decision this guard pins is
     // untouched: the SAME asOf reaches both reads.
@@ -293,7 +282,7 @@ describe('3ddae357: the page comment no longer claims something false', () => {
     );
     // r303 (31492f74): the breakdown read now also asks for HR's per-line working. The decision this guard pins is
     // untouched — the SAME asOf reaches both reads — so the pin is updated to the new call, not loosened.
-    expect(rows).toContain('opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions) : await leaveBalances(ctx, employmentId, locale, balanceOptions)');
+    expect(rows).toContain('opts.tx ? await leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs) : await leaveBalances(ctx, employmentId, locale, balanceOptions)');
     expect(rows).toContain('opts.tx ? leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true }) : leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })');
   });
 });

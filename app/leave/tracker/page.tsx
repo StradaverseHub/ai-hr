@@ -14,11 +14,11 @@ import { PageHeader } from '@/components/ui';
 import { PlannedAbsences } from '@/components/planned-absences';
 import { requestLeaveCancellationAction, adminCancelLeaveAction, cancelOwnLeaveAction } from '@/app/leave/actions';
 import { resolveCalendarFetchWindow, resolveViewPreference } from '@/lib/leave-calendar-range';
+import { LEAVE_MANAGEMENT_PATH } from '@/lib/leave-management-link';
 import { CALENDAR_FOCUS_PARAM, parseCalendarFocus } from '@/lib/calendar-focus';
 
 /**
- * Team Leave Tracker (feedback a00c4f64) — the Leave Calendar's own screen, and since 388e53c2 the HR
- * administrator's way in to the three leave-inquiry sections.
+ * Team Leave Tracker (feedback a00c4f64) — the Leave Calendar's own screen.
  *
  * ── The calendar (a00c4f64) ──────────────────────────────────────────────────────────────────────────
  * The calendar used to be the dashboard's one FIXED full-width row, which meant a manager checking who is
@@ -38,26 +38,13 @@ import { CALENDAR_FOCUS_PARAM, parseCalendarFocus } from '@/lib/calendar-focus';
  * plain staff. Staff see their own leave (the My/Team switch only appears with direct reports, exactly as
  * on the dashboard); managers additionally get the Team view. `scopedSession` + RLS do the real fencing.
  *
- * ── The HR-admin inquiry surface (feedback 388e53c2) ─────────────────────────────────────────────────
- * The three inquiry sections — Employee Details, Employee Balances, Employee Leave Record — already existed
- * and already moved between each other through the left-side rail. Only their ENTRY POINT was wrong: the
- * first of the three lived on `/leave`, so the sidebar kept "My Leave" lit while an HR administrator read
- * somebody else's leave record. The reporter drew a box round that rail and an arrow to this row.
- *
- * So the Employee Details listing is LIFTED here verbatim (its picker, search, Filter, six columns, width,
- * numbered pager and `?emp=` threading are unchanged) and `/leave` goes back to meaning your own leave.
- * Employee Balances and Employee Leave Record KEEP THEIR ADDRESSES — saved links and export links already
- * in circulation stay valid; only the way in changed.
- *
- * AN IN-PAGE ROLE BRANCH, NOT A ROUTE SPLIT, and the branch is an EARLY RETURN so it suppresses the READS
- * as well as the markup (the `ess = !admin` pattern app/leave/page.tsx uses for the mirror-image case): an
- * administrator's page load never pays for `plannedAbsences`, and everybody else's never pays for the
- * employee listing. Everyone who is NOT an HR administrator keeps this calendar exactly as it was — the row
- * stays ungated, the route stays `scopedSession`, and the manager dashboard card and the "View Calendar"
- * deep link from a team member's profile still land on the calendar for the managers who follow them.
+ * ── An HR administrator without calendar intent ──────────────────────────────────────────────────────
+ * From 388e53c2 an HR administrator found the employee listing here, and later the first page of Employee Leave Inquiry. That
+ * page is gone (0c66303a), so its work is Leave Management: this address opens it for an HR administrator who does not ask for the
+ * calendar, on the same employee and with the same list filters. It is an EARLY RETURN, before any read. Everyone who is NOT an HR
+ * administrator keeps this calendar exactly as it was — the row stays ungated, the route stays `scopedSession`, and the manager
+ * dashboard card and the "View Calendar" deep link from a team member's profile still land on the calendar.
  */
-
-// Employee Details listing page size — the reporter asked for exactly ten employees per page (650b6eb8).
 
 export default async function TeamLeaveTrackerPage({
   searchParams,
@@ -86,7 +73,7 @@ export default async function TeamLeaveTrackerPage({
   // cancellation cut-off both read the same day near KL midnight that the service does.
   const today = todayInKualaLumpur();
 
-  // Old admin listing bookmarks belong to inquiry; explicit calendar intent retains the calendar.
+  // Old admin listing bookmarks belong to Leave Management (0c66303a); explicit calendar intent retains the calendar.
   const calendarIntent = sp.calendar === '1' || ['abs', 'view', 'cal', 'focus'].some((key) => key in sp);
   if (admin && !calendarIntent) {
     const p = new URLSearchParams();
@@ -97,7 +84,7 @@ export default async function TeamLeaveTrackerPage({
       const value = sp[oldKey as keyof typeof mapping];
       for (const one of Array.isArray(value) ? value : value ? [value] : []) p.append(key, one);
     }
-    redirect(`/leave/employee-balances${p.size ? `?${p}` : ''}`);
+    redirect(`${LEAVE_MANAGEMENT_PATH}${p.size ? `?${p}` : ''}`);
   }
 
   // ── The Leave Calendar — every employee and every manager, exactly as before (a00c4f64) ─────────────
@@ -174,7 +161,7 @@ export default async function TeamLeaveTrackerPage({
         // HR Admin Leave Cancellation on behalf (feedback 22e68ff0): admins get an immediate cancel
         // affordance on other employees' pills; same action the Leave page posts. 388e53c2 did NOT remove
         // that capability — an administrator reaches this branch on no path, and the affordance's two
-        // surviving homes are Employee Leave Record and this grid for the managers who still see it.
+        // surviving homes are Application History and this grid for the managers who still see it.
         viewerIsAdmin={admin}
         adminCancelPersonIds={adminCancelPersonIds}
         adminCancelAction={adminCancelLeaveAction}

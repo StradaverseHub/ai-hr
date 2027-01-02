@@ -283,9 +283,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
     // Not a row: the sub-screen is reached from a link at the foot of Adjust balances, never from the menu.
     //
     // 5ca446db (r269) — UPDATED, NOT LOOSENED. `expect(rows).toHaveLength(5)` stood here and meant "7f69bd71
-    // added no fly-out row". The fly-out has SIX children now because a LATER, unrelated item added one
-    // (Employee Leave Inquiry → /leave/employee-balances, the Leave Inquiry door the reporter asked for
-    // twice), so a bare count no longer says what this case means. The property is restated exactly: the
+    // added no fly-out row". The fly-out grew later through other
+    // items, so a bare count no longer says what this case means. The property is restated exactly: the
     // five CONFIGURATION rows — the children whose destinations live under the module — are unchanged, in
     // order, and none of them is the sub-screen. A row added under app/admin/leave-config still fails here.
     expect(rows.map((r) => r.href)).not.toContain(ROUTE);
@@ -326,9 +325,8 @@ describe('7f69bd71 — the map: two tabs per row, the record ids excluded by typ
       // 623cd002 — Import Carry Forward, its own Leave > Settings card again, named here as each addition is.
       '/admin/leave-config/bf-import',
     ]);
-    // The one child that is deliberately NOT a Leave Config screen, named so the filter above cannot
-    // silently start hiding a second one (its own shape is pinned in test/r269-*).
-    expect(rows.filter((r) => !configRows.includes(r)).map((r) => r.href)).toEqual(['/leave/employee-balances']);
+    // 0c66303a: every child is a Leave Config screen now, and the filter above hides none.
+    expect(rows.filter((r) => !configRows.includes(r))).toEqual([]);
   });
 });
 

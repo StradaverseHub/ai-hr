@@ -228,15 +228,12 @@ describe('1e25a432 — the other screens with this list', () => {
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
   });
 
-  it('close after a choice where they asked for that, with their own words', () => {
-    const view = render(other(null, { collapseOnSelection: null, hideLabel: 'Hide list', showLabel: 'Select employee' }));
+  it('use their own words where they have them', () => {
+    render(other(null, { hideLabel: 'Hide list', showLabel: 'Select employee' }));
     expect(buttons().wide.textContent).toBe('Hide list');
-    view.rerender(other(1, { collapseOnSelection: id(1), hideLabel: 'Hide list', showLabel: 'Select employee' }));
-    expect(screen.queryByRole('searchbox')).toBeNull();
+    fireEvent.click(buttons().wide);
     expect(buttons().wide.textContent).toBe('Select employee');
-    expect(cookie()).toBe('0');
     forget();
-    document.cookie = `${KEY}-selected=; path=/; max-age=0`;
   });
 });
 

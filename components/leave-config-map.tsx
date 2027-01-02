@@ -166,23 +166,10 @@ export type LeaveConfigScreenId =
 /**
  * 10b59703 — GROUPED BY THE ROWS OF THE LEFT SUBMENU, and nothing else.
  *
- * ⚠️ 5ca446db (r269) — THE FLY-OUT HAS ONE MORE ROW THAN THIS MAP HAS GROUPS, AND THAT IS CORRECT.
- * (r279: seven rows, six groups. The counts move; the RULE below does not, which is why it is written as
- * a rule rather than as two numbers. Every row whose destination is a page under
- * `app/admin/leave-config/**` IS a group here, one for one, in the same order — including a row that owns
- * a single screen, whose tab row then renders nothing. The ONE row that is not a group is the one whose
- * destination is not a Leave Config page at all:)
- * The LAST row ("Employee Leave Inquiry", packs/leave/index.ts LEAVE_ADMIN_NAV, last child) opens
- * `/leave/employee-balances` — a LEAVE INQUIRY screen that is not a Leave Config screen: it has no page
- * under `app/admin/leave-config/**`, it is registered on its own `leaveEmployeeBalances` permission
- * column rather than on `leaveConfig`, and its heading comes from its own PageHeader
- * (`leave.inquiry.balancesTitle`), not from `leaveConfigPageHeader`. Adding a group for it here would make
- * `leaveConfigPageHeader` claim a page it does not own and would break
- * test/leave-config-map.test.ts's "every screen here IS a declared route on its screen key". The
- * row↔group agreement below is therefore pinned as "the map groups ARE the rows whose destinations live
- * under the module, in order", with the one exception named explicitly — see
- * test/leave-config-map.test.ts and test/r266-leave-config-rows.test.ts.
- * This note is here because the next person WILL assume the row belongs in this list.
+ * Every row of the fly-out whose destination is a page under `app/admin/leave-config/**` IS a group here, one for one, in the
+ * same order — including a row that owns a single screen, whose tab row then renders nothing. A screen under `/leave` (Application
+ * History, the two on-behalf screens) is a rail row only and is NOT a group: `leaveConfigPageHeader` would claim a page it does not
+ * own. See test/leave-config-map.test.ts and test/r266-leave-config-rows.test.ts.
  *
  * Until r266 the groups were configure / run / history and the component rendered ALL nine screens as a
  * pill row on every page — fourteen navigation controls on the Entitlements landing before the content

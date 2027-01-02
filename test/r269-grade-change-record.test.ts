@@ -578,9 +578,9 @@ describe('§D · one criteria summariser, two Covers columns', () => {
     expect(profile).not.toContain('schemeUnmatchedNotice');
     const history = read('components/leave/entitlement-recalc-history.tsx');
     expect(history).toContain("t('recalcColGrade')");
-    // 39306a9e retains this history under Leave inquiry after removing the Personnel duplicate.
+    // 39306a9e removed the Personnel duplicate; since 0c66303a it is under Leave Management › Adjustment History.
     expect(history).toContain('{formatDmy(r.tookEffectOn)}');
-    expect(read('app/leave/employee-balances/page.tsx')).toContain('<EntitlementRecalcHistory rows={recalcAudit} />');
+    expect(read('app/admin/leave-config/leave-management/report-tabs.tsx')).toContain('<EntitlementRecalcHistory rows={data.recalculations} />');
     expect(profile).not.toContain('recalcHistoryCard');
     // The redundant Personnel Leave summary remains absent after the approved cleanup.
     expect(profile).not.toContain('leaveBalancesCard');

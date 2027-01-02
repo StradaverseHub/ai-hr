@@ -12,7 +12,9 @@
  *  - board 46df174c: all four statuses are counted on every view. Each kind of filter, several choices of one, and filters that leave
  *    few rows or none (a count that has to look at every application), are read within the same budget and equal independent counts;
  *  - nothing the page draws posts anything but the selection (46df174c) and the controls of Approvals in the panel, and drawing them reads
- *    no more than before: which rows can be ticked is asked in the statements there were.
+ *    no more than before: which rows can be ticked is asked in the statements there were;
+ *  - board 0c66303a: a search that can be a reference also looks at the applications' ids, and the file of leave records holds what the
+ *    filters leave. Both are measured beside what they were before.
  * BUDGETS are the CI measurements. All names are invented. */
 import {createElement} from 'react';
 import {eq} from 'drizzle-orm';
@@ -39,10 +41,13 @@ vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof 
 
 import type {SessionContext} from '../db/client';
 import * as schema from '../db/schema';
+import {GET as recordsFile} from '../app/leave/application-status/export/route';
 import LeaveApplicationStatusPage from '../app/leave/application-status/page';
+import {GET as formerRecordsFile} from '../app/leave/employee-records/export/route';
 import {leaveApplicationApprovers} from '../core/leave-application-status';
 import {allowedCompanies} from '../core/read';
 import {setLabelGlobal} from '../core/system-labels';
+import {parseCsv} from '../lib/csv';
 import {superiorDepthOf} from '../lib/leave-approval-kinds';
 import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
 import {buildScaleFixture,type ScaleFixture} from './helpers/ai-centre-scale-fixture';
@@ -290,6 +295,44 @@ describe('40efe4ea: Application History at group scale',()=>{
   }
  },900_000);
 
+ it('0c66303a: a search that can be a reference, and a file of almost 10,000 rows, beside what they were before',async()=>{
+  state.session={...fixture.personas.group};
+  const target=listed(await render({status:'approved'}))[7]!;
+  for(const [label,q] of [['a reference',`#${target.slice(0,8)}`],['digits that could be a reference','0042'],['a word that could be one','Deed']] as const){
+   const {tree,captured}=await page(`100k ${label}`,'group',{status:'approved',q},'first');
+   if(q.startsWith('#'))expect(listed(tree)).toContain(target);
+   // Before, the same statements asked for the name and the Employee ID alone: here the question for the reference is taken out of them.
+   // (Every parameter stays in use, so that the others keep their numbers.)
+   const both=/lr\.id in \(select x\.id from leave_request x join employment xe [\s\S]*?xp\.full_name ilike (\$\d+) or xe\.employee_code ilike (\$\d+)\s+union select x\.id from leave_request x where x\.id between (\$\d+)::uuid and (\$\d+)::uuid\)/g;
+   const before=captured.map(s=>({...s,sql:s.sql.replace(both,'(p.full_name ilike $1 or e.employee_code ilike $2) and $3::uuid is not null and $4::uuid is not null')}));
+   expect(before.filter((s,i)=>s.sql!==captured[i]!.sql).length,'the list and the totals ask for it').toBeGreaterThan(1);
+   for(const turn of [1,2]){await databaseMs(`100k ${label}, before, turn ${turn}`,before);await databaseMs(`100k ${label}, now, turn ${turn}`,captured);}
+   // Asked of every application it took the database 750 ms. Through the index of the ids it stays far below that, also on a busy runner.
+   expect(measured[`db|100k ${label}, now, turn 2`],`${label}: the database, in ms`).toBeLessThan(200);
+  }
+  const asked={status:'approved',from:'2025-03-01',to:'2025-05-19'},want=(await independent(fixture.companyIds,`r.start_date<='${asked.to}' and r.end_date>='${asked.from}'`)).approved;
+  expect(want,'almost as many as a file may have').toSatisfy((n:number)=>n>9000&&n<=10_000);
+  const read=async(label:string,get:(req:Request)=>Promise<Response>,query:Asked)=>{
+   const observed=await observeStatements(async()=>{const answer=await get(new Request(`http://leave.test/file?${new URLSearchParams(query as Record<string,string>)}`));return {status:answer.status,text:await answer.text()};});
+   const row={transactions:observed.transactions,statements:observed.statements.length,ms:Math.round(observed.ms)};
+   measured[`file|${label}`]=row;
+   console.log('APPLICATION_STATUS_FILE '+JSON.stringify({label,status:observed.result.status,...row}));
+   return {...observed.result,...row};
+  };
+  const files:Record<string,string[][]>={};
+  for(const turn of [1,2])for(const [name,get] of [['before',formerRecordsFile],['now',recordsFile]] as const){
+   const got=await read(`${name}, turn ${turn}`,get,asked);
+   expect(got.status,name).toBe(200);
+   if(name==='now')expect([got.transactions,got.statements<=BUDGETS.first.statements],'one statement for all the rows, whatever their number').toEqual([2,true]);
+   files[name]=parseCsv(got.text).slice(1).map(row=>JSON.stringify(row)).sort().map(row=>JSON.parse(row) as string[]);
+  }
+  expect(files.now).toHaveLength(want);
+  expect(files.now,'the same rows, cell by cell').toEqual(files.before);
+  // Too long a file says so without reading all of it.
+  const refused=await read('refused, now',recordsFile,{status:'approved'});
+  expect([refused.status,refused.text]).toEqual([400,'leave.inquiry.exportLimit']);
+ },300_000);
+
  it('46df174c: only the selection and the controls of Approvals can decide; nothing else on the page or in the panel posts',async()=>{
   state.session={...fixture.personas.group};
   const native=(drawn:ReturnType<typeof nodes>)=>drawn.filter(n=>['form','button','input','textarea','select'].includes(n.type)&&n.props['aria-label']!=='pagination.previousPage').map(n=>[n.type,n.props]);
@@ -302,17 +345,21 @@ describe('40efe4ea: Application History at group scale',()=>{
   expect(nodes(first).filter(n=>n.type==='TickApplication').map(n=>[n.props.id,n.props.why])).toEqual(rows.map(r=>[r.id,null]));
   expect([native(nodes(first)),acting(nodes(first)),controls(nodes(first))]).toEqual([[],[],
    ['ApplicationSelection','ApplicationStatusDrawer','ApplicationStatusFilters','DecisionResults','PageSizeSelect','SelectionBar','TickApplication','TickPage']]);
-  // The panel: Approve and Reject of Approvals, once, with the step a decision would close.
+  // The panel: Approve and Reject of Approvals, once, with the step a decision would close, and (0c66303a) the form of Cancel Leave,
+  // which posts the application and nothing else the page decided: no company, no days, no address to go back to.
   const tree=await render({request:rows[0]!.id}),drawn=nodes(tree);
   expect(byTestId(tree,'application-status-details')).toHaveLength(1);
   expect(drawn.length).toBeGreaterThan(100);
-  expect([native(drawn),acting(drawn)]).toEqual([[],['LeaveDecideControls']]);
+  const cancelForm=(id:string)=>[['input',{type:'hidden',name:'id',value:id}]];
+  expect([native(drawn),acting(drawn)]).toEqual([cancelForm(rows[0]!.id),['LeaveDecideControls','DecisionForm']]);
   expect(drawn.find(n=>n.type==='LeaveDecideControls')!.props).toMatchObject({id:rows[0]!.id,fields:{expectedStep:rows[0]!.stepIndex??''}});
   // Approved leave has no tick boxes, and leave that waits for nothing has no decision.
   for(const status of ['approved','rejected','cancelled']){
-   const other=await render({status}),panel=nodes(await render({status,request:listed(other).at(-1)!}));
+   const other=await render({status}),last=listed(other).at(-1)!,panel=nodes(await render({status,request:last}));
    expect(controls(nodes(other)),status).toEqual(['ApplicationSelection','ApplicationStatusDrawer','ApplicationStatusFilters','DecisionResults','PageSizeSelect']);
    if(status!=='approved')expect([native(panel),acting(panel),controls(panel).filter(name=>/Decision$|^Leave/.test(name))],status).toEqual([[],[],[]]);
+   // 0c66303a: approved leave can still be cancelled; rejected and cancelled leave cannot.
+   else expect([native(panel),acting(panel).includes('DecisionForm')],status).toEqual([cancelForm(last),true]);
   }
  },300_000);
 

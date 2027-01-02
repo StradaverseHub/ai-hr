@@ -2,7 +2,7 @@
 
 /**
  * Board 46df174c — the head of the list on Leave > HR > Application History: which rows are shown, the Filters button, and the
- * one line of filters it opens between the head and the table.
+ * one line of filters it opens between the head and the table. Beside it, Export (0c66303a).
  *
  * The line is closed every time the page opens and stays as HR leaves it until they leave the page: that is state of this page,
  * not of the address. What narrows the list is only ever the address: applying writes every field into it, and the server reads
@@ -16,19 +16,21 @@ import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { btnGhost, btnPrimary, inputCls } from '@/components/ui';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import { DateField } from '@/components/ui/date-field';
 import { useFitToView } from '@/components/ui/fit-to-view';
 import { MultiSelectPopover } from '@/components/ui/multi-select-popover';
 import { SameSpace } from '@/components/ui/same-space';
+import { useDismiss } from '@/components/ui/use-dismiss';
 import {
   APPLICATION_STATUS_MAX_CHOICES, applicationFiltersInUse, applicationStatusHref, approverFilter, approverFilterValue,
   type ApplicationStatusFilters as Filters, type ApplicationStatusQuery,
 } from '@/lib/leave-application-status';
 import { cn } from '@/lib/utils';
 import type { ApplicationApproverChoice } from '@/packs/leave/service';
+import { ApplicationStatusExport } from './application-status-export';
 
 /** The people applications wait for now, read once when the list is first opened. */
 export const APPROVERS_ENDPOINT = '/api/leave/application-status/approvers';
@@ -74,13 +76,14 @@ export function ApplicationStatusFilters({ range, steps, ...filters }: FilterPro
     <>
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2.5">
         {range}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex flex-wrap items-center gap-2 lg:ml-auto">
           <button type="button" aria-expanded={open} aria-controls={row} onClick={() => setOpen(!open)} data-testid="application-status-filters" className={cn(btnGhost, 'gap-1.5 whitespace-nowrap tabular-nums')}>
             {/* The number has its room from the start: the buttons beside it stay where they are when it comes and goes. */}
             <SameSpace show={inUse > 0 ? 'some' : 'none'} options={[{ key: 'none', text: t('button') }, { key: 'some', text: t('buttonCount', { count: inUse || 8 }) }]} />
             <ChevronDown aria-hidden className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
           </button>
-          {steps}
+          <ApplicationStatusExport query={filters.query} />
+          <div className="flex items-center gap-2">{steps}</div>
         </div>
       </div>
       {/* Closed, it takes no height and its fields keep what was typed. Above the table: its last column is a layer of its own. */}
@@ -210,7 +213,8 @@ function FilterForm({ query, companies, departments, leaveTypes, roles, approver
         {menu(t('leaveType'), leaveTypes, draft.leaveTypes, (next) => set({ leaveTypes: next }), true)}
         <label className={field}>
           <span className={caption}>{t('employee')}</span>
-          <input type="search" maxLength={100} value={draft.q} onChange={(e) => set({ q: e.target.value })} placeholder={t('employeePlaceholder')} className={control} />
+          {/* 0c66303a: it also finds a reference. The line has no room for that word on a 1280 or 1440 screen, so the title says it. */}
+          <input type="search" maxLength={100} value={draft.q} onChange={(e) => set({ q: e.target.value })} placeholder={t('employeePlaceholder')} title={t('employeeHint')} className={control} />
         </label>
         <div className="relative flex flex-wrap items-center gap-2 @xl:col-span-2 @min-[54rem]:static @min-[54rem]:col-span-1 @min-[54rem]:flex-nowrap">
           <MoreFilters root={moreRoot} trigger={moreButton} open={more} onOpenChange={setMore} onClose={closeMore} inUse={applicationFiltersInUse(query.filters).more}>
@@ -266,20 +270,7 @@ function MoreFilters({ root, trigger, open, onOpenChange, onClose, inUse, childr
   const t = useTranslations('leaveApplicationStatus.filter');
   const panel = useRef<HTMLDivElement>(null), id = useId();
   useFitToView(open, panel);
-  const latest = useRef(onClose);
-  useEffect(() => { latest.current = onClose; });
-  useEffect(() => {
-    if (!open) return;
-    const pressed = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) latest.current(); };
-    // A list opened inside it closes first: that field marks the key as used.
-    const key = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) latest.current(); };
-    document.addEventListener('mousedown', pressed);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('mousedown', pressed);
-      document.removeEventListener('keydown', key);
-    };
-  }, [open, root]);
+  useDismiss(open, root, onClose);
   return (
     // On a narrow screen the panel is as wide as the line of buttons and stands under it, or above it where there is more room; beside the
     // fields, under its own button.

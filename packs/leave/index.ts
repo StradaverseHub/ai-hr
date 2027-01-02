@@ -153,32 +153,18 @@ import { registerPack, type ModulePack, type NavLinkDescriptor, type NavNodeGrou
 // The page itself is scopedSession + RLS: staff see their own leave, managers additionally get the Team
 // toggle — exactly the split the dashboard card had.
 //
-// 388e53c2 MADE THAT FLAG-FREE ROW MATTER MORE, not less. The screen behind it now branches by role: an
-// HR administrator lands on the leave-inquiry surface (Employee Details) while everyone else keeps the
-// calendar. It is tempting to read "an admin-only surface lives there" as a reason to add `adminOnly`
+// 388e53c2 MADE THAT FLAG-FREE ROW MATTER MORE, not less. The screen behind it branches by role: an
+// HR administrator without calendar intent is sent on to Leave Management while everyone else keeps the
+// calendar. It is tempting to read that as a reason to add `adminOnly`
 // here — DO NOT. The row would then disappear for every plain employee and manager, i.e. exactly the
 // silent access removal the paragraph above exists to prevent, and the branch inside the page already
 // gives each role the right screen. test/leave-pack.test.ts and test/team-leave-tracker.test.ts both
 // assert the absence of these two flags for this reason.
 const LEAVE_NAV_LINKS: NavLinkDescriptor[] = [
-  // 388e53c2 — `exactHref` and `ownedSubpaths` decide HIGHLIGHTING ONLY; neither is a gate, and the
-  // absence of adminOnly / managerUp on the tracker row below is load-bearing (see the paragraph above
-  // this array). Before this, the prefix match lit "My Leave" on every /leave/* screen, so an
-  // administrator reading somebody else's leave record saw their own row highlighted — the reporter's
-  // original complaint. The two inquiry screens keep their /leave/* addresses on purpose, so the row
-  // they are now reached from has to claim them explicitly.
-  // 5ca446db (r269) — `ownedSubpaths: ['/leave/employee-balances', '/leave/employee-records']` STOOD HERE
-  // and is a DELIBERATE TRANSFER, not a lost line. The two inquiry paths now belong to the new
-  // "Employee Leave Inquiry" child of LEAVE_ADMIN_NAV below, because the reporter asked (twice) for a
-  // Leave Config menu row that opens Employee Balances. Both rows claiming the same two paths would light
-  // two rows in two groups at once, and `activeSectionKey` (components/sidebar.tsx) would resolve to
-  // Manage because it is the earlier group — so ownership has to move, it cannot be shared.
-  //
-  // WHAT THIS ROW KEEPS, and it is the load-bearing half: `/leave/tracker` itself, matched on its own href
-  // by the plain prefix rule (no `exactHref` here). The tracker is the Leave Calendar for every plain
-  // employee. r378 removes the old Employee Details listing; legacy listing links forward to
-  // Employee Balances, while explicit calendar links retain this route. The two remaining inquiry
-  // tabs are owned by Leave config, so switching between them retains that sidebar highlight.
+  // `exactHref` and `ownedSubpaths` decide HIGHLIGHTING ONLY; neither is a gate, and the absence of adminOnly / managerUp on the
+  // tracker row below is load-bearing (see the paragraph above this array). The row is matched on its own href by the plain prefix
+  // rule. An HR administrator who opens the address without calendar intent is sent to Leave Management (0c66303a), whose row is in
+  // Leave > HR; explicit calendar links keep this route.
   { group: 'manage', href: '/leave/tracker', navigationHref: '/leave/tracker?calendar=1', labelKey: 'teamLeaveTracker', icon: CalendarRange },
   { group: 'manage', href: '/manage/my-team', labelKey: 'myTeam', icon: UserSearch, managerUp: true },
 ];
@@ -288,9 +274,7 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // under `app/admin/leave-config/**` IS a group, one for one, in order — including a row that owns a
     // single screen, whose tab strip then draws nothing. A group of one is not furniture: it is what
     // makes `leaveConfigPageHeader` give the page this row's own `nav.leaveBalanceHealth` heading (r266
-    // 10b59703) and what keeps the row↔group agreement 1:1 in both directions. The only child of this
-    // node that is NOT a group is the one whose destination is not a Leave Config page at all (see the
-    // Employee Leave Inquiry row below).
+    // 10b59703) and what keeps the row↔group agreement 1:1 in both directions.
     //
     // NO `ownedSubpaths`: the page has no tabs and no sub-screen, so there is nothing for the row to
     // stay lit on beyond its own href.
@@ -421,42 +405,10 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // so saved links land somewhere real. A stub is NOT a guarded page, so it also left lib/permissions.ts's
     // leaveConfig `routes` in the same change — test/function-access.test.ts fails on a registered route
     // with no guarded page on disk, which is why that is one move, not two. Same for the export route.
-    // 5ca446db (r269) — THE SIXTH ROW, and the only child of this node whose destination is NOT a Leave
-    // Config screen. The reporter asked twice ("add a new function under Leave Config: Leave Inquiry", item
-    // 1ff969ed; then this item) for a way to look one person's leave up from the menu they configure leave
-    // in. The two remaining screens sit together as the Leave Inquiry tabs
-    // (components/leave/leave-inquiry-nav.tsx); what was missing was the door, which was a single underlined
-    // link in the Entitlements page header (removed in this same commit — a link on one page is not
-    // navigation, and r242's F47 property is served strictly better by a permanent row).
-    //
-    // THE ROW IS NAMED FOR THE AREA, THE SCREEN KEEPS ITS OWN NAME (the reporter's point 7). The row says
-    // "Employee Leave Inquiry"; the destination's own PageHeader still says "Employee Balances"
-    // (`leave.inquiry.balancesTitle`), and the permission matrix column still says "Employee Balances"
-    // (lib/permissions.ts `leaveEmployeeBalances`). Same two-surfaces-two-names precedent as
-    // leaveApprovalWorkflow / leaveApproval (645e67c4, re-affirmed by r266's gate).
-    //
-    // ⚠️ IT IS NOT IN components/leave-config-map.tsx AND MUST NOT BE. It has no page under
-    // app/admin/leave-config/**, so a map group here would make `leaveConfigPageHeader` claim a page it does
-    // not own and break test/leave-config-map.test.ts's "every screen here IS a declared route on its screen
-    // key". The map's own header carries the same note at the point somebody would add it.
-    //
-    // ⚠️ ITS ROUTE IS REGISTERED ON A DIFFERENT SCREEN KEY — `leaveEmployeeBalances`, not `leaveConfig`
-    // (lib/permissions.ts). test/leave-flyout-nav.test.ts names that exception explicitly rather than
-    // relaxing the "every child is a registered route" rule. Knock-on, stated in the approved plan and NOT
-    // papered over here, and CORRECTED by the verify pass: there is no per-screen grant to revoke, so the
-    // exposure is not "an admin whose leaveEmployeeBalances is revoked". It is that app/layout.tsx passes a
-    // wider isAdmin than requireAdmin enforces (it ORs in the payroll and perf-comp partners), so a partner
-    // who is not an admin sees every adminOnly row, this one included, and is redirected at each page. It
-    // predates this row and is not for this row to fix with a bespoke flag.
-    //
-    // `ownedSubpaths` carries Employee Leave Record so the row stays lit across the rail's other admin tab
-    // — the paths TRANSFERRED off the Team Leave Tracker row above (see its note). Highlighting only.
-    {
-      href: '/leave/employee-balances',
-      labelKey: 'employeeLeaveInquiry',
-      icon: UserSearch,
-      ownedSubpaths: ['/leave/employee-records'],
-    },
+    // 0c66303a — EMPLOYEE LEAVE INQUIRY (`/leave/employee-balances`, which also lit for `/leave/employee-records`) STOOD HERE and is
+    // DELIBERATELY GONE. Its work is on two other rows of Leave > HR: cancelling leave, the search by reference and the file of leave
+    // records on Application History; the file of all balances, the recalculations and the Replacement Leave notice on Leave
+    // Management. Both addresses still answer and forward (lib/leave-management-link.ts).
     // f03e1456 — LEAVE REASONS, a Settings card (its key is in LEAVE_SETTINGS_KEYS below): the tenant's flat list of
     // reasons an application picks from. Configuration, so it stays under Settings and not Leave > HR. Same
     // `leaveConfig` permission column and `requireAdmin` guard as every Leave Settings page. NO `ownedSubpaths`.
@@ -470,9 +422,9 @@ export const LEAVE_ADMIN_DESTINATIONS: NavNodeGroupDescriptor = {
     // 73772a36 — LEAVE MANAGEMENT, its own entry under Leave > HR (revision 3; revision 2 made it a Settings card).
     // A rail row: the key is NOT in LEAVE_SETTINGS_KEYS, so the rail keeps the row and lights it on its own href,
     // and lib/navigation-workspaces.ts places the href in the HR section. The rows
-    // around it are Settings keys and leave the rail, so the row lands DIRECTLY AFTER Employee Leave Inquiry.
-    // The workspace: the shared employee panel, the selected employee's header and four tabs. Same people as
-    // Employee Leave Inquiry (lib/permissions.ts `leaveManagement`, guard scopedAdmin); same address.
+    // around it are Settings keys and leave the rail.
+    // The workspace: the shared employee panel, the selected employee's header and four tabs. HR administrators,
+    // for the companies they administer (lib/permissions.ts `leaveManagement`, guard scopedAdmin); same address.
     { href: '/admin/leave-config/leave-management', labelKey: 'leaveManagement', icon: UserSearch },
     // 67ecc50f — LEAVE DATA IMPORT, a Leave > Settings card, LAST so every existing card keeps its place. It was a
     // row of the HR group directly after Leave Adjustments (r362/db55d08a/r378 notes above). Its key is in
@@ -540,7 +492,7 @@ const LEAVE_ADMIN_NAV: NavNodeGroupDescriptor = {
     // on-behalf rows below: a screen under /leave, with no Leave Config map group. The page's own guard is `scopedAdmin`.
     // Not Leave › Mine › Approval Status (LEAVE_SELF_NAV), which is the signed-in person's own applications.
     LEAVE_APPLICATION_STATUS_ROW,
-    // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, after Employee Leave Inquiry and before Settings.
+    // 60c7dca0 — Leave › HR: Request on Behalf and Approve on Behalf, after Application History and before Settings.
     // Rail rows only (not Leave Config destinations: they are HR operations under /leave, with no Leave Config map
     // group). adminOnly is the menu courtesy; each screen and action re-checks its own permission key
     // (leave.apply_on_behalf / leave.approve_on_behalf) for the employee's or application's company.

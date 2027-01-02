@@ -14,6 +14,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { SessionContext, Tx } from '../db/client';
 import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
+import { jsonRowsSql } from '../db/json-fields';
 import { actorDisplayNameSql } from './actor-display-names';
 import { assignment, company, department, employment, entitlementTemplate, jobGrade, leaveAdjustmentBatch, leaveApprovalStep, leaveBfImportRun, leaveCancellationRequest, leaveLedger, leaveRequest, leaveType, person, position } from '../db/schema';
 import { deriveEmploymentStatus, type EmploymentStatus } from './employment-status';
@@ -23,7 +24,10 @@ import {
 } from './leave';
 import { EVENT_CYCLE_OVERRIDE } from './leave-compute';
 import { leaveInquiryRecordsKeysetPageTx, verifiedInquirySelectionTx, type LeaveInquiryContext } from './leave-inquiry';
+import { entitlementRecalcAuditRows, entitlementRecalcAuditSql, type EntitlementRecalcAuditRow } from './leave-recalc-audit';
+import type { OwnLeaveInputs } from './own-leave-inputs';
 import { classifyLedgerAdjustment, leaveBalancesTx } from './read';
+import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { addLeaveQuantities, type LeaveQuantity } from '../lib/leave-history-view';
 import type { KeysetPageQuery } from '../lib/pagination';
 import { InquiryQueryError, type InquiryQuery } from '../lib/leave-inquiry-query';
@@ -112,42 +116,26 @@ export async function leaveManagementHeaderTx(
 /**
  * faec69d3 — WHAT THE LEAVE YEAR SELECTOR NEEDS for the selected employee: the join date and, for each leave type the
  * overview lists, the leave-year cycle it runs on (`resolveLeaveYearCycle`: the type's own override, else the
- * company's cycle — the one resolver My Leave and the engine use). ONE statement for ONE employment, under the same
- * verified selection as the header. The years themselves come from My Leave's `offeredLeaveYears`; nothing here
+ * company's cycle — the one resolver My Leave and the engine use). ONE statement for ONE employment, for a selection its
+ * caller has just verified, like the header's. The years themselves come from My Leave's `offeredLeaveYears`; nothing here
  * decides a year.
  *
  * 639fc85c — `perEventTypeIds`: the leave types given per event. The resolver above answers only which YEAR such a type runs
  * on (the company's), so this is read from the type's own setting.
  *
  * acb42d8f — `noBalanceTypeIds`: the leave types that keep no balance (Leave History's details say so in words).
+ *
+ * 0c66303a — `own`: the employment's own leave rows, when the caller has read them in this transaction. The statement is answered
+ * from them (the same columns of the same rows, the same refusal), as My Leave answers its own.
  */
 export async function leaveManagementYearInputsTx(
   tx: Tx,
-  ctx: SessionContext,
-  scope: LeaveInquiryContext,
-  query: InquiryQuery,
+  selection: Awaited<ReturnType<typeof verifiedInquirySelectionTx>>,
   leaveTypeIds: readonly string[],
+  own?: OwnLeaveInputs,
 ): Promise<LeaveYearInputs> {
-  return yearInputs(tx, await verifiedInquirySelectionTx(tx, ctx, scope, query), leaveTypeIds);
-}
-
-type LeaveYearInputs = {
-  hiredOn: string | null; cycleByType: Map<string, string | null | undefined>;
-  perEventTypeIds: ReadonlySet<string>; noBalanceTypeIds: ReadonlySet<string>;
-};
-
-/** The statement of leaveManagementYearInputsTx, for a selection its caller has just verified. */
-async function yearInputs(tx: Tx, selection: { employmentId: string; companyIds: string[] }, leaveTypeIds: readonly string[]): Promise<LeaveYearInputs> {
   const ids = [...new Set(leaveTypeIds)];
-  const [row] = await tx.execute<{ hiredOn: string | null; companyCycle: string | null; overrides: Record<string, string | null> | null; noBalance: string[] | null }>(sql`
-    select ${employment.hiredOn}::text as "hiredOn", ${company.leaveCycle} as "companyCycle",
-      (select coalesce(jsonb_object_agg(lt.id, lt.year_cycle_override), '{}'::jsonb)
-         from ${leaveType} lt where ${anyUuid(sql`lt.id`, ids)}) as overrides,
-      (select jsonb_agg(lt.id) from ${leaveType} lt where ${anyUuid(sql`lt.id`, ids)} and lt.entitlement_type = 'none') as "noBalance"
-    from ${employment}
-    inner join ${company} on ${company.id} = ${employment.companyId}
-    where ${employment.id} = ${selection.employmentId}::uuid and ${anyUuid(employment.companyId, selection.companyIds)}
-  `);
+  const row = own?.answers(tx, selection.employmentId) ? yearFacts(own, selection.companyIds, ids) : await readYearFacts(tx, selection, ids);
   if (!row) throw new InquiryQueryError('Employee is unavailable in the selected companies');
   const overrides = row.overrides ?? {};
   // ea12f4c1 — a No Balance type is given no days, so none per event: a cycle stored from before is kept and not read.
@@ -157,6 +145,39 @@ async function yearInputs(tx: Tx, selection: { employmentId: string; companyIds:
     cycleByType: new Map(ids.map((id) => [id, resolveLeaveYearCycle(overrides[id], row.companyCycle)])),
     perEventTypeIds: new Set(ids.filter((id) => overrides[id] === EVENT_CYCLE_OVERRIDE && !noBalance.has(id))),
     noBalanceTypeIds: noBalance,
+  };
+}
+
+type LeaveYearInputs = {
+  hiredOn: string | null; cycleByType: Map<string, string | null | undefined>;
+  perEventTypeIds: ReadonlySet<string>; noBalanceTypeIds: ReadonlySet<string>;
+};
+type YearFacts = { hiredOn: string | null; companyCycle: string | null; overrides: Record<string, string | null> | null; noBalance: string[] | null };
+
+/** The statement of leaveManagementYearInputsTx; no row when the employment is in none of the companies. */
+async function readYearFacts(tx: Tx, selection: { employmentId: string; companyIds: string[] }, ids: readonly string[]): Promise<YearFacts | undefined> {
+  const [row] = await tx.execute<YearFacts>(sql`
+    select ${employment.hiredOn}::text as "hiredOn", ${company.leaveCycle} as "companyCycle",
+      (select coalesce(jsonb_object_agg(lt.id, lt.year_cycle_override), '{}'::jsonb)
+         from ${leaveType} lt where ${anyUuid(sql`lt.id`, ids)}) as overrides,
+      (select jsonb_agg(lt.id) from ${leaveType} lt where ${anyUuid(sql`lt.id`, ids)} and lt.entitlement_type = 'none') as "noBalance"
+    from ${employment}
+    inner join ${company} on ${company.id} = ${employment.companyId}
+    where ${employment.id} = ${selection.employmentId}::uuid and ${anyUuid(employment.companyId, selection.companyIds)}
+  `);
+  return row;
+}
+
+/** That statement's row, from the employment's own leave rows. */
+function yearFacts(own: OwnLeaveInputs, companyIds: readonly string[], ids: readonly string[]): YearFacts | undefined {
+  const [row] = own.employmentRows<{ companyId: string; hiredOn: string | null; companyCycle: string | null }>(
+    { companyId: employment.companyId, hiredOn: employment.hiredOn, companyCycle: company.leaveCycle });
+  if (!row || !companyIds.includes(row.companyId)) return undefined;
+  const types = own.typeRows<{ id: string; yearCycleOverride: string | null; entitlementType: string }>(
+    { id: leaveType.id, yearCycleOverride: leaveType.yearCycleOverride, entitlementType: leaveType.entitlementType }, (type) => ids.includes(type.id));
+  return {
+    hiredOn: row.hiredOn, companyCycle: row.companyCycle,
+    overrides: Object.fromEntries(types.map((type) => [type.id, type.yearCycleOverride])), noBalance: types.filter(leaveTypeHasNoBalance).map((type) => type.id),
   };
 }
 
@@ -1062,7 +1083,7 @@ export type LeaveApplicationBalanceInputs = {
 
 /**
  * acb42d8f — THE BALANCE BEHIND ONE OPEN APPLICATION: `read` gets what decides its leave year and reads the balance row itself
- * (Employee Balances' own builder, app/leave/employee-balances/rows.ts, which core does not import).
+ * (Employee Balances' own builder, app/leave/balance-rows/rows.ts, which core does not import).
  * For the employee the snapshot admitted, like everything here, and in one SAVEPOINT of that snapshot: if anything in it
  * fails, the answer is null (that section shows Retry) and the panel, the list and the snapshot stay. A refused selection
  * still throws.
@@ -1079,7 +1100,7 @@ export async function leaveManagementApplicationBalanceTx<T>(
   try {
     return await tx.transaction(async (savepoint) => {
       const sourceTypeId = await resolveBalanceSourceTypeId(savepoint, leaveTypeId);
-      const inputs = await yearInputs(savepoint, selection, [leaveTypeId, sourceTypeId]);
+      const inputs = await leaveManagementYearInputsTx(savepoint, selection, [leaveTypeId, sourceTypeId]);
       return read(savepoint, {
         employmentId: selection.employmentId, session: selection.session, sourceTypeId,
         noBalance: inputs.noBalanceTypeIds.has(leaveTypeId), hiredOn: inputs.hiredOn, cycle: inputs.cycleByType.get(sourceTypeId),
@@ -1130,6 +1151,9 @@ export function automaticAdjustmentSql(reason: SQL): SQL {
  * entry the ledger's own classifier calls a configured (manual) adjustment. The automatic system entries (carry-forward
  * forfeits and recalculations: `classifyLedgerAdjustment` 'forfeit' | 'system') are left to Leave Entitlement, where
  * they already show (HR question 3). ONE bounded statement; the classification is the ledger owner's function.
+ *
+ * 0c66303a — and, of every year, the entitlement recalculations of the same employee, which stand under that list: the rows of
+ * `listEntitlementRecalcAudit`, read in the same statement (core/leave-recalc-audit.ts).
  */
 export async function leaveManagementAdjustmentsTx(
   tx: Tx,
@@ -1137,41 +1161,47 @@ export async function leaveManagementAdjustmentsTx(
   scope: LeaveInquiryContext,
   query: InquiryQuery,
   p: { from: string; to: string },
-): Promise<{ rows: LeaveAdjustmentHistoryRow[]; more: boolean }> {
+): Promise<{ rows: LeaveAdjustmentHistoryRow[]; more: boolean; recalculations: EntitlementRecalcAuditRow[] }> {
   const selection = await verifiedInquirySelectionTx(tx, ctx, scope, query);
-  const rows = await tx.execute<{
+  // 0bf0b3f9 D3 option A: logins are named through app.actor_display_names inside this statement (actorDisplayNameSql),
+  // so the page costs the same statements with or without adjustments; the B/F run records a PERSON id (not a login),
+  // so its creator is still read through person (unchanged).
+  const [read] = await tx.execute<{ adjustments: {
     ledgerId: string; leaveTypeId: string; leaveType: string; leaveCode: string; effectiveOn: string; createdOn: string; days: string;
     reason: string | null; batchId: string | null; bfRunId: string | null; madeBy: string | null; bfCreatedBy: string | null; reversedAt: string | null;
     reversedBy: string | null; bfReversedBy: string | null;
     targetMode: string | null; targetedCount: number | null; writtenCount: number | null; criteria: unknown;
-  }>(sql`
-    select l.id as "ledgerId", l.leave_type_id as "leaveTypeId", lt.name as "leaveType", lt.code as "leaveCode",
-      l.effective_on::text as "effectiveOn",
-      (coalesce(ab.created_at, bf.created_at, l.created_at) at time zone 'Asia/Kuala_Lumpur')::date::text as "createdOn",
-      l.days::text as days, l.reason, l.adjustment_batch_id as "batchId", l.bf_import_run_id as "bfRunId",
-      -- 0bf0b3f9 D3 option A: logins are named through app.actor_display_names inside this statement (actorDisplayNameSql),
-      -- so the page costs the same statements with or without adjustments; the B/F run records a PERSON id (not a login),
-      -- so its creator is still read through person (unchanged).
-      ${actorDisplayNameSql(sql`ab.actor_user_id`)} as "madeBy", bfp.full_name as "bfCreatedBy",
-      coalesce(ab.reversed_at, bf.reversed_at)::text as "reversedAt", ${actorDisplayNameSql(sql`ab.reversed_by_user_id`)} as "reversedBy",
-      ${actorDisplayNameSql(sql`bf.reversed_by_user_id`)} as "bfReversedBy",
-      ab.target_mode as "targetMode", ab.targeted_count as "targetedCount", ab.written_count as "writtenCount", ab.criteria
-    from ${leaveLedger} l
-    inner join ${leaveType} lt on lt.id = l.leave_type_id
-    inner join ${employment} e on e.id = l.employment_id
-    left join ${leaveAdjustmentBatch} ab on ab.id = l.adjustment_batch_id
-    left join ${leaveBfImportRun} bf on bf.id = l.bf_import_run_id
-    left join ${person} bfp on bfp.id = bf.created_by_person_id
-    where l.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)}
-      and l.entry_type = 'adjustment' and l.effective_on >= ${p.from}::date and l.effective_on <= ${p.to}::date
-      and not ${automaticAdjustmentSql(sql`l.reason`)}
-    order by l.effective_on desc, l.created_at desc, l.id desc
-    limit ${LEAVE_ADJUSTMENT_HISTORY_LIMIT + 1}
+  }[]; recalculations: unknown }>(sql`
+    select ${jsonRowsSql({
+      row: sql`jsonb_build_object('ledgerId', l.id, 'leaveTypeId', l.leave_type_id, 'leaveType', lt.name, 'leaveCode', lt.code,
+        'effectiveOn', l.effective_on::text,
+        'createdOn', (coalesce(ab.created_at, bf.created_at, l.created_at) at time zone 'Asia/Kuala_Lumpur')::date::text,
+        'days', l.days::text, 'reason', l.reason, 'batchId', l.adjustment_batch_id, 'bfRunId', l.bf_import_run_id,
+        'madeBy', ${actorDisplayNameSql(sql`ab.actor_user_id`)}, 'bfCreatedBy', bfp.full_name,
+        'reversedAt', coalesce(ab.reversed_at, bf.reversed_at)::text, 'reversedBy', ${actorDisplayNameSql(sql`ab.reversed_by_user_id`)},
+        'bfReversedBy', ${actorDisplayNameSql(sql`bf.reversed_by_user_id`)},
+        'targetMode', ab.target_mode, 'targetedCount', ab.targeted_count, 'writtenCount', ab.written_count, 'criteria', ab.criteria)`,
+      from: sql`${leaveLedger} l
+        inner join ${leaveType} lt on lt.id = l.leave_type_id
+        inner join ${employment} e on e.id = l.employment_id
+        left join ${leaveAdjustmentBatch} ab on ab.id = l.adjustment_batch_id
+        left join ${leaveBfImportRun} bf on bf.id = l.bf_import_run_id
+        left join ${person} bfp on bfp.id = bf.created_by_person_id`,
+      where: sql`l.employment_id = ${selection.employmentId}::uuid and ${anyUuid(sql`e.company_id`, selection.companyIds)}
+        and l.entry_type = 'adjustment' and l.effective_on >= ${p.from}::date and l.effective_on <= ${p.to}::date
+        and not ${automaticAdjustmentSql(sql`l.reason`)}`,
+      order: sql`l.effective_on desc, l.created_at desc, l.id desc`,
+      limit: LEAVE_ADJUSTMENT_HISTORY_LIMIT + 1,
+    })} as adjustments,
+      ${entitlementRecalcAuditSql(selection.session.tenantId, selection.employmentId)} as recalculations
   `);
+  if (!read) throw new Error('Adjustment History is unavailable.');
+  const rows = read.adjustments;
   const more = rows.length > LEAVE_ADJUSTMENT_HISTORY_LIMIT;
   const kept = rows.slice(0, LEAVE_ADJUSTMENT_HISTORY_LIMIT).filter((r) => classifyLedgerAdjustment(r.reason) === 'config');
   return {
     more,
+    recalculations: entitlementRecalcAuditRows(read.recalculations),
     rows: kept
       .map((r) => ({
         ledgerId: r.ledgerId, reference: `#${r.ledgerId.slice(0, 8)}`, leaveTypeId: r.leaveTypeId, leaveType: r.leaveType, leaveCode: r.leaveCode,
