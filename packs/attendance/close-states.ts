@@ -4,7 +4,7 @@
  * with the same question as every writer asks, so it is right also for dates that another company closed, before a transfer, and for a reader
  * who may not read the stored results. Who unlocked a date, when it was closed and whether leave changed afterwards is for those who may read
  * them: for others an unlocked date is open. */
-import {and,asc,eq,sql} from 'drizzle-orm';
+import {and,asc,eq,sql,type SQL} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
 import {employment} from '../../db/schema';
 import {uuidArrayParam} from '../../db/sql-arrays';
@@ -18,37 +18,42 @@ import {addCalendarDays} from '../../lib/hr-date-calendar';
 /** The dates of one employee that are asked. The same employee can be asked for more than one range. */
 export type CloseSpan={employmentId:string;from:string;to:string};
 type Counted=Omit<AttendanceCloseState,'status'|'until'>&{n:number};
-/** One answer for each span, in order; null for an employee the reader may not see. */
+/** One answer for each span, in order; null for an employee the reader may not see. What is stored about the dates is read once for everybody, by
+ * employee and date, and put together in memory, so the work grows with the dates and not with the number of questions. Whoever asks for thousands
+ * of employees says so first (manyRequestsTx). */
 export async function closeStatesOfTx(tx:Tx,ctx:SessionContext,spans:readonly CloseSpan[]):Promise<(AttendanceCloseState|null)[]>{
  if(!spans.length)return [];
  const yesterday=addCalendarDays(todayInKualaLumpur(),-1),dates=(pick:(span:CloseSpan)=>string)=>sql`${`{${spans.map(pick).join(',')}}`}::date[]`,ids=uuidArrayParam(spans.map(span=>span.employmentId));
- const from=spans.reduce((least,span)=>span.from<least?span.from:least,spans[0].from),to=spans.reduce((most,span)=>span.to>most?span.to:most,spans[0].to);
+ const from=spans.reduce((least,span)=>span.from<least?span.from:least,spans[0].from),asked=spans.reduce((most,span)=>span.to>most?span.to:most,spans[0].to),to=asked<yesterday?asked:yesterday;
+ const tenant=sql`${ctx.tenantId}::uuid`,among=(id:SQL)=>sql`${id}=any((select ids from everybody)::uuid[])`,inside=(day:SQL)=>sql`${day} between ${from}::date and ${to}::date`;
  const rows=await tx.execute<Counted>(sql`with asked as materialized (
    select s.n,e.id,greatest(e.hired_on,s.first_day) as from_,least(coalesce(e.terminated_on,s.last_day),s.last_day,${yesterday}::date) as to_
-   from unnest(${ids},${dates(span=>span.from)},${dates(span=>span.to)}) with ordinality as s(id,first_day,last_day,n) join employment e on e.id=s.id where e.tenant_id=${ctx.tenantId}::uuid)
-  ,locked as materialized (select employment_id as id,attendance_date as day from app.attendance_closed_days(${ids},${from}::date,least(${to}::date,${yesterday}::date)))
-  ,marks as (select a.n,l.day,'closed' as kind from locked l join asked a on a.id=l.id and l.day between a.from_ and a.to_
-   union all select a.n,w.day,w.kind from asked a cross join lateral (select found.day,found.kind from (
-     select r.attendance_date as day,case when r.requested_ot_minutes is null then 'other' else 'overtime' end as kind from attendance_correction r where r.tenant_id=${ctx.tenantId}::uuid and r.employment_id=a.id and r.status='pending' and r.attendance_date between a.from_ and a.to_
-     union all select t.attendance_date,'clock' from attendance t where t.tenant_id=${ctx.tenantId}::uuid and t.employment_id=a.id and t.attendance_date between a.from_ and a.to_ and t.status<>'absent' and (t.check_in_at is null)<>(t.check_out_at is null)
-     union all select (m.claimed_at at time zone ${HR_LOCAL_TZ})::date,'offline' from mobile_offline_claim m where m.tenant_id=${ctx.tenantId}::uuid and m.employment_id=a.id and m.outcome='needs_review'
-      and m.claimed_at>=a.from_::timestamp at time zone ${HR_LOCAL_TZ} and m.claimed_at<(a.to_+1)::timestamp at time zone ${HR_LOCAL_TZ} and not exists(select 1 from mobile_offline_claim_resolution done where done.claim_id=m.id)
-    ) found offset 0) w)
-  ,days as (select n,day,bool_or(kind='closed') as closed,count(*) filter(where kind='overtime') as overtime,count(*) filter(where kind='other') as other,count(*) filter(where kind='offline') as offline,count(*) filter(where kind='clock') as clock from marks group by n,day)
-  ,counted as (select n,count(*) filter(where closed) as locked,count(*) filter(where not closed) as waiting,sum(overtime) filter(where not closed) as overtime,sum(other) filter(where not closed) as other,
-    count(*) filter(where not closed and offline>0) as offline,sum(clock) filter(where not closed) as clock from days group by n)
-  select a.n::int as n,a.id::text as "employmentId",greatest(a.to_-a.from_+1,0) as days,(coalesce(w.locked,0)-coalesce(c.closing,0))::int as closed,coalesce(c.unlocked,0)::int as unlocked,coalesce(c.closing,0)::int as closing,c.closed_on::text as "closedOn",
-   coalesce(w.waiting,0)::int as waiting,coalesce(w.overtime,0)::int as "overtimeRequests",coalesce(w.other,0)::int as "otherRequests",coalesce(w.offline,0)::int as offline,coalesce(w.clock,0)::int as "missingClock",coalesce(m.changed,0)::int as "leaveChanged" from asked a
-  left join counted w on w.n=a.n
-  left join lateral (select count(*) filter(where x.state='unlocked') as unlocked,count(*) filter(where x.state='closing') as closing,(max(x.closed_at) filter(where x.state='closed') at time zone ${HR_LOCAL_TZ})::date as closed_on from attendance_close x
-   where x.tenant_id=${ctx.tenantId}::uuid and x.employment_id=a.id and x.attendance_date between a.from_ and a.to_) c on true
-  left join lateral (select count(distinct v.attendance_date) as changed from attendance_close_event v join attendance_close x on x.tenant_id=v.tenant_id and x.employment_id=v.employment_id and x.attendance_date=v.attendance_date and x.job_id=v.job_id and x.state='closed'
-   where v.tenant_id=${ctx.tenantId}::uuid and v.employment_id=a.id and v.attendance_date between a.from_ and a.to_ and v.kind='leave_changed') m on true`);
- // What waits on a closed date (it was accepted with a remark) no longer waits. Both are put together by date once, for everybody: asking for each
- // item whether its date is closed would cost more with every employee (test/attendance-close-status-scale-77cc26d7.test.ts).
+   from unnest(${ids},${dates(span=>span.from)},${dates(span=>span.to)}) with ordinality as s(id,first_day,last_day,n) join employment e on e.id=s.id where e.tenant_id=${tenant})
+  ,everybody as materialized (select array_agg(distinct id) as ids from asked)
+  ,facts as (select l.employment_id as id,l.attendance_date as day,'locked' as kind,null::timestamptz as at from app.attendance_closed_days((select ids from everybody),${from}::date,${to}::date) l
+   union all select x.employment_id,x.attendance_date,x.state,x.closed_at from attendance_close x where x.tenant_id=${tenant} and ${among(sql`x.employment_id`)} and ${inside(sql`x.attendance_date`)} and x.state<>'open'
+   union all select v.employment_id,v.attendance_date,'leave',null from attendance_close_event v join attendance_close x on x.tenant_id=v.tenant_id and x.employment_id=v.employment_id and x.attendance_date=v.attendance_date and x.job_id=v.job_id and x.state='closed'
+    where v.tenant_id=${tenant} and ${among(sql`v.employment_id`)} and ${inside(sql`v.attendance_date`)} and v.kind='leave_changed'
+   union all select r.employment_id,r.attendance_date,case when r.requested_ot_minutes is null then 'other' else 'overtime' end,null from attendance_correction r where r.tenant_id=${tenant} and ${among(sql`r.employment_id`)} and ${inside(sql`r.attendance_date`)} and r.status='pending'
+   union all select t.employment_id,t.attendance_date,'clock',null from attendance t where t.tenant_id=${tenant} and ${among(sql`t.employment_id`)} and ${inside(sql`t.attendance_date`)} and t.status<>'absent' and (t.check_in_at is null)<>(t.check_out_at is null)
+   union all select m.employment_id,(m.claimed_at at time zone ${HR_LOCAL_TZ})::date,'offline',null from mobile_offline_claim m where m.tenant_id=${tenant} and ${among(sql`m.employment_id`)} and m.outcome='needs_review'
+    and m.claimed_at>=${from}::date::timestamp at time zone ${HR_LOCAL_TZ} and m.claimed_at<(${to}::date+1)::timestamp at time zone ${HR_LOCAL_TZ} and not exists(select 1 from mobile_offline_claim_resolution done where done.claim_id=m.id))
+  ,days as (select a.n,bool_or(f.kind='locked') as locked,bool_or(f.kind='closing') as closing,bool_or(f.kind='unlocked') as unlocked,bool_or(f.kind='leave') as leave,max(f.at) filter(where f.kind='closed') as closed_at,
+    count(*) filter(where f.kind='overtime') as overtime,count(*) filter(where f.kind='other') as other,count(*) filter(where f.kind='clock') as clock,count(*) filter(where f.kind='offline') as offline
+   from asked a join facts f on f.id=a.id and f.day between a.from_ and a.to_ group by a.n,f.day)
+  ,counted as (select n,count(*) filter(where locked) as locked,count(*) filter(where closing) as closing,count(*) filter(where unlocked) as unlocked,count(*) filter(where leave) as leave,max(closed_at) as closed_at,
+    count(*) filter(where not locked and overtime+other+clock+offline>0) as waiting,sum(overtime) filter(where not locked) as overtime,sum(other) filter(where not locked) as other,sum(clock) filter(where not locked) as clock,
+    count(*) filter(where not locked and offline>0) as offline from days group by n)
+  select a.n::int as n,a.id::text as "employmentId",greatest(a.to_-a.from_+1,0) as days,(coalesce(c.locked,0)-coalesce(c.closing,0))::int as closed,coalesce(c.unlocked,0)::int as unlocked,coalesce(c.closing,0)::int as closing,
+   (c.closed_at at time zone ${HR_LOCAL_TZ})::date::text as "closedOn",coalesce(c.waiting,0)::int as waiting,coalesce(c.overtime,0)::int as "overtimeRequests",coalesce(c.other,0)::int as "otherRequests",coalesce(c.offline,0)::int as offline,
+   coalesce(c.clock,0)::int as "missingClock",coalesce(c.leave,0)::int as "leaveChanged" from asked a left join counted c on c.n=a.n`);
+ // What waits on a closed date (it was accepted with a remark) no longer waits.
  const found=new Map(Array.from(rows,({n,...row})=>[Number(n),row] as const));
  return spans.map((span,index)=>{const row=found.get(index+1);return row?{...row,status:closeStatus(row),until:row.days>0?(span.to<yesterday?span.to:yesterday):null}:null;});
 }
+/** Before closeStatesOfTx for thousands of employees: the list of the people this reader sees is asked before the functions of each request
+ * (11130, as Approve On Behalf does). It opens nothing. For a few requests making the list costs more than the functions. */
+export const manyRequestsTx=(tx:Tx)=>tx.execute(sql`select set_config('app.attendance_visible_first','on',true)`);
 
 /** The same range for some employees, by employee. With `companyIds` it answers for Attendance Payroll Results: only for employees whom one of
  * these companies employed in the range, and only companies where the reader is an HR administrator, as the list itself. */

@@ -26,7 +26,10 @@ const DECIDED:Record<string,Decision>={
  toil_accrual:{counted:[],finds:['id','tenant_id','employment_id','worked_date','status'],left:['created_at','day_type','ot_minutes','days_credited','days_taken','accrual_basis','requested_on','approved_on','expires_on','expiry_rule','carry_forward_at_year_end','expiry_action','first_schedule_consent','source','worked_day_kind','dated_credit','note','remarks','reversed_at','reversal_reason',
   'reversal_ledger_entry_id','settled_ledger_entry_id','policy_id','ledger_entry_id','taken_by_request_id','updated_at']},
  leave_request:{counted:['leave_type_id','start_date','end_date','days','duration_type','half_day_edge','half_shift_full_deduction','hours','from_time','to_time'],finds:['id','tenant_id','employment_id','status'],left:['created_at','reason','employee_remark','parent_group_id','unpaid_consent_at','unpaid_consent_by','surviving_children','confinement_date','allowance_eligible',
-  'event_date','unpaid_days','decided_by_employment_id','decided_at','external_reference','entitlement_year','submitted_on','imported_history','approval_cc','leave_reason_id','resubmitted_from_id','submitted_by_user_id','submitted_by_employment_id','decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id']},
+  'event_date','unpaid_days','decided_by_employment_id','decided_at','external_reference','entitlement_year','submitted_on','imported_history','approval_cc','leave_reason_id','resubmitted_from_id','submitted_by_user_id','submitted_by_employment_id','decided_acting_mode','decided_on_behalf_of_employment_id','decided_by_user_id',
+  // 11220: only a cancelled application carries it (leave_request_replaced_by_cancelled), and cancelled leave is not in the digest. The date is
+  // told by what it lost, the approved leave, and by what it got, the leave that took it; the test below replaces one.
+  'replaced_by_request_id']},
  leave_request_date:{counted:['leave_request_id','days'],finds:['id','tenant_id','subject_employment_id','leave_date','status'],left:['created_at','reject_reason','decided_by_employment_id','decided_at']},
  employment_shift_arrangement:{counted:['shift_type','shift_id'],finds:['id','tenant_id','employment_id','valid_from','superseded_at'],left:['created_at','valid_to','created_by']},
 };
@@ -64,6 +67,12 @@ describe('77cc26d7 · the digest of a closed date names its columns',()=>{
    throw TAKEN_BACK;
   }).catch(error=>{if(error!==TAKEN_BACK)throw error;});
   expect(new Set(before).size).toBe(2);expect(after).toEqual(before);
+ });
+
+ it('leave that other leave replaced is told by the dates it lost; which leave took them changes nothing more',async()=>{
+  const annual=await approvedLeave(f,id,{from:may(5),type:'full_day'}),taker=await approvedLeave(f,id,{from:may(20),type:'full_day'}),[monday,tuesday]=await digests();
+  await owner.client`update leave_request set status='cancelled' where id=${annual}::uuid`;const lost=await digests();expect(lost[0]).toBe(monday);expect(lost[1]).not.toBe(tuesday);
+  await owner.client`update leave_request set replaced_by_request_id=${taker}::uuid where id=${annual}::uuid`;expect(await digests()).toEqual(lost);
  });
 
  it('a note, a place or who decided changes nothing; a time, a minute or the length of leave does, and only for its own date',async()=>{

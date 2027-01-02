@@ -21,7 +21,7 @@ import {monthBoundsOf} from '../../lib/payroll-exclusion-dates';
 import {addMonths} from '../../lib/roster-month';
 import {companyCutOffPeriodsTx,companyPaidDaysTx,employmentCutOffPeriodsTx,payrollEmploymentEnd,payrollPairKey,type PaidDaysEmployee} from '../payroll/service';
 import {attendanceCloseAccessTx} from './close-access';
-import {closeStatesOfTx,type CloseSpan} from './close-states';
+import {closeStatesOfTx,manyRequestsTx,type CloseSpan} from './close-states';
 import {attendancePayMonthsFor,attendancePayResultsTx,coveredSpans,paidDaysFields,spanOf} from './pay-results';
 
 /** The most employees one page reads: every employee on it costs the work of a month of attendance. */
@@ -89,7 +89,7 @@ async function closeStatesWhereTx(tx:Tx,ctx:SessionContext,p:AttendancePayFilter
  const paid=[...(await companyPaidDaysTx(tx,{employees,companyIds:p.companyIds,payPeriod:p.payMonth,from:monthBoundsOf(addMonths(p.payMonth,-1)+'-01').start,to:monthBoundsOf(addMonths(p.payMonth,1)+'-01').end})).values()];
  const periods=await employmentCutOffPeriodsTx(tx,{pairs:paid,payPeriod:p.payMonth,types:['overtime','attendance']});
  const spans=paid.flatMap((days):CloseSpan[]=>{const own=coveredSpans(days,periods.get(payrollPairKey(days))!,p.from,p.to),span=spanOf([...own.overtime,...own.attendance]);return span?[{employmentId:days.employmentId,...span}]:[];});
- return (await closeStatesOfTx(tx,ctx,spans)).flatMap(state=>state??[]);
+ await manyRequestsTx(tx);return (await closeStatesOfTx(tx,ctx,spans)).flatMap(state=>state??[]);
 }
 const closeStatesOfList=(tx:Tx,ctx:SessionContext,p:AttendancePayFilter,where:SQL|undefined)=>withinWaitTx(tx,'status',part=>closeStatesWhereTx(part,ctx,p,where));
 const withStatus=(states:readonly AttendanceCloseState[],status:CloseStatus)=>states.filter(state=>state.status===status).map(state=>state.employmentId);

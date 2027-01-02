@@ -6,22 +6,38 @@
  * longer waits. So every item has to be compared with the closed dates, and the answer is known by hand.
  *
  * With more than 10,000 employees the numbers and the filter are not given; the page says so, and the list itself opens as usual. The times are
- * printed as ATTENDANCE_CLOSE_STATUS. All names are invented. */
+ * printed as ATTENDANCE_CLOSE_STATUS, and the plans of the slowest statements as ATTENDANCE_CLOSE_STATUS_PLAN: both also when an answer is wrong or
+ * too late, so nothing is checked before they are out. The page gives its answer up after 4 seconds; the plans are made without that limit, here
+ * and nowhere else. All names are invented. */
 import {writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {and,asc,eq,sql} from 'drizzle-orm';
 import {afterAll,beforeAll,expect,it} from 'vitest';
-import type {SessionContext} from '../db/client';
+import {withTenant,type SessionContext,type Tx} from '../db/client';
+import {employment as everybody} from '../db/schema';
 import {parseKeysetPageQuery} from '../lib/pagination';
+import {closeStatesOfTx,manyRequestsTx,type CloseSpan} from '../packs/attendance/close-states';
+import {coveredSpans,paidDaysFields,spanOf} from '../packs/attendance/pay-results';
 import {attendancePayCloseCounts,attendancePayListIds,attendancePayListPage} from '../packs/attendance/service';
+import {companyPaidDaysTx,employmentCutOffPeriodsTx,payrollPairKey} from '../packs/payroll/service';
 import {closeAll,entitledCtx,migrateTestDb,owner} from './harness';
 import {attendancePayScale} from './helpers/attendance-pay-scale-fixture';
+import {closeStatesByEmployeeTx} from './helpers/close-states-by-employee';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
-import {explainStatements,observeStatements} from './helpers/statement-observer';
+import {explainStatements,observeStatements,type Captured} from './helpers/statement-observer';
 import {copies,madeId} from './helpers/table-copies';
 
 const EMPLOYEES=9_990;
 const hrDay=createPinnedHrDay();
 beforeAll(migrateTestDb);afterAll(async()=>{hrDay.release();await closeAll();});
+
+const FIRST=/attendance_visible_first/;
+/** The same statements without the time limit of the page, and compiled as little as there. */
+const unlimited=(statements:readonly Captured[])=>statements.filter(one=>!/statement_timeout/.test(one.sql)).map(one=>/^set local jit=off$/i.test(one.sql.trim())?{sql:"select set_config('jit','off',true)",params:[]}:one);
+async function plansOf(name:string,statements:readonly Captured[],most=3):Promise<void>{
+ const plans=await explainStatements(unlimited(statements),14);
+ for(const {sql:text,...row} of [...plans].sort((a,b)=>(b.executionMs??0)+(b.planningMs??0)-(a.executionMs??0)-(a.planningMs??0)).slice(0,most))console.log('ATTENDANCE_CLOSE_STATUS_PLAN '+JSON.stringify({name,of:plans.length,sql:text.replace(/\s+/g,' ').slice(0,140),...row}));
+}
 
 it('the closing status of 10,000 employees with half a month closed, and the sentence for more than that',async()=>{
  hrDay.pin();const {f,modelId,buildMs}=await attendancePayScale({employees:EMPLOYEES,unsent:0,history:0,day:hrDay.day});
@@ -43,15 +59,40 @@ it('the closing status of 10,000 employees with half a month closed, and the sen
   await work();const seen=[];for(let round=0;round<3;round++)seen.push(await observeStatements(work));
   const middle=seen.sort((a,b)=>a.ms-b.ms)[1];report[name]={ms:Math.round(middle.ms),statements:middle.statements.length};return middle;
  };
+ const counted=await timed('the four numbers',()=>attendancePayCloseCounts(ctx,filter)),pending=await timed('page of 50, Pending Closing',()=>page(50,{status:'pending'})),open=await timed('page of 50, Open',()=>page(50,{status:'open'}));
+ const short=await timed('page of 50',()=>page(50)),plain=await timed('page of 200',()=>page(200));
+ const say=()=>{console.log('ATTENDANCE_CLOSE_STATUS '+JSON.stringify(report));if(process.env.AIHR_FOCUSED_EVIDENCE_DIR)writeFileSync(join(process.env.AIHR_FOCUSED_EVIDENCE_DIR,'77cc26d7-attendance-close-status.json'),JSON.stringify(report,null,2));};
+ say();
+
+ // Each read behind the numbers by itself, one after the other as the page asks them, and the closing status read in two ways: together for
+ // everybody, and with a look into every table for each employee; with the list of visible people asked first, and without.
+ const MAY={from:'2026-05-01',to:'2026-05-31'},bare=async(tx:Tx)=>{await tx.execute(sql`set local jit=off`);await tx.execute(sql`set local statement_timeout=120000`);};
+ const middleOf=async<T,>(name:string,work:()=>Promise<T>,rounds=3)=>{const seen=[];for(let round=0;round<rounds;round++)seen.push(await observeStatements(work));
+  const middle=seen.sort((a,b)=>a.ms-b.ms)[Math.floor(rounds/2)];report[name]={ms:Math.round(middle.ms),statements:middle.statements.length};return middle.result;};
+ const spans=await withTenant(ctx,async tx=>{
+  await bare(tx);const companyIds=[f.b.companyId],payPeriod='2026-05';
+  const employees=await middleOf('alone: the employees',()=>tx.select({employmentId:everybody.id,...paidDaysFields()}).from(everybody).where(and(eq(everybody.tenantId,ctx.tenantId),eq(everybody.companyId,f.b.companyId))).orderBy(asc(everybody.id)));
+  const paid=[...(await middleOf('alone: companyPaidDaysTx',()=>companyPaidDaysTx(tx,{employees,companyIds,payPeriod,from:'2026-04-01',to:'2026-06-30'}))).values()];
+  const periods=await middleOf('alone: employmentCutOffPeriodsTx',()=>employmentCutOffPeriodsTx(tx,{pairs:paid,payPeriod,types:['overtime','attendance']}));
+  return paid.flatMap((days):CloseSpan[]=>{const own=coveredSpans(days,periods.get(payrollPairKey(days))!),span=spanOf([...own.overtime,...own.attendance]);return span?[{employmentId:days.employmentId,...span}]:[];});
+ });
+ report.spans={asked:spans.length,wholeMonth:spans.filter(span=>span.from===MAY.from&&span.to===MAY.to).length};
+ const WAYS={together:closeStatesOfTx,'by employee':closeStatesByEmployeeTx} as const,answers:Record<string,string>={};
+ for(const size of [1,50,200,spans.length])for(const [way,read] of Object.entries(WAYS))for(const first of [true,false]){
+  const name=`status of ${size}, ${way}${first?', visible people first':''}`,rounds=size===spans.length&&!first?1:3;
+  answers[name]=JSON.stringify(await withTenant(ctx,async tx=>{await bare(tx);if(first)await manyRequestsTx(tx);return middleOf(name,()=>read(tx,ctx,spans.slice(0,size)),rounds);}));
+ }
+ say();
+ await plansOf('the four numbers',counted.statements,5);await plansOf('the four numbers, without the visible people first',counted.statements.filter(one=>!FIRST.test(one.sql)),1);
+ for(const [way,read] of Object.entries(WAYS))for(const size of [200,spans.length])await plansOf(`status of ${size}, ${way}`,(await observeStatements(()=>withTenant(ctx,async tx=>{await bare(tx);await manyRequestsTx(tx);return read(tx,ctx,spans.slice(0,size));}))).statements,1);
+
+ // Every way of reading gives the same answer.
+ for(const size of [1,50,200,spans.length])expect(new Set(Object.entries(answers).filter(([name])=>name.startsWith(`status of ${size},`)).map(([,answer])=>answer)).size,`${size} employees`).toBe(1);
  // The two model employees of the fixture have open dates and nothing that waits.
- const counted=await timed('the four numbers',()=>attendancePayCloseCounts(ctx,filter));expect(counted.result).toEqual({counts:{open:2,pending:EMPLOYEES,closed:0,unlocked:0}});
- const pending=await timed('page of 50, Pending Closing',()=>page(50,{status:'pending'})),first=pending.result.rows[0];
- expect(pending.result.rows).toHaveLength(50);expect(first.close[0]).toMatchObject({status:'pending',days:31,closed:15,unlocked:0,waiting:1,overtimeRequests:1,otherRequests:0,offline:0,missingClock:0});
- const open=await timed('page of 50, Open',()=>page(50,{status:'open'}));expect(open.result.rows).toHaveLength(2);expect(open.result.rows.map(row=>row.employmentId)).toContain(modelId);
- const plain=await timed('page of 200',()=>page(200));expect(plain.result.rows).toHaveLength(200);
- report.slowest=(await explainStatements(counted.statements,3)).sort((a,b)=>(b.executionMs??0)-(a.executionMs??0)).slice(0,4).map(row=>({sql:row.sql.replace(/\s+/g,' ').slice(0,120),ms:row.executionMs,planningMs:row.planningMs,hotspots:row.hotspots,...(row.error?{error:row.error}:{})}));
- console.log('ATTENDANCE_CLOSE_STATUS '+JSON.stringify(report));
- if(process.env.AIHR_FOCUSED_EVIDENCE_DIR)writeFileSync(join(process.env.AIHR_FOCUSED_EVIDENCE_DIR,'77cc26d7-attendance-close-status.json'),JSON.stringify(report,null,2));
+ expect(counted.result).toEqual({counts:{open:2,pending:EMPLOYEES,closed:0,unlocked:0}});
+ expect(pending.result.rows).toHaveLength(50);expect(pending.result.rows[0].close[0]).toMatchObject({status:'pending',days:31,closed:15,unlocked:0,waiting:1,overtimeRequests:1,otherRequests:0,offline:0,missingClock:0});
+ expect(open.result.rows).toHaveLength(2);expect(open.result.rows.map(row=>row.employmentId)).toContain(modelId);
+ expect(short.result.rows).toHaveLength(50);expect(plain.result.rows).toHaveLength(200);
 
  // One more employee than is answered for: no number, never a wrong one, and the list as usual.
  const more='generate_series(1,20) n',employment=madeId('more','n'),person=madeId('moreperson','n');
