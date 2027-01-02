@@ -105,7 +105,8 @@ export default async function LeaveConfigGeneratePage({
   const years = entitlementYearOptions(currentYear);
 
   return (
-    <div className="space-y-6">
+    // The height of the window goes down to the form, whose bar stands at the bottom of it (598a34e2).
+    <div className="flex shrink-0 grow flex-col gap-6">
       <PageHeader
         title={header.title}
         description={header.description}

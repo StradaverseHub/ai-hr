@@ -21,6 +21,10 @@
  * THREE WAYS TO CHOOSE, AND EACH KEEPS WHAT WAS CHOSEN: only the chosen one posts. "All employees in the entitlement tables" is the
  * one the page opens with; it posts no employee, and the server works them out when the run starts.
  *
+ * BACK AND NEXT STAY AT THE BOTTOM OF THE WINDOW on every step (598a34e2), and the employee list of step 2 takes the height that is
+ * left above them. `data-generate-form` makes <main> a column for that (app/globals.css), down which each block below hands on its
+ * height: page, form, card, step, list. The blocks stand apart by `gap`, which a hidden part takes no share of.
+ *
  * GENERATE AGAIN (`again`) opens the steps with the choices of a run and the employees it failed for, as the server read them from
  * the run. They are picked one by one, so HR can take somebody out or add somebody.
  */
@@ -34,11 +38,13 @@ import { GenerateSelection, useGenerationSelection, type GenerationQuestion, typ
 import { UntilMonthField } from '@/components/leave/generate-until-month';
 import { Button, Card, Field, inputCls } from '@/components/ui';
 import { ChipMultiSelect } from '@/components/ui/chip-multi-select';
+import { FLOATING_BAR_ATTR } from '@/components/ui/fit-to-view';
 import { StepProgress } from '@/components/ui/step-progress';
 import type { CriteriaSection } from '@/core/org-criteria-form';
 import { hasCriteria, type CriteriaValues } from '@/lib/criteria-values';
 import { canGenerateUntilMonth, defaultUntilMonth } from '@/lib/leave-generation-month';
 import type { GenerationTargetMode } from '@/lib/leave-generation-status';
+import { cn } from '@/lib/utils';
 import type { LeaveGenerationAgain } from '@/packs/leave/service';
 
 type Opt = { value: string; label: string };
@@ -234,8 +240,19 @@ export function GenerateForm({
             : pasteUnread ? tGenerate('who.pasteUnread')
               : tSelected(mode === 'tables' ? 'nobodyTables' : 'nobodyFilters');
 
+  /** The step whose list reaches down to the bar. People picked one by one make a list as long as they are. */
+  const fills = step === 'employees' && mode !== 'individual';
+
   return (
-    <form aria-busy={selection.busy} data-action-region action={action} className="space-y-6" onKeyDown={keepEnter} data-testid="generate-form">
+    <form
+      aria-busy={selection.busy}
+      data-action-region
+      data-generate-form
+      action={action}
+      className="flex shrink-0 grow flex-col gap-4"
+      onKeyDown={keepEnter}
+      data-testid="generate-form"
+    >
       <StepProgress
         ariaLabel={t('generateFlowAria')}
         current={step}
@@ -250,7 +267,7 @@ export function GenerateForm({
         ]}
       />
 
-      <Card className="space-y-5 p-4 sm:p-5 monolith:px-0">
+      <Card className={cn('flex flex-col gap-5 p-4 sm:p-5 monolith:px-0', fills && 'grow')}>
         <div className="min-w-0">
           <h2 ref={introRef} tabIndex={-1} className="scroll-mt-52 text-base font-semibold outline-none">
             {tSteps('position', { step: at + 1, total: STEP_KEYS.length, label: heads[step].title })}
@@ -338,10 +355,12 @@ export function GenerateForm({
         </section>
 
         {/* 2 Employee Selection: how, then who, one under the other at the full width whichever way they are chosen. */}
-        <section hidden={step !== 'employees'} data-generate-step="employees" className="space-y-5">
+        <section hidden={step !== 'employees'} data-generate-step="employees" className={cn('flex min-w-0 flex-col gap-5', fills && 'grow')}>
           <input type="hidden" name="targetMode" value={mode} />
-          <div className="min-w-0 space-y-4">
+          <div className="flex min-w-0 flex-col gap-4">
             <CriteriaFilter
+              // No room under the three ways for filters that are not shown.
+              className={mode === 'criteria' ? undefined : 'space-y-0'}
               sections={criteriaSections}
               values={criteria}
               onChange={setCriteria}
@@ -377,9 +396,13 @@ export function GenerateForm({
         </section>
       </Card>
 
-      {/* Back on the left and Next on the right of every step, in one place of one height. On a phone the reason beside Next takes
-          several rows, so their room is kept and the buttons do not give way to it. */}
-      <Card className="flex min-h-24 items-center justify-between gap-4 p-4 sm:min-h-16 monolith:px-0" data-testid="generate-footer">
+      {/* Back on the left and Next on the right of every step, in one place of one height: the bottom of the window. On a phone the
+          reason beside Next takes several rows, so their room is kept and the buttons do not give way to it. An open list ends above it. */}
+      <div
+        {...{ [FLOATING_BAR_ATTR]: '' }}
+        className="sticky bottom-0 z-20 mt-auto flex min-h-24 items-center justify-between gap-4 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-card-foreground shadow-[0_-4px_12px_rgb(0_0_0/0.06)] sm:min-h-16 monolith:px-0 monolith:shadow-none"
+        data-testid="generate-footer"
+      >
         {at > 0 ? (
           <Button type="button" variant="outline" className="shrink-0" onClick={() => show(STEP_KEYS[at - 1])}>
             {t('adjustmentsBack')}
@@ -400,7 +423,7 @@ export function GenerateForm({
             </Button>
           )}
         </div>
-      </Card>
+      </div>
     </form>
   );
 }

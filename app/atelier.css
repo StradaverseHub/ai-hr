@@ -130,6 +130,8 @@
   @media (min-width: 640px) {
     :root[data-ui-theme='atelier'] [data-app-content] > main:has([data-leave-type-workspace]) { padding: .75rem .75rem 0; }
   }
+  /* 598a34e2 — the bar of Generate Entitlement stands on the window's edge (app/globals.css). */
+  :root[data-ui-theme='atelier'] [data-app-content] > main:has([data-generate-form]) { padding-bottom: 0; }
   :root[data-ui-theme='atelier'] main h1 { letter-spacing: -.015em; }
 
   /* ── Cards, form focus, the company switcher ──────────────────────────────────────────────────── */

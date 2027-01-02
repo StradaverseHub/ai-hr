@@ -8,18 +8,22 @@
  * run selects again when it starts. A count is kept WITH the choices it belongs to: `known` is the answer to what the form holds now,
  * and nothing else is given as its number.
  *
- * IT HOLDS STILL. While the next answer is read the last one of the same method stays, dimmed. The table keeps the height of a full
- * page, the lines above and below it one height each, whatever they say, so a filter moves nothing. Only people picked one by one
- * make a list that grows as they are picked, up to a page.
+ * IT HOLDS STILL. While the next answer is read the last one of the same method stays, dimmed. The list scrolls inside one box, whose
+ * height does not depend on what it holds (598a34e2), and the lines above and below it keep one height each, whatever they say: so a
+ * filter moves nothing. Only people picked one by one make a box that grows as they are picked, up to the same height.
+ *
+ * THE BOX TAKES THE HEIGHT THAT IS LEFT. `--around` is what stands above and below it in the window, measured with everybody in the
+ * entitlement tables (on a phone, where the page scrolls in any case, from the number down). It holds where the filters make the page
+ * longer than the window; where the step is shorter, the box grows into the rest by itself (`grow`), in every look and language.
  */
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { PagedSearchBox, PagedSearchPager, usePagedSearch, type PagedSearch, type SearchAnswer } from '@/components/paged-search';
-import { tableWrapCls, tbodyCls, thCls, theadCls } from '@/components/ui';
+import { tbodyCls, thCls, theadCls } from '@/components/ui';
 import type { CriteriaValues } from '@/lib/criteria-values';
 import { employeeCoverageHref } from '@/lib/leave-configuration-tabs';
-import { GENERATION_PEOPLE_PAGE, type GenerationSelectedRow } from '@/lib/leave-generation-people';
+import type { GenerationSelectedRow } from '@/lib/leave-generation-people';
 import type { GenerationTargetMode } from '@/lib/leave-generation-status';
 import { cn } from '@/lib/utils';
 import type { LeaveGenerationSelectionPage } from '@/packs/leave/service';
@@ -37,6 +41,12 @@ type SelectedPage = LeaveGenerationSelectionPage & { to: GenerationQuestion };
 
 const WAIT_MS = 250;
 const ROW_HEIGHT = 48;
+/** Never less than the column names and three rows, never more than the column names and a full page of 25. */
+const BOX = '[--around:38rem] max-sm:[--around:31rem]';
+const FILLED = 'grow shrink-0 basis-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)] max-h-[78rem]';
+const GROWING = 'max-h-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)]';
+/** The names of the columns stay while the rows pass under them: nothing shows through, and the line below goes with them. */
+const headCls = cn(thCls, 'border-b-0! bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] shadow-[inset_0_-1px_0_var(--border)] atelier:bg-sidebar');
 
 /** The selection of what the form holds now. `active` false: it is not on screen, or there is nothing to ask yet. */
 export function useGenerationSelection(select: SelectEmployees, question: GenerationQuestion, active: boolean) {
@@ -102,8 +112,6 @@ export function GenerateSelection({
   const rows = page?.rows ?? [];
   const query = list.search.trim();
   const empty = nobodyPicked || (page !== null && rows.length === 0);
-  const keep = mode === 'individual' ? Math.min(Math.max(chosen, 1), GENERATION_PEOPLE_PAGE) : GENERATION_PEOPLE_PAGE;
-  const spare = Math.max(0, keep - rows.length - (empty ? 1 : 0));
   const selected = nobodyPicked ? 0 : (page?.selected ?? null);
   const by = mode === 'tables' ? 'byTables' : mode === 'individual' ? 'byPicks' : filtered ? 'byFilters' : 'byNoFilter';
   const outside = mode === 'tables' ? (page?.outside ?? null) : null;
@@ -112,8 +120,14 @@ export function GenerateSelection({
     : page === null
       ? { ...list, page: null, previous: null, next: null }
       : list;
+  // Other employees are read from the first one; the same ones, read again, stay where HR was.
+  const box = useRef<HTMLDivElement>(null);
+  const shown = `${mode} ${rows.map((r) => r.employmentId).join(' ')}`;
+  useLayoutEffect(() => {
+    if (box.current) box.current.scrollTop = 0;
+  }, [shown]);
   return (
-    <section aria-label={tSelected('title')} aria-busy={busy} data-testid="generate-selected" className="min-w-0 space-y-3">
+    <section aria-busy={busy} data-testid="generate-selected" className={cn('flex min-w-0 flex-col gap-3', mode !== 'individual' && 'grow')}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p role="status" className={cn('flex min-h-10 min-w-0 flex-wrap items-baseline gap-x-2 text-sm transition-opacity', busy && 'opacity-60')}>
           {selected === null ? (
@@ -148,20 +162,32 @@ export function GenerateSelection({
           ) : null}
         </p>
       ) : null}
-      <div className={tableWrapCls}>
-        <table aria-label={tSelected('title')} className="w-full min-w-[44rem] table-fixed text-sm [&_tr[data-employee]>td]:py-1!">
+      {/* The one box that scrolls, both ways. At its end the page goes on. `isolate`: its column names never come over the page. */}
+      <div
+        ref={box}
+        role="region"
+        aria-label={tSelected('title')}
+        tabIndex={0}
+        data-testid="generate-selected-list"
+        className={cn(
+          'report-scroll relative isolate overflow-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          BOX,
+          mode === 'individual' ? GROWING : FILLED,
+        )}
+      >
+        <table aria-label={tSelected('title')} className="w-full min-w-[56rem] table-fixed text-sm [&_tr[data-employee]>td]:py-1!">
           <colgroup>
             <col className="w-[30%]" />
             <col className="w-[28%]" />
             <col className="w-[20%]" />
             <col />
           </colgroup>
-          <thead className={theadCls}>
+          <thead className={cn(theadCls, 'sticky top-0 z-10')}>
             <tr>
-              <th scope="col" className={thCls}>{t('generateIssuesEmployee')}</th>
-              <th scope="col" className={thCls}>{tCriteria('company')}</th>
-              <th scope="col" className={thCls}>{tCriteria('department')}</th>
-              <th scope="col" className={thCls}>{tCriteria('position')}</th>
+              <th scope="col" className={headCls}>{t('generateIssuesEmployee')}</th>
+              <th scope="col" className={headCls}>{tCriteria('company')}</th>
+              <th scope="col" className={headCls}>{tCriteria('department')}</th>
+              <th scope="col" className={headCls}>{tCriteria('position')}</th>
             </tr>
           </thead>
           <tbody className={cn(tbodyCls, 'transition-opacity', busy && 'opacity-60')}>
@@ -181,11 +207,6 @@ export function GenerateSelection({
                 <td colSpan={4} className="px-3 py-1 text-muted-foreground">
                   {nobodyPicked ? t('generateEmployeeNonePicked') : query ? t('generateEmployeeNoMatch', { query }) : tSelected(mode === 'tables' ? 'nobodyTables' : 'nobodyFilters')}
                 </td>
-              </tr>
-            ) : null}
-            {spare > 0 ? (
-              <tr aria-hidden>
-                <td colSpan={4} style={{ height: spare * ROW_HEIGHT }} />
               </tr>
             ) : null}
           </tbody>
