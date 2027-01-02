@@ -4,6 +4,7 @@
  *  - who may open them: HR Admins, in the companies their role was given for. A manager, an employee, an HR Admin of another company
  *    and an HR Admin of another customer see nothing;
  *  - what they say: figures counted by hand from the clock times of MAY 2026 (09:00 to 18:00, RM 0.50 a minute, RM 100.00 a day);
+ *  - a date reads the same in the list, when it is opened, and on the two attendance screens, also when nothing is deducted for it;
  *  - the file has the same figures, and only somebody with payroll rights for every company in it can ask for it;
  *  - the warning names the company, the employees and the dates, links to the list only for somebody who may open it, never stops
  *    anything, and says so when the check itself fails;
@@ -14,8 +15,10 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {NextIntlClientProvider} from 'next-intl';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it,vi} from 'vitest';
 
-const state=vi.hoisted(()=>({session:undefined as unknown,cookies:{} as Record<string,string>}));
+const state=vi.hoisted(()=>({session:undefined as unknown,cookies:{} as Record<string,string>,panels:new Map<string,unknown>()}));
 vi.mock('../lib/session',async importOriginal=>({...(await importOriginal<typeof import('../lib/session')>()),getSession:async()=>state.session,getBrowserCommandSession:async()=>state.session}));
+// The panel of a date is drawn when it is opened: its contents are kept here under the words of its button.
+vi.mock('../app/attendance/payroll-results/[employmentId]/date-panel',()=>({AttendancePayDatePanel:({label,children}:{label:string;children:unknown})=>{state.panels.set(label,children);return label;}}));
 vi.mock('next/cache',async importOriginal=>({...await importOriginal<typeof import('next/cache')>(),revalidatePath:vi.fn(),revalidateTag:vi.fn()}));
 vi.mock('next/navigation',async importOriginal=>({...await importOriginal<typeof import('next/navigation')>(),
  redirect:vi.fn((url:string)=>{throw new Error(`NEXT_REDIRECT ${url}`);}),notFound:vi.fn(()=>{throw new Error('NEXT_NOT_FOUND');}),
@@ -46,6 +49,7 @@ import {runBulkJobTick} from '../core/bulk-job-worker';
 import {resetProcessedBatch} from '../core/payroll';
 import {transactionExportJobHandler} from '../core/payroll-transaction-export';
 import {generatePayslips} from '../packs/payroll/service';
+import {formatDmy} from '../lib/date-display';
 import {closeAll,createAppUser,entitledCtx,harnessSnapshot,migrateTestDb,owner,seedBase,setModule,setSetting} from './harness';
 import {clocked,daysItem,deductionBase,group,may,minutesItem,openRun,present,savedSetting,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 import {hourPattern,limitGroup,limitWorker,openCutOffPeriod,overtimeDay,sendDays} from './helpers/overtime-limit-fixture';
@@ -177,6 +181,33 @@ describe('77cc26d7 · the list, one employee and the file',()=>{
   const four=await measure('list, 4 employees',()=>list({month:'2026-05'}));
   expect(four).toEqual(one);
   for(const [seen,budget] of [[four,BUDGET.list],[person,BUDGET.employee]] as const){expect(seen.transactions).toBeLessThanOrEqual(budget.transactions);expect(seen.statements).toBeLessThanOrEqual(budget.statements);}
+ },240_000);
+});
+
+describe('77cc26d7 · what is recorded and not deducted',()=>{
+ it('an absence on a working day, and one on a public holiday that HR made a working day, are in the list and in the panel in the same words',async()=>{
+  f=await deductionBase();const who=await worker(f,{ruleId:await group(f,'Fictional without deductions'),name:'Fictional Hana'}),id=who.employmentId,LATE=may(5),WORKDAY=may(6),WORKED_HOLIDAY=may(13),HOLIDAY=may(14);
+  for(const holidayDate of [WORKED_HOLIDAY,HOLIDAY])await owner.db.insert(s.holiday).values({tenantId:f.b.tenantId,country:'MY',holidayDate,name:`Fictional holiday ${holidayDate}`});
+  await owner.db.insert(s.attendanceDayAdjustment).values({tenantId:f.b.tenantId,employmentId:id,attendanceDate:WORKED_HOLIDAY,shiftId:who.shiftId,dayKind:'workday',reason:'Fictional reason',updatedBy:'fixture'});
+  await clocked(f,id,LATE,'09:20','18:00');await present(f,id,{except:[LATE,WORKDAY,WORKED_HOLIDAY,HOLIDAY]});as(await groupAdmin());
+
+  expect(row(await list({month:'2026-05'}),id)).toEqual(expect.arrayContaining(['Late In: 20 minutes Not deducted','2 days Not deducted']));
+  state.panels.clear();const page=await employeePage(id,{month:'2026-05'});
+  const ABSENCE='1 day Not deducted',MINUTES='Late In: 20 minutes Not deducted',opened=(date:string)=>words(renderToStaticMarkup(createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'Asia/Kuala_Lumpur'} as never,state.panels.get(formatDmy(date)) as ReactNode)));
+  expect(dateRow(page,WORKDAY)).toContain(ABSENCE);expect(dateRow(page,WORKED_HOLIDAY)).toContain(ABSENCE);expect(dateRow(page,LATE)).toContain(MINUTES);
+  // A public holiday that stays one is no absence: it is not in the list at all.
+  expect(dateRow(page,HOLIDAY)).toEqual([]);expect([...state.panels.keys()]).toEqual([LATE,WORKDAY,WORKED_HOLIDAY].map(formatDmy));
+  // The corrected day says what it counts as, in the list and in the panel.
+  expect(dateRow(page,WORKED_HOLIDAY)[1]).toBe('Normal day');expect(opened(WORKED_HOLIDAY)).toContain('Day type Normal day');
+
+  // The day of the employee's Attendance screen and Attendance Breakdown draw the same table.
+  const day=async(date:string)=>{const shown=await html(IndividualDayPage({params:Promise.resolve({date}),searchParams:Promise.resolve({emp:id})})),at=shown.indexOf('data-day-section="payroll-results"');expect(at,date).toBeGreaterThan(0);return words(shown.slice(at).replace(/^[^>]*>/,''));};
+  const breakdown=words(await html(BreakdownPage({searchParams:Promise.resolve({emp:id,from:LATE,to:WORKED_HOLIDAY})} as never)));
+  for(const [date,said] of [[WORKDAY,`Absent ${ABSENCE}`],[WORKED_HOLIDAY,`Absent ${ABSENCE}`],[LATE,`Late In and Early Out ${MINUTES}`]] as const){
+   expect(opened(date),date).toContain(said);expect(opened(date),date).not.toContain('There is no result for Payroll on this date.');expect((await day(date)).startsWith(`Payroll results ${said}`),date).toBe(true);}
+  expect(breakdown.split(`Payroll results Absent ${ABSENCE}`)).toHaveLength(3);expect(breakdown).toContain(`Payroll results Late In and Early Out ${MINUTES}`);
+  // The holiday itself has nothing for Payroll, and says so.
+  expect(await day(HOLIDAY)).toMatch(/^Payroll results There is no result for Payroll on this date\./);
  },240_000);
 });
 
