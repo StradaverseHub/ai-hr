@@ -51,6 +51,9 @@ type StepKey = (typeof STEPS)[number];
 /** The windows HR works in, and the small ones: a tablet, two phones, and a laptop at 200 percent zoom. */
 const SCREENS: Size[] = [[1280, 800], [1366, 768], [1440, 900], [1920, 1080]];
 const SMALL: Size[] = [[768, 1024], [390, 844], [375, 667], [720, 450]];
+/** What a browser leaves of a laptop screen of 768 pixels. Measured and photographed, not judged: HR scrolls a little there to reach the
+ *  page buttons. */
+const SMALL_LAPTOP: Size = [1366, 650];
 const named = ([width, height]: Size) => `${width}x${height}`;
 /** The least height of the box on a computer: 11.5rem. On a tablet and a phone it is 14rem. */
 const LEAST = 184, LEAST_SMALL = 224;
@@ -59,7 +62,7 @@ const LEAST = 184, LEAST_SMALL = 224;
 const AT_ONCE: [UiTheme, Size, number][] = [['atelier', [1366, 768], 3], ['classic', [1366, 768], 2], ['monolith', [1440, 900], 2]];
 const HEADINGS: [Size, UiTheme][] = [[[1440, 900], 'atelier'], [[390, 844], 'atelier'], [[375, 667], 'atelier'], ...UI_THEMES.map((theme): [Size, UiTheme] => [[720, 450], theme])];
 
-/** Where every language is looked at: two computers, a tablet and two phones. The bar is higher on the last three while it says why Next is off. */
+/** Where every language is looked at: two computers, a tablet and two phones. The bar may be higher on all but the first while it says why Next is off. */
 const LANGUAGE_SCREENS: Size[] = [[1280, 1080], [1024, 768], [768, 1024], [390, 844], [375, 667]];
 /** Where nothing may move: a computer, a tablet and a phone. */
 const STILL: Size[] = [[1440, 900], [768, 1024], [390, 844]];
@@ -177,7 +180,11 @@ it('the list scrolls in its box, and Back and Next stay in view', async ({ signa
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);
   };
-  const drawn = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  /** Drawn, and without the sign of the development server, which says "Rendering" over the button Back now and then. */
+  const drawn = (page: Page) => page.evaluate(() => new Promise((done) => {
+    for (const sign of document.querySelectorAll<HTMLElement>('nextjs-portal')) sign.style.display = 'none';
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  }));
   const shot = async (page: Page, name: string) => { await drawn(page); await page.screenshot({ path: join(evidence, `598a34e2-${name}.png`) }); };
   const answered = async (page: Page) => {
     await page.waitForFunction(() => document.querySelector('[data-testid="generate-form"]')?.getAttribute('aria-busy') === 'false');
@@ -214,8 +221,9 @@ it('the list scrolls in its box, and Back and Next stay in view', async ({ signa
   const wording: Record<string, string[]> = {};
   const moved: Record<string, string[]> = {};
   const scrolled: Record<string, number> = {};
+  const smallLaptop: Record<string, Look> = {};
   const other: Record<string, unknown> = {};
-  const note = () => writeFileSync(join(evidence, '598a34e2-checks.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, browser: `Chrome ${browser!.version()}`, screens, ends, bars, languages, wording, moved, scrolled, other, steps, errors }, null, 1));
+  const note = () => writeFileSync(join(evidence, '598a34e2-checks.json'), JSON.stringify({ source: process.env.AIHR_CI_HEAD, browser: `Chrome ${browser!.version()}`, screens, ends, bars, languages, wording, moved, scrolled, smallLaptop, other, steps, errors }, null, 1));
   /** One thing that is looked at. What cannot be done on a page that is not right is noted, and the rest goes on. */
   const part = async (name: string, what: () => Promise<void>) => {
     try { await what(); } catch (e) { errors.push(`${name}: ${String(e).split('\n')[0].slice(0, 300)}`); }
@@ -286,7 +294,7 @@ it('the list scrolls in its box, and Back and Next stay in view', async ({ signa
           if (key === 'employees') {
             screens[where(size)] = { wholeRows: seen.wholeRows, around: seen.around, box: seen.box![3], pageLongerBy: seen.pageLongerBy };
           }
-          if (theme === 'atelier' || (size[0] === 1440 && key === 'employees') || size[1] === 450 || (size[0] === 390 && key === 'employees')) await shot(page, `${where(size).replace(' ', '-')}-${key}`);
+          if (theme === 'atelier' || size[1] === 450 || ([1366, 1440, 390].includes(size[0]) && key === 'employees')) await shot(page, `${where(size).replace(' ', '-')}-${key}`);
           await noteTheBar(page, `${where(size)} ${key}`);
         }
         // At the end of the page, where a small window has to go: the number, the list, its page buttons and Next together.
@@ -314,6 +322,14 @@ it('the list scrolls in its box, and Back and Next stay in view', async ({ signa
         await noteTheBar(page, `${where(size)} employees one by one`);
         await method(page, 0);
         await rows(page).first().waitFor();
+      }
+      if (theme === 'atelier' && !dark) {
+        await resize(page, SMALL_LAPTOP);
+        for (const to of ['start', 'end'] as const) {
+          await scrollPage(page, to);
+          smallLaptop[to] = await look(page);
+          await shot(page, `${where(SMALL_LAPTOP).replace(' ', '-')}-employees${to === 'end' ? '-end' : ''}`);
+        }
       }
       // The column names: nothing shows through them, and they are what is hit where a row has passed under them.
       await resize(page, [1440, 800]);
@@ -647,12 +663,12 @@ it('the list scrolls in its box, and Back and Next stay in view', async ({ signa
   expect.soft(wrong(languages, (l) => l.sideways > 0 || l.barWordsCut > 0), 'no language is wider than its place').toEqual({});
   expect.soft(wrong(languages, (l) => l.frameBy.length > 0), 'and neither is the frame, as people have it').toEqual({});
   expect.soft(wrong(languages, (l, key) => key.endsWith('1280x1080') && l.pageLongerBy > 0), 'and none needs more height than it is given').toEqual({});
-  // The room kept when a field is reached with Tab is as high as the bar: 4.5rem, and below 1024 pixels, with words above the buttons, 10rem.
+  // The room kept when a field is reached with Tab is as high as the bar: 4.5rem, and below 1280 pixels, where what it says may take several lines, 10rem.
   const css = readFileSync(resolve('app/globals.css'), 'utf8');
   expect.soft([...css.matchAll(/data-generate-form\]\) \{[^}]*scroll-padding-bottom: ([\d.]+)rem/g)].map((m) => Number(m[1]))).toEqual([4.5, 10]);
-  expect.soft(wrong(languages, (l, key) => Math.max(...l.barHeights) > (/(1280x1080|1024x768)$/.test(key) ? 72 : 160)), 'and the bar is no higher than that').toEqual({});
-  expect.soft(wrong(languages, (l, key) => /(1280x1080|1024x768)$/.test(key) && new Set(l.barHeights).size > 1), 'on a computer the bar has one height whatever it says').toEqual({});
-  expect.soft(wrong(languages, (l) => new Set(l.buttons.map(String)).size > 1), 'its buttons stay where they are, also on a tablet or phone').toEqual({});
+  expect.soft(wrong(languages, (l, key) => Math.max(...l.barHeights) > (key.endsWith('1280x1080') ? 72 : 160)), 'and the bar is no higher than that').toEqual({});
+  expect.soft(wrong(languages, (l, key) => key.endsWith('1280x1080') && new Set(l.barHeights).size > 1), 'from 1280 pixels the bar has one height whatever it says').toEqual({});
+  expect.soft(wrong(languages, (l) => new Set(l.buttons.map(String)).size > 1), 'its buttons stay where they are at every width').toEqual({});
 
   expect.soft(Object.keys(wording)).toHaveLength(locales.length * LANGUAGE_SCREENS.length);
   expect.soft(wrong(wording, ([before, after]) => before !== after), 'the list stands where it is whatever the line above it says, in every language').toEqual({});

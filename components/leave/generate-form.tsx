@@ -395,15 +395,16 @@ export function GenerateForm({
       </Card>
 
       {/* Back on the left and Next on the right of every step, in one place: the bottom of the window. Why the button is off stands
-          beside it, and below 1024 px on lines of its own above both, so no word is cut and the buttons stay where they are: there a
-          long name takes a second line inside its button and never sends it to another row. An open list ends above the bar. */}
+          beside it, and below 1024 px on lines of its own above both, so no word is cut. The bar grows upwards, and the buttons stay
+          where they are: a long name takes a second line inside its button and never sends it to another row. An open list ends above
+          the bar. */}
       <div
         {...{ [FLOATING_BAR_ATTR]: '' }}
-        className="sticky bottom-0 z-20 mt-auto flex shrink-0 flex-col gap-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-card-foreground shadow-[0_-4px_12px_rgb(0_0_0/0.06)] lg:min-h-16 lg:flex-row lg:items-center lg:justify-between lg:gap-4 monolith:border-ink monolith:px-0 monolith:shadow-none"
+        className="sticky bottom-0 z-20 mt-auto flex shrink-0 flex-col gap-2 border-t border-border bg-card px-4 pt-[var(--edge)] pb-[max(var(--edge),env(safe-area-inset-bottom))] text-card-foreground shadow-[0_-4px_12px_rgb(0_0_0/0.06)] [--edge:0.625rem] lg:flex-row lg:items-end lg:justify-between lg:gap-4 lg:[--edge:0.875rem] lg:monolith:[--edge:0.625rem] monolith:border-ink monolith:px-0 monolith:shadow-none"
         data-testid="generate-footer"
       >
         {said ? (
-          <span data-testid="generate-beside" className="text-xs text-muted-foreground sm:text-sm lg:order-1 lg:ml-auto lg:min-w-0 lg:text-right">{said}</span>
+          <span data-testid="generate-beside" className="text-xs text-muted-foreground sm:text-sm lg:order-1 lg:ml-auto lg:min-w-0 lg:self-center lg:text-right">{said}</span>
         ) : null}
         <div className="flex items-end justify-between gap-4 lg:contents">
           {at > 0 ? (

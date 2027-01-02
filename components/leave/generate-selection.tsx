@@ -52,9 +52,11 @@ const BOX: Record<GenerationTargetMode, string> = {
 /** The column names and three rows. On a phone and a tablet also the bar that slides the box sideways, and half a row; on a computer no
  *  more than that, so the page buttons stand above the bar on a laptop of 1366 by 768. */
 const LEAST = '[--least:14rem] lg:[--least:11.5rem]';
-/** The highest case of the six languages that was measured (681, 596, 407 and 446 px), and room for a line more: a phone, a tablet, and
- *  a computer in Atelier and Classic, and in Monolith. */
-const AROUND = '[--around:44rem] sm:[--around:39rem] lg:[--around:27rem] lg:monolith:[--around:30rem]';
+/** The highest case of the six languages that was measured, and room for a line more: a phone, a tablet, a computer in Atelier and
+ *  Classic, and in Monolith a narrow and a wide one. */
+const AROUND = '[--around:44rem] sm:[--around:41rem] lg:[--around:28rem] lg:monolith:[--around:35rem] xl:monolith:[--around:30rem]';
+/** The number of employees keeps the room of four figures. */
+const ROOM_FOR = 9999;
 /** The names of the columns stay while the rows pass under them: nothing shows through, and the line below goes with them. */
 const headCls = cn(thCls, 'border-b-0! bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] shadow-[inset_0_-1px_0_var(--border)] atelier:bg-sidebar');
 
@@ -124,6 +126,19 @@ export function GenerateSelection({
   const empty = nobodyPicked || (page !== null && rows.length === 0);
   const selected = nobodyPicked ? 0 : (page?.selected ?? null);
   const by = mode === 'tables' ? 'byTables' : mode === 'individual' ? 'byPicks' : filtered ? 'byFilters' : 'byNoFilter';
+  /** "33 employees selected with no filter chosen". */
+  const said = (count: number, how: typeof by, figure?: string) => (
+    <>
+      <span className="font-semibold">
+        {tSelected.rich('count', {
+          count,
+          big: (chunks: ReactNode) => <span data-figure={figure} className="text-3xl tabular-nums">{chunks}</span>,
+        })}
+      </span>{' '}
+      <span className="text-muted-foreground">{tSelected(how)}</span>
+    </>
+  );
+  const line = 'col-start-1 row-start-1 flex min-h-10 flex-wrap items-baseline gap-x-2 text-sm';
   const outside = mode === 'tables' ? (page?.outside ?? null) : null;
   const pages: PagedSearch = nobodyPicked
     ? { ...list, page: { rows: [], next: null, total: { count: 0, capped: false } }, error: null, previous: null, next: null }
@@ -138,24 +153,20 @@ export function GenerateSelection({
   }, [shown]);
   return (
     <section aria-busy={busy} data-testid="generate-selected" className={cn('flex min-w-0 flex-col gap-2', mode !== 'individual' && 'grow')}>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Below 1280 px how they were chosen always has a line of its own, so longer words there move nothing. */}
-        <p role="status" className={cn('flex min-h-15 min-w-0 flex-col gap-x-2 text-sm transition-opacity xl:min-h-10 xl:flex-row xl:flex-wrap xl:items-baseline', busy && 'opacity-60')}>
-          {selected === null ? (
-            failed ? <SelectionFailed onRetry={list.refresh} /> : <span className="text-muted-foreground">{t('adjustmentsMatchedPending')}</span>
-          ) : (
-            <>
-              <span className="font-semibold">
-                {tSelected.rich('count', {
-                  count: selected,
-                  big: (chunks: ReactNode) => <span data-figure="selected" className="text-3xl tabular-nums">{chunks}</span>,
-                })}
-              </span>{' '}
-              <span className="text-muted-foreground">{tSelected(by)}</span>
-            </>
-          )}
-        </p>
-        <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full shrink-0 sm:w-56 xl:w-72" />
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        {/* The longest it may say is drawn unseen in the same place, so the line is as high for one employee as for thousands, in every
+            language and at every width, and the list below it does not move. */}
+        <div className="grid min-w-0 grid-cols-1">
+          <p role="status" className={cn(line, 'transition-opacity', busy && 'opacity-60')}>
+            {selected !== null ? said(selected, by, 'selected')
+              : failed ? <SelectionFailed onRetry={list.refresh} />
+                : <span className="text-muted-foreground">{t('adjustmentsMatchedPending')}</span>}
+          </p>
+          {(mode === 'criteria' ? (['byFilters', 'byNoFilter'] as const) : [by]).map((how) => (
+            <p key={how} aria-hidden className={cn(line, 'invisible')}>{said(Math.max(selected ?? 0, ROOM_FOR), how)}</p>
+          ))}
+        </div>
+        <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full shrink-0 lg:w-72" />
       </div>
       {mode === 'tables' ? (
         // Its place is kept while the number is read, and where nobody is left out.
