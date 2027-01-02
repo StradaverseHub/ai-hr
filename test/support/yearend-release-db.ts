@@ -1,3 +1,4 @@
+import { testOwnerRole } from '../helpers/owner-rights-mode';
 import { eq, getTableColumns, getTableName, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { withTenant, type SessionContext } from '../../db/client';
@@ -71,6 +72,7 @@ export const RELEASED_TALENT_TABLES = ['user_role', 'user_role_module', 'app_set
 /** Hands the named tables and functions, and the two core tables they join, to ai_hr_owner, who owns them on an installation. The test's own
  *  connection is a superuser, which would hide a missing grant. Returns what gives them back. */
 export async function ownAsInstallation(tables: readonly string[], functions: readonly string[]): Promise<() => Promise<void>> {
+  if (testOwnerRole()) return async () => {}; // the whole database belongs to such an owner already
   const run = (text: string) => owner.db.execute(sql.raw(text));
   const all = [...tables.map((t) => `table ${t}`), 'table employment', 'table app_user', ...functions.map((f) => `function ${f}`)];
   const [{ me }] = [...await owner.db.execute<{ me: string }>(sql`select quote_ident(current_user) as me`)];

@@ -9,6 +9,7 @@ import * as y from '../db/onehr-yearend-schema';
 import * as s from '../db/schema';
 import { releasedImportedTalent } from '../packs/performance/onehr/yearend-released-talent';
 import { adminCtx, closeAll, createAppUser, owner, seedBase, type Base } from './harness';
+import { testOwnerRole } from './helpers/owner-rights-mode';
 import { closeYearend, load, openYearend, ownAsInstallation, RELEASED_TALENT_TABLES, rowsOf, SEAT_TABLES, truncateYearend } from './support/yearend-release-db';
 
 const FN = 'app.onehr_ye_released_imported_talent(integer, integer[])';
@@ -397,7 +398,7 @@ describe('the door itself', () => {
   it('runs as an owner with no BYPASSRLS, for the app role alone', async () => {
     const [f] = await owner.db.execute(sql`select r.rolname as owner, r.rolbypassrls or r.rolsuper as free, has_function_privilege('ai_hr_app', p.oid, 'execute') as app,
       has_function_privilege('ai_hr_ye_calc', p.oid, 'execute') as calc from pg_proc p join pg_roles r on r.oid = p.proowner where p.oid = ${FN}::regprocedure`) as unknown as Row[];
-    expect(f).toEqual({ owner: 'ai_hr_owner', free: false, app: true, calc: false });
+    expect(f).toEqual({ owner: testOwnerRole() ?? 'ai_hr_owner', free: false, app: true, calc: false });
   });
 });
 
