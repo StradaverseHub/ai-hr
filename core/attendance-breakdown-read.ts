@@ -181,13 +181,12 @@ export async function readAttendanceBreakdownFactsTx(
   // 67038202: on a switched-over day the first selection step is the break (what was eligible) and the last one what was approved.
   const evidence = visibleCalculations.length ? (await tx.execute<{calculation_id: string; raw: unknown; eligible: unknown; approved: unknown;
     policy_eligible: unknown; policy_approved: unknown; pattern_name: string | null; pattern_version: number | null}>(sql`
-    select ev.calculation_id, stored.duration->'rawMinutes' as raw, stored.duration->'eligibleMinutes' as eligible,
+    with stored as materialized (select calculation_id, evidence->'duration' as duration, evidence->'policyExecutionProposal' as policy
+      from attendance_overtime_calculation_evidence where calculation_id = any(${uuidArrayParam(visibleCalculations)}))
+    select stored.calculation_id, stored.duration->'rawMinutes' as raw, stored.duration->'eligibleMinutes' as eligible,
       stored.duration->'approvedMinutes' as approved, stored.policy->'duration'->'selectionSteps'->0->'after' as policy_eligible,
       stored.policy->'duration'->'selectionSteps'->-1->'after' as policy_approved, ver.name as pattern_name, ver.ordinal as pattern_version
-    from attendance_overtime_calculation_evidence ev
-    cross join lateral (select ev.evidence->'duration' as duration, ev.evidence->'policyExecutionProposal' as policy offset 0) stored
-    left join overtime_pattern_version ver on ver.id = (stored.policy->'formulaParts'->0->>'versionId')::uuid
-    where ev.calculation_id = any(${uuidArrayParam(visibleCalculations)})`))
+    from stored left join overtime_pattern_version ver on ver.id = (stored.policy->'formulaParts'->0->>'versionId')::uuid`))
     .map((row) => ({calculationId: row.calculation_id, raw: row.raw, eligible: row.eligible, approved: row.approved,
       ...(row.policy_eligible === null || row.policy_eligible === undefined ? {} : {policy: {eligible: row.policy_eligible, approved: row.policy_approved,
         patternName: row.pattern_name, patternVersion: row.pattern_version === null ? null : Number(row.pattern_version)}})})) : [];
