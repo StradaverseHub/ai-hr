@@ -182,6 +182,10 @@ export default async function AttendanceBreakdownPage({
    * f728826a — THE OFFSETS ARE NO LONGER TYPED. They were `left-0` / `left-[7rem]` / `left-[19rem]` with
    * no width set on any of the three, so the assumed edges and the real ones drifted apart and the frozen
    * columns overlapped. Width and offset now come from one declaration; see lib/sticky-columns.ts.
+   *
+   * 67038202 — THEY STAY FIXED ONLY WHERE THE TABLE HAS 36rem OR MORE (`@xl`, measured on the box around the
+   * table). The three are 27rem wide: on a phone, a tablet, or a small laptop with the employee list open they
+   * lay over everything else, and nobody could open or read Details. In a narrower box they scroll with the table.
    */
   const STICKY = placeStickyColumns([
     { key: 'employeeId', rem: 7 },
@@ -189,7 +193,7 @@ export default async function AttendanceBreakdownPage({
     { key: 'date', rem: 8 },
   ]);
   const stick = (head: boolean) =>
-    `sticky z-10 whitespace-nowrap px-2 py-2 ${head ? 'bg-muted font-medium' : 'bg-card'}`;
+    `z-10 whitespace-nowrap px-2 py-2 @xl:sticky ${head ? 'bg-muted font-medium' : 'bg-card'}`;
   /** The name is the one identity column that overruns: clip it in its OWN cell, full value on hover. */
   const stickClip = (head: boolean) => `${stick(head)} overflow-hidden text-ellipsis`;
 
@@ -447,8 +451,9 @@ export default async function AttendanceBreakdownPage({
             state={pgState}
           />
           {/* The TABLE scrolls, never the page — the rule test/leave-inquiry-layout.test.ts states for the
-              inquiry tables, and the reason this screen can afford its width at all. */}
-          <div className="overflow-x-auto">
+              inquiry tables, and the reason this screen can afford its width at all. The box takes its width from
+              the card, never from the table, so the fixed columns can ask it how much room there is. */}
+          <div className="@container overflow-x-auto">
             {/* f728826a — `w-max` sizes the table to what its columns actually need instead of squeezing them
                   into the viewport; `min-w-full` still fills a wide screen. */}
             <table className="w-max min-w-full text-sm">
@@ -496,7 +501,8 @@ export default async function AttendanceBreakdownPage({
                   const day = reviewByDate.get(r.date);
                   const status = day?.status;
                   return (
-                    <tr key={r.date} className="align-top hover:bg-muted/40">
+                    // Atelier centres every cell, so beside open Details the ID, the name and the date stood far below the screen.
+                    <tr key={r.date} className="align-top hover:bg-muted/40 [&:has(details[open])>td]:align-top!">
                       <td className={stick(false)} style={STICKY[0].style}>{r.employeeCode ?? DASH}</td>
                       <td className={stickClip(false)} style={STICKY[1].style} title={r.name}>
                         {r.name}
