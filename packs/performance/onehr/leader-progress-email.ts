@@ -11,7 +11,8 @@ import { todayInKualaLumpur } from '../../../lib/hr-date';
 import messages from '../../../messages/en.json';
 import { hodHasRole } from './core-seats';
 import { optedOutUsers } from './email-optout';
-import { leaderRoles, loadAudienceWorld, type AudienceWorld, type Leader, type LeaderRole } from './email-audience';
+import { leaderRoles, loadAudienceWorld, roleHolders, type AudienceFacts, type AudienceWorld, type Leader, type LeaderRole } from './email-audience';
+import type { EmailPick, LeftOut, LeftOutReason } from './email-pick';
 import { counted, emailsOn, stillToGo } from './email-days';
 import { datedSchedule } from './email-timing';
 import { LEADER_ROLES, queueLeaderProgress } from './email-events';
@@ -22,6 +23,7 @@ import { catalogueEntry, emailSettings } from './email-service';
 import { LP_PARTS, loadLpCounts, type LpCounts, type LpPart, type LpPerson, type Tally } from './leader-progress-counts';
 import { policySchema, type Policy, type WindowCell } from './model';
 import { groupPeople, type UnitEnv } from './yearend-calibration-unit-model';
+import { requireYearendSuper } from './yearend-super-gate';
 
 const LEADER_PARTS: readonly LpPart[] = ['pm_results', 'tc_self', 'idp_self'];
 export const HOD_ROWS = 10;
@@ -321,26 +323,79 @@ async function lpFacts(tx: Tx, tenantId: string, world: LpWorld, now: Date) {
   };
 }
 
-/** The run's own choice of leaders, counted: one email a person. With every role off, all four show who it would be. */
-export async function leaderCounts(tx: Tx, tenantId: string, cycle: Cycle, at: Date, day: string | null) {
+export type LeaderRecipient = { userId: string; leader: Leader };
+export type LeaderChoice = { recipients: LeaderRecipient[]; leftOut: LeftOut[]; optedOut: number; noAddress: number };
+
+/**
+ * One cycle's leaders sorted into who is sent the email and who is not, one reason each: a person counts once, under the
+ * highest ticked role they hold. Someone who never had a sign-in account has no id to list, and only counts in `noAddress`.
+ */
+export function chooseLeaders(world: AudienceWorld, ticked: readonly LeaderRole[], f: AudienceFacts & { optedOutIds: ReadonlySet<number> },
+  state: { had: ReadonlySet<string>; open: boolean; reports(l: Leader): boolean; closed: ReadonlyMap<number, string> }): LeaderChoice {
+  const out: LeaderChoice = { recipients: [], leftOut: [], optedOut: 0, noAddress: 0 };
+  const idOf = (id: number) => world.people.get(id)?.appUserId ?? state.closed.get(id);
+  const leave = (id: number, reason: LeftOutReason) => {
+    const userId = idOf(id);
+    if (userId) out.leftOut.push({ userId, reason });
+  };
+  const seen = new Set<number>();
+  for (const leader of leaderRoles(world, ticked, f)) {
+    const { id, appUserId, email } = leader.person;
+    seen.add(id);
+    if (state.had.has(idOf(id) ?? '')) leave(id, 'already_sent');
+    else if (!state.open) leave(id, 'part_closed');
+    else if (!state.reports(leader)) leave(id, 'nothing_to_do');
+    else if (f.optedOutIds.has(id)) { out.optedOut++; leave(id, 'opted_out'); }
+    else if (appUserId && email) out.recipients.push({ userId: appUserId, leader });
+    else { out.noAddress++; leave(id, !appUserId && state.closed.has(id) ? 'sign_in_blocked' : 'no_email'); }
+  }
+  for (const id of Object.values(roleHolders(world, f)).flatMap((held) => [...held])) {
+    const p = world.people.get(id);
+    if (!p || seen.has(id)) continue;
+    seen.add(id);
+    leave(id, p.left ? 'left' : f.adminIds.has(id) ? 'admin_account' : id === f.chairId ? 'executive_chairman' : 'role_off');
+  }
+  return out;
+}
+
+export type LeaderProgressPick = EmailPick<LeaderRecipient> & {
+  optedOut: number; noAddress: number; world: LpWorld; parts: LpPart[]; facts: Awaited<ReturnType<typeof lpFacts>>;
+};
+
+/**
+ * Who gets one cycle's leader progress email at `now` and who is left out: the sender and the day's count both read this.
+ * `day` marks the people already sent it that day. With every role off, all four show who it would be.
+ */
+export async function leaderProgressPick(tx: Tx, tenantId: string, cycle: Cycle, day: string | null, now: Date): Promise<LeaderProgressPick> {
+  await requireYearendSuper(tx, tenantId, 'who gets the leader progress email');
   const settings = await wordsOf(tx, tenantId);
   const on = LEADER_ROLES.filter((r) => settings.get(`lp_${r}`)?.on);
-  const date = todayInKualaLumpur(at);
+  const date = todayInKualaLumpur(now);
   const parts = liveParts(cycle.policy, LEADER_PARTS, date);
   const world = await loadLpWorld(tx, tenantId, cycle.id, date);
-  const facts = await lpFacts(tx, tenantId, world, at);
+  const facts = await lpFacts(tx, tenantId, world, now);
   const had = new Set(!day ? [] : [...await tx.execute<{ id: string }>(sql`SELECT recipient_user_id AS id FROM public.onehr_email_queue
     WHERE tenant_id = ${tenantId} AND kind IN ('lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod') AND detail->>'day' = ${day}
       AND detail->>'cycleId' = ${cycle.id}`)].map((r) => r.id));
-  const to = new Set<string>(), optedOut = new Set<number>(), noEmail = new Set<number>();
-  for (const l of leaderRoles(await loadAudienceWorld(tx, tenantId), on.length ? on : LEADER_ROLES, facts)) {
-    const { id, appUserId, email } = l.person;
-    if (facts.demoIds.has(id) || had.has(appUserId ?? '') || !parts.length || !sectionsFor(world, l, parts).length) continue;
-    if (facts.optedOutIds.has(id)) optedOut.add(id);
-    else if (!appUserId || !email) noEmail.add(id);
-    else to.add(appUserId);
+  const accounts = new Map([...await tx.execute<{ employment_id: string; id: string }>(sql`
+    SELECT DISTINCT ON (e.id) e.id AS employment_id, a.id FROM public.employment e
+    JOIN public.app_user a ON a.tenant_id = e.tenant_id AND a.person_id = e.person_id
+    WHERE e.tenant_id = ${tenantId} AND a.archived_at IS NOT NULL ORDER BY e.id, a.id`)].map((r) => [r.employment_id, r.id]));
+  const closed = new Map<number, string>();
+  for (const p of world.counts.people.values()) {
+    const account = !p.appUserId && p.employmentId ? accounts.get(p.employmentId) : undefined;
+    if (account) closed.set(p.id, account);
   }
-  return { people: to.size, optedOut: optedOut.size, noEmail: noEmail.size };
+  const choice = chooseLeaders(await loadAudienceWorld(tx, tenantId), on.length ? on : LEADER_ROLES, facts,
+    { had, open: parts.length > 0, reports: (l) => sectionsFor(world, l, parts).length > 0, closed });
+  const held = !on.length ? 'email_off' : (await skipReason(tx, tenantId, 'lp', date)) ? 'day_skipped' : null;
+  return { ...choice, held, world, parts, facts };
+}
+
+/** The run's own choice of leaders, counted. */
+export async function leaderCounts(tx: Tx, tenantId: string, cycle: Cycle, at: Date, day: string | null) {
+  const pick = await leaderProgressPick(tx, tenantId, cycle, day, at);
+  return { people: pick.recipients.length, optedOut: pick.optedOut, noEmail: pick.noAddress };
 }
 
 export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId: string, now: Date): Promise<{ queued: number }> {
@@ -349,19 +404,14 @@ export async function leaderProgressMailSweep(tx: Tx, tenantId: string, actorId:
   if (!(['lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod'] as const).some((k) => settings.get(k)?.on)) return { queued };
   const today = todayInKualaLumpur(now);
   const schedule = await datedSchedule(tx, tenantId);
-  // Once a day for each cycle, whatever became of the day's row.
-  const had = new Set([...await tx.execute<{ key: string }>(sql`SELECT recipient_user_id || ':' || coalesce(detail->>'cycleId', '') AS key
-    FROM public.onehr_email_queue WHERE tenant_id = ${tenantId} AND kind IN ('lp_bgceo', 'lp_buceo', 'lp_cg', 'lp_hod') AND detail->>'day' = ${today}`)]
-    .map((r) => r.key));
   for (const cycle of await lpCycles(tx)) {
     const goes = emailsOn(cycle.policy, schedule, today, null).find((e) => e.email === 'lp');
     if (!goes || now.getTime() < Date.parse(`${today}T${goes.time}:00+08:00`) || !stillToGo(today, goes.time, now)) continue;
     if (await skipReason(tx, tenantId, 'lp', today)) continue;
-    const parts = liveParts(cycle.policy, LEADER_PARTS, today);
-    const world = await loadLpWorld(tx, tenantId, cycle.id, today);
-    const facts = await lpFacts(tx, tenantId, world, now);
+    const { world, parts, facts, recipients } = await leaderProgressPick(tx, tenantId, cycle, today, now);
+    const picked = new Set(recipients.map((r) => r.userId));
     const run = await queueLeaderProgress({ tx, tenantId, actorId, now }, facts, async (leader) => {
-      if (facts.demoIds.has(leader.person.id) || had.has(`${leader.person.appUserId}:${cycle.id}`)) return null;
+      if (!picked.has(leader.person.appUserId ?? '')) return null;
       const mail = render(world, leader, settings.get(`lp_${leader.role}`)!.words, cycle, parts, schedule.lp, now);
       return mail && { ...mail, detail: { cycleId: cycle.id, day: today, personId: leader.person.id } };
     });
