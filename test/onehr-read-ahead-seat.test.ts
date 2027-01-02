@@ -89,23 +89,28 @@ const signedIn = async (tx: Tx, ctx: SessionContext) => {
 };
 
 // The second owner: no superuser, no row-level security exemption, as on a real server. Its name is this run's own.
-const RESTRICTED = `seat_rule_owner_${process.pid}`;
+// A run that already gives the whole storage to such a role (AIHR_TEST_OWNER_ROLE) uses that one.
+const HANDED = process.env.AIHR_TEST_OWNER_ROLE || null;
+const RESTRICTED = HANDED ?? `seat_rule_owner_${process.pid}`;
 describe.each([['the superuser who owns the test storage', null], ['an owner with no special rights', RESTRICTED]] as const)('whose turn it is, for %s', (_name, as) => {
   beforeAll(async () => {
     if (!as) return;
-    await owner.db.execute(sql.raw(`create role ${as} nologin nosuperuser nobypassrls`));
-    const objects = await owner.db.execute<{ command: string }>(sql`
-      select format('ALTER SCHEMA %I OWNER TO %I', nspname, ${as}::text) command from pg_namespace where nspname in ('app','public','drizzle')
-      union all select format('ALTER %s %I.%I OWNER TO %I', case c.relkind when 'v' then 'VIEW' when 'S' then 'SEQUENCE' else 'TABLE' end, n.nspname, c.relname, ${as}::text)
-        from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('app','public','drizzle') and c.relkind in ('r','p','v','S')
-        and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype in ('a','i','e'))
-      union all select format('ALTER %s %I.%I(%s) OWNER TO %I', case p.prokind when 'p' then 'PROCEDURE' when 'a' then 'AGGREGATE' else 'FUNCTION' end, n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), ${as}::text)
-        from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('app','public')
-        and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')`);
-    await owner.db.transaction(async (tx) => { for (const o of objects) await tx.execute(sql.raw(o.command)); });
+    if (!HANDED) {
+      await owner.db.execute(sql.raw(`create role ${as} nologin nosuperuser nobypassrls`));
+      const objects = await owner.db.execute<{ command: string }>(sql`
+        select format('ALTER SCHEMA %I OWNER TO %I', nspname, ${as}::text) command from pg_namespace where nspname in ('app','public','drizzle')
+        union all select format('ALTER %s %I.%I OWNER TO %I', case c.relkind when 'v' then 'VIEW' when 'S' then 'SEQUENCE' else 'TABLE' end, n.nspname, c.relname, ${as}::text)
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('app','public','drizzle') and c.relkind in ('r','p','v','S')
+          and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype in ('a','i','e'))
+        union all select format('ALTER %s %I.%I(%s) OWNER TO %I', case p.prokind when 'p' then 'PROCEDURE' when 'a' then 'AGGREGATE' else 'FUNCTION' end, n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), ${as}::text)
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('app','public')
+          and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')`);
+      await owner.db.transaction(async (tx) => { for (const o of objects) await tx.execute(sql.raw(o.command)); });
+    }
   }, 120_000);
   afterAll(async () => {
     if (!as) return;
+    if (HANDED) return;
     await owner.db.execute(sql.raw(`reassign owned by ${as} to current_user`));
     await owner.db.execute(sql.raw(`drop owned by ${as}`));
     await owner.db.execute(sql.raw(`drop role ${as}`));
@@ -114,7 +119,7 @@ describe.each([['the superuser who owns the test storage', null], ['an owner wit
   it('is asked as that owner, who has the special rights its name says', async () => {
     const [who] = await trial(as, [], async (tx) => Array.from(await tx.execute(sql`select (rolsuper or rolbypassrls) special, app.acting_as_owner() owner,
       (select relowner = r.oid from pg_class where oid = 'public.performance_onehr_calibration'::regclass) holds from pg_roles r where rolname = current_user`)));
-    expect(who).toEqual({ special: !as, owner: true, holds: true });
+    expect(who).toEqual({ special: !as, owner: true, holds: !HANDED || !!as });
   });
 
   it.each(Object.keys(SEATS) as Seat[])('is the %s holder\'s turn once those before them are done, and nobody else\'s', async (seat) => {

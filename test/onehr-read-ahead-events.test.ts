@@ -151,22 +151,26 @@ async function reachedFunctions() {
 }
 // Under the second owner every table, and every function the seat rule reaches, belongs to a role that row security still binds. The app's
 // other functions keep the owner they have, so a save is the app's own in both rounds.
-const RESTRICTED = `calibration_events_owner_${process.pid}`;
+// A run that already gives the whole storage to such a role (AIHR_TEST_OWNER_ROLE) uses that one.
+const HANDED = process.env.AIHR_TEST_OWNER_ROLE || null;
+const RESTRICTED = HANDED ?? `calibration_events_owner_${process.pid}`;
 describe.each([['the superuser who owns the test storage', null], ['an owner with no special rights', RESTRICTED]] as const)('the storage owned by %s', (_name, as) => {
   let timer: Timer = mainTimer(), link: ReturnType<typeof postgres> | undefined;
   const open = () => timer;
   beforeAll(async () => {
     if (!as) { timer = mainTimer(); return; }
-    await owner.db.execute(sql.raw(`create role ${as} nologin nosuperuser nobypassrls`));
-    const objects = await owner.db.execute<{ command: string }>(sql`
-      select format('ALTER %s %I.%I OWNER TO %I', case c.relkind when 'v' then 'VIEW' when 'S' then 'SEQUENCE' else 'TABLE' end, n.nspname, c.relname, ${as}::text) command
-        from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('app','public') and c.relkind in ('r','p','v','S')
-        and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype in ('a','i','e'))
-      union all select format('ALTER FUNCTION %s OWNER TO %I', p.oid::regprocedure, ${as}::text) from pg_proc p
-        where p.pronamespace = 'app'::regnamespace and (p.proname like 'onehr_read_ahead_%' or p.proname in (select jsonb_array_elements_text(${JSON.stringify([...(await reachedFunctions()).reached])}::jsonb)))
-      union all select format('GRANT USAGE, CREATE ON SCHEMA %I TO %I', nspname, ${as}::text) from pg_namespace where nspname in ('app','public')
-      union all select format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO %I', ${as}::text)`);
-    await owner.db.transaction(async (tx) => { for (const o of objects) await tx.execute(sql.raw(o.command)); });
+    if (!HANDED) {
+      await owner.db.execute(sql.raw(`create role ${as} nologin nosuperuser nobypassrls`));
+      const objects = await owner.db.execute<{ command: string }>(sql`
+        select format('ALTER %s %I.%I OWNER TO %I', case c.relkind when 'v' then 'VIEW' when 'S' then 'SEQUENCE' else 'TABLE' end, n.nspname, c.relname, ${as}::text) command
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('app','public') and c.relkind in ('r','p','v','S')
+          and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype in ('a','i','e'))
+        union all select format('ALTER FUNCTION %s OWNER TO %I', p.oid::regprocedure, ${as}::text) from pg_proc p
+          where p.pronamespace = 'app'::regnamespace and (p.proname like 'onehr_read_ahead_%' or p.proname in (select jsonb_array_elements_text(${JSON.stringify([...(await reachedFunctions()).reached])}::jsonb)))
+        union all select format('GRANT USAGE, CREATE ON SCHEMA %I TO %I', nspname, ${as}::text) from pg_namespace where nspname in ('app','public')
+        union all select format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO %I', ${as}::text)`);
+      await owner.db.transaction(async (tx) => { for (const o of objects) await tx.execute(sql.raw(o.command)); });
+    }
     link = postgres(url(), { max: 2, onnotice: () => {}, connection: { role: as } as never });
     const db = drizzle(link) as unknown as Db;
     timer = { db, close: async () => {} };
@@ -174,6 +178,7 @@ describe.each([['the superuser who owns the test storage', null], ['an owner wit
   afterAll(async () => {
     if (!as) return;
     await link?.end();
+    if (HANDED) return;
     await owner.db.execute(sql.raw(`reassign owned by ${as} to current_user`));
     await owner.db.execute(sql.raw(`drop owned by ${as}`));
     await owner.db.execute(sql.raw(`drop role ${as}`));
@@ -334,7 +339,8 @@ describe('a mark that meets a fault', () => {
 });
 
 /** What the seat rule reads and no save marks, with the reason. Anything else it reads must be noticed. */
-const KEY = 'says which row it is; no save changes it', GROUP_CHIEF = 'a Group Chief is no seat here';
+const KEY = 'says which row it is; no save changes it', GROUP_CHIEF = 'a Group Chief is no seat here',
+  WRITTEN = 'written once, with the row; no save changes it';
 const UNMARKED: Record<string, string> = {
   'assignment.employment_id': KEY, 'performance_assessment_participation.cycle_id': KEY, 'performance_assessment_participation.employment_id': KEY, 'performance_assessment_release.review_id': KEY,
   'performance_onehr_calibration.cycle_id': KEY, 'performance_onehr_calibration_entry.employment_id': KEY, 'performance_onehr_calibration_entry.review_id': KEY,
@@ -344,6 +350,8 @@ const UNMARKED: Record<string, string> = {
   'performance_leader_seat.calibration_group_id': GROUP_CHIEF, 'performance_onehr_calibration.calibration_group_id': GROUP_CHIEF,
   'performance_assessment_unit_exclusion_pin.cycle_id': 'kept for closed cycles, which have no seat to read for', 'performance_assessment_unit_exclusion_pin.employment_id': 'kept for closed cycles, which have no seat to read for',
   'performance_onehr_result.cycle_id': KEY, 'performance_onehr_result.employment_id': KEY, 'performance_onehr_result.review_id': KEY,
+  'performance_leader_seat.created_at': WRITTEN, 'performance_onehr_bu_group.created_at': WRITTEN, 'employment.created_at': WRITTEN, 'performance_calibration_group.created_at': WRITTEN,
+  'performance_calibration_group.retired_at': 'retiring a group ends its chief\'s seat in the same save, and the seat is marked',
   'performance_onehr_result.performance_released_at': 'a person with a result has nothing left to read for',
 };
 describe('what the seat rule reads', () => {

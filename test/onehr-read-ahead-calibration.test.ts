@@ -22,6 +22,7 @@ import { getAssessmentPerformanceInsight } from '../packs/performance/onehr/insi
 import { withPerformanceTenant } from '../core/module-gate';
 import { queueSeats, runReadAhead, type ReadAheadOptions, type Seat } from '../packs/performance/onehr/read-ahead';
 import { closeAll, owner, setModule } from './harness';
+import { handDatabaseToOwner } from './helpers/owner-rights-mode';
 import { stubOperatorAiAccount } from './helpers/operator-ai-account';
 import { buildFixture, kpiLine, reviewOf, year, type Fixture } from './performance-unit-exclusion-fixture';
 
@@ -93,21 +94,19 @@ const page = (name: string, seat: Seat, generate = false) => getAssessmentPerfor
 const nothing = async () => { expect(await stored()).toEqual([]); };
 
 // The second owner: no superuser, no row-level security exemption, as on a real server. Its name is this run's own.
-const RESTRICTED = `calibration_reading_owner_${process.pid}`;
+// A run that already gives the whole storage to such a role (AIHR_TEST_OWNER_ROLE) uses that one.
+const HANDED = process.env.AIHR_TEST_OWNER_ROLE || null;
+const RESTRICTED = HANDED ?? `calibration_reading_owner_${process.pid}`;
 describe.each([['the superuser who owns the test storage', null], ['an owner with no special rights', RESTRICTED]] as const)('the timer as %s', (_name, as) => {
   let timer: Timer = mainTimer(), link: ReturnType<typeof postgres> | undefined;
   beforeAll(async () => {
     if (!as) { timer = mainTimer(); return; }
-    await owner.db.execute(sql.raw(`create role ${as} nologin nosuperuser nobypassrls`));
-    const objects = await owner.db.execute<{ command: string }>(sql`
-      select format('ALTER SCHEMA %I OWNER TO %I', nspname, ${as}::text) command from pg_namespace where nspname in ('app','public','drizzle')
-      union all select format('ALTER %s %I.%I OWNER TO %I', case c.relkind when 'v' then 'VIEW' when 'S' then 'SEQUENCE' else 'TABLE' end, n.nspname, c.relname, ${as}::text)
-        from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname in ('app','public','drizzle') and c.relkind in ('r','p','v','S')
-        and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype in ('a','i','e'))
-      union all select format('ALTER %s %I.%I(%s) OWNER TO %I', case p.prokind when 'p' then 'PROCEDURE' when 'a' then 'AGGREGATE' else 'FUNCTION' end, n.nspname, p.proname, pg_get_function_identity_arguments(p.oid), ${as}::text)
-        from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('app','public')
-        and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')`);
-    await owner.db.transaction(async (tx) => { for (const o of objects) await tx.execute(sql.raw(o.command)); });
+    if (!HANDED) {
+      await owner.db.execute(sql.raw(`create role ${as} nologin nosuperuser nobypassrls`));
+      // With the rules and rights that name the installed owner, as a real server's has.
+      const giver = postgres(url(), { max: 1, onnotice: () => {} });
+      await handDatabaseToOwner(giver, as).finally(() => giver.end());
+    }
     link = postgres(url(), { max: 2, onnotice: () => {}, connection: { role: as } as never });
     const db = drizzle(link) as unknown as Db;
     timer = { db, close: async () => {} };
@@ -115,6 +114,7 @@ describe.each([['the superuser who owns the test storage', null], ['an owner wit
   afterAll(async () => {
     if (!as) return;
     await link?.end();
+    if (HANDED) return;
     await owner.db.execute(sql.raw(`reassign owned by ${as} to current_user`));
     await owner.db.execute(sql.raw(`drop owned by ${as}`));
     await owner.db.execute(sql.raw(`drop role ${as}`));
@@ -136,13 +136,14 @@ describe.each([['the superuser who owns the test storage', null], ['an owner wit
     await raw(...before[seat]());
     const adapter = answers(), kept = async () => (await stored()).map((row) => [row.contextId, row.actorUserId, row.source, row.data]);
     await queue(timer.db);
-    expect(await pass({}, () => timer)).toMatchObject({ state: 'ran', retried: 0 });
-    // The job got as far as making the reading, rather than being passed over as no longer due.
-    expect(hooks.asserts + hooks.sources).toBeGreaterThan(0);
+    expect(await pass({}, () => timer)).toMatchObject({ state: 'ran', done: 1, skipped: 0, retried: 0 });
+    // A finished reading, made with one call.
+    expect(await stored()).toMatchObject([{ contextId: id[seat], actorUserId: user(SEATS[seat]), source: 'ai' }]);
+    expect(adapter).toHaveBeenCalledTimes(1);
     const job = { kept: await kept(), calls: adapter.mock.calls.map((call) => JSON.stringify(call)) };
     await raw(sql`delete from performance_assessment_insight`);
     adapter.mockClear();
-    await page(SEATS[seat], seat, true).catch(() => null);
+    await page(SEATS[seat], seat, true);
     expect(job).toEqual({ kept: await kept(), calls: adapter.mock.calls.map((call) => JSON.stringify(call)) });
   });
 });
