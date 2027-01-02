@@ -42,6 +42,9 @@ export function OvertimeMinuteDeductionCard({value,onChange,missing,disabled}:{v
    aria-labelledby={id+condition} aria-describedby={id+condition+'-example'} onChange={()=>onChange({...value,condition})}/>
   <span className="min-w-0"><span id={id+condition} className="font-medium">{t(condition)}</span><span id={id+condition+'-example'} className="block text-xs text-muted-foreground">{t(`${condition}Example`)}</span></span>
  </label>;
+ // Without a limit its field goes. Beside the minutes (not on a phone, where it stands below them) its room stays empty, so the box under it does not jump.
+ const limited=value.condition==='upTo';
+ const room=<div aria-hidden="true" className="invisible hidden min-w-0 sm:block"><span className="text-sm font-medium">{t('upToMinutes')}{star}</span><span className={inputCls}/><span className="mt-1 block text-xs">{t('unit')}</span></div>;
  const unconfirmed=missing.includes('breakConfirmed');
  return <section className="space-y-3 rounded-lg border border-border p-4" aria-label={t('title')} data-ot-minute-deduction={value.on?'on':'off'}>
   <h4 className="text-sm font-semibold">{t('title')}</h4>
@@ -52,8 +55,8 @@ export function OvertimeMinuteDeductionCard({value,onChange,missing,disabled}:{v
   {value.on?<div className="space-y-4 sm:pl-6">
    <fieldset className="space-y-2"><legend className="text-sm font-medium">{t('condition')}</legend><div className="grid gap-3 lg:grid-cols-2">{choice('upTo')}{choice('always')}</div></fieldset>
    <div>
-    <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">{number('minutes',t('minutes'))}{value.condition==='upTo'?number('upToMinutes',t('upToMinutes')):null}</div>
-    {value.condition==='upTo'?<p className="mt-1 min-h-8 text-xs text-amber-800 sm:min-h-4 dark:text-amber-200" aria-live="polite">{minutes!==null&&limit!==null&&minutes>=limit?t('nothingPaid',{limit}):''}</p>:null}
+    <div className="grid gap-3 sm:grid-cols-2 lg:max-w-2xl">{number('minutes',t('minutes'))}{limited?number('upToMinutes',t('upToMinutes')):room}</div>
+    <p className={`mt-1 min-h-8 text-xs text-amber-800 sm:min-h-4 dark:text-amber-200 ${limited?'':'hidden sm:block'}`} aria-live="polite">{limited&&minutes!==null&&limit!==null&&minutes>=limit?t('nothingPaid',{limit}):''}</p>
    </div>
    <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
     <label className="flex items-start gap-2 text-sm">

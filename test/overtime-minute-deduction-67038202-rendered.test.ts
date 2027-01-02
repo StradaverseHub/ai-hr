@@ -8,12 +8,13 @@
  *    date and for several, and the decided request.
  *  · The setting, the breakdown and one request before and after the manager approves it, also in the Monolith look and 390 wide.
  *  · No page slides sideways, nothing that is drawn moves while it loads, and no text is missing.
+ * Three tests on one preparation and one preview, so that one that stops does not hide the others.
  */
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {eq} from 'drizzle-orm';
 import {chromium,type Browser,type Page} from 'playwright';
-import {afterAll,expect,it} from 'vitest';
+import {afterAll,beforeAll,expect,it} from 'vitest';
 import {requestAttendanceCorrection} from '../core/attendance';
 import {setReportingLine} from '../core/org';
 import * as s from '../db/schema';
@@ -42,8 +43,10 @@ type Size=keyof typeof SIZES;type Theme='light'|'dark';
 const PATTERNS='/admin/attendance/settings/overtime-patterns',BOX='[data-ot-minute-deduction]';
 const RULES={...PLAIN_RULES,minuteDeduction:{condition:'upTo' as const,minutes:30,upToMinutes:180,breakConfirmed:true as const}};
 const words=en.overtimePatterns.calculationRules.deduction;
+/** The details of the first day in the Attendance Breakdown. */
+const opened=async(page:Page)=>{await page.locator('main details summary').filter({hasText:en.attendance.breakdownReview.details}).first().click();};
 
-it('shows the setting and its results at three widths, in both themes, and moves nothing',async({signal})=>{
+async function prepare(){
  const database=new URL(process.env.TEST_DATABASE_URL!);expect(['127.0.0.1','localhost'].includes(database.hostname)).toBe(true);expect(database.pathname).toMatch(/test/);
  const evidence=resolve(process.env.AIHR_FOCUSED_EVIDENCE_DIR??'/tmp/aihr-67038202-evidence');mkdirSync(evidence,{recursive:true});
  await migrateTestDb();await resetDb();
@@ -74,7 +77,7 @@ it('shows the setting and its results at three widths, in both themes, and moves
  await owner.db.update(s.appUser).set({onboardedAt:new Date()}).where(eq(s.appUser.tenantId,b.tenantId));
 
  const origin='http://127.0.0.1:3208';
- preview=new OwnedVisualPreview(origin,join(evidence,'67038202-preview.log'),signal,evidence);
+ preview=new OwnedVisualPreview(origin,join(evidence,'67038202-preview.log'),new AbortController().signal,evidence);
  browser=await chromium.launch({channel:'chrome',headless:true});await preview.start();
  const checks:Record<string,unknown>={},errors:string[]=[];
  const check=(name:string,value:unknown,expected:unknown)=>{checks[name]=value;writeFileSync(join(evidence,'67038202-checks.json'),JSON.stringify({checks,errors},null,1));expect.soft(value,name).toEqual(expected);};
@@ -115,6 +118,17 @@ it('shows the setting and its results at three widths, in both themes, and moves
  for(const [who,address,ready] of [[hr,editor,BOX],[own,`/attendance/my-records/${first}`,'main h1'],[own,records,'main h1'],[hr,breakdown,'main table'],[boss,approvals,'main h1'],
   [boss,teamDay,'main h1'],[hr,detail,'main h1']] as const)await (await open('first visit',who,address,ready,'wide')).context().close();
 
+ // The manager's decision on the request of the first date; the test that needs it first takes it.
+ let taken=false;
+ const approve=async()=>{if(taken)return;expect((await approveBy(manager,decided)).status).toBe('approved');taken=true;};
+ const noErrors=(during:string)=>check(`page errors: ${during}`,errors.splice(0),[]);
+ return {hr,own,boss,evidence,checks,check,noErrors,settled,moved,open,fits,above,scrolled,approve,addresses:{editor,records,breakdown,approvals,teamDay,detail,myDay:`/attendance/my-records/${first}`,myDayAbove:`/attendance/my-records/${second}`}};
+}
+let stage:Awaited<ReturnType<typeof prepare>>;
+beforeAll(async()=>{stage=await prepare();},600_000);
+
+it('shows the setting at three widths, in both themes and six languages, and moves nothing',async()=>{
+ const {hr,evidence,checks,check,noErrors,settled,moved,open,fits,above,scrolled,addresses:{editor}}=stage;
  for(const [size,theme] of [['wide','light'],['wide','dark'],['tablet','light'],['phone','light'],['phone','dark']] as const){
   const name=`editor-${size}-${theme}`,page=await open(name,hr,editor,BOX,size,theme);
   check(`${name}: moved while loading`,await moved(page),[]);
@@ -137,8 +151,12 @@ it('shows the setting and its results at three widths, in both themes, and moves
   expect.soft(await card.getByLabel(words.minutes).inputValue()).toBe('30');
   // The second condition takes the limit's field away and leaves the deduction minutes in their place.
   const field=()=>card.getByLabel(words.minutes).evaluate(el=>{const r=el.getBoundingClientRect(),c=el.closest('section')!.getBoundingClientRect();return [r.x,r.y-c.y,r.width].map(Math.round);});
-  const place=await field();await card.getByRole('radio',{name:words.always}).click();await settled(page);
-  check(`${name}: the other condition moved the minutes`,await field(),place);expect.soft(await card.getByLabel(words.upToMinutes).count()).toBe(0);
+  // What stands below: where the confirmation is, and how high the card is. On a phone the limit's field stood between them and the minutes, so there they move up.
+  const below=()=>card.getByRole('checkbox',{name:words.confirm}).evaluate(el=>{const c=el.closest('section')!.getBoundingClientRect();return [el.getBoundingClientRect().y-c.y,c.height].map(Math.round);});
+  const place=await field(),under=await below();await card.getByRole('radio',{name:words.always}).click();await settled(page);
+  check(`${name}: the other condition moved the minutes`,await field(),place);
+  if(size==='phone')checks[`${name}: the other condition moved what is below from and to`]=[under,await below()];else check(`${name}: the other condition moved what is below`,await below(),under);
+  expect.soft(await card.getByLabel(words.upToMinutes).count()).toBe(0);
   await card.scrollIntoViewIfNeeded();await page.screenshot({path:join(evidence,`67038202-${name}-4-always.png`)});
   await page.context().close();
  }
@@ -164,7 +182,11 @@ it('shows the setting and its results at three widths, in both themes, and moves
  // The Preview step: 180 minutes, and the minutes after the deduction.
  {const page=await open('editor-preview',hr,editor,BOX,'wide');await page.locator('#ot-tab-preview').click();await settled(page);await fits(page,'editor-preview');
   await page.screenshot({path:join(evidence,'67038202-editor-preview.png'),fullPage:true});await page.context().close();}
+ noErrors('the setting');
+},900_000);
 
+it('shows the setting, the breakdown and a request before and after the decision in Monolith and 390 wide too',async()=>{
+ const {hr,boss,evidence,checks,noErrors,settled,moved,open,fits,approve,addresses:{editor,breakdown,approvals,teamDay,detail}}=stage;
  /** One page in the normal look and in Monolith, 1280 and 390 wide; `drawn`: the normal look at 1280 is among the pictures above or below. */
  const looks=async(at:{name:string;who:string;address:string;ready:string;says:string[];drawn?:boolean;act?:(page:Page)=>Promise<void>})=>{
   for(const [look,size] of [['atelier','wide'],['atelier','narrow'],['monolith','wide'],['monolith','narrow']] as const){
@@ -172,6 +194,7 @@ it('shows the setting and its results at three widths, in both themes, and moves
    const name=`look-${at.name}-${look}-${size}`,page=await open(name,at.who,at.address,at.ready,size,'light','en',look);
    expect.soft(await page.evaluate(()=>document.documentElement.getAttribute('data-ui-theme')),name).toBe(look);
    checks[`${name}: moved while loading`]=await moved(page);
+   checks[`${name}: still running at rest`]=await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running').map(a=>`${(a as CSSAnimation).animationName} ${a.timeline?.constructor.name} ${a.effect?.getComputedTiming().iterations}`));
    await at.act?.(page);await settled(page);await fits(page,name);
    // Monolith writes labels in capitals.
    const said=(await page.locator('main').innerText()).replace(/\s+/g,' ').toLowerCase();for(const text of at.says)expect.soft(said,name).toContain(text.toLowerCase());
@@ -179,20 +202,24 @@ it('shows the setting and its results at three widths, in both themes, and moves
    await page.context().close();
   }
  };
- const opened=async(page:Page)=>{await page.locator('main details summary').filter({hasText:en.attendance.breakdownReview.details}).first().click();};
  const RULE='Overtime Minute Deduction: 30 minutes, up to 180 minutes a day',TAKEN='3h 00m less 30 minutes for a break';
  await looks({name:'setting',who:hr,address:editor,ready:BOX,says:[words.enable],drawn:true,act:async page=>{await page.locator('#ot-tab-calculation').click();await page.locator(BOX).scrollIntoViewIfNeeded();}});
  await looks({name:'breakdown',who:hr,address:breakdown,ready:'main table',says:[TAKEN],drawn:true,act:opened});
  // Before the decision the manager reads the minutes worked and the rule; afterwards the result, on the employee's day. HR reads it on the request too.
  await looks({name:'request-before',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h Overtime',RULE,'The result is worked out after approval.']});
- expect((await approveBy(manager,decided)).status).toBe('approved');
+ await approve();
  await looks({name:'request-after-manager',who:boss,address:teamDay,ready:'[data-day-section="overtime"]',says:['2h 30m',TAKEN]});
  await looks({name:'request-after-hr',who:hr,address:detail,ready:'[data-overtime-deduction-result]',says:['Payable overtime','2h 30m',TAKEN],drawn:true});
+ noErrors('the looks');
+},900_000);
 
+it('shows the employee, HR and the approver the minutes and the reason, at three widths and in both themes',async()=>{
+ const {hr,own,boss,evidence,check,noErrors,settled,moved,open,fits,approve,addresses:{records,breakdown,approvals,detail,myDay,myDayAbove}}=stage;
+ await approve();
  const reads:readonly {name:string;who:string;address:string;ready:string;says:string[];details?:boolean}[]=[
   {name:'self-overtime',who:own,address:records,ready:'[data-record-date]',says:['1h 30m','2h 00m less 30 minutes for a break','Counted automatically','2h 30m','3h 00m less 30 minutes for a break']},
-  {name:'my-day',who:own,address:`/attendance/my-records/${first}`,ready:'main h1',says:['2h 30m','3h 00m less 30 minutes for a break']},
-  {name:'my-day-above',who:own,address:`/attendance/my-records/${second}`,ready:'main h1',says:['3h 01m','No break deducted: more than 180 minutes']},
+  {name:'my-day',who:own,address:myDay,ready:'main h1',says:['2h 30m','3h 00m less 30 minutes for a break']},
+  {name:'my-day-above',who:own,address:myDayAbove,ready:'main h1',says:['3h 01m','No break deducted: more than 180 minutes']},
   {name:'breakdown',who:hr,address:breakdown,ready:'main table',says:['3h 00m less 30 minutes for a break'],details:true},
   {name:'approval',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h1m','Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.']},
   {name:'request',who:hr,address:detail,ready:'[data-overtime-deduction-result]',says:['Actual overtime','3h 00m','Overtime Minute Deduction','30 minutes','Payable overtime','2h 30m','3h 00m less 30 minutes for a break']},
@@ -210,6 +237,5 @@ it('shows the setting and its results at three widths, in both themes, and moves
   await page.screenshot({path:join(evidence,`67038202-${name}.png`),fullPage:true});
   await page.context().close();
  }
- check('page errors',errors,[]);
- await preview.stop();
-},1_200_000);
+ noErrors('what people read');
+},900_000);
