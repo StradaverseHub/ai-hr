@@ -201,7 +201,7 @@ describe('the list, the dates and the warning', () => {
     expect(lines()).toEqual(five);
     // On a desktop the whole result is in sight, with its sentences. The text takes the Tab key, to be scrolled, and its frame stays inside it.
     const body = closeWindow().querySelector<HTMLElement>('[data-close-window] > [role="group"]')!;
-    if (width === 1280) expect(body.scrollHeight, 'the result without scrolling').toBeLessThanOrEqual(body.clientHeight);
+    if (width === 1280) expect(at(body).bottom - at(body.lastElementChild!).bottom, 'room left below the result').toBeGreaterThanOrEqual(8);
     expect(getComputedStyle(body).outlineOffset).toBe('-2px');
     // A title that takes the focus so that it is read out shows no frame.
     const quiet = (tag: string) => { expect(document.activeElement?.tagName).toBe(tag); expect(closeWindow().contains(document.activeElement)).toBe(true); expect(getComputedStyle(document.activeElement!).outlineStyle).toBe('none'); };
