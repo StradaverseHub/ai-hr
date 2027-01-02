@@ -7,6 +7,7 @@
  *    way down the page and at its end: in every look, from a large screen to a phone and at 200 percent zoom (a window of 720 by 450).
  *  · With everybody in the entitlement tables the box takes exactly the height that is left: the page does not scroll, unless the box
  *    is at its least height. What stands around it (`around`) and how many whole employees are seen is noted for every look and language.
+ *    At 1366x768 in Atelier and Classic, and at 1440x900 in Monolith, the page buttons stand above the bar before anything is scrolled.
  *    With the filters the page scrolls, and at its end the number, the list, its page buttons and Next are seen together.
  *  · It is the one thing of the step that scrolls. Its column names stay, and nothing shows through them; at its end the last employee
  *    and the page buttons stand above the bar. Another page, another search and another way of choosing start at the first employee.
@@ -51,8 +52,11 @@ type StepKey = (typeof STEPS)[number];
 const SCREENS: Size[] = [[1280, 800], [1366, 768], [1440, 900], [1920, 1080]];
 const SMALL: Size[] = [[768, 1024], [390, 844], [375, 667], [720, 450]];
 const named = ([width, height]: Size) => `${width}x${height}`;
-/** The least height of the box: 14rem. */
-const LEAST = 224;
+/** The least height of the box on a computer: 11.5rem. On a tablet and a phone it is 14rem. */
+const LEAST = 184, LEAST_SMALL = 224;
+/** Common laptops on which everything of step 2 is seen without scrolling, and the least number of employees in view there. Monolith at 1366x768 is
+ *  not one of them: its frame, with its own search, takes 130 pixels more. */
+const AT_ONCE: [UiTheme, Size, number][] = [['atelier', [1366, 768], 3], ['classic', [1366, 768], 2], ['monolith', [1440, 900], 2]];
 const HEADINGS: [Size, UiTheme][] = [[[1440, 900], 'atelier'], [[390, 844], 'atelier'], [[375, 667], 'atelier'], ...UI_THEMES.map((theme): [Size, UiTheme] => [[720, 450], theme])];
 
 /** Where every language is looked at: two computers, a tablet and two phones. The bar is higher on the last three while it says why Next is off. */
@@ -98,9 +102,16 @@ const look = (page: Page) =>
       /** The page slides in <main>, and what makes it do so. */
       sideways: main.scrollWidth - main.clientWidth,
       sidewaysBy: main.scrollWidth > main.clientWidth ? names(main) : [],
-      /** The frame around the page cannot slide. What is too wide for the window there is noted, and is not of this page: on a phone
-       *  Monolith's top line also holds the switch of person that only a test installation has. */
-      frameBy: document.documentElement.scrollWidth > innerWidth ? names(document.body).filter((name) => !names(main).includes(name)) : [],
+      /** The same of the frame around the page, as people have it: without the sign "dev" and the switch of person in the top line, which
+       *  only a development server draws (app/layout.tsx). `frameWider`: by how much the frame is too wide with the two. */
+      frameWider: Math.max(0, document.documentElement.scrollWidth - innerWidth),
+      frameBy: (() => {
+        const only = [document.querySelector<HTMLElement>('select[name="userId"]')?.closest('form'), document.querySelector<HTMLElement>('[title="Dev session"]')].flatMap((el) => el ?? []);
+        for (const el of only) el.style.display = 'none';
+        const cut = document.documentElement.scrollWidth > innerWidth ? [`wider by ${document.documentElement.scrollWidth - innerWidth}`, ...names(document.body)] : [];
+        for (const el of only) el.style.removeProperty('display');
+        return cut;
+      })(),
       box: drawn ? [rect(box!).left, rect(box!).top, rect(box!).width, rect(box!).height].map(Math.round) : null,
       /** Everything of the window that is not the box, if the page were exactly as long as it needs to be. */
       around: drawn ? Math.round(innerHeight - main.clientHeight + main.scrollHeight - rect(box!).height) : null,
@@ -190,7 +201,7 @@ it('the list scrolls in its box, and Back and Next stay in view', async ({ signa
   const screens: Record<string, { wholeRows: number | null; around: number | null; box: number; pageLongerBy: number }> = {};
   const ends: Record<string, Pick<Look, 'wholeRows' | 'together' | 'numberSeen' | 'headSeen' | 'pagerAboveTheBar' | 'goIsHit'> & { box: number }> = {};
   const atTheEndOf = (seen: Look) => ({ wholeRows: seen.wholeRows, together: seen.together, box: seen.box?.[3] ?? 0, numberSeen: seen.numberSeen, headSeen: seen.headSeen, pagerAboveTheBar: seen.pagerAboveTheBar, goIsHit: seen.goIsHit });
-  const languages: Record<string, { around: number | null; box: number; pageLongerBy: number; sideways: number; sidewaysBy: string[]; frameBy: string[]; barHeights: number[]; buttons: number[][]; barWordsCut: number }> = {};
+  const languages: Record<string, { around: number | null; box: number; pageLongerBy: number; sideways: number; sidewaysBy: string[]; frameWider: number; frameBy: string[]; barHeights: number[]; buttons: number[][]; barWordsCut: number }> = {};
   const bars: Record<string, { hit: boolean; barToTheEdge: number }> = {};
   /** The bar before anything is scrolled, half way down and at the end of the page. */
   const noteTheBar = async (page: Page, name: string) => {
@@ -380,7 +391,7 @@ it('the list scrolls in its box, and Back and Next stay in view', async ({ signa
         const all = [seen, nobody, last];
         languages[`${theme} ${locale} ${named(size)}`] = {
           around: seen.around, box: seen.box![3], pageLongerBy: seen.pageLongerBy, sideways: Math.max(...all.map((l) => l.sideways)),
-          sidewaysBy: [...new Set(all.flatMap((l) => l.sidewaysBy))], frameBy: [...new Set(all.flatMap((l) => l.frameBy))],
+          sidewaysBy: [...new Set(all.flatMap((l) => l.sidewaysBy))], frameWider: Math.max(...all.map((l) => l.frameWider)), frameBy: [...new Set(all.flatMap((l) => l.frameBy))],
           barHeights: all.map((l) => l.bar[3]), buttons: all.map((l) => l.buttons), barWordsCut,
         };
         await goTo(page, 'employees');
@@ -620,6 +631,12 @@ it('the list scrolls in its box, and Back and Next stay in view', async ({ signa
   const others = wrong(ends, (_, key) => !/(the list in view|nobody is picked)$/.test(key));
   expect.soft(Object.keys(others)).toHaveLength(3 * (8 + 1) + UI_THEMES.length * locales.length * (LANGUAGE_SCREENS.length + 3));
   expect.soft(wrong(others, (l, key) => !low(key) && !(l.goIsHit && l.pagerAboveTheBar && l.headSeen && (l.numberSeen || phone(key)) && l.wholeRows! >= 3)), 'by filters, and on a tablet or phone, all of it is seen at the end of the page').toEqual({});
+  expect.soft(AT_ONCE.map(([theme, size, rows]) => {
+    const l = steps[`${theme}-light ${named(size)} employees`];
+    return [theme, named(size), l?.pagerAboveTheBar, l?.goIsHit, l?.numberSeen, l?.headSeen, (l?.wholeRows ?? 0) >= rows];
+  }), 'on these computers the number, the names, the employees, the page buttons and Next are seen together before anything is scrolled').toEqual(
+    AT_ONCE.map(([theme, size]) => [theme, named(size), true, true, true, true, true]));
+  expect.soft(wrong(screens, (l, key) => l.box < (SMALL.some((size) => key.endsWith(named(size))) ? LEAST_SMALL : LEAST) - 1), 'the box is never lower than it may be').toEqual({});
   // The box takes what is left. Where the page is longer than the window, the box is at its least height.
   expect.soft(wrong(screens, (l, key) => !SMALL.some((size) => key.endsWith(named(size))) && l.pageLongerBy > 0 && l.box > LEAST + 1), 'the page scrolls only when the box cannot be lower').toEqual({});
   expect.soft(wrong(screens, (l, key) => key.endsWith('1920x1080') && (l.pageLongerBy > 0 || l.wholeRows! < 5)), 'a large screen shows all of it at once').toEqual({});
@@ -628,6 +645,7 @@ it('the list scrolls in its box, and Back and Next stay in view', async ({ signa
 
   expect.soft(Object.keys(languages)).toHaveLength(UI_THEMES.length * locales.length * LANGUAGE_SCREENS.length);
   expect.soft(wrong(languages, (l) => l.sideways > 0 || l.barWordsCut > 0), 'no language is wider than its place').toEqual({});
+  expect.soft(wrong(languages, (l) => l.frameBy.length > 0), 'and neither is the frame, as people have it').toEqual({});
   expect.soft(wrong(languages, (l, key) => key.endsWith('1280x1080') && l.pageLongerBy > 0), 'and none needs more height than it is given').toEqual({});
   // The room kept when a field is reached with Tab is as high as the bar: 4.5rem, and below 1024 pixels, with words above the buttons, 10rem.
   const css = readFileSync(resolve('app/globals.css'), 'utf8');

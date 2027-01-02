@@ -114,8 +114,9 @@ export default async function LeaveConfigGeneratePage({
         actions={<Link href={GENERATION_RUNS_HREF} className={btnGhost}>{tLeave('generateRunsTitle')}</Link>}
       />
       {/* One page under this row, so the tab row renders nothing; the mount stays so the module's "every page renders the map"
-          guard keeps one shape. The link is 44 px high around one line of text, which is distance enough below it. */}
-      <div className="-mb-3 flex flex-col">
+          guard keeps one shape. The link is 44 px high around one line of text, which is distance enough below it, and in Classic
+          on a computer also above it. */}
+      <div className="-mb-3 flex flex-col lg:-mt-3 lg:monolith:mt-0 lg:atelier:mt-0">
         <LeaveConfigMap current="generateEntitlement" />
       </div>
       <ErrorBanner message={one('error')} />

@@ -45,10 +45,13 @@ const WAIT_MS = 250;
 const ROW_HEIGHT = 48;
 /** Never less than the column names and three rows, never more than the column names and a full page of 25. */
 const BOX: Record<GenerationTargetMode, string> = {
-  tables: 'grow shrink-0 basis-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)] sm:basis-56 max-h-[78rem]',
-  criteria: 'grow shrink-0 basis-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)] max-h-[78rem]',
-  individual: 'max-h-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)]',
+  tables: 'grow shrink-0 basis-[clamp(var(--least),calc(100dvh_-_var(--around)),78rem)] sm:basis-[var(--least)] max-h-[78rem]',
+  criteria: 'grow shrink-0 basis-[clamp(var(--least),calc(100dvh_-_var(--around)),78rem)] max-h-[78rem]',
+  individual: 'max-h-[clamp(var(--least),calc(100dvh_-_var(--around)),78rem)]',
 };
+/** The column names and three rows. On a phone and a tablet also the bar that slides the box sideways, and half a row; on a computer no
+ *  more than that, so the page buttons stand above the bar on a laptop of 1366 by 768. */
+const LEAST = '[--least:14rem] lg:[--least:11.5rem]';
 /** The highest case of the six languages that was measured (681, 596, 407 and 446 px), and room for a line more: a phone, a tablet, and
  *  a computer in Atelier and Classic, and in Monolith. */
 const AROUND = '[--around:44rem] sm:[--around:39rem] lg:[--around:27rem] lg:monolith:[--around:30rem]';
@@ -179,6 +182,7 @@ export function GenerateSelection({
         data-testid="generate-selected-list"
         className={cn(
           'report-scroll relative isolate overflow-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          LEAST,
           AROUND,
           BOX[mode],
         )}

@@ -247,7 +247,8 @@ export function GenerateForm({
 
   return (
     <form aria-busy={selection.busy} data-generate-form action={action} className="contents" onKeyDown={keepEnter} data-testid="generate-form">
-      <div aria-busy={selection.busy} data-action-region>
+      {/* Classic stands its page 16 px above the window's edge: here, and under the title, it takes them from the empty room between parts. */}
+      <div aria-busy={selection.busy} data-action-region className="lg:-mb-1.5 lg:monolith:mb-0 lg:atelier:mb-0">
         <StepProgress
           ariaLabel={t('generateFlowAria')}
           current={step}
