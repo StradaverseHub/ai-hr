@@ -14,6 +14,7 @@ import {CloseAttendanceButton,CloseTick,CloseTickPage,CloseTicksBar,useClosingVe
 import {AttendanceClosing} from '../app/attendance/payroll-results/closing';
 import {AttendanceCloseDetails} from '../components/attendance-close-details';
 import {AttendanceUnlock} from '../components/attendance-unlock';
+import {ModalDialog} from '../components/ui/modal-dialog';
 import type {BulkJobProgress} from '../lib/bulk-job';
 
 const CHECK='11111111-1111-4111-8111-111111111111',CLOSE='22222222-2222-4222-8222-222222222222',RANGE={from:'2026-04-26',to:'2026-05-25'};
@@ -127,6 +128,27 @@ describe('77cc26d7 · who stays open, and the remarks',()=>{
   await press('Cancel');expect(question().open).toBe(true);await press('Discard',question());expect(question().open).toBe(false);expect(view()).toBeNull();expect(frame().open).toBe(false);expect(reload()).toBe(false);expect(actions.closeAttendanceAction).not.toHaveBeenCalled();cleanup();
   // Once attendance is being closed the remarks are with the server, and leaving loses nothing.
   await start();write('Fictional gate');answers[`closes/${CLOSE}`]=[closing({})];await press('Close 3 employees');expect(view()).toBe('closing');await escape();expect(question().open).toBe(false);expect(view()).toBeNull();
+ });
+ it('left the normal way, the window closes once: nothing is asked again, and the focus comes back to the button once',async()=>{
+  // jsdom only marks a window as open. These three are what a browser does: it takes the focus, gives it back, and tells that the window closed;
+  // here it tells it at once, which is the earliest it can be.
+  const shown:string[]=[],before=new Map<HTMLElement,Element|null>(),name=(one:HTMLElement)=>Object.keys(one.dataset).join(),own=HTMLDialogElement.prototype,was=(['showModal','close'] as const).map(key=>[key,Object.getOwnPropertyDescriptor(own,key)] as const);
+  Object.defineProperty(own,'showModal',{configurable:true,value(this:HTMLDialogElement){shown.push(name(this));before.set(this,document.activeElement);this.setAttribute('open','');this.querySelector<HTMLElement>('button,input')?.focus();}});
+  Object.defineProperty(own,'close',{configurable:true,value(this:HTMLDialogElement){if(!this.open)return;shown.push(`${name(this)} closed`);this.removeAttribute('open');(before.get(this) as HTMLElement|null)?.focus();this.dispatchEvent(new Event('close'));}});
+  try{
+   const clocks={rows:[row('e2','Fictional Badrul',[{kind:'missing_clock',date:'2026-05-07',side:'out'}])],next:null};let back=0;
+   const start=async()=>{shown.length=0;back=0;answers[`checks/${CHECK}`]=[checked()];answers[`checks/${CHECK}?group=clock`]=[clocks];const drawn=render(page(scope())),button=screen.getByRole('button',{name:'Close Attendance'});button.focus();button.addEventListener('focus',()=>{back++;});fireEvent.click(button);await settle();await press('Show dates');return {button,drawn};};
+   const ended=async(button:HTMLElement,steps:string[])=>{await settle(5000);expect(shown).toEqual(steps);expect(document.querySelector('dialog[open]')).toBeNull();expect(document.activeElement).toBe(button);expect(back).toBe(1);};
+   const plain=await start();await press('Cancel');await ended(plain.button,['closeAttendance','closeAttendance closed']);plain.drawn.unmount();
+   const written=await start();fireEvent.change(within(frame()).getByLabelText('Remark for Fictional Badrul, 07-May-2026'),{target:{value:'Fictional gate'}});await press('Cancel');
+   await press('Discard',document.querySelector<HTMLElement>('dialog[data-discard-remarks]')!);await ended(written.button,['closeAttendance','discardRemarks','discardRemarks closed','closeAttendance closed']);
+  }finally{for(const [key,descriptor] of was){if(descriptor)Object.defineProperty(own,key,descriptor);else delete (own as unknown as Record<string,unknown>)[key];}}
+ });
+ it('the shared window asks its page only when the page has not closed it: by Escape, and where the browser closes it by itself',async()=>{
+  const asked=vi.fn(),drawn=(open:boolean)=><><button type="button">Opener</button><ModalDialog open={open} opener={null} onCancel={asked} labelledBy="title"><p id="title">Fictional window</p></ModalDialog></>,given=render(drawn(true)),shared=()=>document.querySelector('dialog')!;
+  const closes=()=>act(async()=>{shared().removeAttribute('open');fireEvent(shared(),new Event('close'));});
+  expect(shared().open).toBe(true);await closes();expect(asked).toHaveBeenCalledTimes(1);expect(shared().open).toBe(true);
+  given.rerender(drawn(false));expect(shared().open).toBe(false);await closes();expect(asked).toHaveBeenCalledTimes(1);expect(shared().open).toBe(false);
  });
  it('the others are named with what they wait for, 50 at a time, and a list that did not come can be asked again',async()=>{
   answers[`checks/${CHECK}`]=[checked()];
