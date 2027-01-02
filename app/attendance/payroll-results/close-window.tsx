@@ -149,7 +149,7 @@ export function CloseWindow({work, titleId, leave, written, changed}: {
                 })}
               </tbody>
             </table>
-            {checking && !check.lost && check.reply?.worker === 'unavailable' && <p role="alert" className="py-3">{t('window.noWorker')}</p>}
+            {checking && check.lost === 'no' && check.reply?.worker === 'unavailable' && <p role="alert" className="py-3">{t('window.noWorker')}</p>}
             {numbers && <div className="space-y-1 py-3" data-close-note="">
               <p>{t(count ? 'window.note' : numbers.closed && !stay ? 'window.allClosed' : 'window.nobody')}</p>
               {stay > 0 && <p>{t('window.stayOpen', {count: stay})}</p>}
