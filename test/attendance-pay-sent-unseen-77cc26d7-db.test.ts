@@ -2,11 +2,12 @@
  *
  * The record of the overtime says that it was sent. The payroll run, which has its month and whether it is closed, is read with payroll
  * rights only. Two people read the one without the other:
- *  - an HR Admin of one company who is also a manager in another one: the other company is on their Attendance Payroll Results with the people
- *    who report to them;
+ *  - an HR Admin of one company who is also a manager in another one, for the people who report to them. Attendance Payroll Results leaves that
+ *    company out (test/attendance-pay-companies-77cc26d7-db.test.ts); Attendance Breakdown has it;
  *  - the HR Admin of the company an employee moved to: Attendance Breakdown shows the dates before the move, and the former company's run is
  *    not theirs until it has a payslip of the employee.
  * Neither may read "not sent". They read that it was sent, without the month and without a word about the run, which are Payroll's facts.
+ * The reader behind Attendance Payroll Results keeps to that as well, although no screen brings such a person to it: it is asked directly here.
  *
  * One employee has overtime that was sent, one has overtime that was not; the page, its filter, the warning and the file agree.
  * All names are invented. */
@@ -38,14 +39,13 @@ import {startAttendancePayExportAction} from '../app/attendance/payroll-results/
 import ListPage from '../app/attendance/payroll-results/page';
 import {checkOvertimeNotSent} from '../app/payroll/process/overtime-not-sent-action';
 import {GET as downloadWorkbook} from '../app/payroll/transaction-view/workbooks/[id]/route';
-import {isRoleCovered} from '../core/admin-company-scope';
 import {readAttendanceBreakdown} from '../core/attendance-breakdown-read';
 import {runBulkJobTick} from '../core/bulk-job-worker';
 import {createMovementEvent} from '../core/movement';
 import {transactionExportJobHandler} from '../core/payroll-transaction-export';
-import {allowedCompanies,payrollAdminCompanies} from '../core/read';
+import {listCompanies,payrollAdminCompanies} from '../core/read';
 import {formatPayPeriodMonth} from '../lib/hr-date';
-import {attendanceForEmploymentsRange,attendancePayForDates} from '../packs/attendance/service';
+import {attendanceForEmploymentsRange,attendancePayResultsTx} from '../packs/attendance/service';
 import {closeBatch,generatePayslips} from '../packs/payroll/service';
 import {closeAll,entitledCtx,harnessSnapshot,migrateTestDb,owner,setModule,setSetting} from './harness';
 import {deductionBase,openRun,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
@@ -70,11 +70,12 @@ const html=async(page:Promise<ReactNode>)=>renderToStaticMarkup(createElement(Ne
 const words=(part:string)=>part.replace(/<[^>]+>/g,' ').replace(/&#x27;/g,"'").replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
 const list=(search:Record<string,string>={})=>html(ListPage({searchParams:Promise.resolve({month,...search})}));
 const row=(page:string,employmentId:string)=>words((page.split('<tr').find(part=>part.includes(`data-pay-row="${employmentId}"`))??'').split('</tr>')[0].replace(/^[^>]*>/,''));
-/** The day in Attendance Breakdown: what its table of results says of Payroll, and what the details of the overtime say. */
+/** The day in Attendance Breakdown: what its table of results says of Payroll (nothing where the reader is not HR: there is no such table), and
+ * what the details of the overtime say. */
 const daySays=async(employmentId:string)=>{const page=await html(BreakdownPage({searchParams:Promise.resolve({emp:employmentId,from:date,to:date})} as never));
- return {table:[...page.matchAll(/data-pay-posting="[^"]*"[^>]*>([^<]*)</g)].map(found=>words(found[1])),details:words(/Overtime sent to Payroll<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/.exec(page)?.[1]??'')};};
-/** What a reader gets of the overtime of the date: where it stands with Payroll. */
-const postingOf=async(ctx:SessionContext,employmentId:string)=>{const [result]=await attendancePayForDates(ctx,{employmentId,companyIds:[f.b.companyId],from:date,to:date});expect(result.lines).toHaveLength(1);expect(result.overtimeDays).toHaveLength(1);
+ return {titled:page.includes(`>${messages.attendance.payResults.dailyTitle}<`),table:[...page.matchAll(/data-pay-posting="[^"]*"[^>]*>([^<]*)</g)].map(found=>words(found[1])),details:words(/Overtime sent to Payroll<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/.exec(page)?.[1]??'')};};
+/** What the reader of Attendance Payroll Results says of the overtime of the date, asked past the limit on companies: where it stands with Payroll. */
+const postingOf=async(ctx:SessionContext,employmentId:string)=>{const [result]=await withTenant(ctx,tx=>attendancePayResultsTx(tx,ctx,{employmentIds:[employmentId],companyIds:[f.b.companyId],payMonths:[month],from:date,to:date}));expect(result.lines).toHaveLength(1);expect(result.overtimeDays).toHaveLength(1);
  expect(result.overtimeDays[0].posting).toEqual(result.lines[0].posting);return result.lines[0].posting;};
 const breakdown=async(ctx:SessionContext,employmentId:string)=>{const rows=(await attendanceForEmploymentsRange(ctx,[employmentId],date,date)).get(employmentId)??[],{days}=await readAttendanceBreakdown(ctx,employmentId,rows,date,date),overtime=days[0]?.overtime;
  if(overtime?.kind!=='pattern')throw Error('Expected the overtime of a pattern');return overtime;};
@@ -110,7 +111,7 @@ describe('77cc26d7 · Attendance Payroll Results',()=>{
   expect(rows('By employee').map(one=>[one.Employee,one[messages.attendance.payResults.file.unsentDays]])).toEqual([['Fictional Farid','0'],['Fictional Gita','1']]);
  },240_000);
 
- it('an HR Admin of another company who manages both employees: one was sent and one was not, without the month or the state of the run',async()=>{
+ it('an HR Admin of another company who manages both employees: not on the page; where they read the day, one was sent and one was not, without the month or the state of the run',async()=>{
   const manager=await worker(f,{ruleId:null,name:'Fictional Hana'});
   await owner.db.insert(s.reportingLine).values([sent,waiting].map(id=>({tenantId:f.b.tenantId,subordinateEmploymentId:id,managerEmploymentId:manager.employmentId,lineType:'administrative' as const,validFrom:'2026-01-01',reason:'Fictional line'})));
   const both=await person([{role:'hr_admin',companyId:second.companyId},{role:'manager',companyId:f.b.companyId}],manager.personId);as(both);
@@ -118,28 +119,27 @@ describe('77cc26d7 · Attendance Payroll Results',()=>{
   expect(await visible(both)).toEqual({settlements:1,runs:0});
   const says=async()=>{
    expect([await postingOf(both,sent),await postingOf(both,waiting)]).toEqual([{state:'sent_unseen'},{state:'not_sent'}]);
-   const page=await list({company:f.b.companyId}),unsent=await list({company:f.b.companyId,show:'unsent'});
-   expect(row(page,sent)).toContain('2.00 hours');expect(row(page,sent)).not.toContain(NOT_SENT);expect(row(page,waiting)).toContain(`1.00 hours 1 date ${NOT_SENT}`);
-   expect([sent,waiting].map(id=>row(unsent,id)!=='')).toEqual([false,true]);
-   // The day itself, in Attendance Breakdown: the daily table and the details.
-   expect(await daySays(sent)).toEqual({table:['Sent to Payroll'],details:'Sent'});expect(await daySays(waiting)).toEqual({table:['Not sent to Payroll'],details:'Not yet sent'});
+   for(const search of [{company:f.b.companyId},{company:f.b.companyId,show:'unsent'}] as Record<string,string>[]){const page=await list(search);expect([sent,waiting].map(id=>row(page,id))).toEqual(['','']);expect(page).not.toContain('Fictional Farid');}
+   // The day itself, in Attendance Breakdown: no table for Payroll, and what the details of the overtime say.
+   expect(await daySays(sent)).toEqual({titled:false,table:[],details:'Sent'});expect(await daySays(waiting)).toEqual({titled:false,table:[],details:'Not yet sent'});
   };
   await says();
   // Processed and closed: still sent, and nothing about the run. The overtime that stayed behind is still not sent.
   await generatePayslips(f.ctx,{batchId:run});expect(await visible(both)).toEqual({settlements:1,runs:0});await says();
   await closeBatch(f.ctx,{batchId:run});await says();
-  // Nobody without payroll rights for the company is asked about its payroll: the warning is refused, and no file is made.
+  // Nobody without payroll rights for the company is asked about its payroll: the warning is refused, and a file holds their own company only.
   await expect(checkOvertimeNotSent({companyIds:[f.b.companyId],payPeriod:month})).rejects.toThrow();
-  const form=new FormData();form.set('month',month);form.set('company',f.b.companyId);expect(await startAttendancePayExportAction(form)).toContain('unavailable=1');
+  const form=new FormData();form.set('month',month);form.set('company',f.b.companyId);await startAttendancePayExportAction(form);
+  expect((await owner.client<{companies:string[]}[]>`select company_ids::text[] as companies from bulk_job`).map(job=>job.companies)).toEqual([[second.companyId]]);
  },240_000);
 
- it('only a role that is not HR brings a company whose payroll is not theirs: HR Admins may read the payroll of every company of their role',async()=>{
+ it('every company of the page is one whose payroll the reader may see, so the page brings nobody who would miss the run',async()=>{
   await owner.db.update(s.company).set({parentCompanyId:f.b.companyId}).where(eq(s.company.id,second.companyId));
   const first=f.b.companyId,there=second.companyId,both=[first,there].sort();
-  const companies=async(ctx:SessionContext)=>({page:(await allowedCompanies(ctx)).filter(isRoleCovered).map(one=>one.id).sort(),payroll:(await payrollAdminCompanies(ctx)).map(one=>one.id).sort()});
+  const companies=async(ctx:SessionContext)=>({page:(await listCompanies(ctx,{adminOnly:true})).map(one=>one.id).sort(),payroll:(await payrollAdminCompanies(ctx)).map(one=>one.id).sort()});
   for(const [grants,page,payroll] of [
-   [[{role:'hr_admin',companyId:first}],[first],both],[[{role:'hr_admin',companyId:there}],[there],[there]],[[{role:'hr_admin',companyId:null}],both,both],[[{role:'super_admin',companyId:null}],both,both],
-   [[{role:'hr_admin',companyId:there},{role:'manager',companyId:first}],both,[there]],
+   [[{role:'hr_admin',companyId:first}],both,both],[[{role:'hr_admin',companyId:there}],[there],[there]],[[{role:'hr_admin',companyId:null}],both,both],[[{role:'super_admin',companyId:null}],both,both],
+   [[{role:'hr_admin',companyId:there},{role:'manager',companyId:first}],[there],[there]],[[{role:'hr_admin',companyId:there},{role:'payroll_partner',companyId:first}],[there],both],
   ] as const)expect(await companies(await person(grants)),JSON.stringify(grants.map(grant=>grant.role))).toEqual({page,payroll});
  },120_000);
 });
@@ -149,6 +149,7 @@ describe('77cc26d7 · Attendance Breakdown',()=>{
   moveTo(scope,4);await createMovementEvent(f.ctx,{employmentId:sent,kind:'entityTransfer',effectiveDate:day(3),companyId:second.companyId,departmentId:second.departmentId});
   const there=await person([{role:'hr_admin',companyId:second.companyId}]);as(there);expect(await visible(there)).toEqual({settlements:1,runs:0});
   expect(await breakdown(there,sent)).toMatchObject({settlement:'cash',posting:{state:'sent_unseen'}});
+  // Their own employee now, and the former company pays the date: the details say that it was sent.
   expect((await daySays(sent)).details).toBe('Sent');
   // HR of the whole customer reads the run.
   expect((await breakdown(f.ctx,sent)).posting).toEqual({state:'sent',payMonth:month,final:false});

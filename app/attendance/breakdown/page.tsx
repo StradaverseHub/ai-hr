@@ -107,10 +107,12 @@ export default async function AttendanceBreakdownPage({
     ? await readAttendanceBreakdown(s, selectedEmp, dayPage, from, to)
     : { days: [] as BreakdownDay[], periods: [] as BreakdownPeriod[], amountVisible: new Map<string, boolean>() };
   const reviewByDate = new Map(review.days.map((d) => [d.date, d]));
-  // 77cc26d7 — what each of these days gives to Payroll, from the one reader Attendance Payroll Results shows.
+  // 77cc26d7 — what each of these days gives to Payroll, from the one reader Attendance Payroll Results shows. Only for companies where the
+  // reader is an HR administrator: somebody who only manages the employee, and is HR elsewhere, has no such section, as on the day's screen.
   const payDates = review.days.map((d) => d.date).sort();
-  const payByDate = new Map(selectedEmp && payDates.length
-    ? attendancePayDates(await attendancePayForDates(s, { employmentId: selectedEmp, companyIds: scopeIds, from: payDates[0], to: payDates[payDates.length - 1] })).map((d) => [d.date, d]) : []);
+  const payResults = selectedEmp && payDates.length
+    ? await attendancePayForDates(s, { employmentId: selectedEmp, companyIds: scopeIds, from: payDates[0], to: payDates[payDates.length - 1] }) : [];
+  const payByDate = new Map(attendancePayDates(payResults).map((d) => [d.date, d]));
   const amountsHidden = [...review.amountVisible.values()].some((v) => !v);
   const files = await listAttendanceBreakdownExports(s, scopeIds);
 
@@ -290,10 +292,10 @@ export default async function AttendanceBreakdownPage({
               ? t('breakdownReview.formulaSee') : t('breakdownReview.formulaNone')}
           </p>
         </section>
-        <section>
+        {payResults.length > 0 && <section>
           <h4 className="mb-1 text-xs font-semibold text-foreground">{t('payResults.dailyTitle')}</h4>
           <AttendancePayLines day={payByDate.get(d.date) ?? null} clock={{ in: d.checkIn, out: d.checkOut, start: d.row.shiftStart?.slice(0, 5) ?? null, end: d.row.shiftEnd?.slice(0, 5) ?? null }} />
-        </section>
+        </section>}
       </div>
     );
   };

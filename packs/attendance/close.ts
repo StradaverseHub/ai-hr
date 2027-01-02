@@ -4,12 +4,14 @@
  *
  * READING. What was closed is read by the payroll administrators of the company (row rule of migration 11230): they also read the pay
  * amounts of Attendance Payroll Results, so nothing stored here has to be hidden from them, and nobody else gets a row. */
-import {sql} from 'drizzle-orm';
+import {and,asc,eq,sql} from 'drizzle-orm';
 import type {SessionContext,Tx} from '../../db/client';
 import {actorOf,appendEvents} from '../../db/events';
+import {employment} from '../../db/schema';
 import {uuidArrayParam} from '../../db/sql-arrays';
 import {actorDisplayNamesTx} from '../../core/actor-display-names';
 import {bulkJobProgress,bulkJobTx,bulkJobWorkerStatusTx,enqueueBulkJobTx,requestBulkJobCancel} from '../../core/bulk-job';
+import {employedByAnyCompanyDuring} from '../../core/employment-company';
 import {withAttendanceTenant} from '../../core/module-gate';
 import {ATTENDANCE_CLOSE_CHECK_JOB,ATTENDANCE_CLOSE_JOB,CLOSE_RANGE_MAX_DAYS,CLOSE_REMARK_MAX,UNLOCK_EMPLOYEES_MAX,closeDifferences,closeRangeProblem,closeStatus,type AcceptedClock,type CloseDifference,type CloseOpenItem,type CloseStatus,type ClosedDay,type ClosedLine} from '../../lib/attendance-close';
 import {isCalendarDate} from '../../lib/calendar-date';
@@ -19,6 +21,7 @@ import {addCalendarDays} from '../../lib/hr-date-calendar';
 import {lockPayrollForAttendanceUnlockTx,markPayrollForAttendanceUnlockTx} from '../payroll/service';
 import {AttendanceCloseRefused,assertMayCloseTx,attendanceCloseCompaniesTx} from './close-access';
 import {usableCloseCheckTx,type CloseCheckInput,type CloseInput} from './close-job';
+import {attendancePayCompaniesTx} from './pay-results-list';
 
 const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const uuids=(ids:readonly string[])=>{if(ids.some(id=>!UUID.test(id)))throw new AttendanceCloseRefused('selection','Choose the employees and companies again.');return [...new Set(ids.map(id=>id.toLowerCase()))].sort();};
@@ -113,13 +116,20 @@ export async function unlockAttendance(ctx:SessionContext,p:{employmentIds:reado
  });
 }
 
+/** Those of the employees whom the reader's own companies among these employed in the range, by id. */
+async function employedAtTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];companyIds:readonly string[];from:string;to:string}):Promise<string[]>{
+ const own=(await attendancePayCompaniesTx(tx,p.companyIds)).map(row=>row.id);if(!own.length||!p.employmentIds.length)return [];
+ return (await tx.select({id:employment.id}).from(employment).where(and(eq(employment.tenantId,ctx.tenantId),sql`${employment.id}=any(${uuidArrayParam(p.employmentIds)})`,employedByAnyCompanyDuring(own,p.from,p.to))).orderBy(asc(employment.id))).map(row=>row.id);
+}
 export type AttendanceCloseState={employmentId:string;status:CloseStatus;/** Dates of the range that are over and on which they were employed. */days:number;closed:number;unlocked:number;/** Dates a job is storing now. */closing:number;
  /** Dates with a request, an offline clocking or a missing clocking that needs action first. */waiting:number};
 /** The status of each employee over a range, for a list: one statement. Pending Closing is worked out here and stored nowhere. Whether a date
  * is closed is asked with the same question as every writer asks, so it is right also for dates that another company closed, before a
- * transfer, and for a reader who may not read the stored results. Who unlocked a date is for those who may read them: for others it is open. */
-export async function attendanceCloseStatesTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string}):Promise<Map<string,AttendanceCloseState>>{
- const ids=uuids(p.employmentIds),last=addCalendarDays(todayInKualaLumpur(),-1),to=p.to<last?p.to:last;
+ * transfer, and for a reader who may not read the stored results. Who unlocked a date is for those who may read them: for others it is open.
+ * With `companyIds` it answers for Attendance Payroll Results: only for employees whom one of these companies employed in the range, and only
+ * companies where the reader is an HR administrator, as the list itself. */
+export async function attendanceCloseStatesTx(tx:Tx,ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string;companyIds?:readonly string[]}):Promise<Map<string,AttendanceCloseState>>{
+ const ids=p.companyIds?await employedAtTx(tx,ctx,{...p,employmentIds:uuids(p.employmentIds),companyIds:uuids(p.companyIds)}):uuids(p.employmentIds),last=addCalendarDays(todayInKualaLumpur(),-1),to=p.to<last?p.to:last;
  if(!ids.length||to<p.from)return new Map(ids.map(id=>[id,{employmentId:id,status:'open',days:0,closed:0,unlocked:0,closing:0,waiting:0}]));
  const rows=await tx.execute<Omit<AttendanceCloseState,'status'>>(sql`with asked as materialized (
    select e.id,greatest(e.hired_on,${p.from}::date) as from_,least(coalesce(e.terminated_on,${to}::date),${to}::date) as to_ from employment e where e.tenant_id=${ctx.tenantId}::uuid and e.id=any(${uuidArrayParam(ids)}))
@@ -137,7 +147,7 @@ export async function attendanceCloseStatesTx(tx:Tx,ctx:SessionContext,p:{employ
    ) d where not exists(select 1 from locked x where x.id=a.id and x.day=d.day)) w on true`);
  return new Map(Array.from(rows,row=>[row.employmentId,{...row,status:closeStatus(row)}] as const));
 }
-export const attendanceCloseStates=(ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string})=>withAttendanceTenant(ctx,tx=>attendanceCloseStatesTx(tx,ctx,p));
+export const attendanceCloseStates=(ctx:SessionContext,p:{employmentIds:readonly string[];from:string;to:string;companyIds?:readonly string[]})=>withAttendanceTenant(ctx,tx=>attendanceCloseStatesTx(tx,ctx,p));
 
 export type StoredCloseDay=ClosedDay&{employmentId:string;companyId:string;revision:number;missingClock:'in'|'out'|null;remark:string|null;closedBy:string;closedAt:string;jobId:string;sourceDigest:string};
 /** What was stored for the closed dates of some employees: the result in force, or with `every` all of them in order. */

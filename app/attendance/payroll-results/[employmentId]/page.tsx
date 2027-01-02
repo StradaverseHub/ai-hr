@@ -3,16 +3,15 @@ import {getLocale, getTranslations} from 'next-intl/server';
 import {AttendancePayLines, type AttendancePayDayFacts} from '@/components/attendance-pay-lines';
 import {Card, PageHeader, SectionHeader, pageWideCls} from '@/components/ui';
 import {breakdownDayOf} from '@/core/attendance-breakdown-read';
-import {listCompanies} from '@/core/read';
 import {attendancePayDates} from '@/lib/attendance-pay-results';
 import type {AttendancePaySay} from '@/lib/attendance-pay-text';
-import {requireModule} from '@/lib/authz';
+import {requireAdmin, requireModule} from '@/lib/authz';
 import {formatDmy} from '@/lib/date-display';
 import {formatPayPeriodMonth} from '@/lib/hr-date';
-import {scopedAdmin} from '@/lib/scope';
 import {attendanceForEmploymentRange, attendancePayEmployee} from '@/packs/attendance/service';
 import {ATTENDANCE_PAY_PATH, attendancePayFilterOf, attendancePayHref, type AttendancePaySearch} from '../filters';
 import {AttendancePayFigures, AttendancePayRemarks, payPeriodLines} from '../list-table';
+import {attendancePayScope} from '../scope';
 import {AttendancePayDates} from './dates-table';
 
 /**
@@ -21,14 +20,13 @@ import {AttendancePayDates} from './dates-table';
  * from. Same guard, same filters and the same reader as the list; an employee outside the reader's companies is not found.
  */
 export default async function AttendancePayrollResultsEmployeePage({params, searchParams}: {params: Promise<{employmentId: string}>; searchParams: Promise<AttendancePaySearch>}) {
-  const {s, scopeIds} = await scopedAdmin();
+  const s = await requireAdmin();
   await requireModule('attendance', s);
+  const {scopeIds, nameOf} = await attendancePayScope(s);
   const [t, tDay, locale, {employmentId}, sp] = await Promise.all([getTranslations('attendance.payResults'), getTranslations('attendance.breakdownReview.dayType'), getLocale(), params, searchParams]);
   const say = t as unknown as AttendancePaySay, {filter, params: kept} = attendancePayFilterOf(sp, scopeIds);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(employmentId)) notFound();
-  const [employee, companies] = await Promise.all([
-    attendancePayEmployee(s, {employmentId, companyIds: filter.companyIds, payMonth: filter.payMonth, from: filter.from, to: filter.to}), listCompanies(s, {adminOnly: true}),
-  ]);
+  const employee = await attendancePayEmployee(s, {employmentId, companyIds: filter.companyIds, payMonth: filter.payMonth, from: filter.from, to: filter.to});
   if (!employee) notFound();
 
   const dates = employee.results.map((result) => attendancePayDates([result])), all = dates.flat().map((day) => day.date).sort();
@@ -46,7 +44,7 @@ export default async function AttendancePayrollResultsEmployeePage({params, sear
       <PageHeader title={employee.name} description={[employee.employeeCode, employee.department, formatPayPeriodMonth(filter.payMonth, locale)].filter(Boolean).join(' · ')}
         back={{href: attendancePayHref(ATTENDANCE_PAY_PATH, kept), label: t('back')}} />
       {employee.results.map((result, at) => {
-        const period = result.lines.filter((line) => line.date === null), company = companies.find((one) => one.id === result.companyId)?.name ?? '';
+        const period = result.lines.filter((line) => line.date === null), company = nameOf.get(result.companyId) ?? '';
         return (
           <div key={result.companyId} className="space-y-6" data-pay-result={result.companyId}>
             <Card className="overflow-hidden">

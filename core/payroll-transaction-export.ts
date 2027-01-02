@@ -24,6 +24,7 @@ import { toOpenXmlReport, XLSX_CONTENT_TYPE } from '../lib/report-xlsx';
 // the panel and this file share one column rule; the worker only calls it.
 import { buildHistoryExport } from '../app/payroll/transaction-view/history-export';
 import { attendancePayWorkbook } from './attendance-pay-export';
+import { adminCompaniesTx } from './read';
 
 export const TRANSACTION_EXPORT_KIND = 'payroll_transaction_export';
 const partBytes = 256 * 1024;
@@ -152,10 +153,20 @@ async function assertCompanyAccess(tx: Tx, companyIds: readonly string[], employ
   if (!row?.allowed) throw new BulkJobAuthorityLost();
 }
 
+/**
+ * What a workbook asks of its reader in every one of its companies: payroll rights. Attendance Payroll Results asks for an HR
+ * administrator role there, like its page (board 77cc26d7), which has payroll rights: a payroll partner gets neither.
+ */
+async function assertExportAccess(tx: Tx, kind: unknown, companyIds: readonly string[], employmentId?: string) {
+  if (kind !== 'attendance') return assertCompanyAccess(tx, companyIds, employmentId);
+  const own = new Set((await adminCompaniesTx(tx)).map((row) => row.id));
+  if (!companyIds.length || companyIds.some((id) => !own.has(id.toLowerCase()))) throw new BulkJobAuthorityLost();
+}
+
 export function enqueueTransactionExport(ctx: SessionContext, query: TransactionWorkbookQuery) {
   query = exportQuery.parse(query);
   return withTenant(ctx, async (tx) => {
-    await assertCompanyAccess(tx, query.filters.companyIds, employmentOf(query));
+    await assertExportAccess(tx, query.kind, query.filters.companyIds, employmentOf(query));
     return enqueueBulkJobTx(tx, ctx, {
       kind: TRANSACTION_EXPORT_KIND,
       companyIds: query.filters.companyIds,
@@ -233,7 +244,7 @@ export const transactionExportJobHandler: BulkJobHandler = {
   mode: 'per-step',
   async prepare(ctx, job) {
     const query = exportJobQuery(job);
-    await withTenant(ctx, (tx) => assertCompanyAccess(tx, job.company_ids, employmentOf(query)));
+    await withTenant(ctx, (tx) => assertExportAccess(tx, query.kind, job.company_ids, employmentOf(query)));
     return { steps: [], phase: 'exporting' };
   },
   async applyStepTx() {
@@ -263,7 +274,7 @@ export const transactionExportJobHandler: BulkJobHandler = {
       });
       await withTenant(ctx, async (tx) => {
         await unit.fenceTx(tx);
-        await assertCompanyAccess(tx, job.company_ids, employmentOf(query));
+        await assertExportAccess(tx, query.kind, job.company_ids, employmentOf(query));
         let part = 0;
         for await (const bytes of createReadStream(path, { highWaterMark: partBytes })) {
           await tx.execute(sql`select app.payroll_transaction_export_store(${job.id}::uuid, ${part++}, ${bytes as Buffer}::bytea)`);
@@ -311,7 +322,7 @@ export async function transactionWorkbooksPreparing(ctx: SessionContext, scopeId
 export function readTransactionExportJob(ctx: SessionContext, id: string) {
   return withTenant(ctx, async (tx) => {
     const job = await bulkJobTx(tx, id, { kind: TRANSACTION_EXPORT_KIND });
-    await assertCompanyAccess(tx, job.company_ids,
+    await assertExportAccess(tx, (job.input as { kind?: unknown } | null)?.kind, job.company_ids,
       job.state === 'completed' ? transactionWorkbookReceipt(job.result).employmentId : undefined);
     return job;
   });

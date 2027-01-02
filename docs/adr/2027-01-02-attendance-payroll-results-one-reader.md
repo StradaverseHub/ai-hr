@@ -23,8 +23,12 @@ stored and read back.
    not see: the row says which date and why. Late In and Early Out are shown apart, with one deduction, because they share one Pay Item.
 4. **One row for an employee and a company.** Somebody who moved company in the month has two, because each payroll pays its own days. Overtime
    and attendance can have different cut-off periods: both are shown.
-5. **Who sees it: HR Admins, in the companies their role was given for.** Pay Items and amounts need payroll rights for that company, as in
-   Attendance Breakdown. The file is a payroll workbook, so it needs payroll rights for every company in it.
+5. **Who sees it: HR Admins, in the companies their role was given for**, with their subsidiaries
+   ([22 December 2026](2026-12-22-hr-role-counts-in-its-own-companies.md)). A role of manager or payroll partner brings no company, also not
+   for somebody who is HR in another one. They cannot read its cut-off days, and the page would count the calendar month instead. Other admin
+   screens take every company that any role covers, so this page can offer fewer companies than they do. The service keeps to this set by
+   itself, once for each read: the list with its filters and its count, one employee, the results of a date on the other attendance screens,
+   the file, the warning, and the closing of attendance. The file is a payroll workbook. HR Admins have payroll rights in their companies.
 6. **The warning before processing and closing stops nothing.** It counts approved Overtime Pattern days of the overtime period that are in no
    payroll. On the screen of a payroll run it is asked when Close is pressed, and stands in the question before that question opens, so that
    looking at the run costs nothing and nothing moves. A screen waits four seconds for the answer. An answer that fails or comes too late is

@@ -57,7 +57,7 @@ import {observeStatements} from './helpers/statement-observer';
 /** Recorded budgets (transactions, statements), as measured; they only go down (ADR 0181). A fixed number, each for all the
  * employees of the page. 28 of them are the one read of the
  * absent dates (core/absence-days.ts), and 32 of one employee are the day itself (attendanceForEmploymentRange). */
-const BUDGET={list:{transactions:5,statements:74},employee:{transactions:4,statements:99},start:{transactions:2,statements:8},warning:{transactions:3,statements:17}};
+const BUDGET={list:{transactions:3,statements:72},employee:{transactions:3,statements:98},start:{transactions:2,statements:8},warning:{transactions:3,statements:17}};
 let f:Deductions;
 beforeAll(migrateTestDb);afterAll(closeAll);
 

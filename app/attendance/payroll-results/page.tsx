@@ -4,46 +4,44 @@ import {WorkbookExportForm} from '@/app/payroll/transaction-view/workbook-export
 import {Pager} from '@/components/pager';
 import {Button, Card, Field, PageHeader, SectionHeader, inputCls, pageWideCls} from '@/components/ui';
 import {isModuleEnabled} from '@/core/entitlements';
-import {listCompanies, payrollAdminCompanies} from '@/core/read';
 import {payPeriodText, type AttendancePaySay} from '@/lib/attendance-pay-text';
-import {requireModule} from '@/lib/authz';
+import {requireAdmin, requireModule} from '@/lib/authz';
 import {formatDmy} from '@/lib/date-display';
 import {formatPayPeriodMonth} from '@/lib/hr-date';
 import {keysetPageState, parseKeysetPageQuery} from '@/lib/pagination';
-import {scopedAdmin} from '@/lib/scope';
 import {attendancePayFilters, attendancePayListPage} from '@/packs/attendance/service';
 import {startAttendancePayExportAction} from './export-actions';
 import {ATTENDANCE_PAY_PATH, attendancePayFilterOf, attendancePayHref, type AttendancePaySearch} from './filters';
 import {AttendancePayTable} from './list-table';
+import {attendancePayScope} from './scope';
 
 /**
  * Board 77cc26d7 — Attendance > Attendance Payroll Results: what attendance gives to Payroll for one payroll month, one line per
  * employee. Every figure comes from attendancePayResultsTx (packs/attendance/pay-results.ts), composed of the readers Payroll
  * itself uses; this page adds and changes nothing.
  *
- * READS: the companies, what the filters offer, one keyset page of employees with its capped count, and the results of those
+ * READS: the reader's companies, what the filters offer, one keyset page of employees with its capped count, and the results of those
  * employees only, each a fixed number of statements whatever the size of the company (test/77cc26d7-attendance-pay-scale).
  *
- * GUARD: scopedAdmin, and the Attendance module. An HR Admin role counts only in the companies it was given for, so the lists of
- * managers and employees never open here. Pay Items and amounts show only for companies whose payroll the reader administers.
+ * GUARD: requireAdmin, the Attendance module, and only the companies where the reader is an HR administrator (./scope.ts): the lists of
+ * managers and employees never open here, also not for somebody who is HR in another company.
  */
 export default async function AttendancePayrollResultsPage({searchParams}: {
   searchParams: Promise<AttendancePaySearch & {page?: string; size?: string; after?: string; before?: string; last?: string; count?: string}>;
 }) {
-  const {s, scopeIds} = await scopedAdmin();
+  const s = await requireAdmin();
   await requireModule('attendance', s);
+  const {scopeIds, nameOf, choices: companies} = await attendancePayScope(s);
   const [t, tNav, locale, sp] = await Promise.all([getTranslations('attendance.payResults'), getTranslations('nav'), getLocale(), searchParams]);
   const say = t as unknown as AttendancePaySay, pq = parseKeysetPageQuery({...sp, size: sp.size === 'all' ? '200' : sp.size});
   const {companyId, filter, inverted, params, payMonths} = attendancePayFilterOf(sp, scopeIds);
 
-  const [allCompanies, choices, list, payroll] = await Promise.all([
-    listCompanies(s, {adminOnly: true}), attendancePayFilters(s, {companyIds: filter.companyIds, payMonth: filter.payMonth, payMonths}), attendancePayListPage(s, {...filter, page: pq}),
-    isModuleEnabled(s, 'payroll') ? payrollAdminCompanies(s) : Promise.resolve([]),
+  const [choices, list] = await Promise.all([
+    attendancePayFilters(s, {companyIds: filter.companyIds, payMonth: filter.payMonth, payMonths}), attendancePayListPage(s, {...filter, page: pq}),
   ]);
-  const companies = allCompanies.filter((one) => scopeIds.includes(one.id)), nameOf = new Map(companies.map((one) => [one.id, one.name]));
   const state = keysetPageState(pq, list, list.rows.map((row) => row.employmentId));
-  // The file is a payroll workbook: it is offered only where every company in it is one the reader runs payroll for.
-  const canDownload = list.rows.length > 0 && !inverted && filter.companyIds.every((id) => payroll.some((one) => one.id === id));
+  // The file is a payroll workbook: it needs the Payroll module, and payroll rights, which HR administrators have in their companies.
+  const canDownload = list.rows.length > 0 && !inverted && isModuleEnabled(s, 'payroll');
   const rows = list.rows.map((row) => ({...row, href: attendancePayHref(`${ATTENDANCE_PAY_PATH}/${row.employmentId}`, params), results: row.results.map((result) => ({company: nameOf.get(result.companyId) ?? '', result}))}));
   const monthOption = (month: string) => {const period = choices.periods.get(month), name = formatPayPeriodMonth(month, locale); return period ? t('filter.periodOption', {month: name, period: payPeriodText(period, say)}) : name;};
   const narrowed = filter.from || filter.to ? t('filter.narrowed', {from: filter.from ? formatDmy(filter.from) : t('filter.start'), to: filter.to ? formatDmy(filter.to) : t('filter.end')}) : null;
