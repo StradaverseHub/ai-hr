@@ -751,6 +751,15 @@
       "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
     },
     {
+      "id": "shell.attendancePayrollResults",
+      "sourceOwner": "packs/attendance/index.ts",
+      "sourceKey": "shell-slot:attendancePayrollResults",
+      "declaredHref": "/attendance/payroll-results",
+      "status": "uncovered",
+      "owner": "packs/attendance/index.ts",
+      "reason": "No executed usable-content evidence for this stable shell destination is recorded in this ledger."
+    },
+    {
       "id": "shell.rosterAdministration",
       "sourceOwner": "packs/attendance/index.ts",
       "sourceKey": "shell-slot:rosterAdministration",

@@ -125,7 +125,8 @@ it('names the same day type on every page, and nothing moves',async({signal})=>{
    // The breakdown: its two columns.
    {const {page,name}=await open(locale,size,b.adminUserId,'breakdown',`/attendance/breakdown?emp=${person.employmentId}&from=${SUN}&to=${MON}`,`main thead th:text-is("${t.used}")`,'main h1, main thead th');
     const table=page.locator('main table').filter({has:page.locator(`thead th:text-is("${t.used}")`)}),heads=await table.locator('thead th').allTextContents(),at=[t.used,t.also].map(head=>heads.indexOf(head));expect.soft(at,name).not.toContain(-1);
-    const rows=await table.locator('tbody tr').evaluateAll((all,columns)=>all.map(row=>columns.map(column=>row.children[column]?.textContent)),at);
+    // The dates only: an opened date holds a table of its own (77cc26d7: what the day gives to Payroll).
+    const rows=await table.locator('xpath=./tbody/tr').evaluateAll((all,columns)=>all.map(row=>columns.map(column=>row.children[column]?.textContent)),at);
     expect.soft([...rows].sort((a,c)=>a.join()<c.join()?-1:1),name).toEqual([breakdown.sunday,breakdown.monday].sort((a,c)=>a.join()<c.join()?-1:1));await page.context().close();}
   }
   // The roster grid and the list, on a laptop and a phone.

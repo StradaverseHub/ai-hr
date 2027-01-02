@@ -31,6 +31,7 @@ import {
   Hourglass,
   MapPin,
   Plane,
+  ReceiptText,
   Settings2,
   SlidersHorizontal,
   Users,
@@ -305,6 +306,8 @@ describe('ADR-0080 rung 2: nav parity with the pre-retrofit sidebar', () => {
     // It leads with '/attendance' rather than sitting among the settings for the reason that oracle already
     // states below: it is a READING, not a configuration screen.
     { href: '/attendance/breakdown', labelKey: 'attendanceBreakdown', icon: Table2, adminOnly: true },
+    // 77cc26d7 — Attendance Payroll Results, the third reading: everybody for one payroll month, in what Payroll takes.
+    { href: '/attendance/payroll-results', labelKey: 'attendancePayrollResults', icon: ReceiptText, adminOnly: true },
     // r314 (fe2360f9 + 7c80a168) — ROSTER and IMPORT return to this node as adminOnly DUPLICATES of the
     // managerUp rows in Manage, which stay. a324a4b3 rev3 took them out because a managerUp row inside
     // the admin-gated group is invisible to managers, and rejected the duplicated menu; the reporter was
@@ -574,6 +577,7 @@ describe('ADR-0080 rung 2: nav parity with the pre-retrofit sidebar', () => {
       // 22d67223 (r311) — Attendance Breakdown, SECOND and not among the settings: by this list's own
       // rule the readings lead and the configuration rows follow, and this is the second reading.
       '/attendance/breakdown',
+      '/attendance/payroll-results', // 77cc26d7 — the third reading
       // r314 — the two administrative READINGS/operations, before the settings rows, by this list's own
       // rule that readings lead. Import after Roster (f60cd403): bulk upload is used less than the roster.
       '/roster',
@@ -893,6 +897,7 @@ describe('ADR-0080 rung 2: nav parity with the pre-retrofit sidebar', () => {
       // 22d67223 — the breakdown names one employee's every recorded figure for a range, so it is the
       // same audience as Employee Attendance above it: administrators, never a manager or the employee.
       '/attendance/breakdown',
+      '/attendance/payroll-results', // 77cc26d7 — the same audience: every employee of the companies administered
       // r314 — these two are adminOnly IN THIS NODE specifically: the group gates before the rows, so a
       // managerUp row here would vanish for managers. Their Manage twins carry managerUp instead.
       '/roster',
@@ -1009,6 +1014,7 @@ describe('a324a4b3: Attendance nav labels name their screens, in all six locales
       '/attendance': 'Employee Attendance',
       // 22d67223 (r311) — says what it opens: the breakdown OF attendance, not a report about it.
       '/attendance/breakdown': 'Attendance Breakdown',
+      '/attendance/payroll-results': 'Attendance Payroll Results', // 77cc26d7 — the requested name
       // r314 — the SAME labels their Manage twins carry; two rows for one screen must not read as two
       // different functions.
       '/roster': 'Roster',

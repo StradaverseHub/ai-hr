@@ -148,7 +148,7 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
     };
   }, [holdsNow, loses, question, router]);
 
-  const keepBackHere = useBackGuard({ entry, onScreen, hasUnsaved, holdsNow, loses, leaving, question });
+  const { keepBackHere, returnNow } = useBackGuard({ entry, onScreen, hasUnsaved, holdsNow, loses, leaving, question });
   /**
    * HR's answer counts for this one move: a page that is still here afterwards asks again. Not while the browser has the address of
    * another page already. That page can take its time, and this screen stays up until it is there.
@@ -166,6 +166,7 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
   /** Goes on without what is unsaved. */
   const leave = (next: Pending) => {
     setPending(null);
+    returnNow.current();
     if (!next.stays) {
       leaving.current = 'asked';
       clearTimeout(leavingFor.current);
@@ -215,7 +216,10 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
           alternative={canSave ? { label: asks.leave, onChoose: () => leave(pending) } : undefined}
           confirmLabel={canSave ? t('save') : asks.leave}
           onConfirm={() => (canSave ? void saveThenLeave(pending) : leave(pending))}
-          onCancel={() => setPending((next) => (next === pending ? null : next))}
+          onCancel={() => {
+            returnNow.current();
+            setPending((next) => (next === pending ? null : next));
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             from.current?.focus({ preventScroll: true });
@@ -225,6 +229,9 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
     </LeaveTypeUnsavedContext.Provider>
   );
 }
+
+/** How long the browser may take to bring HR back to their entry. */
+const RETURN_MS = 1_000;
 
 /** HR has answered and leaves. `gone`: the browser has the other page's address, and this screen is still up until that page is there. */
 type Leaving = false | 'asked' | 'gone';
@@ -291,6 +298,10 @@ const spareOf = (state: unknown): unknown => (historyPlace() ? state : { ...(sta
  * touched it, so an entry added after a Back does not hold the next one. For the same reason, when HR goes Back to the first entry of
  * the document with something unsaved, the entry they came from becomes the spare.
  *
+ * A RETURN THAT NEVER COMES. Firefox can drop it when Back is pressed again within a few hundredths of a second: it neither arrives nor
+ * is refused, and the same return asked for again does nothing. HR would stand on the entry below, where the next Back leaves the
+ * document. So when it has not come by the time HR answers, or after RETURN_MS, HR stands on a new entry, as when it is refused.
+ *
  * Without the Navigation API (Safari before 26.2, Firefox before 147) the browser does not tell what is below an entry or how far it
  * moved. Then every first change puts the spare, entries are pushed, and Back from step to step asks one question too many.
  */
@@ -302,10 +313,11 @@ function useBackGuard({ entry, onScreen, hasUnsaved, holdsNow, loses, leaving, q
   loses: (url: URL) => Loses | null;
   leaving: RefObject<Leaving>;
   question: (next: Pending) => void;
-}): () => void {
+}): { keepBackHere: () => void; /** Ends a return that the browser has not made yet. */ returnNow: RefObject<() => void> } {
   const mounted = useRef(false);
   /** On the way back to an entry: its name, and the address and state it is to have. */
   const returning = useRef<{ key: string; as: Pick<Entry, 'href' | 'state'> } | null>(null);
+  const returnNow = useRef(() => {});
   /** The address HR's answer leads to, as long as they are on the way. */
   const goal = useRef<string | null>(null);
   /** An entry was pushed since this document was opened, so nothing unknown is after it. */
@@ -341,9 +353,12 @@ function useBackGuard({ entry, onScreen, hasUnsaved, holdsNow, loses, leaving, q
       const way = { key, as };
       returning.current = way;
       // Also when HR was about to leave for another document meanwhile, and stayed.
-      returnToEntry(key, () => {
+      const instead = () => {
         if (returning.current === way && mounted.current) push();
-      });
+      };
+      returnNow.current = instead;
+      returnToEntry(key, instead);
+      setTimeout(instead, RETURN_MS);
     };
     const askAndGo = (from: Entry, lost: Loses, to: { at: number | undefined; steps: number; href: string | null }) => {
       standOn(from.place?.key, from);
@@ -434,5 +449,5 @@ function useBackGuard({ entry, onScreen, hasUnsaved, holdsNow, loses, leaving, q
     };
   }, [entry, onScreen, holdsNow, keepBackHere, loses, leaving, question]);
 
-  return keepBackHere;
+  return { keepBackHere, returnNow };
 }

@@ -79,6 +79,8 @@ const ADMIN_COMPANY_CONTEXT_CALLERS:Record<string,string>={
  'lib/scope.ts':'scopedAdmin',
  'app/payroll/configuration/epf/page.tsx':'EPF rounding method card',
  'app/admin/security-center/errors/page.tsx':'Search Error ID company filter choices (a8305c22; group administrators; records are read by the 9150 definers)',
+ 'app/attendance/individual/[date]/page.tsx':'Payroll results of a day (77cc26d7): read only for an HR administrator, for the companies the role was given for; the rest of the screen stays mixed (scopedSession)',
+ 'app/attendance/payroll-results/not-sent.ts':'Overtime-not-sent warning of Payroll (77cc26d7): which companies get a link to Attendance Payroll Results',
  'app/admin/leave-config/leave-management/export/route.ts':'Leave Management: the file of leave balances (0c66303a; isAdmin)',
  'app/leave/application-status/export/route.ts':'Application History: the file of leave records (0c66303a; isAdmin)',
  'app/leave/employee-records/export/route.ts':'The earlier address of the file of leave records (0c66303a; isAdmin)',
@@ -86,7 +88,7 @@ const ADMIN_COMPANY_CONTEXT_CALLERS:Record<string,string>={
 };
 /** The payroll screens that use the payroll-admin set and never allowedCompanies. */
 const PAYROLL_ADMIN_SET_USERS=[
- 'app/payroll/process/page.tsx','app/payroll/process/actions.ts','app/payroll/process/registration-warning-action.ts','core/payroll-run-group.ts',
+ 'app/payroll/process/page.tsx','app/payroll/process/actions.ts','app/payroll/process/registration-warning-action.ts','app/payroll/process/overtime-not-sent-action.ts','core/payroll-run-group.ts',
 ];
 
 const files=rc.sourceFiles(root,DIRS);

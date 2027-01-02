@@ -398,6 +398,18 @@ export const SCREENS: readonly ScreenEntry[] = [
     routes: ['/attendance/breakdown'],
   },
   /**
+   * 77cc26d7 — Attendance Payroll Results, and one employee of it. `scopedAdmin`, like the Breakdown above: it lists every employee
+   * of the companies an HR Admin role was given for. Managers and employees have no form of it. Pay Items and amounts show only for
+   * companies whose payroll the reader administers, which the service decides for each company (packs/attendance/pay-results.ts).
+   */
+  {
+    screenKey: 'attendancePayrollResults',
+    href: '/attendance/payroll-results',
+    labelKey: 'nav.attendancePayrollResults',
+    guard: 'scopedAdmin',
+    routes: ['/attendance/payroll-results', '/attendance/payroll-results/[employmentId]'],
+  },
+  /**
    * f3e6c36e (r287) — the employee's own attendance, and the employee half of the split that took the
    * administrative Record function out of My Attendance.
    *

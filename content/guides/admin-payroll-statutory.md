@@ -36,6 +36,8 @@ A line with the badge **Attendance** was written by payroll from the Late In, Ea
 
 Attendance recorded after payroll was processed is not included until the payroll is processed again. If processing stops because of such a deduction, the message names the employee and the pay item or the date to correct. Closed payroll never changes; when leave is approved later for a date that closed payroll already deducted, it is listed for follow-up with the payroll run.
 
+Before a regular payroll is processed or closed, a message names the companies with approved overtime that was not sent to Payroll. It does not stop you. **Open the list** shows the employees in [Attendance Payroll Results](/attendance/payroll-results).
+
 ## Import individual transactions
 
 Open [Individual Transaction](/payroll/transactions/individual), then **Import Excel**.

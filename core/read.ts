@@ -604,7 +604,7 @@ function anyOfOrBlank<T>(column: SQL<T>, values: readonly NonNullable<T>[] | und
 
 /** The current-assignment join (≤1 row per employment) — shared by every employee-listing query so the
  *  department / employment-type filters apply identically to the rows, the pager total and the cards. */
-const currentAssignmentJoin = () =>
+export const currentAssignmentJoin = () =>
   and(
     eq(assignment.employmentId, employment.id),
     lte(assignment.validFrom,todayInKualaLumpur()),

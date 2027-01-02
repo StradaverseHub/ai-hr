@@ -5,6 +5,9 @@ import {DerivedOrganisationPayroll} from '@/components/derived-organisation-payr
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { checkPayrollCycleReadiness, checkUnattachedForSelection, validatePayrollSelection } from '../actions';
+import { OvertimeNotSent } from '@/components/overtime-not-sent';
+import { checkOvertimeNotSent } from '../overtime-not-sent-action';
+import type { OvertimeNotSentRow } from '@/lib/attendance-pay-results';
 import type { PreProcessAdvisory } from '@/core/payroll';
 import type { IntendedRunType } from '@/core/payroll-run-group';
 
@@ -58,6 +61,10 @@ export function StepValidation({
   // narrowed run can be precisely what the operator intends. It must be SEEN, not prevented.
   const [unattached, setUnattached] = useState<{ employmentId: string; name: string; count: number; amount: string }[]>([]);
 
+  // 77cc26d7 — approved overtime of the month that is in no payroll. A warning only, counted into neither `blockers` nor
+  // `warnings`. It is awaited with the advisory, so it is there when the result appears and never pushes it down later.
+  const [notSent, setNotSent] = useState<OvertimeNotSentRow[] | null>([]);
+
   // A stable, order-independent key for the selection so the effect refires when the admin goes back and
   // changes companies / period / who is included — never on a bare array-reference change.
   const key = `${[...companyIds].sort().join(',')}|${payPeriod}|${[...(employmentIds ?? [])].sort().join(',')}|${intendedRunType ?? ''}|${payrollCycleId??''}`;
@@ -92,10 +99,14 @@ export function StepValidation({
       });
     setLoading(true);
     onStatusChange({ loading: true, hasBlockers: false });
-    validatePayrollSelection({companyIds,payPeriod,employmentIds,payrollCycleId})
-      .then((a) => {
+    // Only the regular payroll of the month takes overtime; a resumed run does not say its cycle, so it is told as well.
+    const overtime: Promise<OvertimeNotSentRow[] | null> = !intendedRunType || intendedRunType === 'regular'
+      ? checkOvertimeNotSent({ companyIds, payPeriod, employmentIds }).catch(() => null) : Promise.resolve([]);
+    Promise.all([validatePayrollSelection({companyIds,payPeriod,employmentIds,payrollCycleId}), overtime])
+      .then(([a, unsent]) => {
         if (!live) return;
         setAdvisory(a);
+        setNotSent(unsent);
         // Item 1bb09a73 adds tp3YearMismatch, so the Process button is disabled for exactly the runs
         // generatePayslips will refuse. It must agree with the `blockers` count further down this file;
         // one file counting blockers two ways is how a card and a button disagree.
@@ -257,6 +268,7 @@ export function StepValidation({
         <CompanyRegistrationWarning companyIds={companyIds} payPeriod={payPeriod} employmentIds={employmentIds} payrollCycleId={payrollCycleId}/>
         {missingCycleBanner}
         {unattachedBanner}
+        <OvertimeNotSent rows={notSent} />
         {badgeLegend}
         {nothingPayableBanner}
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-4 dark:border-emerald-500/30 dark:bg-emerald-500/10">
@@ -288,6 +300,7 @@ export function StepValidation({
         <CompanyRegistrationWarning companyIds={companyIds} payPeriod={payPeriod} employmentIds={employmentIds} payrollCycleId={payrollCycleId}/>
       {missingCycleBanner}
       {unattachedBanner}
+      <OvertimeNotSent rows={notSent} />
       {badgeLegend}
       {nothingPayableBanner}
       {blockers > 0 ? (

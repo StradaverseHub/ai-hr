@@ -154,6 +154,26 @@ describe('10581fd1 · quick presses', () => {
     });
   }
 
+  // Firefox does this now and then after quick presses (full checks 53206720494 and 53213400280); here every browser does, every time.
+  it('a return the browser never makes: our question still comes at every Back, and Stay and Leave do what they say', async () => {
+    const DROPS = "(() => { const never = new Promise(() => {}); window.navigation.traverseTo = () => ({ committed: never, finished: never }); })()";
+    await open(FROM);
+    await press('Link 1');
+    await type('type', '7');
+    await run(DROPS);
+    for (let times = 0; times < 3; times++) {
+      const asked = await back();
+      expect([shown(asked), asked.values.type]).toEqual([on(TYPE, 'type', [QUESTION]), '7']);
+      const stayed = await press(STAY);
+      expect([shown(stayed), stayed.values.type]).toEqual([on(TYPE, 'type'), '7']);
+    }
+    // Not answered: after a moment the next Back is kept here too.
+    await back();
+    await new Promise((done) => setTimeout(done, 1_200));
+    expect(shown(await back())).toEqual(on(TYPE, 'type', [QUESTION]));
+    expect(shown(await press(LEAVE))).toEqual(away);
+  });
+
   it('Back while the question is open: still one question, and Stay and Leave do what they say', async () => {
     await open(FROM);
     await press('Link 1');
