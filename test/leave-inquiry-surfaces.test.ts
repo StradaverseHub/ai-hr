@@ -202,7 +202,7 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
   it('the Explain panel is fed from the breakdown the ROW already loaded — never a second read', () => {
     // ONE breakdown call in the whole row builder, and it is the one `deriveBalanceRow` is handed.
     expect((rowsHelper.match(/leaveEntitlementBreakdown\(/g) ?? []).length, 'exactly one breakdown read').toBe(1);
-    expect(rowsHelper).toContain('const bd = byType.get(balanceStoryTypeId(b)) ?? null;');
+    expect(rowsHelper).toContain('.map((b) => balanceRowOf(b, byType.get(balanceStoryTypeId(b)) ?? null, taken))');
     expect(rowsHelper).toContain('const row = deriveBalanceRow({ ...b, essView: {} }, bd);');
     // …and the row CARRIES that same object on to the panel, rather than the screen resolving its own.
     expect(rowsHelper).toContain('breakdown: bd,');

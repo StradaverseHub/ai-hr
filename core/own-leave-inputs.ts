@@ -421,6 +421,8 @@ export async function readManyOwnLeaveInputsTx(tx:Tx,p:{employmentIds:readonly s
  const others=unread.length?await tx.select({id:leaveRequest.id,leaveTypeId:leaveRequest.leaveTypeId}).from(leaveRequest).where(anyUuid(leaveRequest.id,unread)):[];
  const who=new Map([...people].map(row=>[row.employmentId,row] as const)),dated={through:p.asOf,filedElsewhere:new Map(others.map(row=>[row.id,row.leaveTypeId]))};
  const ledgers=groupBy([...here,...elsewhere],row=>row.employmentId),filedBy=groupBy([...requests],row=>row.employmentId);
+ // Who was taken out of a rule, and the leave benefit dates, are not read here, and asking one of these objects for them fails (`covers`).
+ // `nextApproved` is a plain property that only Employee Home reads (core/employee-home-summary.ts), never a balance: it is empty here.
  return {through:p.asOf,catalogue,of:employmentId=>{
   const {employment=null,person=null,company=null}=who.get(employmentId)??{};
   return new OwnLeaveInputs(tx,employmentId,{prorationRules,groupMembers,employment,person,company,takenOutOf:[],benefitDates:[],nextApproved:null},

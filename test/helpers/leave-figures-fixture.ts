@@ -16,8 +16,9 @@ import { entitledCtx, owner, setModule, type Base } from '../harness';
 
 export const KINDS = ['pool', 'earned', 'recalculated', 'leaver', 'anniversary', 'history', 'noBalance', 'rules', 'replacement', 'relinked', 'joiner'] as const;
 export type Kind = (typeof KINDS)[number];
-/** The leave types everybody has a line for, whatever is recorded, and those that take a record or a choice. */
-export const EVERYBODY = ['AGED', 'ANNUAL', 'EMERG', 'FAMILY', 'GRADE', 'HIDE', 'MONTHLY', 'MOVED', 'NAMED', 'NOPAY', 'SICK', 'STUDY', 'TAKEN', 'VOL'] as const;
+/** The leave types everybody has a line for, whatever is recorded, and those that take a record or a choice. REPLACEMENT is the one the
+ *  product adds by itself when a company starts Replacement Credit before it has a Replacement Leave type. */
+export const EVERYBODY = ['AGED', 'ANNUAL', 'EMERG', 'FAMILY', 'GRADE', 'HIDE', 'MONTHLY', 'MOVED', 'NAMED', 'NOPAY', 'REPLACEMENT', 'SICK', 'STUDY', 'TAKEN', 'VOL'] as const;
 export const ONLY: Partial<Record<Kind, readonly string[]>> = { history: ['MAT', 'OLD'], replacement: ['RL'] };
 export type Member = { kind: Kind; copy: number; employmentId: string; personId: string; code: string; name: string; department: 'Finance' | 'Operations' };
 export type Figures = { hr: SessionContext; types: Record<string, string>; people: Member[]; of(kind: Kind, copy?: number): Member };

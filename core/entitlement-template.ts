@@ -2457,8 +2457,10 @@ export async function buildTemplateEntitlementResolver(
   // resolver, so a named rule with no member in the batch is never asked: it matches nobody.
   const membersByRule = await namedRuleMembersIn(tx, ruleRows, empIds);
   // 1472380d — AND NO RULE IS ASKED ABOUT AN EMPLOYEE HR TOOK OUT OF IT by `asOf`, for the grade they have and for the one they came
-  // from alike. Read only when a rule in play has any; every other rule keeps the very list it had.
-  const outOfRule = takenOutByRule(pre?.takenOut ? pre.takenOut(empIds, p.asOf) : await takenOutIn(tx, ruleRows, empIds, p.asOf));
+  // from alike. Read only when a rule in play has any; every other rule keeps the very list it had. The rules of a catalogue read
+  // beforehand do not say whether they have any, so each of them is asked, in the same one statement.
+  const takingOut = pre ? ruleRows.map((rule) => ({ ...rule, takenOut: true })) : ruleRows;
+  const outOfRule = takenOutByRule(pre?.takenOut ? pre.takenOut(empIds, p.asOf) : await takenOutIn(tx, takingOut, empIds, p.asOf));
   const candidates = new Map<string, string[]>();
   for (const rule of ruleRows) {
     const all = rule.selectionMode === 'named' ? (membersByRule.get(rule.id) ?? []) : empIds;
