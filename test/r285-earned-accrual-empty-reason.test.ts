@@ -31,13 +31,19 @@
  *
  * AND THE FIGURES DO NOT MOVE: §J re-asserts the shipped dry-run/commit equality over a fixture that
  * carries all of the above, so a reason added to the result type cannot quietly become an arithmetic edit.
+ *
+ * ea0042b0 — the Run Earned Accrual screen is gone; `accrueEarnedLeave` and the reasons it gives are not, because Generate
+ * Entitlement, the scheduler and the monthly run all call it. §K is what test/r293-earned-accrual-picker.test.ts proved about the
+ * engine, moved here when that file retired with the screen.
  */
 import { eq, sql } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
-import { accrueEarnedLeave, normaliseLeaveTypeName } from '../core/leave';
+import { accrueEarnedLeave, isEarnedAccrualType, normaliseLeaveTypeName, STANDING_LEAVE_CODES } from '../core/leave';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, seedEntitlement, type Base } from './harness';
 
@@ -403,5 +409,47 @@ describe('§J the figures did not move', () => {
     expect(commit.granted).toBe(preview.granted);
     expect(commit.forfeits).toBe(preview.forfeits);
     expect(commit.earnedToDateTotal).toBe(preview.earnedToDateTotal);
+  });
+});
+
+describe('§K which types a run covers (moved from r293)', () => {
+  it('which type is the Annual Leave: role first, the seeded code for an unclassified row', () => {
+    expect(isEarnedAccrualType({ role: null, code: 'ANNUAL' })).toBe(true);
+    expect(isEarnedAccrualType({ role: 'annual', code: 'AL' })).toBe(true);
+    for (const code of STANDING_LEAVE_CODES.filter((c) => c !== 'ANNUAL')) {
+      expect(isEarnedAccrualType({ role: null, code }), code).toBe(false);
+    }
+    expect([...STANDING_LEAVE_CODES]).toEqual(['ANNUAL', 'SICK', 'HOSPITALIZATION']);
+  });
+
+  it('an `AL` switched on as Annual Leave earns by the day; a SICK type whose Daily Accrual nobody chose does not', async () => {
+    await hire();
+    await archiveType(b.annualLeaveTypeId);
+    const al = await mkType('AL', '*Annual Leave', 'annual');
+    await setEarned(al, 'earned_daily');
+    await configure(al);
+    const res = await run({ asOf: MID, leaveTypeIds: [al], dryRun: true });
+    expect(res.emptyReason).toBeNull();
+    expect(res.breakdown.length).toBeGreaterThan(0);
+
+    const sick = await mkType('SICK', 'Medical Leave');
+    await setEarned(sick, 'earned_daily');
+    await configure(sick);
+    const declined = await run({ asOf: MID, leaveTypeIds: [sick], dryRun: true });
+    expect(declined.breakdown).toHaveLength(0);
+    expect(declined.emptyReason).toEqual({ kind: 'type_not_swept', leaveTypeNames: ['Medical Leave'], sweptLeaveTypeNames: ['*Annual Leave'] });
+  });
+
+  it('the filter is the predicate, ahead of any other test', () => {
+    // Beside the behaviour above, because a method filter that happened to decline the same row would satisfy that too.
+    const read = (rel: string) => readFileSync(resolve(__dirname, '..', rel), 'utf8');
+    const engine = read('core/leave.ts');
+    const start = engine.indexOf('export async function accrueEarnedLeave(');
+    const body = engine.slice(start, engine.indexOf('\n}\n', start));
+    const filterAt = body.indexOf('const types = activeTypes.filter((t) => creditRunCovers(t));');
+    expect(filterAt).toBeGreaterThan(-1);
+    expect(filterAt).toBeLessThan(body.indexOf('isEarnedMethod(t.accrualMethod)'));
+    // ADR-0066 §89: festive types are outside the run (given per event, which lib/leave-earning.ts refuses).
+    expect(read('docs/adr/0066-configurable-entitlement-per-company.md')).toContain('so the accrual / `openLeaveYear` / expiry engines never touch them');
   });
 });
