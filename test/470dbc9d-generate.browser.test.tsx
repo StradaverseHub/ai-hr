@@ -193,9 +193,12 @@ describe('the three steps and the result', () => {
   it.each(UI_THEMES.flatMap((look) => ([1280, 390] as const).map((width) => [look, width] as const)))('%s at %i pixels: a filter, a search, another page and a reason move nothing', async (look, width) => {
     await mount(width, 'en', { look, all: true });
     const moved: Record<string, string[]> = {};
-    const inForm = (what: () => Promise<unknown>) => movedIn(step, what, 10);
+    // The employees scroll in a box of their own (598a34e2): the box, its column names and its page buttons stay, for one employee as for 25.
+    const inForm = (what: () => Promise<unknown>) => movedIn(step, what, 10, '[data-testid="generate-selected-list"]');
     const inCard = (what: () => Promise<unknown>) => movedIn(card, what, 10);
     await goTo('employees');
+    const list = within(selected()).getByTestId('generate-selected-list');
+    expect(list.scrollHeight, 'there is more to scroll to in the box').toBeGreaterThan(list.clientHeight);
     const next = (inside: HTMLElement, name: string) => async () => {
       const first = inside.querySelector('tbody tr')!.textContent;
       await act(async () => { within(inside).getByRole('button', { name }).click(); });

@@ -185,7 +185,8 @@ export function GenerateSelection({
           ) : null}
         </p>
       ) : null}
-      {/* The one box that scrolls, both ways. At its end the page goes on. `isolate`: its column names never come over the page. */}
+      {/* The one box that scrolls, both ways. At its end the page goes on. `isolate`: its column names never come over the page. Its
+          scrollbar is there for one employee too: Safari's engine keeps no room free for one that comes and goes, and the columns moved. */}
       <div
         ref={box}
         role="region"
@@ -193,7 +194,7 @@ export function GenerateSelection({
         tabIndex={0}
         data-testid="generate-selected-list"
         className={cn(
-          'report-scroll relative isolate overflow-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          'report-scroll relative isolate overflow-x-auto overflow-y-scroll rounded-md border border-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           LEAST,
           AROUND,
           BOX[mode],
