@@ -1,8 +1,9 @@
 /**
  * Leave Management > View details: BALANCE MOVEMENT OF A SHARED BALANCE, on the real page in a real browser (preview server, test database,
  * invented people), at 1280, 768 and 375 pixels, light and dark, in English and Tamil: every line stands in its place with its sign and its
- * figure, what is behind it opens, and nothing runs out of the panel. That the lines add up for every kind of leave type is
- * test/leave-balance-movement-adds-up-db.test.ts. Pictures go to AIHR_FOCUSED_EVIDENCE_DIR; select this file together with
+ * figure, and what is behind it opens. A heading stands over its figures, a name on two rows below itself, and no date is broken in two.
+ * Nothing runs out of the panel: a wider table moves in its own box, to its last column. That the lines add up for every kind of leave
+ * type is test/leave-balance-movement-adds-up-db.test.ts. Pictures go to AIHR_FOCUSED_EVIDENCE_DIR; select this file together with
  * test/security-center-sidebar.dom.test.tsx, or the widths of Tamil are recorded but not judged (test/helpers/script-fonts.ts).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -75,13 +76,27 @@ it('the lines of a shared balance, and what is behind them', async ({ signal }) 
       expect.soft(await section.locator('[data-field="available"] dd').innerText(), where).toBe('10.75');
 
       const look = async (name: string) => {
-        const wide = await page.getByRole('dialog').locator('[data-drawer-body]').evaluate((el) => ({
-          page: document.documentElement.scrollWidth - document.documentElement.clientWidth, panel: el.scrollWidth - el.clientWidth,
-          // A figure stands on the line of its name, and nothing is wider than its room.
-          figures: [...el.querySelectorAll<HTMLElement>('[data-figure]')].filter((x) => x.getBoundingClientRect().right > el.getBoundingClientRect().right || x.scrollWidth > x.clientWidth + 1).map((x) => x.innerText),
-        }));
+        const wide = await page.getByRole('dialog').locator('[data-drawer-body]').evaluate((el) => {
+          const spots = (node: Node, from = 0, to = node.textContent!.length) => { const range = document.createRange(); range.setStart(node, from); range.setEnd(node, to); return [...range.getClientRects()]; };
+          const starts = (rects: DOMRect[], side: 'left' | 'top') => new Set(rects.map((r) => Math.round(r[side]))).size;
+          const end = (cell: Element) => { const range = document.createRange(); range.selectNodeContents(cell); return range.getBoundingClientRect().right; };
+          const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), broken: string[] = [];
+          while (texts.nextNode()) for (const date of texts.currentNode.textContent!.matchAll(/\d{4}-\d{2}-\d{2}/g)) if (starts(spots(texts.currentNode, date.index!, date.index! + 10), 'top') > 1) broken.push(date[0]);
+          const figures = [...el.querySelectorAll<HTMLElement>('[data-figure]')];
+          return {
+            page: document.documentElement.scrollWidth - document.documentElement.clientWidth, panel: el.scrollWidth - el.clientWidth,
+            // A figure stands on the line of its name, and nothing is wider than its room.
+            figures: figures.filter((x) => x.getBoundingClientRect().right > el.getBoundingClientRect().right || x.scrollWidth > x.clientWidth + 1).map((x) => x.innerText),
+            // A name on two rows starts below itself, not below its sign; a date stands on one row; a heading stands over its figures.
+            names: figures.map((x) => x.previousElementSibling!.lastChild!).filter((x) => starts(spots(x), 'left') > 1).map((x) => x.textContent), dates: broken,
+            headings: [...el.querySelectorAll('table')].flatMap((table) => [...table.querySelectorAll('tbody tr')].flatMap((row) => [...row.children].flatMap((cell, i) => {
+              const head = table.querySelectorAll('th')[i]!, off = Math.round(end(head) - end(cell));
+              return getComputedStyle(cell).textAlign === 'right' && cell.getClientRects().length > 0 && Math.abs(off) > 1 ? [`${table.dataset.testid} ${head.textContent} ${off}`] : [];
+            }))),
+          };
+        });
         checks[`${name}-${where}`] = { wide, judged: canDraw(locale) };
-        if (canDraw(locale)) expect.soft(wide, `${name}, ${where}`).toEqual({ page: 0, panel: 0, figures: [] });
+        if (canDraw(locale)) expect.soft(wide, `${name}, ${where}`).toEqual({ page: 0, panel: 0, figures: [], names: [], dates: [], headings: [] });
       };
       await section.evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
       await page.waitForTimeout(300);
@@ -99,6 +114,22 @@ it('the lines of a shared balance, and what is behind them', async ({ signal }) 
       expect.soft(await page.getByTestId('leave-details-bf').innerText(), where).toContain(d.bfWithinLimit);
       await section.screenshot({ path: join(evidence, `balance-movement-open-${where}.png`), animations: 'disabled' });
       await look('open');
+
+      // A table that is wider than the panel moves in its own box, to its last column; the panel and the page stand still.
+      const reached: { table: string; last: boolean; still: number[] }[] = [];
+      for (const box of await page.getByRole('dialog').locator('[role="region"]:has(> table)').all()) {
+        await box.hover();
+        await page.mouse.wheel(900, 0);
+        await page.waitForTimeout(400);
+        reached.push(await box.evaluate((el) => ({
+          table: el.querySelector('table')!.dataset.testid!, last: el.scrollLeft > 0 && el.querySelector('th:last-child')!.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1,
+          still: [el.closest('[data-drawer-body]')!.scrollLeft, document.documentElement.scrollLeft],
+        })));
+      }
+      checks[`reached-${where}`] = reached;
+      for (const one of reached) expect.soft(one, where).toEqual({ table: one.table, last: true, still: [0, 0] });
+      if (width === 375) await section.screenshot({ path: join(evidence, `balance-movement-moved-${where}.png`), animations: 'disabled' });
+      if (width === 375 && locale === 'ta' && canDraw(locale)) expect.soft(reached.map((one) => one.table), where).toContain('leave-details-adjustments');
       expect.soft(await page.locator('body').innerText(), where).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
       await context.close();
     }
