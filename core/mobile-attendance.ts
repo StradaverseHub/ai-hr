@@ -313,9 +313,10 @@ export function attendanceCommandRefusal(e: unknown): AttendanceCommandRefusal {
 async function ownCommandRefusal(e: unknown, locale: Locale): Promise<AttendanceCommandRefusal> {
   const refusal = attendanceCommandRefusal(e), dates = att.closedAttendanceRefusal(e);
   if (!dates) return refusal;
-  const message = attendanceClosedText(await mobileTranslator(locale, 'attendance'), dates, true);
-  return message ? { ...refusal, message, localized: true } : refusal;
+  return inOwnWords(refusal, attendanceClosedText(await mobileTranslator(locale, 'attendance'), dates, true));
 }
+/** The refusal with a sentence that is already in the language of the app, which the app then prints in every language. */
+const inOwnWords = (refusal: AttendanceCommandRefusal, message: string | null): AttendanceCommandRefusal => message ? { ...refusal, message, localized: true } : refusal;
 
 async function command<S extends z.ZodType, R>(run: () => Promise<z.output<S>>, refusal: (e: unknown) => R | Promise<R>): Promise<z.output<S> | R> {
   try { return await run(); } catch (e) { return await refusal(e); }
@@ -389,13 +390,12 @@ export async function requestOwnOvertimePlanV2(ctx: SessionContext, employmentId
     if (e instanceof OvertimeClaimNotAllowedError || e instanceof OvertimeClaimUnavailableError) {
       // b0cdd1da — the web's own sentence (overtimeClaim.apply) in the app's language.
       const t = await mobileTranslator(locale, 'overtimeClaim.apply');
-      const text = e instanceof OvertimeClaimUnavailableError ? t('unavailable') : e.kind === 'none' ? t('none') : t('leaveOnly', { date: formatDmy(e.date) });
-      return { ...refusal, message: text ?? refusal.message };
+      return inOwnWords(refusal, e instanceof OvertimeClaimUnavailableError ? t('unavailable') : e.kind === 'none' ? t('none') : t('leaveOnly', { date: formatDmy(e.date) }));
     }
     if (!(e instanceof OvertimeBackdateNotAllowedError)) return refusal;
     // 87bd9656 — the web's own sentence (scheduleOvertimeSetting.backdateRefused) in the app's language.
     const t = await mobileTranslator(locale, 'scheduleOvertimeSetting');
-    return { ...refusal, message: t('backdateRefused', { days: e.limitDays, date: e.earliestDate }) ?? refusal.message };
+    return inOwnWords(refusal, t('backdateRefused', { days: e.limitDays, date: e.earliestDate }));
   });
 }
 
