@@ -7,7 +7,7 @@ import { inputCls } from '@/components/ui';
 import { formatDayInput, normalizeDayFieldOnBlur } from '@/lib/day-format';
 import { durationsForMinimum, LEAVE_MINIMUM_ROWS, leaveMinimumRowOf, type LeaveMinimumRow } from '@/lib/leave-durations';
 import { cn } from '@/lib/utils';
-import { ChoiceRow, DependentSettings, SETTING_CLS, SETTING_FIELDS_CLS, SettingField, useDrawnAfresh, useStoredChoice, Weighted } from './dependent-settings';
+import { ChoiceRow, DependentSettings, SETTING_CLS, SETTING_FIELDS_CLS, SettingField, TICK_CLS, TICK_ROW_CLS, useDrawnAfresh, useStoredChoice, Weighted } from './dependent-settings';
 import type { Action } from './leave-type-sub-forms';
 import { TitleWithNote, type LongHelp } from './policy-box';
 import { LIST_ROOM_CLS } from './leave-type-workspace';
@@ -27,6 +27,9 @@ export type ApplicationLimits = {
   minDaysMessage: string;
   /** d5444f97 — a No Balance leave type whose days are paid: only the yearly maximum can stop an employee. */
   paidWithoutBalance: boolean;
+  /** a57a182b — whether an approved application replaces approved Annual Leave on the same dates; null for a leave type that
+   *  cannot, which does not show the box. */
+  replacesAnnualLeave: boolean | null;
 };
 
 /** The minimum that stands for each row, only to name what the row allows. */
@@ -55,6 +58,9 @@ function rowOfTyped(text: string): LeaveMinimumRow | null {
  * empty under Limited is asked for, so nobody saves "no limit" without choosing it.
  *
  * d5444f97 — a paid leave type with No Balance and no yearly maximum says that nothing limits it. It stops nobody: HR may want it so.
+ *
+ * a57a182b — "Replace approved Annual Leave on the same dates" has a marker of its own, `replacesAnnual=1`, and is not drawn on a
+ * leave type that cannot have it.
  */
 export function ApplicationLimitsForm({ id, name, limits, emergency, action }: { id: string; name: string; limits: ApplicationLimits; emergency: boolean; action: Action }) {
   const t = useTranslations('admin.leave');
@@ -220,6 +226,16 @@ export function ApplicationLimitsForm({ id, name, limits, emergency, action }: {
         <p id={`${ids}-choice`} role="status" data-testid="minimum-choice" className="sr-only">
           {row ? tRules('choiceNow', { list: durationList(row) }) : ''}
         </p>
+        {limits.replacesAnnualLeave === null ? null : (
+          <div data-testid="replaces-annual-leave" className="space-y-1 border-t border-border pt-4">
+            <input type="hidden" name="replacesAnnual" value="1" />
+            <label className={TICK_ROW_CLS}>
+              <input type="checkbox" name="replacesAnnualLeave" defaultChecked={limits.replacesAnnualLeave} aria-describedby={`${ids}-replaces-help`} className={TICK_CLS} />
+              {tRules('replacesAnnualLabel')}
+            </label>
+            <p id={`${ids}-replaces-help`} className="pl-6 text-xs text-muted-foreground">{tRules('replacesAnnualHelp')}</p>
+          </div>
+        )}
       </div>
     </TabCardForm>
   );

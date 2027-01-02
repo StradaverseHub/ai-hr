@@ -204,6 +204,9 @@ const MARKERS = [
   'halfShift',
   'document',
   'applicationLimits',
+  // a57a182b — "Replace approved Annual Leave on the same dates" in Application Rules. A NEW marker, not a merge: posted only while the
+  // box is drawn, so a leave type that cannot have it keeps what is stored.
+  'replacesAnnual',
   'maxConsecutive',
   'backdating',
   'minAdvance',
@@ -346,6 +349,8 @@ const MARKER_FIELDS: Record<(typeof MARKERS)[number], PostedField[]> = {
   ],
   negativeBalance: [posted('allowNegativeBalanceValue'), posted('maxNegativeBalance')],
   halfShift: [posted('halfShiftFullDeduction')],
+  // a57a182b — one box of Application Rules, drawn only for a leave type that can have it.
+  replacesAnnual: [posted('replacesAnnualLeave')],
   // 0a9934e0 stage 1 — the attachment and reason Required / Optional switches LEFT this card for Step 1's
   // Application Fields (below); the card keeps the attachment details and the HR remark.
   document: [

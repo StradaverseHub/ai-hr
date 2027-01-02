@@ -26,6 +26,13 @@ const browser=vi.hoisted(()=>({ctx:undefined as unknown}));
 vi.mock('../lib/session',async importOriginal=>({...await importOriginal<typeof import('../lib/session')>(),
  getSession:async()=>browser.ctx,getBrowserCommandSession:async()=>browser.ctx}));
 vi.mock('next-intl/server',()=>({getLocale:async()=>'en',getTranslations:async()=>((key:string)=>key)}));
+// The checkpoint is real. Only where a test names an outcome that no helper's card can have today does it answer that one.
+const checkpoint=vi.hoisted(()=>({answers:undefined as unknown}));
+vi.mock('../core/checkpoint/contract-path',async importOriginal=>{
+ const real=await importOriginal<typeof import('../core/checkpoint/contract-path')>();
+ return {...real,confirmContractChange:(...args:Parameters<typeof real.confirmContractChange>)=>checkpoint.answers===undefined
+  ?real.confirmContractChange(...args):Promise.resolve(checkpoint.answers as Awaited<ReturnType<typeof real.confirmContractChange>>)};
+});
 import * as schema from '../db/schema';
 import type {SessionContext} from '../db/client';
 import {hireEmployee} from '../core/org';
@@ -154,6 +161,17 @@ describe('the card a run waits on',()=>{
   expect(await refusal(confirmAgentRunCard(emp.ctx,first.runId,first.cardId,{},'not-a-digest'))).toBe('invalid');
   for(const card of [first,second])expect(await cardState(card.cardId)).toEqual({state:'prepared',decided_by:null});
   for(const card of [first,second])expect(await requestsOn(emp.employmentId,card.day)).toBe(0);
+ });
+ // a57a182b: the checkpoint can refuse only the answer a person gave. Leave refused it, so the person reads that, and not that Today is unavailable.
+ it('says that Leave refused it when the owner refuses the answer, and the card stays open',async()=>{
+  checkpoint.answers={outcome:'answer_refused',code:'replaces_annual_leave'};
+  try{
+   expect(await confirmAgentRunCard(emp.ctx,first.runId,first.cardId,{reason:'Fictional'})).toEqual({kind:'refused',reason:'ownerRefused'});
+   browser.ctx=emp.ctx;
+   expect(await confirmAgentRunCardAction({runId:first.runId,reviewId:first.cardId,shownDigest:'a'.repeat(64),reason:'Fictional'})).toEqual({kind:'refused',reason:'ownerRefused'});
+  }finally{checkpoint.answers=undefined;browser.ctx=undefined;}
+  expect(await cardState(first.cardId)).toEqual({state:'prepared',decided_by:null});
+  expect(await requestsOn(emp.employmentId,first.day)).toBe(0);
  });
  it('opens for the grantor with the owner\'s preview, and is confirmed with only the contract\'s human inputs',async()=>{
   const observed=await observeStatements(()=>openAgentRunCard(emp.ctx,first.runId));

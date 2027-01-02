@@ -2,6 +2,7 @@
 import {sql} from 'drizzle-orm';
 import {z} from 'zod';
 import type {Tx} from '../../db/client';
+import {LeaveApprovalNeedsApprovalsPageError} from '../../lib/leave-annual-replacement';
 import {createGenericAssignedCompatibilityStore} from './generic-assigned-review-store';
 import {OwnLeaveSealedReview} from './own-leave-content';
 import {REVIEWED_LEAVE_DECISION_ACTION as action,ReviewedLeaveDecisionHumanContent as Human,ReviewedLeaveDecisionPreparedSource} from '../../lib/assistant-actions/reviewed-leave-decision-contract';
@@ -42,6 +43,7 @@ export const leaveDecisionReviews=createGenericAssignedCompatibilityStore<
  async completeRow(tx,id,expected,native){const [row]=await tx.execute<{review:unknown}>(sql`select app.assistant_leave_decision_review_complete(${id}::uuid,${expected},${native.decisionEventId}::uuid) as review`);return row?.review;},
  async discardRow(tx,id){const [row]=await tx.execute<{receipt:unknown}>(sql`select app.assistant_leave_decision_review_discard(${id}::uuid) as receipt`);return row?.receipt;},
  async indexRows(tx){return Array.from(await tx.execute(sql`select action,1 as "contractVersion",action_id as "actionId",state,to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt",to_char(expires_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "expiresAt" from app.assistant_leave_decision_reviews_index()`));},unavailable:fail,
+ told:error=>error instanceof LeaveApprovalNeedsApprovalsPageError,
 });
 export const prepareLeaveDecisionReview=leaveDecisionReviews.prepare;
 export const confirmLeaveDecisionReview=leaveDecisionReviews.confirm;

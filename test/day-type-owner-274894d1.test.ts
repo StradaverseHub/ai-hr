@@ -91,8 +91,9 @@ const TESTED:Record<string,number>={
  'core/holiday-calendar-assignment.ts':2,'core/holiday-replacements.ts':1,
  // The search for the next working day.
  'core/holiday-replacement-plan.ts':1,'lib/holiday-replacement.ts':1,
- // Leave: no day of leave on either date.
- 'core/leave.ts':5,'core/leave-history-import.ts':1,
+ // Leave: no day of leave on either date. One of the six only hands an employee's own dates to that count, when the days of several
+ // applications are counted at once (a57a182b, chargedLeaveDatesTx).
+ 'core/leave.ts':6,'core/leave-history-import.ts':1,
  // Days of pay: original public holidays only.
  'core/payroll.ts':2,'lib/payroll-basic.ts':1,'lib/payroll-proration.ts':1,
  // Working days of a probation, a resignation and a recruitment stage, and the load of the public holidays themselves.

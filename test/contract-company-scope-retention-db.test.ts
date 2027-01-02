@@ -111,6 +111,11 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   // treatment, with 10940's exact type: present only while the fixture seeds, dropped before the first snapshot, because
   // 10940 adds it without IF NOT EXISTS.
   await storage.unsafe('ALTER TABLE public.leave_type ADD COLUMN earning_changed_at timestamptz');
+  // 11220 (board a57a182b) adds leave_type.replaces_annual_leave and leave_request.replaced_by_request_id, which today's schema names
+  // on every insert (as DEFAULT). Same treatment, with 11220's types and default and without its key, check and index: present only
+  // while the fixture seeds, dropped before the first snapshot, because 11220 adds them without IF NOT EXISTS.
+  await storage.unsafe('ALTER TABLE public.leave_type ADD COLUMN replaces_annual_leave boolean NOT NULL DEFAULT false');
+  await storage.unsafe('ALTER TABLE public.leave_request ADD COLUMN replaced_by_request_id uuid');
   // 11170 (board 80f9d462) adds employment.end_recorded_at, which today's schema names on every hire (as DEFAULT). Same treatment,
   // with 11170's exact type and without its triggers: present only while the fixture seeds, dropped before the first snapshot,
   // because 11170 adds it without IF NOT EXISTS.
@@ -273,6 +278,8 @@ it('retains genuine scheduled Contract provenance and its scoped company without
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN entitlement_type');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN reason_shown');
   await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN earning_changed_at');
+  await storage.unsafe('ALTER TABLE public.leave_type DROP COLUMN replaces_annual_leave');
+  await storage.unsafe('ALTER TABLE public.leave_request DROP COLUMN replaced_by_request_id');
   await storage.unsafe('ALTER TABLE public.employment DROP COLUMN end_recorded_at');
   await storage.unsafe('DROP FUNCTION app.actor_display_names(uuid[])');
   const before=await snapshot(),functionBefore=await proc(),ledger=await storage`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`;

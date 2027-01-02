@@ -1593,6 +1593,10 @@ export const leaveType = pgTable('leave_type', {
   // application on a half-day shift deducts 1 day instead of 0.5, in every company (54667f1a). Read for a working-day type only
   // (core/leave.ts leaveTypeCountsHalfShiftFull); it stays stored on others.
   halfShiftFullDeduction: boolean('half_shift_full_deduction').notNull().default(false),
+  // a57a182b (migration 11220) — "Replace approved Annual Leave on the same dates" in Application Rules: when an application of this
+  // type is approved, its dates are taken out of approved Annual Leave. NEVER READ THE COLUMN BY ITSELF: a tick stored on Annual
+  // Leave, Emergency Leave or a No Balance type does nothing (lib/leave-annual-replacement.ts leaveTypeReplacesAnnualLeave).
+  replacesAnnualLeave: boolean('replaces_annual_leave').notNull().default(false),
   // Partial Leave Approval (0131): when true, a multi-day full-day WORKING-DAYS request of this type is split
   // at submission into one full-day child per working date (sharing a parent_group_id, exactly as Emergency
   // Leave decomposes), so a manager can approve some dates and reject others. Default false = today's single
@@ -3002,6 +3006,9 @@ export const leaveRequest = pgTable(
     /** c507f512 (migration 10580) — the rejected or cancelled application this one was made from with Edit & Resubmit.
      *  Written once by core/leave.ts insertLeaveRequest; a trigger refuses a later change. NULL on every other row. */
     resubmittedFromId: uuid('resubmitted_from_id'),
+    /** a57a182b (migration 11220) — on the CANCELLED part of an Annual Leave application, the leave whose approval took these dates.
+     *  Written with that status by core/leave.ts replaceAnnualLeaveTx and nowhere else. NULL on every other row. */
+    replacedByRequestId: uuid('replaced_by_request_id'),
     /** 60c7dca0 (migration 10140) — who filed the application when it is not the employee (NULL: the employee filed
      *  it, and every row before 10140). Written once by core/leave.ts insertLeaveRequest. */
     submittedByUserId: uuid('submitted_by_user_id').references(() => appUser.id),
@@ -3022,6 +3029,13 @@ export const leaveRequest = pgTable(
     foreignKey({
       name: 'leave_request_resubmitted_from_fk',
       columns: [t.tenantId, t.employmentId, t.resubmittedFromId],
+      foreignColumns: [t.tenantId, t.employmentId, t.id],
+    }),
+    // Migration 11220: the replaced parts of one leave; the link stays inside one employee's own applications.
+    index('leave_request_replaced_by_idx').on(t.replacedByRequestId).where(sql`${t.replacedByRequestId} IS NOT NULL`),
+    foreignKey({
+      name: 'leave_request_replaced_by_fk',
+      columns: [t.tenantId, t.employmentId, t.replacedByRequestId],
       foreignColumns: [t.tenantId, t.employmentId, t.id],
     }),
     foreignKey({

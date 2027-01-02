@@ -34,6 +34,11 @@ describe('audit picker recovery',()=>{
   expect(trigger).toHaveFocus();
   expect(document.querySelector('input[type="hidden"][name="company"]')).toHaveValue('a');
  });
+ it('keeps the classes of its option list for the screens that ask for none of their own (1deea391)',async()=>{
+  mount(<MultiSelectPopover label="Company" allLabel="All companies" options={[{id:'a',name:'Allowed company'}]} selected={new Set()} onChange={()=>{}} searchPlaceholder="Search company" selectedCount={n=>`${n} selected`} selectAllLabel="Select all" clearAllLabel="Clear"/>);
+  await userEvent.click(screen.getByRole('button',{name:'Company'}));
+  expect(screen.getByRole('checkbox').closest('label')!.parentElement!.className).toBe('max-h-56 min-h-0 overflow-y-auto');
+ });
  it('dismisses the Personnel filter by Escape and returns to the trigger',async()=>{
   mount(<PersonnelOrganisationFilters fields={[]} values={{quality:['suspected_duplicate']}} companies={[]} labels={{filter:'Filter',apply:'Apply',clearAll:'Clear all',activeCount:'1'}} companySearchLabel="Search companies" canInspectDuplicates={false}/>);
   const trigger=screen.getByRole('button',{name:'Filter'});await userEvent.click(trigger);

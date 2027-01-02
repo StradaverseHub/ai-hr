@@ -15,7 +15,9 @@ import aiCentreEn from '../../i18n/filled/ai-centre/en';
 import type { Locale } from '../../i18n/config';
 import { filledAiCentreCatalogLoaders, filledCatalogLoaders } from '../../i18n/filled/loaders';
 
-type Translate = { (key: string, values?: Record<string, string | number>): string; has(key: string): boolean };
+/** A value may be a function for a tag of the message (`<b>…</b>`), which plain text gets without the tag. */
+export type MobileTextValues = Record<string, string | number | ((chunks: string) => string)>;
+type Translate = { markup(key: string, values?: MobileTextValues): string; has(key: string): boolean };
 const make = (locale: Locale, messages: unknown, namespace: string) =>
   createTranslator({ locale, messages: messages as never, namespace: namespace as never, onError: () => {}, getMessageFallback: () => '' }) as unknown as Translate;
 
@@ -24,11 +26,11 @@ const english: Readonly<Record<MobileCatalogue, unknown>> = { web: en, aiCentre:
 const own = async (locale: Locale, catalogue: MobileCatalogue): Promise<unknown> =>
   (await (catalogue === 'aiCentre' ? filledAiCentreCatalogLoaders : filledCatalogLoaders)[locale]()).default;
 
-export async function mobileTranslator(locale: Locale, namespace: string, catalogue: MobileCatalogue = 'web'): Promise<(key: string, values?: Record<string, string | number>) => string | null> {
+export async function mobileTranslator(locale: Locale, namespace: string, catalogue: MobileCatalogue = 'web'): Promise<(key: string, values?: MobileTextValues) => string | null> {
   const base = make('en', english[catalogue], namespace);
   const local = locale === 'en' ? base : make(locale, await own(locale, catalogue), namespace);
   return (key, values) => {
-    for (const t of locale === 'en' ? [base] : [local, base]) if (t.has(key)) { const text = t(key, values); if (text) return text; }
+    for (const t of locale === 'en' ? [base] : [local, base]) if (t.has(key)) { const text = t.markup(key, values); if (text) return text; }
     return null;
   };
 }

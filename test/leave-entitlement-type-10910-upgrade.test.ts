@@ -20,6 +20,7 @@ import { expect, it } from 'vitest';
 import { createDb, type SessionContext, type Tx } from '../db/client';
 import { noBalanceRefusedFor } from '../lib/leave-entitlement-type';
 import { changedBy10950, minimumAfter10950 } from './helpers/leave-minimum-10950';
+import { tickedBy11220 } from './helpers/leave-replaces-annual-11220';
 
 const TAG = '10910_leave_entitlement_type';
 const SEVEN = ['annual', 'sick', 'hospitalization', 'maternity', 'paternity', 'emergency', 'replacement'];
@@ -151,10 +152,11 @@ it('marks a leave type No Balance only when every day of it is already unpaid, a
 
     // 2. Nothing else moved. A marked type's rule version moves once, as for any change of its rules (later migrations add their
     //    own columns, so only the columns that were there are compared). 10950 (54667f1a), in the same run, gives each type the
-    //    minimum days per application that stands for its durations, which moves the rule version once more.
+    //    minimum days per application that stands for its durations, which moves the rule version once more. So does 11220
+    //    (a57a182b) for the sick, hospitalization and maternity types it ticks.
     for (const [id, was] of oldTypes) {
       const is = now.get(id)!;
-      expect(Object.fromEntries(Object.keys(was).map((key) => [key, is[key]])), String(was.code)).toEqual({ ...was, min_days_per_application: minimumAfter10950(was), rule_version: Number(was.rule_version) + (is.entitlement_type === 'none' ? 1 : 0) + (changedBy10950(was) ? 1 : 0) });
+      expect(Object.fromEntries(Object.keys(was).map((key) => [key, is[key]])), String(was.code)).toEqual({ ...was, min_days_per_application: minimumAfter10950(was), rule_version: Number(was.rule_version) + (is.entitlement_type === 'none' ? 1 : 0) + (changedBy10950(was) ? 1 : 0) + (tickedBy11220(is) ? 1 : 0) });
     }
     expect(await kept()).toEqual(old);
     expect(await column()).toEqual([{ is_nullable: 'NO', column_default: "'balance'::text" }]);

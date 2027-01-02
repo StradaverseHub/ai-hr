@@ -103,7 +103,10 @@ export type ToolChangePreview=
  |Readonly<{allowed:true;review:unknown;reviewedDigest:string;companyId:string;subject:ToolChangeSubject|null;
   /** The subject is the caller's own (an undo that only the affected person may make is theirs). */
   subjectIsCaller:boolean;live?:ToolLiveFacts}>
- |Readonly<{allowed:false;code:string;companyId:string|null;subject:ToolChangeSubject|null}>;
+ |Readonly<{allowed:false;code:string;companyId:string|null;subject:ToolChangeSubject|null;
+  /** The owner refuses only the answer the person chose on the card: another answer is still theirs to give, so the card stays
+   * open. Only for a refusal that depends on a human input. */
+  answerOnly?:true}>;
 /** What a committed change leaves: the record it wrote, its event when the owner returns one, and its subject. */
 export type ToolChangeReceipt=Readonly<{kind:string;targetId:string;eventId:string|null;subject:ToolChangeSubject}>;
 /** One person who decides a change natively, from the owner's own resolver. */
