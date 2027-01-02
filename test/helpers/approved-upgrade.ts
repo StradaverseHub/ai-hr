@@ -1239,6 +1239,7 @@ export const APPROVED_UPGRADE_TAIL=[
  {idx:23439,when:1795495020740,tag:'20740_onehr_email_skip_gradeh'},
  {idx:23440,when:1795495020741,tag:'20741_onehr_gradeh_released_super'},
  {idx:23441,when:1795495020742,tag:'20742_onehr_reminder_left_out'},
+ {idx:23442,when:1795495020743,tag:'20743_onehr_gradeh_lm_pass_used'},
 ] as const;
 // Final pending 2109/2126 bytes reviewed from engine 128bc2539; no applied-prefix hashes change.
 const APPROVED_UPGRADE_HASHES:Record<string,string>={
@@ -2161,6 +2162,7 @@ const APPROVED_UPGRADE_HASHES:Record<string,string>={
  '20740_onehr_email_skip_gradeh':'d090d50802f27eda9a1535a33e708caea6fe3391922ea36f3befd5e289e8f94a',
  '20741_onehr_gradeh_released_super':'ae6ec0ebf129ec28615277a6594c2ec1646651b8db5a489bc77550f7b5b38c68',
  '20742_onehr_reminder_left_out':'778c16bb7832f44adf1cd7f2db4c6a4fedef41c05d9f71a9777507e4ed1c7b60',
+ '20743_onehr_gradeh_lm_pass_used':'64ec5df5842ab13c8a9a362a10f506f53b88c4fa1f6e8f8e90665f3128fa8e77',
 };
 export function assertApprovedUpgradeTail(entries:{idx:number;when:number;tag:string}[]){
  expect(entries).toHaveLength(671+APPROVED_UPGRADE_TAIL.length);

@@ -48,8 +48,8 @@ export default async function GradehAppraisalPage({ params, searchParams }: {
         key={`${employmentId}:${step}`}
         employmentId={employmentId} cycleId={v.cycleId} name={v.person.name} step={step}
         text={v.text} next={steps[steps.indexOf(step) + 1] ?? null}
-        draft={v.draft} scores={v.scores} blockers={v.blockers} closed={submitted || !v.ready}
-        closedNote={submitted ? t('readOnly') : v.status}
+        draft={v.draft} scores={v.scores} blockers={v.blockers} closed={submitted || v.shut !== null || !v.ready}
+        closedNote={submitted ? t('readOnly') : v.shut ?? v.status}
       /> : <p role="alert" className="text-sm font-medium">{t('textMissing')}</p>}
       {submitted && step === 'results' && (
         <InPersonAck employmentId={employmentId} cycleId={v.cycleId} name={v.person.name} selfAck={v.selfAck} talkedOn={v.ack?.talkedOn ?? null} deemed={v.deemed} />

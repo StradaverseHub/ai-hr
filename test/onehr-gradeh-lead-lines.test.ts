@@ -151,7 +151,7 @@ describe("Grade H leaders in Everyone's reminder", () => {
     const part = { opensAt: `${addDays(today, -5)}T00:00:00+08:00`, closesAt: `${addDays(today, 3)}T23:00:00+08:00` };
     const cycle = { ...defaultPolicy(framework), modules: { ...defaultPolicy(framework).modules, gradeh: true } };
     const timing = { daysBefore: [3], everyDays: 0, everyFrom: '', everyTo: '', sendTime: '09:00' };
-    for (const [cell, goes] of [['gradeh_hod_pot', true], ['gradeh_buceo', true], ['gradeh_kpi', false], ['gradeh_ack', false]] as const) {
+    for (const [cell, goes] of [['gradeh_hod_pot', true], ['gradeh_buceo', true], ['gradeh_kpi', false], ['gradeh_lm', false], ['gradeh_ack', false]] as const) {
       expect(reminderGoes({ ...cycle, windows: { [cell]: part } }, today, timing), cell).toBe(goes);
     }
   });

@@ -50,7 +50,8 @@ export const weekdayOf = (day: string) => (new Date(`${day}T00:00:00Z`).getUTCDa
 
 /**
  * Everyone's reminder: a part opens that day, or closes in one of the saved numbers of days, or the repeat falls on it
- * while a part is open. The Grade H staff's own parts have their own email and are not here.
+ * while a part is open. The Grade H staff's own parts have their own email and are not here, and
+ * the line manager's Grade H part has no line in this email, so its dates never send one.
  */
 export function reminderGoes(c: EmailDayCycle, day: string, r: ReminderTiming): boolean {
   const { everyDays: every, everyFrom: from, everyTo: to } = r;
@@ -60,7 +61,7 @@ export function reminderGoes(c: EmailDayCycle, day: string, r: ReminderTiming): 
   };
   let anyOpen = false;
   const goes = windowCells.some((cell) => {
-    if (cell === 'gradeh_kpi' || cell === 'gradeh_ack' || !moduleOn(c, cell)) return false;
+    if (cell === 'gradeh_kpi' || cell === 'gradeh_lm' || cell === 'gradeh_ack' || !moduleOn(c, cell)) return false;
     const o = klDay(c.windows[cell]?.opensAt), x = klDay(c.windows[cell]?.closesAt);
     const open = (o !== null || !c.opensByDate) && (o === null || o <= day) && (x === null || x >= day);
     anyOpen ||= open;
