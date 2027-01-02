@@ -232,6 +232,32 @@ describe.each([['the superuser who owns the test storage', null], ['an owner wit
     await look(open);
     expect([await marks(), await queued()]).toEqual([[], ['bu A']]);
   });
+  it.each([
+    ['a BU CEO appointed from tomorrow', () => perf.appointLeaderSeat(boss, { seatType: 'bu_ceo', companyId: f.b.companyId, holderEmploymentId: emp('A'), validFrom: dayFromToday(1) }), 'performance_leader_seat', ['bu M2'], ['bu A']],
+    ['an HOD who stops from tomorrow, with no department review made', () => hodChange(null, dayFromToday(1)), 'performance_hod_assignment', [], ['bu M2']],
+  ] as const)('takes up on its day what was saved with the kind off: %s', async (_name, save, table, before, after) => {
+    const tomorrow = dayFromToday(1);
+    await settled(...table === 'performance_leader_seat' ? confirmed('hod') : [sql`delete from performance_onehr_calibration_entry where session_id = ${id.hod}`]);
+    await raw(sql`delete from onehr_read_ahead_opening`);
+    hooks.ahead = {};
+    await save();
+    await look(open);
+    expect([await marks(), await queued()]).toEqual([[], []]);
+    hooks.ahead = { pm_calib: 'approved' };
+    await look(open);
+    expect([await marks(), await queued()]).toEqual([[`employment on ${tomorrow}`], before]);
+    // A part that opens again keeps one mark for the day.
+    const ahead = () => one<number>(sql`select count(*)::int from onehr_read_ahead_mark`), noted = await ahead();
+    await raw(sql`delete from onehr_read_ahead_opening`);
+    await look(open);
+    expect(await ahead()).toBe(noted);
+    // The day comes.
+    await raw(sql`delete from onehr_read_ahead_job`, sql.raw(`update ${table} set valid_to = '${today}' where valid_to = '${tomorrow}'`),
+      ...table === 'performance_leader_seat' ? [sql`update performance_leader_seat set valid_from = ${today} where valid_from = ${tomorrow}`] : [],
+      sql`update onehr_read_ahead_mark set on_day = ${today}`);
+    await look(open);
+    expect([await marks(), await queued()]).toEqual([[], after]);
+  });
   it('keeps one job for a seat and person, with its place, however many saves', async () => {
     await settled(...confirmed('hod'));
     const due = () => one<string>(sql`select string_agg(due_at::text, ',') from onehr_read_ahead_job`);
@@ -270,6 +296,40 @@ describe('the save itself', () => {
       expect(state).toBe('saved');
     } finally { free(); await holding; await other.end(); }
     expect([await saved(), await marks()]).toEqual([true, []]);
+  });
+});
+
+/** One mark of each scope, whose turn it brings up, and the function that turns it into people or jobs. */
+const SCOPES: Record<string, { setup: () => SQL[] | Promise<SQL[]>; about: () => string | Promise<string>; then: string[] }> = {
+  review: { setup: () => confirmed('hod'), about: () => S, then: ['bu M2'] },
+  session: { setup: () => confirmed('hod'), about: () => id.hod, then: ['bu M2'] },
+  employment: { setup: () => confirmed('hod'), about: () => emp('M2'), then: ['bu M2'] },
+  account: { setup: () => confirmed('hod'), about: () => user('M2'), then: ['bu M2'] },
+  group: { setup: async () => {
+    await raw(...confirmed('hod'), sql`update performance_onehr_calibration_entry set performance = null where session_id <> ${id.hod}`);
+    await group([emp('S')], emp('A'));
+    return [];
+  }, about: () => one(sql`select id from performance_onehr_bu_group`), then: ['bu A'] },
+  hod: { setup: () => [], about: () => f.cycleId, then: ['hod M1'] },
+  bu: { setup: () => confirmed('hod'), about: () => f.cycleId, then: ['bu M2'] },
+  bg: { setup: () => confirmed('hod', 'bu'), about: () => f.cycleId, then: ['bg R'] },
+};
+describe('a mark that meets a fault', () => {
+  it.each(Object.entries(SCOPES))('is worked out again at the next pass: %s', async (scope, c) => {
+    const part = ALL.find((seat) => seat === scope);
+    // A part's own mark is laid by its opening: only that part is open here.
+    await settled(...await c.setup(), ...part ? ALL.filter((seat) => seat !== part).map((seat) => dates(seat, -9, -8)) : []);
+    if (part) await raw(sql`delete from onehr_read_ahead_opening`);
+    else await raw(sql`insert into onehr_read_ahead_mark (tenant_id, scope, scope_id) values (${f.b.tenantId}, ${scope}, ${await c.about()})`);
+    const name = scope === 'review' ? 'onehr_read_ahead_queue_seats' : 'onehr_read_ahead_marked_reviews';
+    const args = scope === 'review' ? 'uuid[],timestamptz[],text[]' : 'text,uuid';
+    await owner.db.execute(sql.raw(`alter function app.${name}(${args}) rename to ${name}_away`));
+    try {
+      await look();
+      expect([await marks(), await queued()]).toEqual([[], []]);
+    } finally { await owner.db.execute(sql.raw(`alter function app.${name}_away(${args}) rename to ${name}`)); }
+    await look();
+    expect([await marks(), await queued()]).toEqual([[], c.then]);
   });
 });
 

@@ -182,14 +182,28 @@ async function openParts(timer: Db, tenantId: string, now: Date): Promise<string
     const list = sql`jsonb_to_recordset(${JSON.stringify(open)}::jsonb) as o(cycle_id uuid, seat text, setup text)`;
     await tx.execute(sql`delete from onehr_read_ahead_opening p where p.tenant_id = ${tenantId}
       and not exists (select 1 from ${list} where o.cycle_id = p.cycle_id and o.seat = p.seat)`);
-    await tx.execute(sql`insert into onehr_read_ahead_mark (tenant_id, scope, scope_id) select ${tenantId}, o.seat, o.cycle_id from ${list}
+    const opened = await tx.execute(sql`insert into onehr_read_ahead_mark (tenant_id, scope, scope_id) select ${tenantId}, o.seat, o.cycle_id from ${list}
       where not exists (select 1 from onehr_read_ahead_opening p where p.tenant_id = ${tenantId} and p.cycle_id = o.cycle_id and p.seat = o.seat
-        and p.setup = o.setup and p.seen_at > ${at}::timestamptz - make_interval(mins => ${SEEN_MINUTES}))`);
+        and p.setup = o.setup and p.seen_at > ${at}::timestamptz - make_interval(mins => ${SEEN_MINUTES})) returning 1`);
     await tx.execute(sql`insert into onehr_read_ahead_opening as p (tenant_id, cycle_id, seat, setup, seen_at)
       select ${tenantId}, o.cycle_id, o.seat, o.setup, ${at}::timestamptz from ${list}
       on conflict (tenant_id, cycle_id, seat) do update set setup = excluded.setup, seen_at = excluded.seen_at`);
+    if (opened.length) await markDaysAhead(tx as unknown as Tx, tenantId, todayInKualaLumpur(now));
     return open.map((o) => `${o.cycle_id}:${o.seat}`);
   });
+}
+
+/** Marks the day of each HOD and seat change dated after today, whenever it was saved. The rows are read as the seat rule reads them,
+ * for the rest of this transaction. */
+async function markDaysAhead(tx: Tx, tenantId: string, today: string) {
+  await tx.execute(sql`select app.onehr_read_ahead_scope(null)`);
+  await tx.execute(sql`insert into onehr_read_ahead_mark (tenant_id, scope, scope_id, on_day)
+    select distinct ${tenantId}::uuid, 'employment', x.id, d.day from (
+      select subject_employment_id id, valid_from, valid_to from performance_hod_assignment where tenant_id = ${tenantId}
+      union all select holder_employment_id, valid_from, valid_to from performance_leader_seat where tenant_id = ${tenantId}) x
+    cross join lateral (values (x.valid_from), (x.valid_to)) d(day)
+    where d.day > ${today}::date and not exists (select 1 from onehr_read_ahead_mark m
+      where m.tenant_id = ${tenantId} and m.scope = 'employment' and m.scope_id = x.id and m.on_day = d.day)`);
 }
 
 /** Takes up to `take` things marked, oldest first, with every mark about them; a mark that lands meanwhile stays for the next look.
@@ -201,6 +215,10 @@ async function lookAtMarks(timer: Db, tenantId: string, now: Date, people: boole
       with first as (select m.scope, m.scope_id from onehr_read_ahead_mark m where ${due} group by m.scope, m.scope_id order by min(m.id) limit ${take}),
       gone as (delete from onehr_read_ahead_mark m using first f where ${due} and m.scope = f.scope and m.scope_id = f.scope_id returning m.scope, m.scope_id, m.on_day, m.marked_at)
       select scope, scope_id, min(case when on_day is null then marked_at else now() end)::text marked_at from gone group by scope, scope_id`));
+    // A dropped mark also forgets which parts were seen open, so that the next pass looks at them afresh: a part's own mark
+    // forgets that part, any other mark every part.
+    if (drop) for (const m of taken) await tx.execute(sql`delete from onehr_read_ahead_opening where tenant_id = ${tenantId}
+      ${m.scope in SEAT_PART ? sql`and seat = ${m.scope} and cycle_id = ${m.scope_id}` : sql``}`);
     if (!taken.length || drop) return taken.length;
     if (people) await queueSeatsTx(tx, taken.map((m) => ({ review_id: m.scope_id, marked_at: m.marked_at })), parts);
     else await tx.execute(sql`insert into onehr_read_ahead_mark (tenant_id, scope, scope_id, marked_at)
@@ -281,6 +299,11 @@ async function claim(timer: Db, tenantId: string, now: Date, seats: boolean): Pr
   return job;
 }
 
+/** When a tenant's jobs were last taken up, as a number; 0 where none has been. */
+const lastServed = async (timer: Db, tenantId: string) => (await inTenant(timer, tenantId, (tx) => tx.execute<{ at: number }>(sql`
+  select coalesce(extract(epoch from max(updated_at) filter (where state <> 'queued' or attempts > 0)), 0)::float8 as at
+    from onehr_read_ahead_job where tenant_id = ${tenantId}`)))[0].at;
+
 /** Writes a job's end, only while this claim still holds it. A save that landed while it ran queues it once more.
  * A job that failed its last attempt waits for the next save; the reader's page still asks for itself. */
 async function finish(timer: Db, tenantId: string, job: Job, outcome: Outcome, now: Date) {
@@ -313,7 +336,7 @@ export async function runReadAhead(timerUrl: string, open: () => { db: Db; close
     run.state = 'ran';
     const timer = open();
     try {
-      let taken = 0;
+      const waiting: { tenantId: string; served: number }[] = [];
       for (const tenantId of tenantIds) {
         // A failure here leaves the marks for the next pass, and the jobs already queued go on.
         if (readAheadKindOn('pm_calib')) try { await queueMarked(timer.db, tenantId, clock); } catch { /* looked at again at the next pass */ }
@@ -321,22 +344,26 @@ export async function runReadAhead(timerUrl: string, open: () => { db: Db; close
         await inTenant(timer.db, tenantId, (tx) => tx.execute(sql`delete from onehr_read_ahead_job where tenant_id = ${tenantId}
           and queued_at <= ${clock().toISOString()}::timestamptz - make_interval(days => ${KEEP_DAYS}) and state <> 'running' and not (seat is not null and state = 'queued')
           and calls_on is distinct from ${todayInKualaLumpur(clock())}::date`));
-        while (taken < runCap) {
-          const now = clock();
-          const [used] = await inTenant(timer.db, tenantId, (tx) => tx.execute<{ calls: number; seat_calls: number }>(sql`
-            select coalesce(sum(calls), 0)::integer as calls, coalesce(sum(calls) filter (where seat is not null), 0)::integer as seat_calls from onehr_read_ahead_job
-             where tenant_id = ${tenantId} and calls_on = ${todayInKualaLumpur(now)}::date`));
-          if (used.calls >= dayCap) break;
-          const job = await claim(timer.db, tenantId, now, used.seat_calls < seatDayCap);
-          if (!job) break;
-          taken += 1;
-          const outcome: Outcome = job.attempts > ATTEMPTS ? { state: 'failed' } : await work(timer.db, tenantId, job, now, clock);
-          await finish(timer.db, tenantId, job, outcome, clock());
-          if (outcome.state === 'done') run.done += 1;
-          else if (outcome.state === 'skipped') run.skipped += 1;
-          else if (outcome.state === 'failed') run.retried += 1;
-          else { run.held += 1; break; } // A provider limit is reached: nothing more for this tenant in this pass.
-        }
+        waiting.push({ tenantId, served: await lastServed(timer.db, tenantId) });
+      }
+      // The tenants take the pass's places in turn, one job each, the longest unserved first. A skipped job uses no place.
+      const turns = waiting.sort((x, y) => x.served - y.served).map((w) => w.tenantId);
+      for (let places = runCap; places > 0 && turns.length;) {
+        const tenantId = turns.shift()!, now = clock();
+        const [used] = await inTenant(timer.db, tenantId, (tx) => tx.execute<{ calls: number; seat_calls: number }>(sql`
+          select coalesce(sum(calls), 0)::integer as calls, coalesce(sum(calls) filter (where seat is not null), 0)::integer as seat_calls from onehr_read_ahead_job
+           where tenant_id = ${tenantId} and calls_on = ${todayInKualaLumpur(now)}::date`));
+        if (used.calls >= dayCap) continue;
+        const job = await claim(timer.db, tenantId, now, used.seat_calls < seatDayCap);
+        if (!job) continue;
+        const outcome: Outcome = job.attempts > ATTEMPTS ? { state: 'failed' } : await work(timer.db, tenantId, job, now, clock);
+        await finish(timer.db, tenantId, job, outcome, clock());
+        if (outcome.state === 'held') { run.held += 1; places -= 1; continue; } // A provider limit is reached: nothing more for this tenant in this pass.
+        turns.push(tenantId);
+        if (outcome.state === 'skipped') { run.skipped += 1; continue; }
+        places -= 1;
+        if (outcome.state === 'done') run.done += 1;
+        else run.retried += 1;
       }
     } finally {
       await timer.close();

@@ -278,9 +278,10 @@ describe('the timer', () => {
 
   it('counts both kinds against the one run cap', async () => {
     hooks.pm = 'approved';
-    await set(sql`insert into onehr_read_ahead_job(tenant_id,kind,review_id,context_id,reader_user_id,queued_at,due_at) values(${f.b.tenantId},'pm_lm',${C},${C},${f.U.M1.userId},now(),now() - interval '1 hour')`);
+    await set(sql`insert into onehr_read_ahead_job(tenant_id,kind,review_id,context_id,reader_user_id,queued_at,due_at,attempts) values(${f.b.tenantId},'pm_lm',${C},${C},${f.U.M1.userId},now(),now() - interval '1 hour',3)`);
     const adapter = answers();
-    expect(await run({ runCap: 1 })).toMatchObject({ skipped: 1, done: 0 });
+    // The first job is past its last try: it takes the one place and asks nothing.
+    expect(await run({ runCap: 1 })).toMatchObject({ retried: 1, done: 0 });
     expect(adapter).not.toHaveBeenCalled();
     expect(await run({ runCap: 1 })).toMatchObject({ done: 1 });
   });

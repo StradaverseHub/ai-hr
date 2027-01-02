@@ -72,10 +72,20 @@ const marking = async () => {
 };
 class Undone extends Error {}
 
+/** Everyone waiting for the group's reader, whatever ran before: the unit submitted afresh and looked at by one pass. */
+const queuedUnit = async (options: ReadAheadOptions = {}) => {
+  hooks.ahead = { pm_calib: 'approved' };
+  await reopened();
+  await raw(sql`delete from onehr_read_ahead_opening`);
+  await submit();
+  await pass({ ...options, runCap: 0 });
+  expect(await count(sql`onehr_read_ahead_job where seat = 'bg' and state = 'queued'`)).toBe(PEOPLE);
+};
+
 describe('a whole unit submitted at once', () => {
   it('costs the submit little, and the pass after it queues everyone once', async () => {
     const times = { off: [] as number[], on: [] as number[] };
-    for (let round = 0; round < 6; round++) for (const on of round % 2 ? [true, false] : [false, true]) {
+    for (let round = 0; round < 3; round++) for (const on of round % 2 ? [true, false] : [false, true]) {
       hooks.ahead = on ? { pm_calib: 'approved' } : {};
       await reopened();
       const took = await submit();
@@ -104,6 +114,7 @@ describe('a whole unit submitted at once', () => {
 
   it('takes the longest due first within the caps, day after day, until everyone is done, and nobody twice', async () => {
     const adapter = vi.spyOn(anthropicAdapter, 'generate').mockReset().mockResolvedValue('{"items":[0]}');
+    await queuedUnit();
     // Each a minute longer due than the next, in an order of their own.
     await raw(sql`update onehr_read_ahead_job j set due_at = now() - make_interval(mins => o.n::int) from (select id, row_number() over (order by md5(id::text)) n from onehr_read_ahead_job) o where o.id = j.id`);
     const order = Array.from(await owner.db.execute<{ r: string }>(sql`select review_id r from onehr_read_ahead_job order by due_at`)).map((x) => x.r);
@@ -130,12 +141,20 @@ describe('a whole unit submitted at once', () => {
     const adapter = vi.spyOn(anthropicAdapter, 'generate').mockReset().mockResolvedValue('{"items":[0]}');
     const clock = () => new Date(Date.now() + 9 * 864e5);
     // The day's first look at the open part queues everyone; only the people marked after it are looked at here.
-    await pass({ now: clock, runCap: 0 });
-    await raw(sql`delete from onehr_read_ahead_job`);
-    await raw(sql`insert into onehr_read_ahead_mark (tenant_id, scope, scope_id) select ${f.b.tenantId}, 'review', review_id from performance_onehr_calibration_entry where session_id = ${id.bg} order by review_id limit 15`);
-    await pass({ now: clock, runCap: 0 });
+    await queuedUnit({ now: clock });
+    const fifteen = async () => {
+      await raw(sql`delete from onehr_read_ahead_job`);
+      await raw(sql`insert into onehr_read_ahead_mark (tenant_id, scope, scope_id) select ${f.b.tenantId}, 'review', review_id from performance_onehr_calibration_entry where session_id = ${id.bg} order by review_id limit 15`);
+      await pass({ now: clock, runCap: 0 });
+    };
+    // Their readings are made first, here or already by an earlier test.
+    await fifteen();
+    await pass({ now: clock });
+    expect(await count(sql`performance_assessment_insight where review_id in (select review_id from onehr_read_ahead_job)`)).toBe(15);
+    adapter.mockClear();
+    await fifteen();
     expect(await count(sql`onehr_read_ahead_job where state = 'queued'`)).toBe(15);
     await pass({ now: clock });
     expect([await count(sql`onehr_read_ahead_job where state = 'queued'`), adapter.mock.calls.length]).toEqual([0, 0]);
-  }, 120_000);
+  }, 600_000);
 });

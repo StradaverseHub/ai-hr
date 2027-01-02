@@ -253,6 +253,22 @@ describe('the timer',()=>{
   refuses();await set(sql`update onehr_read_ahead_job set state='done',queued_at=now()-interval '3 days',calls=1,calls_on=(now() at time zone 'Asia/Kuala_Lumpur')::date-1`);
   await run();expect(await jobs()).toEqual([]);
  });
+ it('shares a pass between tenants in turn, and a skipped job uses no place',async()=>{
+  await set(sql`delete from onehr_read_ahead_job`);
+  // A job past its last try uses a place and asks nothing; one of a kind no longer read is skipped.
+  const add=(tenantId:string,kind:string,count:number)=>set(sql`insert into onehr_read_ahead_job (tenant_id,kind,review_id,context_id,reader_user_id,attempts)
+   select ${tenantId}::uuid,${kind},gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),case when ${kind}='pm_lm' then 3 else 0 end from generate_series(1,${sql.raw(String(count))})`);
+  const other=(await seedBase()).tenantId,tried=async(tenantId:string)=>Array.from(await owner.db.execute<{n:number}>(sql`select count(*)::int n from onehr_read_ahead_job where tenant_id=${tenantId} and state='failed'`))[0].n;
+  await add(b.tenantId,'pm_lm',9);await add(other,'pm_lm',9);
+  expect(await run({runCap:4},[b.tenantId,other])).toMatchObject({retried:4});
+  expect([await tried(b.tenantId),await tried(other)]).toEqual([2,2]);
+  // With one place a pass, the tenants have it one after the other.
+  for(const minutes of [1,2,3,4])await run({runCap:1,now:later(minutes)},[b.tenantId,other]);
+  expect([await tried(b.tenantId),await tried(other)]).toEqual([4,4]);
+  await set(sql`delete from onehr_read_ahead_job`);
+  await add(b.tenantId,'zz',6);await add(b.tenantId,'pm_lm',3);
+  expect(await run({runCap:3},[b.tenantId])).toMatchObject({skipped:6,retried:3});
+ });
  it('leaves another tenant alone',async()=>{
   const adapter=refuses();expect(await run({},[randomUUID()])).toMatchObject({done:0,skipped:0});
   expect(await jobs()).toMatchObject([{state:'queued'}]);expect(adapter).not.toHaveBeenCalled();
