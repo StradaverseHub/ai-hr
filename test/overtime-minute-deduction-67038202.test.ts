@@ -55,7 +55,7 @@ type DayClass='normal'|'rest'|'publicHoliday'|'off';
 const MONEY={normal:'workday',off:'workday',rest:'rest_day',publicHoliday:'holiday'} as const;
 const calendar=(date:string,dayClass:DayClass='normal'):PolicyCalendarProof=>({state:'known',date,companyId,dayClass,moneyDay:MONEY[dayClass],references:['fictional-calendar:'+date]});
 const calculated=(value:PolicyDurationProposal)=>{if(value.status!=='calculated')throw Error('Expected a calculated day, got '+JSON.stringify(value));return value;};
-const figures=(value:Partial<OvertimeDeductionFigures>):OvertimeDeductionFigures=>({condition:'upTo',configured:30,upTo:180,eligible:120,breakAlreadyOut:0,deducted:30,result:90,...value});
+const figures=(value:Partial<OvertimeDeductionFigures>):OvertimeDeductionFigures=>({condition:'upTo',configured:30,upTo:180,actual:120,eligible:120,breakAlreadyOut:0,deducted:30,result:90,...value});
 
 /** The duration owner alone: `minutes` of overtime right after the shift. */
 function owner(p:{minutes:number;deduction?:OvertimeMinuteDeduction;rules?:Partial<OvertimePatternCalculationRules>;limits?:Limits;alreadyOut?:number;ranges?:OvertimeSettingsRow[];nextClass?:DayClass}){
@@ -95,7 +95,8 @@ function day(p:{worked:Span[];dayClass?:DayClass;deduction?:OvertimeMinuteDeduct
  }else work=attendancePolicyWorkInput(context,attendancePolicyClockMillisecondEvidence(p.worked.flatMap(([from,to],index)=>[
   {id:`in_${index}`,atMilliseconds:at(from)*60000,direction:'in' as const},{id:`out_${index}`,atMilliseconds:at(to)*60000,direction:'out' as const}]),policy.clock,4320));
  const definition=prepareOvertimeStarter('ot15','day','earliest');
- const formulas:PolicyFormulaInput={state:'known',authority:'sourceOnly',references:[DATE,NEXT].map(date=>{const on=date===DATE?dayClass:p.nextClass??'normal';
+ // As the real reader does: the source date alone, and the next date only where the overtime is split at midnight.
+ const formulas:PolicyFormulaInput={state:'known',authority:'sourceOnly',references:(rules.splitAtMidnight?[DATE,NEXT]:[DATE]).map(date=>{const on=date===DATE?dayClass:p.nextClass??'normal';
   return {state:'known',date,dayClass:on,moneyDay:MONEY[on],versionId,definition,definitionDigest:'a'.repeat(64),activeState:{id:id(9),sequence:1,effectiveFrom:DATE},earningReferences:[]};})};
  const result=attendancePolicyExecutionProposal(context,work,formulas);
  if(result.state!=='proposed')throw Error('Expected a proposal, got '+JSON.stringify(result));
@@ -179,9 +180,9 @@ describe('67038202 · the examples of the request',()=>{
   expect(owner({minutes,deduction:ALWAYS,rules:{rounding:DOWN15}}).payableMinutes).toBe(rounded);
  });
  it('records what it did, before the rounding',()=>{
-  expect(owner({minutes:181,deduction:WITHIN,rules:{rounding:DOWN15}}).minuteDeduction).toEqual(figures({eligible:181,deducted:0,result:181}));
-  expect(owner({minutes:100,deduction:WITHIN,rules:{rounding:DOWN15}}).minuteDeduction).toEqual(figures({eligible:100,result:70}));
-  expect(owner({minutes:20,deduction:ALWAYS}).minuteDeduction).toEqual(figures({condition:'always',upTo:null,eligible:20,deducted:20,result:0}));
+  expect(owner({minutes:181,deduction:WITHIN,rules:{rounding:DOWN15}}).minuteDeduction).toEqual(figures({actual:181,eligible:181,deducted:0,result:181}));
+  expect(owner({minutes:100,deduction:WITHIN,rules:{rounding:DOWN15}}).minuteDeduction).toEqual(figures({actual:100,eligible:100,result:70}));
+  expect(owner({minutes:20,deduction:ALWAYS}).minuteDeduction).toEqual(figures({condition:'always',upTo:null,actual:20,eligible:20,deducted:20,result:0}));
  });
 });
 
@@ -197,11 +198,11 @@ describe('67038202 · after the limits, before the range and the rounding (D3)',
  it('a maximum of 120 comes first: 200 minutes are 120, within the limit of 180, and leave 90',()=>{
   const value=owner({minutes:200,deduction:WITHIN,limits:{maximum:120},rules:{rounding:{mode:'down',step:60}}});
   expect(steps(value)).toEqual([['maximum',200,120],['minuteDeduction',120,90],['rounding',90,60]]);
-  expect(value.minuteDeduction).toEqual(figures({eligible:120}));
+  expect(value.minuteDeduction).toEqual(figures({actual:200,eligible:120}));
  });
  it('approved overtime below the time worked comes first: 210 worked, 120 approved, 90 left',()=>{
   const value=owner({minutes:210,deduction:WITHIN,limits:{approved:120}});
-  expect(value.payableMinutes).toBe(90);expect(value.minuteDeduction).toEqual(figures({eligible:120}));
+  expect(value.payableMinutes).toBe(90);expect(value.minuteDeduction).toEqual(figures({actual:210,eligible:120}));
  });
  it('500 minutes less 30 use the range for 470',()=>{
   const row=(from:string,to:string,earningItemId:string):OvertimeSettingsRow=>({from,to,rounding:'none',roundTo:'',unit:'hours',earningItemId,remark:''});
@@ -351,7 +352,7 @@ describe('67038202 · what is kept for the screens',()=>{
  it('reads recorded figures back, and nothing that does not add up',()=>{
   expect(readOvertimeDeductionFigures(JSON.parse(JSON.stringify(figures({}))))).toEqual(figures({}));
   expect(readOvertimeDeductionFigures(figures({condition:'always',upTo:null}))).toMatchObject({condition:'always',upTo:null});
-  for(const wrong of [null,undefined,[],'30',{},figures({result:91}),figures({deducted:31,result:89}),figures({upTo:null}),figures({condition:'always'}),figures({eligible:-1}),figures({configured:0}),{...figures({}),eligible:'120'}])
+  for(const wrong of [null,undefined,[],'30',{},figures({result:91}),figures({deducted:31,result:89}),figures({upTo:null}),figures({condition:'always'}),figures({eligible:-1}),figures({actual:-1}),figures({actual:undefined}),figures({configured:0}),{...figures({}),eligible:'120'}])
    expect(readOvertimeDeductionFigures(wrong),JSON.stringify(wrong)).toBeNull();
  });
  it('a day\'s record carries them only from its own mark',()=>{

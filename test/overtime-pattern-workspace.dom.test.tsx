@@ -352,7 +352,7 @@ describe('Overtime Minute Deduction in Step 3 (board 67038202)',()=>{
   // Typed but unfinished: nothing is marked before the first save, and the posted draft has no half setting.
   expect(panel.querySelector('[aria-invalid="true"]')).toBeNull();
   expect(Object.hasOwn(posted().definition.calculationRules,'minuteDeduction')).toBe(false);
-  tab('general');save();
+  tab('basic');save();
   await waitFor(()=>expect(screen.getByRole('tabpanel',{name:new RegExp(words.guided.calculation)})).toBeVisible());
   expect(mocks.save).not.toHaveBeenCalled();
   expect(screen.getByText(text.incomplete)).toBeInTheDocument();

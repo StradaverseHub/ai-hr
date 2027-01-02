@@ -7,26 +7,31 @@
  *  - It starts with the version that has it. Days before its Applies from date, a day already given to Payroll and a Schedule Group
  *    that holds its own rules keep what they had.
  *  - The confirmation that the break is really taken is asked for by the service.
+ *  - Actual overtime means what it means on a day that is not switched over, with the same clocks on both.
  * The arithmetic is in overtime-minute-deduction-67038202.test.ts. All names and figures are invented; expected values are worked out by
- * hand beside each case. The shift is 09:00 to 18:00 and the Basic Salary RM 5,000. */
+ * hand beside each case. The shift is 09:00 to 18:00 and the Basic Salary RM 5,000, unless a case says otherwise. */
 import {randomUUID} from 'node:crypto';
 import {and,eq} from 'drizzle-orm';
 import {afterAll,afterEach,beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {withTenant,type SessionContext} from '../db/client';
 import * as s from '../db/schema';
 import {attendanceApplicationDetail} from '../core/attendance-application-history';
-import {attendanceForEmploymentsRange} from '../core/attendance';
+import {attendanceForEmploymentsRange,listAttendanceCorrections} from '../core/attendance';
 import {readAttendanceBreakdown} from '../core/attendance-breakdown-read';
+import {scheduleAttendanceClockPolicy} from '../core/attendance-clock-policy';
+import {createAttendanceRule} from '../core/attendance-rule';
 import {resetProcessedBatch} from '../core/payroll';
 import {pendingBatchMoney} from '../core/payroll-view';
+import {assignDefaultShift,createShift} from '../core/roster';
 import {accrueToil,setToilPolicy} from '../core/toil';
 import {setStatutoryProfileMY} from '../localization/my/statutory';
 import type {OvertimeMinuteDeduction,OvertimePatternCalculationRules} from '../lib/overtime-pattern-calculation-rules';
 import {createBatch,generatePayslips,readPayrollOvertimePatternCashTx,transferOvertimePatternToPayroll} from '../packs/payroll/service';
-import {activateOvertimePatternWithEligibility,calculateOvertimePatternDay,forkOvertimePatternDraft,overtimeRulesSwitchView,readOvertimeCalculationTx,refreshOvertimePatternDaysTx,resolveOvertimeToilDurationTx,
+import {activateOvertimePatternWithEligibility,calculateOvertimePatternDay,forkOvertimePatternDraft,overtimeRulesSwitchView,ownOvertimeRecords,readOvertimeCalculationTx,refreshOvertimePatternDaysTx,resolveOvertimeToilDurationTx,
  saveOvertimePatternDraft,startOvertimeRulesComparison} from '../packs/attendance/service';
-import {adminCtx,closeAll,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
+import {adminCtx,closeAll,createAppUser,entitledCtx,migrateTestDb,owner,resetDb,seedBase,setModule,setSetting,type Base} from './harness';
 import {createPinnedHrDay} from './helpers/pinned-hr-day';
+import {ownRestDay} from './helpers/overtime-limit-fixture';
 import {PLAIN_RULES,assignPattern,clock,closeMonth,finishJob,insertRevision,moveTo,overtimeEarning,pricedEarning,rulesPattern,rulesWorker,scheduleGroup,versionOne,versionTwo,type FixtureScope} from './helpers/overtime-rules-fixture';
 
 let b:Base,ctx:SessionContext,f:FixtureScope;
@@ -42,15 +47,16 @@ beforeEach(async()=>{
 /** The first day after the setting starts whose next day is in the same pay month. */
 const source=()=>[2,3,4].find(at=>day(at).slice(0,7)===day(at+1).slice(0,7))!;
 /** One group on Auto from tomorrow, a pattern that pays by the hour at `rate`, and one worker. */
-async function company(p:{deduction?:OvertimeMinuteDeduction;rules?:Partial<OvertimePatternCalculationRules>;rate?:number;version?:1|2}={}){
+async function company(p:{deduction?:OvertimeMinuteDeduction;rules?:Partial<OvertimePatternCalculationRules>;rate?:number;version?:1|2;/** Of a working day. */maximum?:number}={}){
  const item=await pricedEarning(f,{code:'DEDUCT_H',name:'Fictional overtime by the hour',rule:{kind:'per_hour',rate:p.rate??40}}),ruleId=await scheduleGroup(f,'Fictional deduction group');
  const rules={...PLAIN_RULES,...p.rules,...(p.deduction&&{minuteDeduction:p.deduction})};
  const versionId=await rulesPattern(f,{earningId:item,name:'Fictional deduction pattern',rules,hours:true});
- await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(1),policy:p.version===1?versionOne(versionId):versionTwo()});
+ const policy=p.version===1?versionOne(versionId):versionTwo();if(p.maximum!==undefined)policy.overtime.days.normal.maximumMinutes=p.maximum;
+ await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(1),policy});
  const employmentId=await rulesWorker(f,ruleId,'Fictional deduction worker');await assignPattern(f,versionId,[employmentId]);
  const [row]=await owner.db.select({personId:s.employment.personId}).from(s.employment).where(eq(s.employment.id,employmentId));
  await setStatutoryProfileMY(ctx,{personId:row.personId,icNumber:'900101011234'});
- return {item,ruleId,versionId,employmentId};
+ return {item,ruleId,versionId,employmentId,personId:row.personId};
 }
 async function work(employmentId:string,date:string,until:string){await clock(f,employmentId,date,'in','09:00:00');await clock(f,employmentId,date,'out',until);}
 const attendanceOf=async(employmentId:string,date:string)=>(await owner.db.select().from(s.attendance).where(and(eq(s.attendance.employmentId,employmentId),eq(s.attendance.attendanceDate,date))))[0];
@@ -69,7 +75,7 @@ const transfer=async(employmentId:string,date:string)=>{
  return {batchId:batch.batchId,sent:transferOvertimePatternToPayroll(ctx,{employmentId,date,expectedCalculationId:at.id,expectedSourceRevision:at.revision,batchId:batch.batchId,reason:REASON})};
 };
 const payslip=async(batchId:string,employmentId:string)=>{await generatePayslips(ctx,{batchId});return (await owner.db.select().from(s.payslip).where(and(eq(s.payslip.batchId,batchId),eq(s.payslip.employmentId,employmentId))))[0].overtimePay;};
-const figures=(over:object)=>({condition:'upTo',configured:30,upTo:180,eligible:180,breakAlreadyOut:0,deducted:30,result:150,...over});
+const figures=(over:object)=>({condition:'upTo',configured:30,upTo:180,actual:180,eligible:180,breakAlreadyOut:0,deducted:30,result:150,...over});
 
 describe('67038202 · from the clock to the payslip',()=>{
  it('18:00 to 21:00 is 180 minutes, 150 count: 2.5 hours at RM 40 pay RM 100.00, and every recount agrees',async()=>{
@@ -99,7 +105,7 @@ describe('67038202 · from the clock to the payslip',()=>{
   await work(employmentId,date,'21:01:00');
   const at=await recorded(employmentId,date);
   expect(at.result).toMatchObject({outcome:'ready',minutes:'180/1',worked:[181],lines:[['hours','3/1','0']]});
-  expect(at.mark?.minuteDeduction).toEqual(figures({eligible:181,deducted:0,result:181}));
+  expect(at.mark?.minuteDeduction).toEqual(figures({actual:181,eligible:181,deducted:0,result:181}));
   const {batchId,sent}=await transfer(employmentId,date);await sent;
   expect(await payslip(batchId,employmentId)).toBe('120.00');
  },240_000);
@@ -109,15 +115,23 @@ describe('67038202 · from the clock to the payslip',()=>{
   const at=await recorded(employmentId,date);
   // 180 less 20 is 160; less 10 is 150.
   expect(at.result).toMatchObject({outcome:'ready',minutes:'150/1',worked:[160]});
-  expect(at.mark?.minuteDeduction).toEqual(figures({eligible:160,breakAlreadyOut:20,deducted:10}));
+  expect(at.mark?.minuteDeduction).toEqual(figures({actual:160,eligible:160,breakAlreadyOut:20,deducted:10}));
  },180_000);
- it('a Pay Item that pays less than the legal minimum is still refused',async()=>{
-  // RM 5,000 / 26 / 8 is RM 24.04 an hour; 1.5 times that is RM 36.06. RM 30 is below it, for 2.5 hours as for 3.
-  const {employmentId}=await company({deduction:WITHIN,rate:30}),date=day(source());
+ /** The minimum is asked up to a Basic Salary of RM 4,000. RM 3,000 / 26 / 8 is RM 14.42 an hour and 1.5 times that RM 21.63: RM 54.09
+  * for the 2.5 hours left. For the 3 hours before the break it would be RM 64.90. */
+ const lowPaid=async(rate:number)=>{
+  const {employmentId}=await company({deduction:WITHIN,rate}),date=day(source());
+  await owner.db.update(s.compensation).set({basicSalary:'3000.00'}).where(eq(s.compensation.employmentId,employmentId));
   await work(employmentId,date,'21:00:00');
   expect((await recorded(employmentId,date)).result).toMatchObject({outcome:'ready',minutes:'150/1'});
-  const {sent}=await transfer(employmentId,date);
-  await expect(sent).rejects.toMatchObject({code:'statutoryFloor'});
+  return {employmentId,...await transfer(employmentId,date)};
+ };
+ it('a Pay Item that pays less than the legal minimum is still refused: RM 18 an hour, RM 45.00',async()=>{
+  await expect((await lowPaid(18)).sent).rejects.toMatchObject({code:'statutoryFloor'});
+ },180_000);
+ it('the legal minimum is asked of the minutes left after the break: RM 22 an hour, RM 55.00, is enough',async()=>{
+  const {batchId,employmentId,sent}=await lowPaid(22);
+  expect((await sent).status).toBe('transferred');expect(await payslip(batchId,employmentId)).toBe('55.00');
  },180_000);
 });
 
@@ -148,7 +162,7 @@ describe('67038202 · who it does not reach',()=>{
   const {employmentId,versionId}=await company(),before=day(2),after=day(12);
   await work(employmentId,before,'20:00:00');
   const was=await recorded(employmentId,before);
-  expect(was.result).toMatchObject({minutes:'120/1'});expect(was.evidence).not.toContain('minuteDeduction');expect(JSON.stringify(was.mark)).not.toContain('minuteDeduction');
+  expect(was.result).toMatchObject({minutes:'120/1'});expect(was.evidence).not.toContain('"minuteDeduction"');expect(JSON.stringify(was.mark)).not.toContain('"minuteDeduction"');
 
   const [old]=await owner.db.select().from(s.overtimePatternVersion).where(eq(s.overtimePatternVersion.id,versionId)),[pattern]=await owner.db.select().from(s.overtimePattern).where(eq(s.overtimePattern.id,old.patternId));
   const fork=await forkOvertimePatternDraft(ctx,{versionId,expectedPatternRevision:pattern.revision});
@@ -160,7 +174,7 @@ describe('67038202 · who it does not reach',()=>{
 
   await calculateOvertimePatternDay(ctx,{employmentId,date:before,expectedCurrentRevision:was.revision,reason:REASON});
   const again=await recorded(employmentId,before);
-  expect(again.result).toEqual(was.result);expect(again.evidence).not.toContain('minuteDeduction');
+  expect(again.result).toEqual(was.result);expect(again.evidence).not.toContain('"minuteDeduction"');
   await work(employmentId,after,'20:00:00');
   expect((await recorded(employmentId,after)).result).toMatchObject({minutes:'90/1',worked:[120]});
  },240_000);
@@ -168,7 +182,7 @@ describe('67038202 · who it does not reach',()=>{
   const {employmentId}=await company({deduction:WITHIN,version:1}),date=day(source());
   await work(employmentId,date,'20:00:00');
   const at=await recorded(employmentId,date);
-  expect(at.result.minutes).toBe('120/1');expect(JSON.stringify(at.mark)).not.toContain('minuteDeduction');
+  expect(at.result.minutes).toBe('120/1');expect(JSON.stringify(at.mark)).not.toContain('"minuteDeduction"');
  },180_000);
  it('the check before a switch-over names it: 120 minutes paid, 90 with the pattern, 30 taken off for a break',async()=>{
   const earningId=await overtimeEarning(f),ruleId=await scheduleGroup(f,'Fictional group to switch');
@@ -207,7 +221,79 @@ describe('67038202 · the service asks for the confirmation, and only its own ad
  },180_000);
 });
 
+/** The same clocks for two people: one in a Schedule Group without an Overtime Setting, where the day keeps `ot_minutes`, and one in a
+ * switched-over group with the deduction, where the day's figures keep `actual`. [direction, time, on the next day]. */
+describe('67038202 · Actual overtime means what it means on a day that is not switched over',()=>{
+ type Clocks=readonly (readonly ['in'|'out',string,true?])[];
+ type Breaks=NonNullable<Parameters<typeof createShift>[1]['breakPeriods']>;
+ type Setup={clocks:Clocks;rules?:Partial<OvertimePatternCalculationRules>;breaks?:Breaks;off?:'restDay'|'publicHoliday';/** The older group's own clock setting: clock-ins and clock-outs in pairs. */pairs?:boolean;maximum?:number;roundDownTo?:number};
+ const TO_NINE:Clocks=[['in','09:00:00'],['out','21:00:00']],LUNCH={start:'13:00',end:'14:00'};
+ const bothRoutes=async(p:Setup)=>{
+  const older=(await createAttendanceRule(ctx,{name:'Fictional older group',description:null,status:'active',lateGracePeriodMinutes:0,lateAfterMinutes:0,lateDeductMinutes:0,includeGraceInLateness:false,
+   earlyGracePeriodMinutes:0,earlyAfterMinutes:0,earlyDeductMinutes:0,includeGraceInEarlyOut:false,applyToEarlyOt:p.rules?.beforeShift??false,applyDeductions:false,
+   otRows:p.roundDownTo?[{fromMinutes:0,toMinutes:0,ratePattern:'flat',rate:1.5,roundingMode:'down',roundToMinutes:p.roundDownTo}]:[]} as never)).id;
+  if(p.pairs)await scheduleAttendanceClockPolicy(ctx,{companyId:b.companyId,ruleId:older,expectedOrdinal:0,effectiveFrom:day(1),reason:REASON,
+   policy:{pairing:{normal:'auto',rest:'auto',off:'auto',publicHoliday:'auto'},minimumIntervalMinutes:0}});
+  const before=await rulesWorker(f,older,'Fictional older worker'),{ruleId,employmentId:switched}=await company({deduction:WITHIN,maximum:p.maximum,
+   rules:{...p.rules,...(p.roundDownTo?{rounding:{mode:'down' as const,step:p.roundDownTo}}:{})}}),date=day(source());
+  if(p.off==='publicHoliday')await owner.db.insert(s.holiday).values({tenantId:b.tenantId,country:'MY',companyId:b.companyId,holidayDate:date,name:'Fictional public holiday'});
+  for(const [employmentId,group] of [[before,older],[switched,ruleId]] as const){
+   if(p.breaks||p.maximum!==undefined&&group===older)await assignDefaultShift(ctx,{employmentId,shiftId:(await createShift(ctx,{code:'ROUTE_'+randomUUID().slice(0,8),name:'Fictional shift with breaks '+group.slice(0,8),startTime:'09:00',endTime:'18:00',
+    breakMinutes:0,...(p.breaks?{breakPeriods:p.breaks}:{}),weeklyPattern:[1,2,3,4,5,6,7],ruleId:group,...(p.maximum!==undefined&&group===older?{otRule:{eligible:true,dailyCapMinutes:p.maximum}}:{})})).id});
+   // A rest day has no shift of its own: its hours lie on the company's working day, 09:00 to 18:00 without a break.
+   if(p.off==='restDay')await ownRestDay(f,group,employmentId,date);
+   for(const [direction,time,next] of p.clocks)await clock(f,employmentId,date,direction,time,next?day(source()+1):date);
+  }
+  const at=await recorded(switched,date);
+  expect((await attendanceOf(switched,date)).otMinutes,'a switched-over day has no number of its own there').toBeNull();
+  return {older:(await attendanceOf(before,date)).otMinutes,figures:at.mark?.minuteDeduction as {actual:number;eligible:number;deducted:number},payable:at.result.minutes};
+ };
+ it.each<[string,number,Setup]>([
+  ['after the shift, 18:00 to 21:00',180,{clocks:TO_NINE}],
+  ['before and after it, 08:00 to 09:00 and 18:00 to 20:00',180,{clocks:[['in','08:00:00'],['out','20:00:00']],rules:{beforeShift:true}}],
+  ['clocked out from 19:00 to 19:20, where both read the clocks in pairs',160,{clocks:[['in','09:00:00'],['out','19:00:00'],['in','19:20:00'],['out','21:00:00']],pairs:true}],
+  ['a break of the shift from 18:00 to 18:20',160,{clocks:TO_NINE,breaks:[LUNCH,{start:'18:00',end:'18:20',breakType:'after_shift'}]}],
+  ['a rest day from 09:00 to 20:00',660,{clocks:[['in','09:00:00'],['out','20:00:00']],off:'restDay'}],
+  ['a rest day, clocked out from 16:00 to 16:20',640,{clocks:[['in','09:00:00'],['out','16:00:00'],['in','16:20:00'],['out','20:00:00']],off:'restDay',pairs:true}],
+  ['a public holiday from 09:00 to 20:00, less the lunch of the shift',600,{clocks:[['in','09:00:00'],['out','20:00:00']],breaks:[LUNCH],off:'publicHoliday'}],
+  ['18:00 to 02:00, split at midnight',480,{clocks:[['in','09:00:00'],['out','02:00:00',true]],rules:{splitAtMidnight:true}}],
+ ])('the same number: %s is %i',async(_name,minutes,setup)=>{
+  const at=await bothRoutes(setup);
+  expect([at.older,at.figures.actual]).toEqual([minutes,minutes]);
+ },240_000);
+ /** docs/adr/2027-01-02-overtime-minute-deduction.md: these differences are meant. */
+ it('differs where the older group has no clock setting: it counts from the first clock-in to the last clock-out, 180, and never reads the 20 minutes outside',async()=>{
+  const at=await bothRoutes({clocks:[['in','09:00:00'],['out','19:00:00'],['in','19:20:00'],['out','21:00:00']]});
+  expect([at.older,at.figures.actual]).toEqual([180,160]);
+ },240_000);
+ it('differs where a limit applies: 200 worked with a maximum of 120 is kept as 120 there; here the 200 stay beside the 120 and the 90 paid',async()=>{
+  const at=await bothRoutes({clocks:[['in','09:00:00'],['out','21:20:00']],maximum:120});
+  expect([at.older,at.figures.actual,at.figures.eligible,at.figures.deducted,at.payable]).toEqual([120,200,120,30,'90/1']);
+ },240_000);
+ it('differs where the minutes are rounded: 199 down to 180 there; here the 199 stay beside the 180 paid',async()=>{
+  const at=await bothRoutes({clocks:[['in','09:00:00'],['out','21:19:00']],roundDownTo:30});
+  expect([at.older,at.figures.actual,at.figures.eligible,at.figures.deducted,at.payable]).toEqual([180,199,199,0,'180/1']);
+ },240_000);
+});
+
 describe('67038202 · what is read afterwards',()=>{
+ const employee=async(personId:string):Promise<SessionContext>=>({...ctx,userId:await createAppUser(b.tenantId,personId,'employee'),personId,roles:['employee'],grants:[]});
+ const own=async(as:SessionContext,employmentId:string)=>(await ownOvertimeRecords(as,employmentId,{page:{limit:25,last:false,exactCount:false,size:25}})).rows;
+ it('Self Overtime: the minutes worked, and the payable record with its figures',async()=>{
+  const {employmentId,personId}=await company({deduction:WITHIN,maximum:120}),date=day(source());
+  await work(employmentId,date,'21:00:00');
+  // 180 worked, a maximum of 120, less 30.
+  expect(await own(await employee(personId),employmentId)).toMatchObject([{date,status:'counted',clockedMinutes:180,payableMinutes:null,
+   formulaOvertime:{payableExact:{numerator:'90',denominator:'1'},minuteDeduction:figures({actual:180,eligible:120,result:90})}}]);
+ },180_000);
+ it('a switched-over day without the deduction keeps its dash for the minutes worked, as before',async()=>{
+  const {employmentId,personId}=await company(),date=day(source());
+  await work(employmentId,date,'21:00:00');
+  const [row]=await own(await employee(personId),employmentId);
+  expect(row).toMatchObject({date,clockedMinutes:null,formulaOvertime:{payableExact:{numerator:'180',denominator:'1'}}});expect(Object.hasOwn(row.formulaOvertime!,'minuteDeduction')).toBe(false);
+  const rows=(await attendanceForEmploymentsRange(ctx,[employmentId],date,date)).get(employmentId)??[];
+  expect((await readAttendanceBreakdown(ctx,employmentId,rows,date,date)).days[0].overtime).toMatchObject({kind:'pattern',actualMinutes:null,minuteDeduction:null});
+ },180_000);
  it('the Attendance Breakdown of a switched-over day: eligible, approved, the break, the payable minutes and the pattern',async()=>{
   const {employmentId}=await company({deduction:WITHIN}),date=day(source());
   await work(employmentId,date,'21:00:00');
@@ -223,17 +309,22 @@ describe('67038202 · what is read afterwards',()=>{
  it('an approved overtime request shows the result of its day; a pending one, or a day without the deduction, does not',async()=>{
   const {employmentId}=await company({deduction:WITHIN}),date=day(source());
   await work(employmentId,date,'21:00:00');
-  const request=(status:string)=>owner.client.begin(async tx=>{
+  const request=(status:string,on=date)=>owner.client.begin(async tx=>{
    await tx`set local session_replication_role = replica`;
    return (await tx`insert into attendance_correction(tenant_id,employment_id,attendance_date,requested_ot_minutes,planned_start_time,planned_end_time,reason,request_kind,status)
-    values(${b.tenantId}::uuid,${employmentId}::uuid,${date}::date,180,'18:00','21:00','Fictional overtime','self_overtime',${status}) returning id`)[0].id as string;
+    values(${b.tenantId}::uuid,${employmentId}::uuid,${on}::date,180,'18:00','21:00','Fictional overtime','self_overtime',${status}) returning id`)[0].id as string;
   });
   const approved=await request('approved');
   const shown=(await attendanceApplicationDetail(ctx,[b.companyId],approved))!;
-  expect(shown.overtimeResult).toMatchObject({actualMinutes:180,record:{minuteDeduction:figures({})}});
+  expect(shown.overtimeResult).toMatchObject({payableExact:{numerator:'150',denominator:'1'},minuteDeduction:figures({})});
   expect(JSON.stringify(shown.review),'the day\'s stored trace is not part of the answer').not.toContain('minuteDeduction');
   await owner.client.begin(async tx=>{await tx`set local session_replication_role = replica`;await tx`update attendance_correction set status='pending' where id=${approved}::uuid`;});
   expect((await attendanceApplicationDetail(ctx,[b.companyId],approved))!.overtimeResult).toBeNull();
+  // The approver of the pending one: the minutes worked, worked out as the list is read, and the rule; no result yet.
+  expect(await listAttendanceCorrections(ctx,{requestId:approved})).toMatchObject([{id:approved,status:'pending',systemOtMinutes:180,minuteDeduction:WITHIN}]);
+  // A date nobody has worked yet has neither: there is no day to read them from.
+  const later=await request('pending',day(source()+1)),[waiting]=await listAttendanceCorrections(ctx,{requestId:later});
+  expect(waiting).toMatchObject({id:later,systemOtMinutes:null});expect(Object.hasOwn(waiting,'minuteDeduction')).toBe(false);
  },180_000);
 });
 

@@ -4,7 +4,8 @@
  *
  *  · Step 3 of an Overtime Pattern: the three cards that were there and the new one under them, in all six languages on a phone.
  *    Ticking and unticking the new box moves nothing above it, brings back what was typed, and leaves the page where it was.
- *  · What people read afterwards: the employee's own day, HR's Attendance Breakdown, the approver's request and the decided request.
+ *  · What people read afterwards: the employee's Self Overtime and own day, HR's Attendance Breakdown, the approver's request for one
+ *    date and for several, and the decided request.
  *  · No page slides sideways, nothing that is drawn moves while it loads, and no text is missing.
  */
 import {mkdirSync,writeFileSync} from 'node:fs';
@@ -44,19 +45,21 @@ it('shows the setting and its results at three widths, in both themes, and moves
  const versionId=await rulesPattern(f,{earningId,name:'Fictional store overtime',rules:RULES,hours:true});
  await insertRevision(f,{ruleId,ordinal:1,effectiveFrom:day(1),policy:versionTwo()});
  const employmentId=await rulesWorker(f,ruleId,'Nurul Aina binti Contoh');await assignPattern(f,versionId,[employmentId]);
- // A setting starts tomorrow at the earliest, so the days are tomorrow and the day after: 180 minutes, and 181 that stay whole.
- const first=day(1),second=day(2);
- for(const [date,until] of [[first,'21:00:00'],[second,'21:01:00']] as const){await clock(f,employmentId,date,'in','09:00:00');await clock(f,employmentId,date,'out',until);}
+ // A setting starts tomorrow at the earliest, so the days are tomorrow and those after it: 180 minutes, 181 that stay whole, 120 nobody
+ // applied for, and 120 in an application whose next date is not worked yet.
+ const first=day(1),second=day(2),third=day(3),fourth=day(4),fifth=day(5);
+ for(const [date,until] of [[first,'21:00:00'],[second,'21:01:00'],[third,'20:00:00'],[fourth,'20:00:00']] as const){await clock(f,employmentId,date,'in','09:00:00');await clock(f,employmentId,date,'out',until);}
  const [version]=await owner.db.select().from(s.overtimePatternVersion).where(eq(s.overtimePatternVersion.id,versionId));
  const draft=await saveOvertimePatternDraft(f.ctx,{draft:{code:'OT_BREAK',name:'Fictional overtime with a break',creationCompanyId:b.companyId,companyIds:[b.companyId],definition:version.definition as never}});
- const request=(date:string,status:string)=>owner.client.begin(async tx=>{
-  await tx`set local session_replication_role = replica`;
-  return (await tx`insert into attendance_correction(tenant_id,employment_id,attendance_date,requested_ot_minutes,planned_start_time,planned_end_time,reason,request_kind,status)
-   values(${b.tenantId}::uuid,${employmentId}::uuid,${date}::date,180,'18:00','21:00','Fictional month end stock count','self_overtime',${status}) returning id`)[0].id as string;
- });
- const approved=await request(first,'approved');await request(second,'pending');
  const [person]=await owner.db.select({id:s.employment.personId}).from(s.employment).where(eq(s.employment.id,employmentId));
  const hr=await createAppUser(b.tenantId,null,'hr_admin'),own=await createAppUser(b.tenantId,person.id,'employee');
+ const [several]=await owner.db.insert(s.overtimeApplication).values({tenantId:b.tenantId,employmentId,fromDate:fourth,toDate:fifth,reason:'Fictional stock count',submittedByUserId:own}).returning({id:s.overtimeApplication.id});
+ const request=(date:string,status:string,minutes=180,application:string|null=null)=>owner.client.begin(async tx=>{
+  await tx`set local session_replication_role = replica`;
+  return (await tx`insert into attendance_correction(tenant_id,employment_id,attendance_date,requested_ot_minutes,planned_start_time,planned_end_time,reason,request_kind,status,overtime_application_id)
+   values(${b.tenantId}::uuid,${employmentId}::uuid,${date}::date,${minutes},'18:00',${minutes===180?'21:00':'20:00'},'Fictional month end stock count','self_overtime',${status},${application}::uuid) returning id`)[0].id as string;
+ });
+ const approved=await request(first,'approved');await request(second,'pending');for(const date of [fourth,fifth])await request(date,'pending',120,several.id);
  await owner.db.update(s.appUser).set({onboardedAt:new Date()}).where(eq(s.appUser.tenantId,b.tenantId));
 
  const origin='http://127.0.0.1:3208';
@@ -95,8 +98,8 @@ it('shows the setting and its results at three widths, in both themes, and moves
  const scrolled=(page:Page)=>page.evaluate(()=>{const main=document.querySelector('main')!;return [Math.round(main.scrollTop),Math.round(scrollY)];});
 
  // The first visit compiles each page, so nothing is measured on it.
- const editor=`${PATTERNS}?pattern=${draft.patternId}&version=${draft.versionId}`;
- for(const [who,address,ready] of [[hr,editor,BOX],[own,`/attendance/my-records/${first}`,'main h1'],[hr,`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${second}`,'main table'],[hr,'/approvals?category=overtime','main h1'],
+ const editor=`${PATTERNS}?pattern=${draft.patternId}&version=${draft.versionId}`,records=`/attendance/plan-ot?preset=custom&from=${first}&to=${third}`;
+ for(const [who,address,ready] of [[hr,editor,BOX],[own,`/attendance/my-records/${first}`,'main h1'],[own,records,'main h1'],[hr,`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${second}`,'main table'],[hr,'/approvals?category=overtime','main h1'],
   [hr,`/attendance/application-history/${approved}`,'main h1']] as const)await (await open('first visit',who,address,ready,'wide')).context().close();
 
  for(const [size,theme] of [['wide','light'],['wide','dark'],['tablet','light'],['phone','light'],['phone','dark']] as const){
@@ -137,11 +140,12 @@ it('shows the setting and its results at three widths, in both themes, and moves
   await page.screenshot({path:join(evidence,'67038202-editor-preview.png'),fullPage:true});await page.context().close();}
 
  const reads:readonly {name:string;who:string;address:string;ready:string;says:string[];details?:boolean}[]=[
+  {name:'self-overtime',who:own,address:records,ready:'[data-record-date]',says:['1h 30m','2h 00m less 30 minutes for a break','Counted automatically','2h 30m','3h 00m less 30 minutes for a break']},
   {name:'my-day',who:own,address:`/attendance/my-records/${first}`,ready:'main h1',says:['2h 30m','3h 00m less 30 minutes for a break']},
   {name:'my-day-above',who:own,address:`/attendance/my-records/${second}`,ready:'main h1',says:['3h 01m','No break deducted: more than 180 minutes']},
   {name:'breakdown',who:hr,address:`/attendance/breakdown?emp=${employmentId}&from=${first}&to=${first}`,ready:'main table',says:['3h 00m less 30 minutes for a break'],details:true},
-  {name:'approval',who:hr,address:'/approvals?category=overtime',ready:'[data-overtime-deduction-rule]',says:['Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.']},
-  {name:'request',who:hr,address:`/attendance/application-history/${approved}`,ready:'[data-overtime-deduction-result]',says:['Actual overtime','3h 00m','Overtime Minute Deduction','30 minutes','Payable overtime','2h 30m']},
+  {name:'approval',who:hr,address:'/approvals?category=overtime',ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h1m','Overtime Minute Deduction: 30 minutes, up to 180 minutes a day','The result is worked out after approval.']},
+  {name:'request',who:hr,address:`/attendance/application-history/${approved}`,ready:'[data-overtime-deduction-result]',says:['Actual overtime','3h 00m','Overtime Minute Deduction','30 minutes','Payable overtime','2h 30m','3h 00m less 30 minutes for a break']},
  ];
  for(const at of reads)for(const [size,theme] of [['wide','light'],['tablet','light'],['phone','dark']] as const){
   const name=`${at.name}-${size}-${theme}`,page=await open(name,at.who,at.address,at.ready,size,theme);
@@ -150,6 +154,9 @@ it('shows the setting and its results at three widths, in both themes, and moves
   await fits(page,name);
   const said=(await page.locator('main').innerText()).replace(/\s+/g,' ');
   for(const text of at.says)expect.soft(said,name).toContain(text);
+  // Newest first: 120 nobody applied for, 181, 180. The application's dates: 120 worked with the rule, and one not worked yet.
+  if(at.name==='self-overtime')check(`${name}: the minutes worked`,await page.locator('[data-record-date] td:nth-child(6)').allInnerTexts(),['2h','3h1m','3h']);
+  if(at.name==='approval')check(`${name}: the application for two dates`,await page.locator('[data-application-date] td:last-child').allInnerTexts(),['30 minutes, up to 180 minutes a day\nThe result is worked out after approval.','—']);
   await page.screenshot({path:join(evidence,`67038202-${name}.png`),fullPage:true});
   await page.context().close();
  }
