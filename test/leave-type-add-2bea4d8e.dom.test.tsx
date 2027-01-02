@@ -41,7 +41,8 @@ const MESSAGE: Record<Locale, string> = {
   zh: '请选择假期天数的计算方式。',
 };
 
-beforeEach(() => edge.create.mockReset().mockResolvedValue({ ok: false, error: 'not set' }));
+// In braces: vitest calls a function that beforeEach returns when the test is over, and a mock is a function.
+beforeEach(() => { edge.create.mockReset().mockResolvedValue({ ok: false, error: 'not set' }); });
 afterEach(cleanup);
 
 async function open(locale: Locale = 'en') {
@@ -138,14 +139,15 @@ describe('a Save that goes', () => {
     await fill(w);
     await w.user.click(w.working);
     let saved!: (error: unknown) => void;
-    edge.create.mockReturnValue(new Promise((_resolve, reject) => { saved = reject; }));
+    edge.create.mockReturnValueOnce(new Promise((_resolve, reject) => { saved = reject; }));
     await w.user.click(w.save);
     expect(w.save).toBeDisabled();
     // Enter in a field while it runs is not a second leave type.
     await w.user.type(w.name, '{Enter}');
     expect(edge.create).toHaveBeenCalledTimes(1);
     expect(posted()).toEqual({ paid: 'on', code: 'stu', name: 'Fictional Study Leave', active: 'active', counting: 'working_days' });
-    // Next answers a server action that redirects this way, and is already on its way.
+    // Next answers a server action that redirects this way, and is already on its way. The window keeps it, as its siblings do: nothing
+    // is thrown on, no reason is shown, and Save is free again.
     await act(async () => { saved(Object.assign(new Error('NEXT_REDIRECT'), { digest: 'NEXT_REDIRECT;push;/admin/leave-config/types/x;303;', handled: true })); });
     await waitFor(() => expect(w.save).not.toBeDisabled());
     expect(w.said()).toBe('');

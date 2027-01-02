@@ -81,7 +81,7 @@ describe('leave given per event', () => {
     const typeName = language === 'ms' ? 'Cuti Perkahwinan' : language === 'zh' ? '婚假' : 'Marriage Leave';
     const sentence = CATALOGUES[language].leave.errors.eventApplyOnWeb.replace('{typeName}', typeName);
     expect(sentence).toContain(typeName);
-    expect((await send(id, language)).message).toBe(sentence);
+    expect(await send(id, language)).toEqual(refused(sentence));
     expect((await preview(id, language)).refused).toBe(sentence);
     // The web's own sentence asks for a date the phone has no field for.
     expect(sentence).not.toBe(CATALOGUES[language].leave.errors.eventDateRequired?.replace('{typeName}', typeName));
