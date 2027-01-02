@@ -70,7 +70,8 @@ type Watched = Window & { __rects: (w: Watch) => Rects; __watch?: { base: Rects;
 /**
  * Installed in every page. `__rects` is where everything HR can see or press is, each ELEMENT under a name of its own, so a
  * list that opens over the form adds names and changes none. Measured in the window, or (`within`) from the corner of the
- * root, for a form the window may scroll. The count of selected employees is left out: its own words are what changed.
+ * root, for a form the window may scroll. The bar with Back and Next stays in the window while the form scrolls under it (598a34e2),
+ * so it is always measured there. The count of selected employees is left out: its own words are what changed.
  */
 function installRects() {
   const names = new WeakMap<Element, string>();
@@ -82,7 +83,8 @@ function installRects() {
       const r = el.getBoundingClientRect();
       if ((r.width === 0 && r.height === 0) || el.matches('[data-testid="employee-picker-count"], [data-testid="generate-records-range"]') || (leaveOut && el.closest(leaveOut))) continue;
       if (!names.has(el)) names.set(el, `${el.tagName.toLowerCase()} ${el.dataset.testid ?? el.getAttribute('name') ?? el.getAttribute('aria-label') ?? (el.textContent ?? '').trim().slice(0, 40)} #${++n}`);
-      out[names.get(el)!] = [r.left - (from?.left ?? 0), r.top - (from?.top ?? 0), r.width, r.height];
+      const of = el.closest('[data-floating-bar]') ? undefined : from;
+      out[names.get(el)!] = [r.left - (of?.left ?? 0), r.top - (of?.top ?? 0), r.width, r.height];
     }
     return out;
   };
