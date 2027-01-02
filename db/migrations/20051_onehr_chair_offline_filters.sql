@@ -101,7 +101,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     SELECT cy.id, cy.name FROM cy WHERE COALESCE(cy.half, 2) = 2 AND COALESCE(cy.no_potential, 0) = 0
   ), running AS MATERIALIZED (
     SELECT c.id FROM public.review_cycle c JOIN public.performance_onehr_cycle o ON o.cycle_id = c.id AND o.tenant_id = c.tenant_id, t
-    WHERE c.tenant_id = t.id AND c.status IN ('open', 'calibration') AND EXISTS (SELECT 1 FROM live)
+    WHERE c.tenant_id = t.id AND c.status IN ('open', 'calibration') AND COALESCE(o.policy->>'kind', 'year_end') = 'year_end'
+      AND EXISTS (SELECT 1 FROM live)
     ORDER BY c.period_end DESC, c.created_at DESC, c.id DESC LIMIT 1
   ), owed AS (
     SELECT r.n, r.done FROM running, seat, LATERAL app.onehr_ratings_owed(running.id, ARRAY[seat.chair]) r

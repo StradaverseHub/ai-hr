@@ -1135,7 +1135,7 @@ describe('past cycles: who leads today, and who led then', () => {
     expect(rows.every((r) => r.prosecdef && !r.pub && (r.proconfig as string[]).some((c) => c.startsWith('search_path=')))).toBe(true);
   });
 
-  it('the Executive Chairman with no seat of his own sees no past cycle; his rating step counts the running cycle only, and nobody else has it', async () => {
+  it('the Executive Chairman with no seat of his own sees no past cycle; his rating step counts the running Year-End only, and nobody else has it', async () => {
     await putOut('A1', true); await putOut('B1', true);
     await owner.db.execute(sql`update employment set grade_id = (select grade_id from employment where id = ${P.A1.employmentId}::uuid) where tenant_id = ${b.tenantId}::uuid and grade_id is null`);
     const next = await openCycle('Next Year-End'), nextB1 = await reviewOf(next, P.B1);
@@ -1146,7 +1146,13 @@ describe('past cycles: who leads today, and who led then', () => {
       await tx.execute(sql`insert into onehr_ye_cycle (tenant_id, id, name, is_active, half) values (${b.tenantId}::uuid, 1, 'Next Year-End', 1, 2)`);
     });
     const steps = (ctx: SessionContext) => withTenant(ctx, async (tx) => (await tx.execute<{ v: unknown }>(sql`select app.onehr_ye_chair_steps() as v`))[0]?.v ?? null);
+    // The closed cycle ends later, so its two asks would be the ones counted if a closed cycle could be picked.
+    await quietly((tx) => tx.execute(sql`update review_cycle set period_end = period_end + 365 where id = ${cycleId}::uuid`));
     expect(await steps(U.outsider)).toEqual({ cycle: 'Next Year-End', n: 1, done: 0, released_at: null });
+    const kind = (value: string) => quietly((tx) => tx.execute(sql`update performance_onehr_cycle set policy = jsonb_set(policy, '{kind}', to_jsonb(${value}::text)) where cycle_id = ${next}::uuid`));
+    await kind('mid_year');
+    expect(await steps(U.outsider)).toEqual({ cycle: 'Next Year-End', n: 0, done: 0, released_at: null });
+    await kind('year_end');
     expect(await led(U.outsider)).toEqual({});
     expect(await history(U.outsider)).toEqual({});
     expect(await perf.getOnehrLedPerson(U.outsider, R.A1)).toBeNull();
