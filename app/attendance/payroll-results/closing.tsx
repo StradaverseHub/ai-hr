@@ -19,8 +19,8 @@ import {useUnsavedBackGuard, useUnsavedChangesGuard} from '@/components/ui/unsav
 import {CLOSE_RANGE_MAX_DAYS} from '@/lib/attendance-close';
 import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 import {formatDmy} from '@/lib/date-display';
-import {ClosingContext, NO_TICKS, type AttendanceClosingScope, type Ticks} from './close-ticks';
-import {CloseWindow, type CloseWork} from './close-window';
+import {ClosingContext, NO_TICKS, type AttendanceClosingScope, type Ticked, type Ticks} from './close-ticks';
+import {CLOSE_MOST, CloseWindow, type CloseWork} from './close-window';
 
 /** The dates in the window open in another tab, so the window and its remarks stay. */
 const inAnotherTab = (link: HTMLAnchorElement) => link.target === '_blank';
@@ -28,7 +28,7 @@ const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function AttendanceClosing({scope, children}: {scope: AttendanceClosingScope; children: ReactNode}) {
   const t = useTranslations('attendance.closing'), format = useFormatter(), router = useRouter(), titleId = useId(), unlockId = useId(), askId = useId();
   const listKey = JSON.stringify(scope.search), [picked, setPicked] = useState<{key: string; ticks: Ticks}>({key: listKey, ticks: NO_TICKS}), ticks = picked.key === listKey ? picked.ticks : NO_TICKS;
-  const [work, setWork] = useState<CloseWork | null>(null), [unlocking, setUnlocking] = useState<readonly {id: string; name: string}[] | null>(null), [opener, setOpener] = useState<Element | null>(null), [version, setVersion] = useState(0);
+  const [work, setWork] = useState<CloseWork | null>(null), [unlocking, setUnlocking] = useState<readonly Ticked[] | null>(null), [opener, setOpener] = useState<Element | null>(null), [version, setVersion] = useState(0);
   // The bell leads here with the check or the closing it tells about in the address: its window opens, also when this page was open already.
   const address = useSearchParams(), kind = (['check', 'close'] as const).find((one) => UUID.test(address.get(one) ?? '')) ?? null, named = kind && address.get(kind), [opened, setOpened] = useState<string | null>(null);
   if (named !== opened) {
@@ -36,9 +36,9 @@ export function AttendanceClosing({scope, children}: {scope: AttendanceClosingSc
     if (named) setWork(kind === 'check' ? {key: named, check: named} : {key: named, close: named});
   }
 
-  const tick = useCallback((rows: readonly {id: string; name: string}[], on: boolean) => setPicked((was) => {
+  const tick = useCallback((rows: readonly Ticked[], on: boolean) => setPicked((was) => {
     const now = new Map(was.key === listKey ? was.ticks : NO_TICKS);
-    for (const {id, name} of rows) if (on) now.set(id, name); else now.delete(id);
+    for (const row of rows) if (on) now.set(row.id, row); else now.delete(row.id);
     return {key: listKey, ticks: now};
   }), [listKey]);
   const clear = useCallback(() => setPicked({key: listKey, ticks: NO_TICKS}), [listKey]);
@@ -53,9 +53,9 @@ export function AttendanceClosing({scope, children}: {scope: AttendanceClosingSc
   </>;
   const open = (what: 'close' | 'unlock') => {
     setOpener(document.activeElement);
-    if (what === 'unlock') {setUnlocking([...ticks].map(([id, name]) => ({id, name}))); return;}
-    const key = crypto.randomUUID();
-    setWork('problem' in period ? {key, problem} : {key, start: {search: scope.search, from: period.from, to: period.to, employmentIds: count ? [...ticks.keys()] : null, people}});
+    if (what === 'unlock') {setUnlocking([...ticks.values()]); return;}
+    const key = crypto.randomUUID(), employees = count || (scope.total && !scope.total.capped ? scope.total.count : CLOSE_MOST.employees);
+    setWork('problem' in period ? {key, problem} : {key, start: {search: scope.search, from: period.from, to: period.to, employmentIds: count ? [...ticks.keys()] : null, people, most: {employees, days: employees * CLOSE_RANGE_MAX_DAYS}}});
   };
   const leave = useCallback(() => {
     setWork(null);

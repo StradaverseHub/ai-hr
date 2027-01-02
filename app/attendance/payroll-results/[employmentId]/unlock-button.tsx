@@ -10,7 +10,7 @@ import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 
 /** Board 77cc26d7, step 2 — Unlock Attendance for one employee: the closed dates of the month, or some of them. `opened` holds them as they were
  * when the window opened, so that it can say what it did; for the same reason the button keeps its place when no date is closed any more. */
-export function UnlockAttendanceButton({person, closed}: {person: {id: string; name: string}; closed: readonly string[]}) {
+export function UnlockAttendanceButton({person, closed}: {person: {id: string; name: string; code?: string | null}; closed: readonly string[]}) {
   const t = useTranslations('attendance.closing'), router = useRouter(), titleId = useId(), [opened, setOpened] = useState<{dates: readonly string[]; by: Element | null} | null>(null);
   const changed = useCallback(() => redrawPageKeepingFrame(router), [router]), leave = () => setOpened(null);
   return (

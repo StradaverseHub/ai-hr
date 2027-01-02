@@ -199,10 +199,17 @@ describe('the list, the dates and the warning', () => {
     await until('checked');
     await looks();
     expect(lines()).toEqual(five);
+    // On a desktop the whole result is in sight, with its sentences. The text takes the Tab key, to be scrolled, and its frame stays inside it.
+    const body = closeWindow().querySelector<HTMLElement>('[data-close-window] > [role="group"]')!;
+    if (width === 1280) expect(body.scrollHeight, 'the result without scrolling').toBeLessThanOrEqual(body.clientHeight);
+    expect(getComputedStyle(body).outlineOffset).toBe('-2px');
+    // A title that takes the focus so that it is read out shows no frame.
+    const quiet = (tag: string) => { expect(document.activeElement?.tagName).toBe(tag); expect(closeWindow().contains(document.activeElement)).toBe(true); expect(getComputedStyle(document.activeElement!).outlineStyle).toBe('none'); };
     for (const line of ['waiting', 'clock']) {
       await press(closeWindow().querySelector(`[data-close-line="${line}"] button`)!);
       await waitFor(() => expect(closeWindow().querySelector('[data-close-person]')).not.toBeNull());
       await looks();
+      quiet('H3');
       if (line === 'waiting') await press(closeWindow().querySelector('[data-close-group] button')!);
     }
     // Every missing clocking gets a remark: the button counts one more employee and the window stays as it is.
@@ -214,6 +221,7 @@ describe('the list, the dates and the warning', () => {
     expect(closing.closeAttendanceAction).toHaveBeenLastCalledWith(expect.objectContaining({ checkId: CHECK, accept: [expect.objectContaining({ date: '2026-05-07' }), expect.objectContaining({ date: '2026-05-08' })] }));
     await until('ended');
     await looks();
+    quiet('H2');
   }, 60_000);
 
   it.each(WIDTHS)('%i pixels: Escape with a remark asks before it is lost, as often as it is pressed, and the focus comes back', async (width) => {
@@ -251,7 +259,7 @@ describe('the list, the dates and the warning', () => {
   }, 60_000);
 
   it.each(WIDTHS)('%i pixels: ticking employees and the window of Unlock Attendance move nothing behind them', async (width) => {
-    for (const locale of ['en', 'ta'] as const) {
+    for (const locale of LOCALES) {
       await open(width, locale, ticked);
       const boxes = () => [...document.querySelectorAll<HTMLInputElement>('main input[type="checkbox"]')], table = () => document.querySelector('[data-pay-table]')!;
       const before = at(table()).toJSON();

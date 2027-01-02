@@ -58,7 +58,7 @@ export default async function AttendancePayrollResultsEmployeePage({params, sear
           <div key={result.companyId} className="space-y-6" data-pay-result={result.companyId}>
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pr-4"><SectionHeader className="border-b-0" title={company} subtitle={payPeriodLines(result, say).join(' · ')} />
-                {unlock.has(result.companyId) && <div className="py-2 pl-4"><UnlockAttendanceButton person={{id: employmentId, name: employee.name}} closed={closed[at]} /></div>}</div>
+                {unlock.has(result.companyId) && <div className="py-2 pl-4"><UnlockAttendanceButton person={{id: employmentId, name: employee.name, code: employee.employeeCode}} closed={closed[at]} /></div>}</div>
               <dl className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-6">
                 {columns.map((only) => <div key={only} className="min-w-0"><dt className="text-xs text-muted-foreground">{t(`col.${only}`)}</dt><dd className="mt-1 text-sm"><AttendancePayFigures result={result} only={only} /></dd></div>)}
                 <div className="min-w-0" data-pay-status={employee.close[at]?.status ?? ''}><dt className="text-xs text-muted-foreground">{tClose('title')}</dt><dd className="mt-1 text-sm"><AttendanceCloseStatus state={employee.close[at]} to={result.covered?.to} /></dd></div>

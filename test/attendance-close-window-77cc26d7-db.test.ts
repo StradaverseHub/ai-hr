@@ -96,7 +96,7 @@ afterAll(closeAll);
 
 describe('77cc26d7 · Close Attendance as the browser calls it',()=>{
  it('the buttons and boxes are there for who may close and for who may unlock',async()=>{
-  const shown=(page:string)=>({close:/<button[^>]*aria-haspopup="dialog"[^>]*>Close Attendance</.test(page),unlock:/<button[^>]*aria-haspopup="dialog"[^>]*>Unlock Attendance</.test(page),boxes:(page.match(/type="checkbox"/g)??[]).length,hint:/data-close-ticks[^>]*><p[^>]*>([^<]*)/.exec(page)?.[1]??null});
+  const shown=(page:string)=>({close:/<button[^>]*aria-haspopup="dialog"[^>]*>Close Attendance</.test(page),unlock:/<button[^>]*aria-haspopup="dialog"[^>]*>Unlock Attendance</.test(page),boxes:(page.match(/type="checkbox"/g)??[]).length,hint:/data-close-ticks[^>]*><div[^>]*><p[^>]*>([^<]*)/.exec(page)?.[1]??null});
   // An HR administrator may close and not unlock: no Unlock button. One box for everybody on the page and one for each employee.
   as(hr);const mine=await list();expect(shown(mine)).toEqual({close:true,unlock:false,boxes:4,hint:'Tick employees to close attendance only for them.'});
   expect(mine).toContain('The Excel file holds only the employees who match the filters above, on all pages of this list.');

@@ -18,7 +18,7 @@ import {ModalDialog} from '../components/ui/modal-dialog';
 import type {BulkJobProgress} from '../lib/bulk-job';
 
 const CHECK='11111111-1111-4111-8111-111111111111',CLOSE='22222222-2222-4222-8222-222222222222',RANGE={from:'2026-04-26',to:'2026-05-25'};
-const PEOPLE=[{id:'e1',name:'Fictional Aina'},{id:'e2',name:'Fictional Badrul'},{id:'e3',name:'Fictional Citra'}];
+const PEOPLE=[{id:'e1',name:'Fictional Aina',code:'FIC-001'},{id:'e2',name:'Fictional Badrul'},{id:'e3',name:'Fictional Citra'}];
 const job=(over:Partial<BulkJobProgress>={})=>({id:CHECK,kind:'attendance_close_check',state:'completed',phase:null,stepsDone:0,stepsTotal:0,counters:{},result:null,error:null,errors:[],cancelRequested:false,...over}) as unknown as BulkJobProgress;
 const FOUND={employees:5,days:150,ready:2,missingClock:1,open:2,waiting:1,closed:0};
 const checked=(counters:Record<string,number>=FOUND)=>({job:job({counters}),range:RANGE,worker:'ready'});
@@ -62,6 +62,12 @@ describe('77cc26d7 · the check',()=>{
   const before=asked.length;await settle(20_000);expect(asked.length).toBe(before);
  });
 
+ it('without the background service the check waits, and says so below the table until it is back',async()=>{
+  const waits={...checked({}),job:job({state:'queued'}),worker:'unavailable'};answers[`checks/${CHECK}`]=[waits,waits,checked()];await open();
+  expect(within(frame()).getByRole('status').textContent).toBe('Waiting to start.');expect(within(frame()).getByRole('alert').textContent).toBe('The background service is not running. This starts when it is back.');expect(view()).toBe('checking');
+  await settle(10_000);expect(view()).toBe('checked');expect(within(frame()).queryByRole('alert')).toBeNull();
+ });
+
  it('a period that cannot be closed is said in words, and no check is started',async()=>{
   const said=async(period:AttendanceClosingScope['period'])=>{const drawn=await open(scope({period}));expect(view()).toBe('problem');const body=text();expect(within(frame()).getAllByRole('button').map(one=>one.textContent)).toEqual(['Back to the list']);drawn.unmount();return body;};
   expect(await said({problem:'companies_differ'})).toMatch(/have different cut-off periods\. Choose one .*, or choose both attendance dates, then select Apply\./);
@@ -71,7 +77,8 @@ describe('77cc26d7 · the check',()=>{
 
  it('ticked employees are the ones that are checked; the ticks stay on the next page and go with another filter',async()=>{
   answers[`checks/${CHECK}`]=[checked()];const drawn=render(page(scope({notIncluded:['Fictional Second Company']})));
-  const ticks=()=>document.querySelector('[data-close-ticks]')!;expect(ticks()).toHaveTextContent('Tick employees to close or unlock attendance only for them.');
+  // One of two sentences is seen and read out; the other keeps the place.
+  const ticks=()=>{const [hint,count]=document.querySelectorAll('[data-close-ticks] p');return hint.hasAttribute('aria-hidden')?count:hint;};expect(ticks()).toHaveTextContent('Tick employees to close or unlock attendance only for them.');expect(document.querySelector('[data-close-ticks] [role="status"]')).toBeEmptyDOMElement();
   fireEvent.click(screen.getByRole('checkbox',{name:'Choose every employee on this page'}));expect(ticks()).toHaveTextContent('3 employees chosen');
   fireEvent.click(screen.getByRole('checkbox',{name:'Choose Fictional Badrul'}));expect(ticks()).toHaveTextContent('2 employees chosen');expect((screen.getByRole('checkbox',{name:'Choose every employee on this page'}) as HTMLInputElement).indeterminate).toBe(true);
   drawn.rerender(page(scope({notIncluded:['Fictional Second Company']})));expect(ticks()).toHaveTextContent('2 employees chosen');
@@ -153,10 +160,12 @@ describe('77cc26d7 · who stays open, and the remarks',()=>{
  it('the others are named with what they wait for, 50 at a time, and a list that did not come can be asked again',async()=>{
   answers[`checks/${CHECK}`]=[checked()];
   answers[`checks/${CHECK}?group=waiting`]=[500,{rows:[row('e3','Fictional Citra',[{kind:'request_waiting',date:'2026-05-06',overtime:true},{kind:'request_waiting',date:'2026-05-11',overtime:true},{kind:'offline_waiting',date:'2026-05-12'}])],next:{employmentId:'e3',companyId:'c1'}}];
-  answers[`checks/${CHECK}?group=waiting&after=e3.c1`]=[{rows:[row('e4','Fictional Devi',[{kind:'request_waiting',date:'2026-05-06',overtime:false}])],next:null}];
+  answers[`checks/${CHECK}?group=waiting&after=e3.c1`]=[{rows:[row('e4','Fictional Devi',[{kind:'missing_clock',date:'2026-05-08',side:'in'},{kind:'request_waiting',date:'2026-05-06',overtime:false},{kind:'no_figure',date:'2026-05-13',reason:'leaveUnknown'}])],next:null}];
   await open();await press('Show requests');expect(text()).toContain('The employees could not be loaded.');await press('Try again');
   const person=(id:string)=>frame().querySelector(`[data-close-person="${id}"]`)!.textContent;
-  expect(person('e3')).toBe('Fictional CitraF-e3Overtime request waiting: 06-May-2026, 11-May-2026Offline clocking waiting to be checked: 12-May-2026');await press('Show more');expect(person('e4')).toContain('Attendance request waiting: 06-May-2026');expect(button('Show more')).toBeNull();
+  expect(person('e3')).toBe('Fictional CitraF-e3Overtime request waiting: 06-May-2026, 11-May-2026Offline clocking waiting to be checked: 12-May-2026');await press('Show more');
+  // What else keeps somebody open is no request: it stands below, under the name of its own line.
+  expect(person('e4')).toBe('Fictional DeviF-e4Attendance request waiting: 06-May-2026Missing clock in or clock outNo clock in: 08-May-2026Something else to correct firstApproved leave does not say how much of the day it covers: 13-May-2026');expect(button('Show more')).toBeNull();
  });
 });
 
@@ -204,6 +213,7 @@ describe('77cc26d7 · Unlock Attendance and the history of a date',()=>{
  const drawn=(element:React.ReactNode)=>render(<NextIntlClientProvider locale="en" messages={en as never} timeZone="Asia/Kuala_Lumpur" onError={error=>{throw error;}}>{element}</NextIntlClientProvider>),form=()=>document.querySelector<HTMLElement>('[data-unlock-form]')!;
  it('asks for a reason, names the dates of a closed payroll, and says what it did',async()=>{
   const changed=vi.fn(),leave=vi.fn();drawn(<AttendanceUnlock people={[PEOPLE[0]]} closed={['2026-05-04','2026-05-05','2026-05-06']} leave={leave} changed={changed}/>);
+  expect(form()).toHaveTextContent('EmployeeFictional Aina, FIC-001');
   await press('Unlock 3 dates',form());expect(form()).toHaveTextContent('Write a reason or remark of at most 500 characters.');expect(actions.unlockAttendanceAction).not.toHaveBeenCalled();
   fireEvent.change(screen.getByLabelText('Reason (required)'),{target:{value:' Fictional correction '}});actions.unlockAttendanceAction.mockResolvedValueOnce({ok:false,code:'payroll_closed',dates:['2026-05-04','2026-05-05']});
   await press('Unlock 3 dates',form());expect(form()).toHaveTextContent('Payroll is closed for 04-May-2026, 05-May-2026. Unlock that payroll first.');expect(changed).not.toHaveBeenCalled();
@@ -214,9 +224,9 @@ describe('77cc26d7 · Unlock Attendance and the history of a date',()=>{
  it('from the list: the ticked employees and the dates of the period',async()=>{
   render(page(scope({mayClose:false})));expect(screen.queryByRole('button',{name:'Close Attendance'})).toBeNull();expect(document.querySelector('[data-close-ticks]')).toHaveTextContent('Tick employees to unlock their attendance.');
   for(const one of PEOPLE)fireEvent.click(screen.getByRole('checkbox',{name:`Choose ${one.name}`}));const bar=document.querySelector<HTMLElement>('[data-close-ticks]')!;await press('Unlock Attendance',bar);
-  expect(form()).toHaveTextContent('Fictional Aina, Fictional Badrul, Fictional Citra');fireEvent.change(screen.getByLabelText('Reason (required)'),{target:{value:'Fictional'}});
+  expect(form()).toHaveTextContent('Fictional Aina (FIC-001), Fictional Badrul, Fictional Citra');fireEvent.change(screen.getByLabelText('Reason (required)'),{target:{value:'Fictional'}});
   actions.unlockAttendanceAction.mockResolvedValueOnce({ok:true,employees:2,days:60,allowances:0,nothingToUnlock:1});await press('Unlock Attendance',form());
-  expect(actions.unlockAttendanceAction).toHaveBeenCalledWith({employmentIds:['e1','e2','e3'],...RANGE,reason:'Fictional'});expect(form()).toHaveTextContent('1 chosen employee had no closed date that you could unlock.');expect(form()).toHaveTextContent('Fictional Aina, Fictional Badrul, Fictional Citra');expect(state.redrawn).toBe(1);
+  expect(actions.unlockAttendanceAction).toHaveBeenCalledWith({employmentIds:['e1','e2','e3'],...RANGE,reason:'Fictional'});expect(form()).toHaveTextContent('1 chosen employee had no closed date that you could unlock.');expect(form()).toHaveTextContent('Fictional Aina (FIC-001), Fictional Badrul, Fictional Citra');expect(state.redrawn).toBe(1);
  });
  it('the history of a date reads as the plan writes it, and is read again after unlocking',async()=>{
   const entries=[{kind:'closed',at:'2026-05-26T02:00:00Z',by:'Fictional HR',revision:1,missingClock:'out',remark:'Fictional gate',changes:null},{kind:'unlocked',at:'2026-05-27T02:00:00Z',by:null,revision:1,reason:'Fictional correction'},

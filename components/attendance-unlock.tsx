@@ -19,7 +19,7 @@ type Said = {done: {employees: number; days: number; allowances: number; nothing
 const NAMES = 5;
 /** `closed`: the closed dates, where the caller knows them. `date`: only this date, so there is nothing to choose. */
 export function AttendanceUnlock({people, range, closed, date, leave, changed}: {
-  people: readonly {id: string; name: string}[]; range?: {from: string; to: string} | null; closed?: readonly string[]; date?: string; /** Without it there is no Cancel: the form stands in another window. */ leave?: () => void; changed: () => void;
+  people: readonly {id: string; name: string; code?: string | null}[]; range?: {from: string; to: string} | null; closed?: readonly string[]; date?: string; /** Without it there is no Cancel: the form stands in another window. */ leave?: () => void; changed: () => void;
 }) {
   const say = useTranslations('attendance.closing'), t = say as unknown as AttendancePaySay, id = useId();
   const [from, setFrom] = useState(date ?? range?.from ?? closed?.[0] ?? ''), [to, setTo] = useState(date ?? range?.to ?? closed?.at(-1) ?? ''), [reason, setReason] = useState('');
@@ -39,7 +39,7 @@ export function AttendanceUnlock({people, range, closed, date, leave, changed}: 
   return (
     <div className="space-y-4 pt-3 text-sm" data-unlock-form={done ? 'done' : said ? 'refused' : busy ? 'busy' : 'open'}>
       {!date && <div><p className={name}>{t(people.length > 1 ? 'unlock.employees' : 'unlock.employee')}</p>
-        <p>{people.slice(0, NAMES).map((one) => one.name).join(', ')}{people.length > NAMES && ` ${t('unlock.more', {count: people.length - NAMES})}`}</p></div>}
+        <p>{people.slice(0, NAMES).map((one) => !one.code ? one.name : people.length > 1 ? `${one.name} (${one.code})` : `${one.name}, ${one.code}`).join(', ')}{people.length > NAMES && ` ${t('unlock.more', {count: people.length - NAMES})}`}</p></div>}
       {done ? <div role="status" className="space-y-1" data-unlock-done="">
         <p className="font-medium">{t('unlock.done', {days: done.days, employees: done.employees})}</p>
         {done.allowances > 0 && <p>{t('unlock.allowances', {count: done.allowances})}</p>}

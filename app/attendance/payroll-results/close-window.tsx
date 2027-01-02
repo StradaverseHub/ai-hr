@@ -7,13 +7,14 @@
  * clock in or clock out with a remark, and only then closes. Both run in the background: the window may be left while attendance is being
  * closed, and the bell tells when it has ended. A check that nobody waits for any more is stopped.
  *
- * The window keeps one size from the first moment, and the five lines of the result are there before the numbers are.
+ * The window keeps one size from the first moment, and the five lines of the result are there before the numbers are. On a desktop it is high
+ * enough for the whole result with its sentences.
  */
 import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {useFormatter, useTranslations} from 'next-intl';
 import {btnGhost, btnPrimary, ErrorBanner, inputCls} from '@/components/ui';
 import {SteadyButton} from '@/components/ui/steady-button';
-import {CLOSE_REMARK_MAX, closeFailureOf, type AcceptedClock, type CloseAttendanceResult, type CloseCheckGroup, type CloseFailure, type CloseOpenItem} from '@/lib/attendance-close';
+import {CLOSE_RANGE_MAX_DAYS, CLOSE_REMARK_MAX, closeCheckGroup, closeFailureOf, type AcceptedClock, type CloseAttendanceResult, type CloseCheckGroup, type CloseFailure, type CloseOpenItem} from '@/lib/attendance-close';
 import {closeFailureText, closeOpenItemLines} from '@/lib/attendance-close-text';
 import type {AttendancePaySay} from '@/lib/attendance-pay-text';
 import {bulkJobActive, bulkJobPercent} from '@/lib/bulk-job';
@@ -23,7 +24,7 @@ import type {AttendancePaySearch} from './filters';
 import {useCloseJob, type CloseJobReply} from './use-close-job';
 
 /** What the window starts with: employees and dates to check, or a check or closing that the bell told about. */
-export type CloseStart = {search: AttendancePaySearch; from: string; to: string; /** Null: everyone in the list. */ employmentIds: string[] | null; people: ReactNode};
+export type CloseStart = {search: AttendancePaySearch; from: string; to: string; /** Null: everyone in the list. */ employmentIds: string[] | null; people: ReactNode; /** The largest numbers the check can come to. */ most: {employees: number; days: number}};
 export type CloseWork = {key: string} & ({start: CloseStart} | {problem: ReactNode} | {check: string} | {close: string});
 
 type CheckPerson = {employmentId: string; companyId: string; name: string; employeeCode: string | null; openItems: CloseOpenItem[]};
@@ -36,6 +37,10 @@ const LINES = ['ready', 'waiting', 'clock', 'other', 'closed'] as const;
 const LOST: CloseRefusal = {ok: false, code: 'lost', dates: []};
 /** A check that was left a moment ago may still be stopping, and only one runs for a person. */
 const RUNNING_TRIES = 5, RUNNING_WAIT_MS = 2000;
+/** For a list that is not counted to its end, and for a check that the bell leads to: at most so many can be checked at a time. */
+export const CLOSE_MOST = {employees: 10_000, days: 10_000 * CLOSE_RANGE_MAX_DAYS};
+/** The table of the result. On a phone its columns are close together, so that fewer lines break and more of them are in sight. */
+const cell = 'py-2 pr-3 max-sm:px-1!';
 const clockKey = (employmentId: string, date: string) => `${employmentId}|${date}`;
 const missingDates = (items: readonly CloseOpenItem[]) => items.flatMap((item) => item.kind === 'missing_clock' ? [item] : []);
 
@@ -112,14 +117,15 @@ export function CloseWindow({work, titleId, leave, written, changed}: {
   const from = closing.reply?.checkId ?? checkId, rest = !failed && !!from && !!closeJob && !running && (closeJob.state === 'cancelled' || (closeJob.state === 'failed' && ['wait_ended', 'unknown'].includes(jobFailure(closeJob).code)));
   const again = !!start && !checking && !running && (!!failed || (closeJob ? !rest : !!checkJob));
   const view = 'problem' in work ? 'problem' : failed ? 'refused' : closeId ? running ? 'closing' : 'ended' : checking ? 'checking' : checkJob?.state === 'cancelled' ? 'stopped' : 'checked';
-  // A button that led to the next view is gone with the view before: the focus goes to the new text and not out of the window.
-  const body = useRef<HTMLDivElement>(null);
-  useEffect(() => {const {activeElement} = document; if (!activeElement || activeElement === document.body) body.current?.focus({preventScroll: true});}, [view, group]);
+  // A button that led to the next view is gone with the view before: the focus goes to the title and not out of the window. It shows no frame,
+  // because nothing can be pressed there. The text below has one for who goes there with the Tab key to scroll it.
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {const {activeElement} = document; if (!activeElement || activeElement === document.body) heading.current?.focus({preventScroll: true});}, [view, group]);
 
   return (
-    <div className="flex h-[min(92dvh,36rem)] flex-col" data-close-window={view}>
-      <h2 id={titleId} className="shrink-0 px-5 pt-5 text-base font-semibold">{title}</h2>
-      <div ref={body} className="relative min-h-0 flex-1 overflow-y-auto px-5 pt-3 text-sm leading-relaxed -outline-offset-2" tabIndex={0} role="group" aria-labelledby={titleId}>
+    <div className="flex h-[min(92dvh,42rem)] flex-col" data-close-window={view}>
+      <h2 ref={heading} id={titleId} tabIndex={-1} className="shrink-0 px-5 pb-2 pt-5 text-base font-semibold outline-none!">{title}</h2>
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-5 pt-2 text-sm leading-relaxed -outline-offset-2!" tabIndex={0} role="group" aria-labelledby={titleId}>
         {'problem' in work ? <p>{work.problem}</p>
           : failed ? <Failure refused={failed} t={t} />
           : closeId ? running ? <Closing reply={closing.reply} lost={closing.lost === 'retrying'} t={t} /> : closeJob && <Ended job={closeJob} names={closing.reply?.names ?? []} t={t} />
@@ -127,22 +133,23 @@ export function CloseWindow({work, titleId, leave, written, changed}: {
           : group ? <People key={group} checkId={checkId!} group={group} t={t} remarks={remarks} setRemarks={setRemarks} setClocks={setClocks} back={() => setGroup(null)} />
           : <>
             {start && <div className="text-muted-foreground" data-close-people="">{start.people}</div>}
-            <CheckProgress reply={check.reply} lost={check.lost === 'retrying'} checking={checking} t={t} />
+            <CheckProgress reply={check.reply} lost={check.lost === 'retrying'} checking={checking} most={start?.most} t={t} />
             <table className="w-full border-y border-border text-sm" data-close-result="">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th scope="col" className="py-2 pr-3 font-medium">{t('window.result')}</th><th scope="col" className="py-2 pr-3 text-right font-medium">{t('window.employees')}</th><th scope="col"><span className="sr-only">{t('window.details')}</span></th></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th scope="col" className={`${cell} font-medium`}>{t('window.result')}</th><th scope="col" className={`${cell} text-right font-medium`}>{t('window.employees')}</th><th scope="col" className={cell}><span className="sr-only">{t('window.details')}</span></th></tr></thead>
               <tbody className="divide-y divide-border border-t border-border">
                 {LINES.map((line) => {
                   const number = numbers?.[line] ?? null, shows = line === 'waiting' || line === 'clock' || line === 'other' ? line : null;
                   return (
                     <tr key={line} data-close-line={line}>
-                      <th scope="row" className="py-2 pr-3 text-left font-normal">{t(`window.line.${line}`)}</th>
-                      <td className="w-20 py-2 pr-3 text-right tabular-nums">{number === null ? <span className="text-muted-foreground">-</span> : format.number(number)}</td>
-                      <td className="w-36 py-2 text-right">{shows && <button type="button" onClick={() => setGroup(shows)} disabled={!number} className={`text-primary hover:underline ${number ? '' : 'invisible'}`}>{t(`window.show.${shows}`)}</button>}</td>
+                      <th scope="row" className={`${cell} text-left font-normal`}>{t(`window.line.${line}`)}</th>
+                      <td className={`${cell} w-20 text-right tabular-nums`}>{number === null ? <span className="text-muted-foreground">-</span> : format.number(number)}</td>
+                      <td className={`${cell} text-right sm:w-36`}>{shows && <button type="button" onClick={() => setGroup(shows)} disabled={!number} className={`text-primary hover:underline ${number ? '' : 'invisible'}`}>{t(`window.show.${shows}`)}</button>}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            {checking && !check.lost && check.reply?.worker === 'unavailable' && <p role="alert" className="py-3">{t('window.noWorker')}</p>}
             {numbers && <div className="space-y-1 py-3" data-close-note="">
               <p>{t(count ? 'window.note' : numbers.closed && !stay ? 'window.allClosed' : 'window.nobody')}</p>
               {stay > 0 && <p>{t('window.stayOpen', {count: stay})}</p>}
@@ -169,15 +176,17 @@ function Failure({refused, t}: {refused: Refused; t: AttendancePaySay}) {
   return <div role="alert" className="space-y-2" data-close-failure={refused.code}><p>{closeFailureText(refused.code, t, refused.dates)}</p>{refused.error && <ErrorBanner message={refused.error} />}</div>;
 }
 
-/** How far the check is, and at the end how much was checked: room for three lines on a phone and two on a desktop, the longest in six languages,
- * so that the table below keeps its place. */
-function CheckProgress({reply, lost, checking, t}: {reply: CloseJobReply | null; lost: boolean; checking: boolean; t: AttendancePaySay}) {
+/** How far the check is, and at the end how much was checked. All its sentences stand in one place, with the largest numbers they can have, so
+ * that the table below keeps its own place; the bar lies on the upper edge of the table and takes no room. */
+function CheckProgress({reply, lost, checking, most = CLOSE_MOST, t}: {reply: CloseJobReply | null; lost: boolean; checking: boolean; most?: CloseStart['most']; t: AttendancePaySay}) {
   const job = reply?.job, {employees = 0, days = 0} = job?.counters ?? {}, done = job ? Math.min(employees, Math.round(employees * job.stepsDone / Math.max(1, job.stepsTotal))) : 0;
-  const text = lost ? t('window.lost') : !checking ? t('window.checked', {employees, days}) : reply?.worker === 'unavailable' ? t('window.noWorker') : !job || job.state === 'queued' || !employees ? t('window.starting') : t('window.checking', {done, total: employees});
+  const text = lost ? t('window.lost') : !checking ? t('window.checked', {employees, days}) : !job || job.state === 'queued' || !employees ? t('window.starting') : t('window.checking', {done, total: employees});
+  const room = [t('window.lost'), t('window.starting'), t('window.checking', {done: most.employees, total: most.employees}), t('window.checked', most)];
   return (
-    <div className="py-2">
-      <p role="status" className="min-h-[4.3rem] sm:min-h-[2.9rem]">{text}</p>
-      <progress aria-hidden="true" value={checking ? job ? bulkJobPercent(job) : 0 : 100} max={100} className={`mt-1 h-1.5 w-full accent-primary ${checking ? '' : 'invisible'}`} />
+    <div className="relative grid pb-4 pt-2" data-close-progress="">
+      <p role="status" className="col-start-1 row-start-1">{text}</p>
+      {room.map((one) => <p key={one} aria-hidden="true" className="invisible col-start-1 row-start-1">{one}</p>)}
+      <progress aria-hidden="true" value={checking ? job ? bulkJobPercent(job) : 0 : 100} max={100} className={`absolute inset-x-0 bottom-0 h-1.5 w-full accent-primary ${checking ? '' : 'invisible'}`} />
     </div>
   );
 }
@@ -263,7 +272,7 @@ function People({checkId, group, t, remarks, setRemarks, setClocks, back}: {
   return (
     <div className="space-y-3 pb-3" data-close-group={group}>
       <button type="button" onClick={back} className="text-primary hover:underline">← {t('window.back')}</button>
-      <h3 ref={heading} tabIndex={-1} className="font-medium outline-none">{t(`window.line.${group}`)}</h3>
+      <h3 ref={heading} tabIndex={-1} className="font-medium outline-none!">{t(`window.line.${group}`)}</h3>
       {group === 'clock' && <div className="space-y-2">
         <p className="text-muted-foreground">{t('window.remark.hint')}</p>
         <div className="flex flex-wrap items-end gap-2">
@@ -284,7 +293,14 @@ function People({checkId, group, t, remarks, setRemarks, setClocks, back}: {
                     aria-label={t('window.remark.label', {name: one.name, date: formatDmy(item.date)})} placeholder={t('window.remark.placeholder')} />
                 </li>
               ))}
-            </ul> : <ul className="mt-0.5 text-muted-foreground">{closeOpenItemLines(one.items, t).map((line) => <li key={line.text}>{line.text}{line.dates.length > 0 && <>: <DayLinks employmentId={one.id} dates={line.dates} /></>}</li>)}</ul>}
+            </ul> : ([group, ...(['clock', 'other'] as const).filter((kind) => kind !== group)]).map((kind) => {
+              // An employee is in one line of the result, by what comes first. What else keeps them open stands below it, under the name of its own line.
+              const lines = closeOpenItemLines(one.items.filter((item) => closeCheckGroup([item]) === kind), t);
+              return lines.length > 0 && <div key={kind} data-close-items={kind}>
+                {kind !== group && <p className="mt-1">{t(`window.line.${kind}`)}</p>}
+                <ul className="mt-0.5 text-muted-foreground">{lines.map((line) => <li key={line.text}>{line.text}{line.dates.length > 0 && <>: <DayLinks employmentId={one.id} dates={line.dates} /></>}</li>)}</ul>
+              </div>;
+            })}
           </li>
         ))}
       </ul>

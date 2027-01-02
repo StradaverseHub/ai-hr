@@ -45,8 +45,8 @@ export function AttendancePayTable({rows, showCompany, ticks = false}: {rows: re
         <table className="w-full min-w-[60rem] text-left text-sm" data-pay-table="">
           <thead className="bg-muted/50 text-xs text-muted-foreground">
             <tr>
-              {ticks && <th scope="col" className="w-8 py-2 pl-4"><CloseTickPage rows={rows.filter((row) => row.tick).map((row) => ({id: row.employmentId, name: row.name}))} /></th>}
-              <th scope="col" className={`${th} ${ticks ? '' : 'pl-4'}`}>{say('col.employee')}</th><th scope="col" className={th}>{say('col.department')}</th>
+              {ticks && <th scope="col" className="w-8 py-2 pl-4"><CloseTickPage rows={rows.filter((row) => row.tick).map((row) => ({id: row.employmentId, name: row.name, code: row.employeeCode}))} /></th>}
+              <th scope="col" className={`${th} pl-4`}>{say('col.employee')}</th><th scope="col" className={th}>{say('col.department')}</th>
               <th scope="col" className={th}>{say('col.overtime')}</th><th scope="col" className={th}>{say('col.allowances')}</th><th scope="col" className={th}>{say('col.lateEarly')}</th>
               <th scope="col" className={th}>{say('col.absent')}</th><th scope="col" className={th}>{say('col.other')}</th><th scope="col" className={`${th} pr-4`}>{close('title')}</th>
             </tr>
@@ -56,8 +56,8 @@ export function AttendancePayTable({rows, showCompany, ticks = false}: {rows: re
             return (
               <tbody key={`${row.employmentId}|${result.companyId}`} className="border-t border-border hover:bg-muted/40" data-pay-row={row.employmentId}>
                 <tr>
-                  {ticks && <td className="py-3 pl-4 align-top" data-pay-tick="">{at === 0 && row.tick && <CloseTick id={row.employmentId} name={row.name} />}</td>}
-                  <td className={`${td} ${ticks ? '' : 'pl-4'}`}><Link href={row.href} className="font-medium text-primary hover:underline">{row.name}</Link><span className="block text-xs text-muted-foreground">{row.employeeCode ?? '-'}</span>
+                  {ticks && <td className="py-3 pl-4 align-top" data-pay-tick="">{at === 0 && row.tick && <CloseTick id={row.employmentId} name={row.name} code={row.employeeCode} />}</td>}
+                  <td className={`${td} pl-4`}><Link href={row.href} className="font-medium text-primary hover:underline">{row.name}</Link><span className="block text-xs text-muted-foreground">{row.employeeCode ?? '-'}</span>
                     {showCompany && <span className="block text-xs text-muted-foreground" data-pay-company="">{company}</span>}
                     {!uniform && payPeriodLines(result, t).map((text) => <span key={text} className="block text-xs text-muted-foreground" data-pay-periods="">{text}</span>)}</td>
                   <td className={td}>{row.department ?? '-'}</td>
@@ -68,7 +68,7 @@ export function AttendancePayTable({rows, showCompany, ticks = false}: {rows: re
                   <td className={td}><AttendancePayFigures result={result} only="other" /></td>
                   <td className={`${td} min-w-[9rem] pr-4`} data-pay-status={state?.status ?? ''}><AttendanceCloseStatus state={state} to={result.covered?.to} /></td>
                 </tr>
-                {remarks && <tr>{ticks && <td />}<td colSpan={8} className={`${ticks ? 'px-2' : 'px-4'} pb-3 align-top`}><span className="sr-only">{say('col.remarks')}</span><AttendancePayRemarks result={result} /></td></tr>}
+                {remarks && <tr>{ticks && <td />}<td colSpan={8} className="px-4 pb-3 align-top"><span className="sr-only">{say('col.remarks')}</span><AttendancePayRemarks result={result} /></td></tr>}
               </tbody>
             );
           }))}
