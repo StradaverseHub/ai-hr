@@ -213,7 +213,8 @@ function FilterForm({ query, companies, departments, leaveTypes, roles, approver
         {menu(t('leaveType'), leaveTypes, draft.leaveTypes, (next) => set({ leaveTypes: next }), true)}
         <label className={field}>
           <span className={caption}>{t('employee')}</span>
-          <input type="search" maxLength={100} value={draft.q} onChange={(e) => set({ q: e.target.value })} placeholder={t('employeePlaceholder')} className={control} />
+          {/* 0c66303a: it also finds a reference. The line has no room for that word on a 1280 or 1440 screen, so the title says it. */}
+          <input type="search" maxLength={100} value={draft.q} onChange={(e) => set({ q: e.target.value })} placeholder={t('employeePlaceholder')} title={t('employeeHint')} className={control} />
         </label>
         <div className="relative flex flex-wrap items-center gap-2 @xl:col-span-2 @min-[54rem]:static @min-[54rem]:col-span-1 @min-[54rem]:flex-nowrap">
           <MoreFilters root={moreRoot} trigger={moreButton} open={more} onOpenChange={setMore} onClose={closeMore} inUse={applicationFiltersInUse(query.filters).more}>

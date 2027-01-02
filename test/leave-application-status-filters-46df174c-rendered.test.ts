@@ -338,7 +338,9 @@ it('four boxes, and filters that are closed until asked for and stand on one lin
     await panel(page).waitFor({ state: 'detached' });
     expect(await more(page).evaluate((el) => el === document.activeElement), 'the focus is back on More Filters').toBe(true);
     // Enter in Employee applies.
-    await form(page).getByRole('searchbox').focus();
+    const employee = form(page).getByRole('searchbox', { name: 'Employee', exact: true });
+    expect([await employee.getAttribute('placeholder'), await employee.getAttribute('title')], 'the line has room for the first, and the second says the rest').toEqual(['Name or ID', 'Name, ID or reference']);
+    await employee.focus();
     await page.keyboard.type('FIC-103');
     await page.keyboard.press('Enter');
     await soon(() => at(page)).toEqual({ q: 'FIC-103' });
