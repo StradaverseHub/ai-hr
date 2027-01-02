@@ -17,7 +17,7 @@ import { skipEmail } from '../packs/performance/onehr/email-skip';
 import { emailCalendar } from '../packs/performance/onehr/email-calendar';
 import { emailDay } from '../packs/performance/onehr/email-day';
 import type { LeftOutReason } from '../packs/performance/onehr/email-pick';
-import { leadDays } from '../packs/performance/onehr/gradeh-progress-days';
+import { firstOpen, leadDays, sendDays } from '../packs/performance/onehr/gradeh-progress-days';
 import { gradehProgressSweep, recheckGradehProgress } from '../packs/performance/onehr/gradeh-progress-email';
 import { chooseGradehProgress, gradehProgressPick, type ProgressRole } from '../packs/performance/onehr/gradeh-progress-pick';
 import { GH_PROG_KIND, GH_READY_KIND } from '../packs/performance/onehr/midyear-outbox-model';
@@ -76,6 +76,63 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(closeAll);
+
+// The choice as it was before the pick (c86199640a): a leader who had not opted out, on one of their send days as counted from
+// the day a part first opened, with no "ready for you" note that day and no email of that day queued yet.
+type Made = { userId: string; stopped: boolean; open: () => boolean; days: Set<string>; daysBefore: Set<string>; noFirstDay: boolean };
+const chosenBefore = (leaders: readonly Made[], f: { day: string; had: ReadonlySet<string>; noted: ReadonlySet<string> }) =>
+  leaders.filter((c) => !c.stopped).filter((c) => c.daysBefore.has(f.day) && !f.noted.has(c.userId)).filter((c) => !f.had.has(c.userId)).map((c) => c.userId);
+
+describe('who is sent, before and after the pick', () => {
+  it('is the same on made-up set-ups, but that a part with no first day goes by its close, as in OneHR', () => {
+    const setups = Number(process.env.GH_SETUPS ?? 40);
+    let seed = 11;
+    const chance = (p: number) => { seed = (seed * 48271) % 2147483647; return seed / 2147483647 < p; };
+    const upTo = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    const day = '2031-03-15';
+    const tally = { sent: 0, noFirstDayAdded: 0, dropped: 0, leftOut: 0 };
+    for (let s = 0; s < setups; s++) {
+      const sendTime = chance(0.5) ? '09:00' : '17:00';
+      const part = () => {
+        const window = {
+          opensAt: chance(0.75) ? `${addDays(day, upTo(11) - 8)}T${chance(0.5) ? '00:00' : '20:00'}:00+08:00` : null,
+          closesAt: chance(0.85) ? `${addDays(day, [-1, 0, 3, 3, 0, 5, 12][upTo(7)]!)}T23:00:00+08:00` : null,
+        };
+        const fallback = chance(0.4) ? `${addDays(day, upTo(9) - 5)} 01:00:00` : '';
+        const waits = { all: chance(0.5), last: chance(0.6) ? new Date(`${addDays(day, upTo(9) - 6)}T04:00:00Z`) : null };
+        return { window, fallback, waits };
+      };
+      const size = 2 + upTo(12);
+      const leaders: Made[] = Array.from({ length: size }, (_, i) => {
+        const parts = Array.from({ length: 1 + upTo(3) }, part);
+        const open = chance(0.5);
+        return {
+          userId: `user-${i}`, stopped: chance(0.15), open: () => open,
+          days: new Set(parts.flatMap((p) => [...leadDays(p.window, p.fallback, p.waits, sendTime)])),
+          daysBefore: new Set(parts.flatMap((p) => [...sendDays(p.window, firstOpen(p.window, p.fallback, p.waits), sendTime)])),
+          noFirstDay: parts.some((p) => !p.window.opensAt && !p.fallback && leadDays(p.window, '', p.waits, sendTime).has(day)),
+        };
+      });
+      const dropped = [{ userId: 'user-gone', reason: 'nothing_to_do' as const }];
+      const set = (p: number) => new Set(leaders.filter(() => chance(p)).map((c) => c.userId));
+      const facts = { day, at: new Date(`${day}T${sendTime}:00+08:00`), had: set(0.1), noted: set(0.1) };
+      const before = chosenBefore(leaders, facts);
+      const after = chooseGradehProgress(leaders, dropped, facts);
+      const to = after.recipients.map((r) => r.userId);
+      expect(before.filter((u) => !to.includes(u)), 'nobody is lost').toEqual([]);
+      const added = to.filter((u) => !before.includes(u));
+      expect(added.filter((u) => !leaders.find((c) => c.userId === u)!.noFirstDay), 'added for no other cause').toEqual([]);
+      const listed = after.leftOut.map((l) => l.userId);
+      expect(new Set([...to, ...listed]).size, 'one entry a person').toBe(to.length + listed.length);
+      expect(to.length + listed.length).toBe(leaders.length + dropped.length);
+      tally.sent += before.length; tally.noFirstDayAdded += added.length; tally.dropped += dropped.length; tally.leftOut += listed.length;
+    }
+    expect(tally.sent).toBeGreaterThan(0);
+    expect(tally.leftOut).toBeGreaterThan(0);
+    expect(tally.noFirstDayAdded).toBeGreaterThan(0);
+    if (process.env.GH_SETUPS) process.stdout.write(`set-ups ${setups}: ${JSON.stringify(tally)}\n`);
+  });
+});
 
 const ROLES = ['hod', 'buceo'] as const;
 const leaderOf = (role: ProgressRole) => (role === 'hod' ? hod : head);
