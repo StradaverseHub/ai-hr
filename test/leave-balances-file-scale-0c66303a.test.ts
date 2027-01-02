@@ -148,11 +148,12 @@ describe('Leave Management, Export Balances', () => {
     await measure('balances: one shared leave type, 10,000 employees', balances, `asOf=2026-12-31${only('ANNUAL')}`, { rows: EMPLOYEES, format: 'xlsx' });
     await measure('balances: the same on a day a year before', balances, `asOf=2025-12-31${only('ANNUAL')}`, { rows: EMPLOYEES });
     await measure('balances: the leave type that uses its balance', balances, `asOf=2026-12-31${only('EMERG')}`, { rows: EMPLOYEES });
-    expect(csv.statements, 'statements of the whole request').toBeLessThanOrEqual(45);
+    expect(csv.statements, 'statements of the whole request').toBeLessThanOrEqual(30);
   }, 600_000);
 
-  it('ten leave types for nearly a thousand employees', async () => {
+  it('one and ten leave types for nearly a thousand employees', async () => {
     const { chosen, n } = await aThousand();
+    await measure('balances: one leave type, nearly 1,000 employees', balances, `asOf=2026-12-31${only('ANNUAL')}`, { rows: n, companies: chosen });
     for (const format of ['csv', 'xlsx'] as const) await measure('balances: ten leave types, nearly 1,000 employees', balances, `asOf=2026-12-31${only(...TEN)}`, { rows: n * 10, companies: chosen, format });
   }, 600_000);
 
