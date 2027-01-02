@@ -125,7 +125,8 @@ export function GenerateSelection({
   const query = list.search.trim();
   const empty = nobodyPicked || (page !== null && rows.length === 0);
   const selected = nobodyPicked ? 0 : (page?.selected ?? null);
-  const by = mode === 'tables' ? 'byTables' : mode === 'individual' ? 'byPicks' : filtered ? 'byFilters' : 'byNoFilter';
+  const by: 'byTables' | 'byPicks' | 'byFilters' | 'byNoFilter' =
+    mode === 'tables' ? 'byTables' : mode === 'individual' ? 'byPicks' : filtered ? 'byFilters' : 'byNoFilter';
   /** "33 employees selected with no filter chosen". */
   const said = (count: number, how: typeof by, figure?: string) => (
     <>
