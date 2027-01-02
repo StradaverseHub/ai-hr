@@ -64,8 +64,8 @@ administrator can unlock them with a reason. What is stored is what step 1 shows
 
 | What | Time |
 |---|---|
-| The check, 100 employees in a step | 39 s |
-| The close, 25 employees in a step | 149 s, the longest step 0.9 s |
+| The check, 100 employees in a step | 39 to 41 s, the longest step 0.9 s |
+| The close, 25 employees in a step | 149 to 171 s, the longest step 0.9 to 1.2 s |
 | Unlocking 200 employees (6,200 dates) | 0.9 s |
 | A clock-in, without the lock / with it / with all 155,000 dates closed | 0.38 s / 0.37 s / 0.38 s |
 | An import of 200 clockings, the same three | 15.6 s / 15.3 s / 15.6 s |
