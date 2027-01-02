@@ -6370,7 +6370,9 @@
         "notSent": "Chưa gửi sang Lương",
         "atProcessing": "Lương đọc khi xử lý",
         "sent": "Trong bảng lương {month}, chưa đóng",
-        "final": "Trong bảng lương {month} đã đóng"
+        "final": "Trong bảng lương {month} đã đóng",
+        "sentUnseen": "Đã gửi sang Lương",
+        "noAccess": "Không có quyền xem lương"
       },
       "source": {
         "requestApproved": "Tăng ca được duyệt ngày {date}",

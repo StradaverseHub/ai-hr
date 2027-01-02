@@ -6370,7 +6370,9 @@
         "notSent": "Not sent to Payroll",
         "atProcessing": "Payroll reads it when it is processed",
         "sent": "In the payroll of {month}, not closed yet",
-        "final": "In the closed payroll of {month}"
+        "final": "In the closed payroll of {month}",
+        "sentUnseen": "Sent to Payroll",
+        "noAccess": "No payroll access"
       },
       "source": {
         "requestApproved": "Overtime approved on {date}",

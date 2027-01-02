@@ -6370,7 +6370,9 @@
         "notSent": "未发送至薪资",
         "atProcessing": "薪资处理时读取",
         "sent": "在 {month} 的薪资中，尚未关闭",
-        "final": "在已关闭的 {month} 薪资中"
+        "final": "在已关闭的 {month} 薪资中",
+        "sentUnseen": "已发送至薪资",
+        "noAccess": "无薪资权限"
       },
       "source": {
         "requestApproved": "加班于 {date} 批准",

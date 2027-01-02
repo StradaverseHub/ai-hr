@@ -236,7 +236,9 @@ export async function attendancePayResultsTx(tx:Tx,ctx:SessionContext,p:{employm
 /** One pattern day: its lines when it counts, or the reason it does not. */
 function addPattern(result:AttendancePayResult,fact:PatternFact,lines:readonly LineFact[],approvedOn:string|null){
  const minutes=fact.payableNumerator!==null&&fact.payableDenominator!==null&&fact.durationOutcome!=='refused'?{numerator:fact.payableNumerator,denominator:fact.payableDenominator}:null;
- const posting:AttendancePayPosting=fact.settlementMode==='cash'&&fact.batchPeriod?{state:'sent',payMonth:fact.batchPeriod,final:fact.batchStatus==='closed'}:{state:'not_sent'};
+ // The overtime's own record says that it was sent. Its run is read with payroll rights, which somebody does not have who is HR in another
+ // company and only manages people in this one. (An allowance and a formula result are read by HR of the company alone, who have them.)
+ const posting:AttendancePayPosting=fact.settlementMode!=='cash'?{state:'not_sent'}:fact.batchPeriod?{state:'sent',payMonth:fact.batchPeriod,final:fact.batchStatus==='closed'}:{state:'sent_unseen'};
  const approved=fact.approvalStatus==='approved'||fact.approvalStatus==='notRequired',positive=!!minutes&&/[1-9]/.test(minutes.numerator);
  const state:AttendancePayOvertimeDay['state']=fact.settlementMode==='toil'?'time_off':fact.outcome==='ready'&&approved&&fact.transferable&&minutes?positive?'counted':'ineligible'
   :fact.approvalStatus==='pending'?'waiting':fact.approvalStatus==='rejected'?'rejected':fact.outcome==='ineligible'||(fact.outcome==='ready'&&!approved)?'ineligible':'refused';
@@ -312,7 +314,8 @@ async function addShiftPremiumTx(tx:Tx,ctx:SessionContext,p:{scopes:readonly Sco
    const amount=shiftPremiumAmount(row.premium,row.minutes??0,scope.hourlyRate);if(amount<=0)continue;
    lines.push({key:`premium|${row.date}`,category:'shift_premium',date:row.date,periodFrom:row.date,periodTo:row.date,payItem:item??null,payItemState:item?'known':'hidden',effect:'earning',inputType:'amount',quantity:null,unit:null,
     amount:result.amountsVisible?{state:'shown',amount:(Math.round(amount*100)/100).toFixed(2)}:{state:'hidden'},...(result.amountsVisible?{unrounded:amount}:{}),
-    source:{kind:'shift_premium',shift:row.code??row.name,minutes:row.minutes??0},posting:{state:'not_sent'}});
+    // Only the payroll holds the amount that was sent.
+    source:{kind:'shift_premium',shift:row.code??row.name,minutes:row.minutes??0},posting:{state:result.amountsVisible?'not_sent':'no_access'}});
   }
   if(!lines.length)continue;
   // HR sends the premium with a button, as one amount: the days are in Payroll only while that amount is still theirs.

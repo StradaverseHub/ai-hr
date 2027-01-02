@@ -9,8 +9,10 @@ import {NO_OVERTIME_MINUTES,addOvertimeMinutes,overtimeMinutesOf,overtimeMinutes
 export type AttendancePayPeriod={start:string;end:string};
 /** A ringgit figure, hidden from a reader without payroll rights, worked out by Payroll from the quantity, or nothing Payroll pays. */
 export type AttendancePayAmount={state:'shown';amount:string}|{state:'hidden'}|{state:'priced_at_payroll'}|{state:'not_paid'};
-/** not_sent: HR sends it with a button. at_processing: Payroll reads it when it is processed. sent: a run of `payMonth` has it. */
-export type AttendancePayPosting={state:'not_sent'}|{state:'at_processing'}|{state:'sent';payMonth:string;final:boolean};
+/** not_sent: HR sends it with a button. at_processing: Payroll reads it when it is processed. sent: a run of `payMonth` has it.
+ * sent_unseen: a run has it that this reader may not see, so neither its month nor whether it is closed is said. no_access: only the
+ * payroll itself says whether it was sent, and this reader may not see that. Both are for a reader without payroll rights. */
+export type AttendancePayPosting={state:'not_sent'}|{state:'at_processing'}|{state:'sent';payMonth:string;final:boolean}|{state:'sent_unseen'}|{state:'no_access'};
 export type AttendancePayCategory='overtime'|'allowance'|'shift_premium'|'late_early'|'absent'|'formula';
 export const ATTENDANCE_PAY_CATEGORIES=['overtime','allowance','shift_premium','late_early','absent','formula'] as const satisfies readonly AttendancePayCategory[];
 export type AttendancePayItem={id:string|null;code:string;name:string};

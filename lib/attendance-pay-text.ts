@@ -50,8 +50,9 @@ export function paySourceText(line:AttendancePayLine,{t}:Pick<AttendancePayWords
  if(source.kind==='formula')return [t('source.formula',{name:source.name||source.code})];
  return [t(source.kind==='absent'?'source.absent':'source.absentPolicy')];
 }
+const POSTING_TEXT={not_sent:'notSent',at_processing:'atProcessing',sent_unseen:'sentUnseen',no_access:'noAccess'} as const satisfies Record<Exclude<AttendancePayPosting['state'],'sent'>,string>;
 export const payPostingText=(posting:AttendancePayPosting,{t,locale}:AttendancePayWords)=>posting.state==='sent'?t(posting.final?'posting.final':'posting.sent',{month:formatPayPeriodMonth(posting.payMonth,locale)})
- :t(posting.state==='not_sent'?'posting.notSent':'posting.atProcessing');
+ :t(`posting.${POSTING_TEXT[posting.state]}`);
 /** Overtime of a date that is not (yet) counted for pay; null for overtime that is, which has its own line. */
 export const payOvertimeStateText=(day:AttendancePayOvertimeDay,t:AttendancePaySay)=>day.state==='counted'?null:day.state==='refused'?t('refusal.overtimeRefused',{date:formatDmy(day.date)})
  :day.minutes?t(`overtimeState.${day.state}`,{hours:payHours(day.minutes)}):t(`overtimeStateOnly.${day.state}`);
@@ -73,6 +74,6 @@ export const ATTENDANCE_PAY_TEXT_KEYS=[
  ...['waiting','rejected','ineligible','time_off'].flatMap(state=>[`overtimeState.${state}`,`overtimeStateOnly.${state}`]),
  ...['leaveUnknown','overtimeUnsettled','leaveHidden','overtimeRefused','payHidden'].map(reason=>`refusal.${reason}`),
  ...['hourly','daily','noSalary','deductionsOff','attendanceOff','allowanceNotCalculated','monthlyLimit','excluded','imported','olderOvertimeNotPaid','olderOvertimeNoItem','leaverAfterPeriod','chargedEarlier','absentDiffers'].map(kind=>`note.${kind}`),
- ...['notSent','atProcessing','sent','final'].map(state=>`posting.${state}`),
+ ...['sent','final',...Object.values(POSTING_TEXT)].map(state=>`posting.${state}`),
  ...['requestApproved','noApproval','recordedOvertime','pattern','allowanceDays','shiftPremium','lateInClock','earlyOutClock','leave','overtimeOffset','exempted','absent','absentPolicy','formula'].map(key=>`source.${key}`),
  'period','amountHidden','pricedByPayroll','notPaidByPayroll','lateInMinutes','earlyOutMinutes'];

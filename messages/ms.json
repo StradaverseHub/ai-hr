@@ -6370,7 +6370,9 @@
         "notSent": "Belum dihantar ke Gaji",
         "atProcessing": "Gaji membacanya semasa diproses",
         "sent": "Dalam gaji {month}, belum ditutup",
-        "final": "Dalam gaji {month} yang telah ditutup"
+        "final": "Dalam gaji {month} yang telah ditutup",
+        "sentUnseen": "Dihantar ke Gaji",
+        "noAccess": "Tiada akses gaji"
       },
       "source": {
         "requestApproved": "Kerja lebih masa diluluskan pada {date}",

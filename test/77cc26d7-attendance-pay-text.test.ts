@@ -12,7 +12,7 @@ import {OvertimeNotSent} from '../components/overtime-not-sent';
 import {locales} from '../i18n/config';
 import {messagesForLocale} from '../i18n/catalogs';
 import {attendancePayDates,attendancePayTotals} from '../lib/attendance-pay-results';
-import {ATTENDANCE_PAY_TEXT_KEYS,payMinutesAsHours,paySourceText,type AttendancePaySay} from '../lib/attendance-pay-text';
+import {ATTENDANCE_PAY_TEXT_KEYS,payMinutesAsHours,payPostingText,paySourceText,type AttendancePaySay} from '../lib/attendance-pay-text';
 import {COMPANY_A,FULL,HIDDEN,REFUSED,ROWS} from './helpers/attendance-pay-data';
 
 const SOURCES=['app/attendance/payroll-results/page.tsx','app/attendance/payroll-results/list-table.tsx','app/attendance/payroll-results/[employmentId]/page.tsx','app/attendance/payroll-results/[employmentId]/dates-table.tsx',
@@ -72,6 +72,8 @@ describe('77cc26d7 · totals, dates and reasons',()=>{
   expect(text).toContain('Late In and Early Out Late In and Early Out Deduction LATE Quantity 25 Minutes 10 minutes late: clocked in at 22:10, the shift starts at 22:00 15 minutes early: clocked out at 05:45, the shift ends at 06:00 Payroll reads it when it is processed');
   expect(text).toContain('Attendance Allowance ATTEND Amount RM 100.00 - Attendance Allowance, 2 days 01-May-2026 to 31-May-2026 Not sent to Payroll');
   const say=createTranslator({locale:'en',messages:messages as never,namespace:'attendance.payResults' as never}) as unknown as AttendancePaySay;
+  // A reader without payroll rights: sent, without the month of the run, or that only the payroll can tell.
+  expect(([{state:'sent',payMonth:'2026-05',final:true},{state:'not_sent'},{state:'sent_unseen'},{state:'no_access'}] as const).map(posting=>payPostingText(posting,{t:say,locale:'en'}))).toEqual(['In the closed payroll of May 2026','Not sent to Payroll','Sent to Payroll','No payroll access']);
   // Without clock times the minutes stand alone; an older overtime line has no pattern to name.
   expect(paySourceText(FULL.lines[1],{t:say})).toEqual(['Late In: 10 minutes','Early Out: 15 minutes']);expect(paySourceText(HIDDEN.lines[0],{t:say})).toEqual(['Overtime recorded in attendance']);
  });
