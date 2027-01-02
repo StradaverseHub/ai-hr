@@ -64,7 +64,7 @@ const WORDS={en,ms,zh,ta,th,vi:vi_},LOCALES=Object.keys(WORDS) as (keyof typeof 
 const DATE=may(6),ASKED=may(7),SHOWN={[DATE]:'06-May-2026',[ASKED]:'07-May-2026'} as Record<string,string>;
 const own=(date:string,locale:keyof typeof WORDS='en')=>WORDS[locale].attendance.closedDate.ownDates.replace('{dates}',SHOWN[date]);
 const hrs=(date:string,locale:keyof typeof WORDS='en')=>WORDS[locale].attendance.closedDate.hrDates.replace('{dates}',SHOWN[date]);
-let f:Deductions,who:Hired,id:string,me:SessionContext,hr:SessionContext,waiting:string;
+let f:Deductions,who:Hired,id:string,me:SessionContext,hr:SessionContext,/** HR of the company, who is a person: only a person can decide. */approver:SessionContext,waiting:string;
 
 const as=(ctx:SessionContext,locale='en')=>{state.session=ctx;state.locale=locale;};
 const form=(fields:Record<string,string>)=>{const data=new FormData();for(const [key,value] of Object.entries(fields))data.set(key,value);return data;};
@@ -88,6 +88,7 @@ beforeAll(async()=>{
  await clocked(f,id,DATE,'09:00','18:00');
  waiting=(await requestAttendanceCorrection(me,{employmentId:id,date:ASKED,checkIn:'09:00',checkOut:'18:00',reason:'Fictional missed clocking'})).correctionId;
  await lockDates(f,id,[DATE,ASKED]);
+ approver=await personWith(f,'hr_admin',[f.b.companyId],(await worker(f,{ruleId:null,name:'Fictional approver'})).personId);
 },240_000);
 beforeEach(()=>{as(me);});
 afterAll(closeAll);
@@ -132,19 +133,18 @@ describe('77cc26d7 · HR and an approver meet a closed date',()=>{
  },240_000);
 
  it('a request that still waits on a closed date: decided alone, and with others in one go',async()=>{
-  const detail=(await attendanceApplicationDetail(f.ctx,[f.b.companyId],waiting))!;expect(detail.canDecide).toBe(true);
+  const detail=(await attendanceApplicationDetail(approver,[f.b.companyId],waiting))!;expect(detail.canDecide).toBe(true);
   for(const locale of LOCALES){
-   as(f.ctx,locale);
+   as(approver,locale);
    expect(await refusal(decideCorrectionAction(form({correctionId:waiting,decision:'approved',workflowStage:String(detail.workflow?.currentStage??'')}))),locale).toBe(hrs(ASKED,locale));
    expect(await attendanceHistoryBulkAction({items:[{id:waiting,stage:detail.workflow?.currentStage??null,participantSlot:detail.workflow?.currentParticipantSlot??null}],decision:'approved',reason:''}),locale).toEqual([{id:waiting,status:'failed',message:hrs(ASKED,locale)}]);
   }
  },240_000);
 
  it('an approver with the app, in the language of the app',async()=>{
-  const approver=await worker(f,{ruleId:null,name:'Fictional approver'}),ctx=await personWith(f,'hr_admin',[f.b.companyId],approver.personId);
-  const detail=(await attendanceApplicationDetail(f.ctx,[f.b.companyId],waiting))!,expected={stageIndex:detail.workflow?.currentStage??null,participantSlot:detail.workflow?.currentParticipantSlot??null};
+  const detail=(await attendanceApplicationDetail(approver,[f.b.companyId],waiting))!,expected={stageIndex:detail.workflow?.currentStage??null,participantSlot:detail.workflow?.currentParticipantSlot??null};
   for(const locale of ['en','zh'] as const)
-   expect(await decideTaskV2(ctx,'attendance',waiting,{requestId:randomUUID(),decision:'approve',expected} as Parameters<typeof decideTaskV2>[3],locale),locale).toEqual({outcome:'refused',code:'decision_refused',message:hrs(ASKED,locale),localized:true});
+   expect(await decideTaskV2(approver,'attendance',waiting,{requestId:randomUUID(),decision:'approve',expected} as Parameters<typeof decideTaskV2>[3],locale),locale).toEqual({outcome:'refused',code:'decision_refused',message:hrs(ASKED,locale),localized:true});
  },240_000);
 });
 

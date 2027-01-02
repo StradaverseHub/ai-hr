@@ -51,7 +51,7 @@ describe('77cc26d7 · which error is a closed date',()=>{
 
  it('where a screen has no words of its own, the database refusal still says what to do, and shows no SQL',()=>{
   const text=publicErrorMessage(fromDatabase('23514','attendance_closed'));
-  expect(text).toMatch(/^Attendance is closed for one of these dates, so nothing was saved\. An administrator must unlock it first\. Reference DB-RAC-[0-9A-F]{6}\.$/);expect(parseDatabaseErrorRef(text)).toMatchObject({kind:'rule',reason:'attendanceClosed'});
+  expect(text).toMatch(/^Attendance is closed for one of these dates, so nothing was saved\. An administrator must unlock it first\. Reference DB-RAC-[0-9A-F]{6}\. Error ID ERR-[0-9A-Z]{4}-[0-9A-Z]{4}\.$/);expect(parseDatabaseErrorRef(text)).toMatchObject({kind:'rule',reason:'attendanceClosed'});
  });
 });
 
