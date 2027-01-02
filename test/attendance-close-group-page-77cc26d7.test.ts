@@ -30,8 +30,9 @@ it('the HR Admin of one company reads the same page as the whole customer does, 
  // The first 250, of whom 100 have overtime that nobody sent.
  const moved=`select id from employment where employee_code between 'SCALE00001' and 'SCALE${String(THERE).padStart(5,'0')}'`,to=`company_id='${second.companyId}'::uuid`,sources=`select id from attendance_overtime_source where employment_id in (${moved})`,calculations=`select id from attendance_overtime_calculation where source_id in (${sources})`;
  // Their sent overtime is in a payroll run of their own company, as the product writes it: another company's run is not theirs to see.
- const run=(id:string)=>madeId('run',id),runs=`t.id in (select payroll_batch_id from overtime_source_settlement where source_id in (${sources}))`;
- await copies('payroll_batch',runs,'generate_series(1,1) n',{id:run('t.id::text'),company_id:`'${second.companyId}'`});
+ const run=(id:string)=>madeId('run',id),runs=`select payroll_batch_id from overtime_source_settlement where source_id in (${sources})`,period=(id:string)=>madeId('period',id);
+ await copies('pay_period',`t.id in (select pay_period_id from payroll_batch where id in (${runs}))`,'generate_series(1,1) n',{id:period('t.id::text'),company_id:`'${second.companyId}'`});
+ await copies('payroll_batch',`t.id in (${runs})`,'generate_series(1,1) n',{id:run('t.id::text'),company_id:`'${second.companyId}'`,pay_period_id:period('t.pay_period_id::text')});
  await owner.client.begin(async tx=>{
   await tx`set local session_replication_role = replica`;
   for(const statement of [`update employment set ${to} where id in (${moved})`,`update assignment set ${to},department_id='${second.departmentId}'::uuid where employment_id in (${moved})`,
