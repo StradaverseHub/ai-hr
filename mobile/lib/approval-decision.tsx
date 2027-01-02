@@ -64,7 +64,7 @@ const REFUSAL: Record<TaskDecisionRefusalCode, MessageKey> = {
 };
 /** The app's own sentence for a refusal; the server's English sentence only for the catch-all, in English. */
 export function approvalRefusalText(r: TaskDecisionRefusal): string {
-  return r.code === 'decision_refused' && r.message && appLocale() === 'en' ? r.message : t(REFUSAL[r.code]);
+  return r.code === 'decision_refused' && r.message && (r.localized || appLocale() === 'en') ? r.message : t(REFUSAL[r.code]);
 }
 const DAY_TYPE: Record<'workday' | 'rest_day' | 'holiday', MessageKey> = { workday: 'approvalWorkday', rest_day: 'approvalRestDay', holiday: 'approvalHoliday' };
 /** The web approver's duration label for a half day (lib/leave-duration.ts durationLabel), in the app's own words. */
@@ -272,6 +272,11 @@ export function ApprovalDetailScreen({ kind, id }: { kind: string; id: string })
         {heading(t('approvalProposedHeading'))}
         {task.proposedPunches.length === 0 ? <Muted>{t('approvalProposedNone')}</Muted>
           : task.proposedPunches.map((p, i) => <Muted key={`${i}:${p.at}:${p.direction}`}>{t('approvalPunchLine', { at: p.at, direction: t(p.direction === 'in' ? 'approvalPunchIn' : 'approvalPunchOut') })}</Muted>)}
+      </Card>}
+      {/* a57a182b: the approved Annual Leave this approval replaces. The server's own sentences, in the phone's language. */}
+      {task.kind === 'leave' && task.annualReplacement && <Card>
+        {heading(task.annualReplacement.heading)}
+        {task.annualReplacement.lines.map((line) => <Muted key={line}>{line}</Muted>)}
       </Card>}
       {task.kind === 'leave' && task.teamCover && task.teamCover.length > 0 && <Card>
         {heading(t('approvalTeamCover'))}

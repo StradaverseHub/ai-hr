@@ -101,6 +101,24 @@ describe('an approver\'s decision card', () => {
     expect(alert.textContent).toContain(change.refused.aiStopped);
     expect(within(alert).getByRole('link').getAttribute('href')).toBe('/approvals');
   });
+
+  // a57a182b — Sick Leave over approved Annual Leave: the card says where to approve it, and the same card still rejects it.
+  it('says to open Approvals when the approval also replaces Annual Leave, and then sends a rejection from the same card', async () => {
+    await show([decide()]);
+    fireEvent.click(within(card()).getByRole('radio', { name: change.approve }));
+    posts.confirm.mockResolvedValue({ kind: 'refused', reason: 'openApprovals', href: '/approvals' });
+    await act(async () => { fireEvent.click(button(card(), change.confirm.decide)); });
+    const alert = within(card()).getByRole('alert');
+    expect(alert.textContent).toContain('Open Approvals to approve this, because it also replaces approved Annual Leave on the same dates. Nothing was saved. You can still reject it here.');
+    expect(within(alert).getByRole('link').getAttribute('href')).toBe('/approvals');
+    fireEvent.click(within(card()).getByRole('radio', { name: change.reject }));
+    fireEvent.change(within(card()).getByRole('textbox', { name: change.rejectReasonLabel }), { target: { value: 'Fictional reason' } });
+    posts.confirm.mockResolvedValue({ kind: 'done', done: 'decisionRejected' });
+    await act(async () => { fireEvent.click(button(card(), change.confirm.decide)); });
+    expect(posts.confirm.mock.calls[1][0].human).toEqual({ decision: 'rejected', rejectReason: 'Fictional reason' });
+    expect(within(card()).queryByRole('alert')).toBeNull();
+    expect(within(card()).getByRole('status').textContent).toContain(change.done.decisionRejected);
+  });
 });
 
 describe('a leave application card', () => {

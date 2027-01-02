@@ -2,7 +2,7 @@
 import { MobileBadRequest } from './handler';
 import { mobileLocale } from './request';
 import { mobileTranslator } from './server-text';
-import type { KindLabel } from '@/core/mobile-leave-history';
+import type { KindLabel, ReplacementText } from '@/core/mobile-leave-history';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -19,3 +19,5 @@ export async function approverKindLabels(req: Request): Promise<KindLabel> {
   const t = await mobileTranslator(mobileLocale(req), 'leaveApproval');
   return (key) => t(key);
 }
+/** What approved Sick Leave did to approved Annual Leave (`leave.annualReplacement.*`), in the caller's language. */
+export const annualReplacementTexts = (req: Request): Promise<ReplacementText> => mobileTranslator(mobileLocale(req), 'leave.annualReplacement');

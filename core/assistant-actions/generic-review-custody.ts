@@ -52,11 +52,13 @@ export type ReviewCustodySpec<H,B extends ReviewActorBinding,R extends ReviewRow
  /** Server-owned opt-in only for an installed metadata index qualified for native READ ONLY. */
  readOnlyIndex?:boolean;
  unavailable():never;
+ /** A refusal of the native owner that the person is told as it is, by its own class. Every other error stays `unavailable`. */
+ told?(error:unknown):boolean;
 };
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const capture=(ctx:SessionContext):SessionContext=>({...ctx,roles:ctx.roles?.slice(),grants:ctx.grants?.map(g=>({...g}))});
 export function createReviewCustody<H,B extends ReviewActorBinding,R extends ReviewRow<B>,S,P extends {content:H;reviewedDigest:string},N,Prepared,Completed,Retired,Index>(spec:ReviewCustodySpec<H,B,R,S,P,N,Prepared,Completed,Retired,Index>){
- const fail=():never=>spec.unavailable(),maxBodyBytes=spec.maxBodyBytes??32768,Sealed=spec.sealed??OwnLeaveSealedReview;
+ const fail=():never=>spec.unavailable(),refused=(error:unknown):never=>{if(spec.told?.(error)===true)throw error;return fail();},maxBodyBytes=spec.maxBodyBytes??32768,Sealed=spec.sealed??OwnLeaveSealedReview;
  const withInterval=<T>(tx:Tx,ctx:SessionContext,nomination:{human?:H;actionId?:string},work:(fresh:SessionContext,source:S)=>Promise<T>)=>spec.withInterval(tx,ctx,nomination,async(fresh,source)=>{await assertAgentActionUnpausedTx(tx,spec.action);return work(fresh,source);});
  const Body=z.object({reviewNonce:PrivateReviewNonce,content:spec.human,nativeReviewedDigest:z.string().regex(/^[a-f0-9]{64}$/)}).strict();
  const identity=(m:R['metadata'])=>{if(m.state!=='awaiting_confirmation'||!m.intentDigest||!m.reviewedDigest)return fail();return spec.crypto?spec.crypto.identity(m):JSON.stringify([1,m.action,m.actionId,m.binding,m.intentDigest,m.reviewedDigest]);};
@@ -88,17 +90,17 @@ export function createReviewCustody<H,B extends ReviewActorBinding,R extends Rev
    const binding=spec.binding(fresh,source,human,native),now=new Date(),common:ReviewMetadata<B>={actionId:randomUUID(),action:spec.action,contractVersion:1,binding,intentDigest:hash(body.content),reviewedDigest:null,state:'awaiting_confirmation',createdAt:now.toISOString(),expiresAt:new Date(now.getTime()+600000).toISOString()};
    const partial=spec.metadata.parse(spec.metadataInput?spec.metadataInput(common,source,native):common),m=spec.metadata.parse({...partial,reviewedDigest:commitment(partial,body)});
    const stored=spec.stored.parse(await spec.prepareRow(tx,m,seal(m,body),source,human,native));bound(stored,fresh,m.actionId,source,'prepared');return pending(stored,unseal(stored),native);
-  }));}catch{return fail();}},
+  }));}catch(error){return refused(error);}},
   async confirm(supplied:SessionContext,input:unknown){assertHumanReviewedActionTier(supplied,spec.action,spec.tier);const ctx=capture(supplied),parsed=spec.confirmation.safeParse(input);if(!parsed.success)return fail();const p={...parsed.data,actionId:spec.normalizeActionId?.(parsed.data.actionId)??parsed.data.actionId};try{return await withTenant(ctx,tx=>withInterval(tx,ctx,{actionId:p.actionId},async(fresh,source)=>{
    const held=await snapshot(tx,fresh,p.actionId,source,p.reviewedDigest),stored=held.row;bound(stored,fresh,p.actionId,source);spec.assertConfirmationBinding?.(p,stored.metadata.binding,source);
    return settleReviewCustodyTx(stored,{kind:'confirm',expectedDigest:p.reviewedDigest},{completed:row=>completed(tx,fresh,row,source),retired,pending:async()=>{
    const body=held.body??unseal(stored),native=await spec.confirmNative(tx,fresh,body,source,held.current,Object.freeze({actionId:stored.metadata.actionId}));await captureNativeOutcomeTargetsTx(tx,fresh,{action:spec.action,sourceId:p.actionId,eventId:spec.nativeEvent(native),targets:spec.targets(source,native,held.current,body)});
    const done=spec.stored.parse(await spec.completeRow(tx,p.actionId,p.reviewedDigest,native));bound(done,fresh,p.actionId,source,'completed');spec.assertCompletion(done,native);return completed(tx,fresh,done,source);
    },unavailable:fail});
-  }));}catch{return fail();}},
+  }));}catch(error){return refused(error);}},
   async reopen(supplied:SessionContext,input:unknown){const ctx=capture(supplied),parsed=z.guid().safeParse(input);if(!parsed.success)return fail();const id=spec.normalizeActionId?.(parsed.data)??parsed.data;try{return await withTenant(ctx,tx=>withInterval(tx,ctx,{actionId:id},async(fresh,source)=>{
    const held=await snapshot(tx,fresh,id,source),stored=held.row;bound(stored,fresh,id,source);return settleReviewCustodyTx(stored,{kind:'reopen'},{completed:row=>completed(tx,fresh,row,source),retired,pending:async()=>{const body=held.body??unseal(stored);return pending(stored,body,held.current??(spec.reopenNative?await spec.reopenNative(tx,fresh,body,source):await spec.prepareNative(tx,fresh,body.content,source)));},unavailable:fail});
-  }));}catch{return fail();}},
+  }));}catch(error){return refused(error);}},
   async discard(supplied:SessionContext,input:unknown){const ctx=capture(supplied),parsed=spec.retirement.safeParse(input);if(!parsed.success)return fail();try{return await withTenant(ctx,async tx=>{await assertAiPrincipalTx(tx,ctx);return{kind:'retired' as const,receipt:spec.retired.parse(await spec.discardRow(tx,parsed.data.actionId))};});}catch{return fail();}},
   async list(supplied:SessionContext){const ctx=capture(supplied);try{return await withTenant(ctx,async tx=>{if(spec.readOnlyIndex===true)await tx.execute(sql`set transaction read only`);await assertAiPrincipalTx(tx,ctx);return spec.index.parse({kind:spec.indexKind,reviews:await spec.indexRows(tx)});});}catch{return fail();}},
   async readCompletedOutcomeTx(tx:Tx,supplied:SessionContext,input:unknown){const ctx=capture(supplied),id=spec.normalizeActionId?.(z.guid().parse(input))??z.guid().parse(input);await boundNativeOutcomeTransactionTx(tx);const [terminal]=await tx.execute<{completed:boolean}>(sql`select app.native_outcome_review_completed(${spec.action},${id}::uuid) as completed`);if(terminal?.completed!==true)return fail();return withInterval(tx,ctx,{actionId:id},async(fresh,source)=>{const stored=await read(tx,id);bound(stored,fresh,id,source);const completion=await completed(tx,fresh,stored,source);return{completion,eventId:z.guid().parse(spec.event(stored))};});},

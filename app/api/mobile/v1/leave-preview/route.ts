@@ -2,14 +2,17 @@ import { listEligibleLeaveTypesFor } from '@/core/read';
 import { HourlyLeaveTimeRangeError,previewLeaveDeduction } from '@/packs/leave/service';
 import { LeaveCommand,LeavePreviewResponse } from '@/lib/mobile-api/contract';
 import { mobileRoute,MobileBadRequest } from '@/lib/mobile-api/handler';
-import { mobileEmployment } from '@/lib/mobile-api/request';
+import { mobileEmployment,mobileLocale } from '@/lib/mobile-api/request';
+import { mobileTranslator } from '@/lib/mobile-api/server-text';
+import { annualReplacementPlain } from '@/lib/leave-annual-replacement-words';
 import { mobileInput } from '@/lib/mobile-api/body';
 import { todayInKualaLumpur } from '@/lib/hr-date';
 export const POST = mobileRoute(LeavePreviewResponse,async(s,req)=>{
   const employmentId=await mobileEmployment(s,req);
   const command=LeaveCommand.safeParse(await mobileInput(req));
   if(!employmentId||!command.success)throw new MobileBadRequest('Invalid preview');
-  if(!(await listEligibleLeaveTypesFor(s,employmentId)).some(t=>t.id===command.data.leaveTypeId))throw new MobileBadRequest('Type not available');
+  const locale=mobileLocale(req),chosen=(await listEligibleLeaveTypesFor(s,employmentId,locale)).find(t=>t.id===command.data.leaveTypeId);
+  if(!chosen)throw new MobileBadRequest('Type not available');
   // Hourly: only a complete From/To window is previewed, through the rule requestLeave deducts by (core D5(c)
   // hourlyLeaveWindow/hourlyLeaveDays). An incomplete or malformed window keeps v1's original answer, days null:
   // a figure is never invented, and the submission refuses the window itself.
@@ -19,5 +22,7 @@ export const POST = mobileRoute(LeavePreviewResponse,async(s,req)=>{
   let result:Awaited<ReturnType<typeof previewLeaveDeduction>>;
   try{result=await previewLeaveDeduction(s,{...command.data,employmentId,today:todayInKualaLumpur()});}
   catch(e){if(hourly&&e instanceof HourlyLeaveTimeRangeError)return NO_FIGURE;throw e;}
-  return {days:result.days,unpaidDays:result.unpaidDays??null,emergencySplit:result.isEmergencySplit,overrides:(result.overrides??[]).map(o=>({consentToken:o.consentToken,needsConsent:o.needsConsent,action:o.action,fromTypeName:o.fromTypeName,toTypeName:o.toTypeName,daysInAdvance:o.daysInAdvance,minAdvanceDays:o.minAdvanceDays,minAdvanceDayType:o.minAdvanceDayType,paidDays:o.paidDays,unpaidDays:o.unpaidDays}))};
+  // a57a182b: which approved Annual Leave the approval would replace, in the web form's own sentences.
+  const annualReplacement=result.annualReplacement?annualReplacementPlain(result.annualReplacement,await mobileTranslator(locale,'leave.annualReplacement'),{typeName:chosen.name,audience:'own',last:false,locale}):null;
+  return {annualReplacement,days:result.days,unpaidDays:result.unpaidDays??null,emergencySplit:result.isEmergencySplit,overrides:(result.overrides??[]).map(o=>({consentToken:o.consentToken,needsConsent:o.needsConsent,action:o.action,fromTypeName:o.fromTypeName,toTypeName:o.toTypeName,daysInAdvance:o.daysInAdvance,minAdvanceDays:o.minAdvanceDays,minAdvanceDayType:o.minAdvanceDayType,paidDays:o.paidDays,unpaidDays:o.unpaidDays}))};
 });

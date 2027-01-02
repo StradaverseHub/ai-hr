@@ -105,6 +105,8 @@ import { LeaveBalanceFrozenError } from '@/core/leave-encashment';
 import { entitlementCoverageFor } from '@/packs/leave/service';
 // 10420 — the neutral refusal an approver outside the reporting line reads.
 import { LeaveOutsideApproverReviewError } from '@/packs/leave/service';
+import { annualReplacementRefusal } from '@/packs/leave/service';
+import { replacementRefusalText } from '@/lib/leave-annual-replacement-words';
 // f03e1456, df384f3d — the leave reason refusals of the application forms.
 import { LeaveReasonNotListedError, LeaveReasonRequiredError, LeaveReasonUnavailableError } from '@/packs/leave/service';
 import { leaveReasonFromForm } from '@/lib/leave-reason-form';
@@ -365,6 +367,12 @@ async function leaveRefusalText(e: unknown, typeName?: string, coverage?: LeaveR
   if (e instanceof LeavePayrollBusyError || e instanceof LeavePayrollClosedError) {
     const payroll = await getTranslations('payrollLeaveFollowup');
     return payroll(e instanceof LeavePayrollBusyError ? 'busy' : 'closed');
+  }
+  // a57a182b — approved Annual Leave on the same dates: what stops the leave, and who has to do what first.
+  const replacement = annualReplacementRefusal(e, coverage?.subject !== 'other');
+  if (replacement) {
+    const locale = await getLocale(), tReplaced = await getTranslations('leave.annualReplacement');
+    return replacementRefusalText(replacement, pickName(replacement.type.name, replacement.type.i18n, locale), locale, (key, values) => tReplaced(key, values));
   }
   const t = await getTranslations('leave.errors');
   // 10420: an approver outside the reporting line is not told why; HR, who may see the reason, checks the request.

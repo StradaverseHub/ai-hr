@@ -1030,6 +1030,7 @@
           "changed": "Something changed since this card was prepared, so nothing was saved. Ask again for a new one.",
           "aiStopped": "The AI Centre is paused or limited right now, so nothing was saved. Use the page instead.",
           "ownerRefused": "The leave rules refuse this now, so nothing was saved. Check it on its page.",
+          "openApprovals": "Open Approvals to approve this, because it also replaces approved Annual Leave on the same dates. Nothing was saved. You can still reject it here.",
           "busy": "A related change is being saved right now. Try again in a moment.",
           "reasonRequired": "Type your reason for rejecting.",
           "decisionRequired": "Choose Approve or Reject.",

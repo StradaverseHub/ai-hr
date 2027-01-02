@@ -32,6 +32,7 @@ import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { InquiryQueryError } from '../lib/leave-inquiry-query';
 import { APPLICATION_STATUSES, APPLICATION_STATUS_MAX_PAGE, oldestFirst, referenceOf, type ApplicationStatusChoice, type ApplicationStatusFilters,
   type ApplicationStatusQuery, type ApproverFilter, type StatusApprover, type StatusLevel } from '../lib/leave-application-status';
+import type { AnnualReplacementMark, AnnualReplacementPreview } from '../lib/leave-annual-replacement';
 import { HR_KINDS, stepsOfOneDecision } from '../lib/leave-open-steps';
 import { canAdminCancelLeave } from '../lib/leave-status';
 import { leaveTypeIs } from '../lib/leave-type-role';
@@ -39,6 +40,8 @@ import { isPartiallyApproved } from '../lib/my-leave-history';
 import { LIST_COUNT_CAP, cappedTotal, keysetReadLimit, keysetSlice, type KeysetPageQuery, type KeysetRead, type ListTotal } from '../lib/pagination';
 import { actorDisplayNameSql } from './actor-display-names';
 import { administersCompanySql } from './approvals';
+import { annualReplacementsForRequestsTx } from './leave';
+import { annualReplacementMarkOf, annualReplacementMarkSql, meetsAnnualLeaveSql } from './leave-annual-replacement';
 import { emergencyLeaveGroupOriginOfLrSql } from './leave-group-origin-sql';
 import { LEAVE_INQUIRY_EXPORT_LIMIT, admittedInquiryCompaniesTx, refuseLongLeaveFile } from './leave-inquiry';
 import { leaveStepApproversSql } from './leave-on-behalf';
@@ -77,6 +80,8 @@ export type ApplicationStatusRow = {
   everyone: boolean;
   /** What a decision by this HR administrator would do. Null when nothing about it waits for a decision. */
   turn: ApplicationTurn | null;
+  /** a57a182b — its part in approved Sick Leave replacing approved Annual Leave; null when it has none. */
+  replacement: AnnualReplacementMark | null;
 };
 
 /**
@@ -116,6 +121,8 @@ export type ApplicationStatusDetails = {
   /** The request to cancel that is waiting. */
   cancellation: { id: string; requestedAt: Date | null; reason: string | null; dates: string[]; levels: StatusLevel[] } | null;
   cancelled: { at: Date | null; byName: string | null; automatic: boolean; requestedAt: Date | null; reason: string | null } | null;
+  /** a57a182b — while it waits: the approved Annual Leave its approval takes dates from, or that stops the approval. */
+  annualReplacement: AnnualReplacementPreview | null;
   /** 0c66303a — what cancelling this application for the employee would give back, when HR is offered it here (lib/leave-status.ts
    *  canAdminCancelLeave, for an employee of a company their role covers); otherwise null. An offer, never a permission: adminCancelLeave
    *  checks everything again. `days` is the net of what it took from a balance, and `leaveType` the balance a cancellation gives them
@@ -275,8 +282,8 @@ async function totalsTx(tx: Tx, narrowing: Narrowing, { status, filters, page: {
 }
 
 type StoredTurn = { own: boolean; filed: boolean; administers: boolean; byDate: boolean };
-type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt' | 'partial' | 'approvers' | 'everyone' | 'turn'>
-  & StoredTurn & { companyId: string; leaveTypeId: string; appliedAt: string; rejectedDates: boolean };
+type StoredRow = Omit<ApplicationStatusRow, 'company' | 'leaveType' | 'appliedAt' | 'partial' | 'approvers' | 'everyone' | 'turn' | 'replacement'>
+  & StoredTurn & { companyId: string; leaveTypeId: string; appliedAt: string; rejectedDates: boolean; mark: Parameters<typeof annualReplacementMarkOf>[0] };
 type Catalogue = { companies: ReadonlyMap<string, string>; leaveTypes: ReadonlyMap<string, string> };
 
 /** The turn of one application that waits. `asked`: everybody its open steps ask. The step is chosen by the rule the decision
@@ -314,7 +321,8 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
       exists(select 1 from leave_request_date rd where rd.leave_request_id=lr.id and rd.status='rejected') as "rejectedDates",
       exists(select 1 from leave_request_date rd where rd.leave_request_id=lr.id) as "byDate",
       coalesce(e.person_id=${ctx.personId ?? null}::uuid,false) as own,coalesce(lr.submitted_by_user_id=${ctx.userId ?? null}::uuid,false) as filed,
-      ${typeof administers === 'boolean' ? sql.raw(String(administers)) : administers} as administers
+      ${typeof administers === 'boolean' ? sql.raw(String(administers)) : administers} as administers,
+      ${annualReplacementMarkSql('lr')} as mark
     ${FROM} where ${anyUuid(sql`lr.id`, ids)} and ${anyUuid(sql`e.company_id`, [...names.companies.keys()])}`);
   const waiting = stored.filter((r) => r.status === 'pending' || r.cancelling).map((r) => r.id);
   const approvers = waiting.length ? await approversTx(tx, waiting, 'current') : [];
@@ -325,7 +333,7 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
     const byRoot = await applicationPerDateOutcomesTx(tx, ctx, [...new Set([...roots.values()].filter((id): id is string => id !== null))]);
     for (const [id, root] of roots) { const outcome = root === null ? undefined : byRoot.get(root); if (outcome) outcomes.set(id, outcome); }
   }
-  const byId = new Map(stored.map(({ companyId, leaveTypeId, appliedAt, rejectedDates, own, filed, administers, byDate, ...r }) => {
+  const byId = new Map(stored.map(({ companyId, leaveTypeId, appliedAt, rejectedDates, own, filed, administers, byDate, mark, ...r }) => {
    const waitsFor = approvers.filter((a) => a.requestId === r.id && a.part === (r.cancelling ? 'cancellation' : 'application'));
    return [r.id, {
     ...r, company: names.companies.get(companyId) ?? '', leaveType: names.leaveTypes.get(leaveTypeId) ?? '—', appliedAt: new Date(appliedAt),
@@ -333,6 +341,7 @@ async function rowsTx(tx: Tx, ctx: SessionContext, ids: readonly string[], names
     approvers: waitsFor.map(({ kind, name, code }) => ({ kind, name, code })), everyone: new Set(waitsFor.map((a) => a.stepIndex)).size > 1,
     // The dates of an approved application are decided already: its cancellation is one decision.
     turn: r.status === 'pending' || r.cancelling ? turnOf(ctx, { own, filed, administers, byDate: byDate && r.status === 'pending' }, waitsFor) : null,
+    replacement: annualReplacementMarkOf(mark),
    } satisfies ApplicationStatusRow] as const;
   }));
   return { rows: ids.flatMap((id) => byId.get(id) ?? []), outcomes, people: new Map(approvers.flatMap((a) => (a.approver && a.name ? [[a.approver, a.name] as const] : []))),
@@ -367,7 +376,7 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
   const [facts] = await tx.execute<{ reason: string | null; remark: string | null; documentName: string | null; submittedAt: string; submittedByName: string | null;
     decidedAt: string | null; decidedByName: string | null; actingMode: string | null; onBehalfOfName: string | null;
     dates: ApplicationStatusDetails['dates'] | null; cancelId: string | null; cancelRequestedAt: string | null; cancelReason: string | null; cancelDates: string[] | null;
-    typeCode: string; taken: number; givesBackTo: string; unpaidDays: number | null; unpaidType: string | null }>(sql`
+    typeCode: string; taken: number; givesBackTo: string; unpaidDays: number | null; unpaidType: string | null; meetsAnnualLeave: boolean }>(sql`
     with named as materialized (select distinct n.employment_id,n.full_name from app.leave_request_approver_names(${uuidArrayParam([origin])}) n)
     select nullif(btrim(lr.reason),'') as reason,nullif(btrim(lr.employee_remark),'') as remark,
       (select a.file_name from leave_request_attachment a where a.leave_request_id=lr.id order by a.created_at desc limit 1) as "documentName",
@@ -380,7 +389,8 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
       lt.code as "typeCode",
       greatest(0,-coalesce((select sum(l.days) from leave_ledger l where l.source_request_id=lr.id),0))::float8 as taken,
       coalesce(lt.balance_source_type_id,lt.id) as "givesBackTo",
-      lr.unpaid_days::float8 as "unpaidDays",(select u.id from leave_type u where u.code='UNPAID' and u.archived_at is null limit 1) as "unpaidType"
+      lr.unpaid_days::float8 as "unpaidDays",(select u.id from leave_type u where u.code='UNPAID' and u.archived_at is null limit 1) as "unpaidType",
+      ${meetsAnnualLeaveSql('lr', 'lt')} as "meetsAnnualLeave"
     from leave_request lr join leave_type lt on lt.id=lr.leave_type_id join leave_request o on o.id=${origin}::uuid
     left join lateral (select x.id,x.created_at,x.reason,x.cancel_dates from leave_cancellation_request x where x.leave_request_id=lr.id and x.status='pending' order by x.created_at desc limit 1) c on true
     where lr.id=${requestId}::uuid`);
@@ -415,6 +425,7 @@ async function detailsTx(tx: Tx, ctx: SessionContext, requestId: string, names: 
     rejection, perDateOutcome: outcomes.get(requestId) ?? null,
     cancellation: row.cancelling && facts.cancelId ? { id: facts.cancelId, requestedAt: instant(facts.cancelRequestedAt), reason: facts.cancelReason, dates: [...(facts.cancelDates ?? [])].sort(), levels: levelsOf('cancellation', true) } : null,
     cancelled: row.status === 'cancelled' ? await cancelledTx(tx, requestId) : null,
+    annualReplacement: facts.meetsAnnualLeave ? (await annualReplacementsForRequestsTx(tx, [requestId])).get(requestId) ?? null : null,
     cancellable: mine?.administers && canAdminCancelLeave({ status: row.status, typeCode: facts.typeCode, personId: mine.own ? ctx.personId ?? null : null }, ctx.personId)
       ? { days: facts.taken, leaveType: facts.taken > 0 ? names.leaveTypes.get(facts.givesBackTo) ?? null : null } : null,
     unpaid: facts.unpaidDays ? { days: facts.unpaidDays, leaveType: names.leaveTypes.get(facts.unpaidType ?? '') ?? null } : null,

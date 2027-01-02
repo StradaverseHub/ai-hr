@@ -687,6 +687,8 @@ export type LeaveHistoryMember = {
   unit: 'day' | 'hour'; durationType: string; hours: number | null;
   /** acb42d8f — a decision on this part has a reason or a remark. */
   hasRemark: boolean;
+  /** a57a182b — cancelled because approved Sick Leave took its dates. */
+  replaced?: true;
 };
 export type LeaveHistoryLine = {
   /** The application's own id: its first segment for a split application (that row keeps the original id). */
@@ -706,13 +708,16 @@ export type LeaveHistoryLine = {
   emergency: boolean;
   /** At least one decision on it has a reason or a remark. */
   hasRemark: boolean;
+  /** a57a182b — approved Sick Leave took some of its dates and the rest is approved: "Adjusted", beside the status. */
+  adjusted?: true;
   members: LeaveHistoryMember[];
 };
 
 /** a8ccc5ab — one line's status: Withdrawn = cancelled before any decision and never charged; Cancelled = cancelled
- *  after approval (or charged); Partially cancelled = some parts cancelled and some still approved. */
-export function deriveLeaveHistoryStatus(members: readonly Pick<LeaveHistoryMember, 'status' | 'charged' | 'decidedAt'>[]): LeaveHistoryStatus {
-  const statuses = new Set(members.map((m) => m.status));
+ *  after approval (or charged); Partially cancelled = some parts cancelled and some still approved. a57a182b: a part that approved
+ *  Sick Leave replaced was not cancelled by anybody, so the rest of its application is Approved (and adjusted). */
+export function deriveLeaveHistoryStatus(members: readonly Pick<LeaveHistoryMember, 'status' | 'charged' | 'decidedAt' | 'replaced'>[]): LeaveHistoryStatus {
+  const left = members.filter((m) => !m.replaced), statuses = new Set((left.some((m) => m.status === 'approved') ? left : members).map((m) => m.status));
   if (statuses.has('cancelled') && statuses.has('approved')) return 'partiallyCancelled';
   if (statuses.size === 1 && statuses.has('cancelled')) {
     return members.some((m) => m.charged || m.decidedAt != null) ? 'cancelled' : 'withdrawn';
@@ -741,7 +746,7 @@ export type LeaveHistoryPage = {
 type MemberRow = {
   requestId: string; leaveTypeId: string; leaveType: string; leaveCode: string; startDate: string; endDate: string; days: string;
   status: string; unpaidDays: string | null; charged: boolean; decidedAt: string | null; hasDocument: boolean; parentGroupId: string | null;
-  unit: string; durationType: string; hours: string | null; hasRemark: boolean;
+  unit: string; durationType: string; hours: string | null; hasRemark: boolean; replaced: boolean;
   emergency: boolean; createdAt: string; externalReference: string | null; appliedOn: string;
 };
 
@@ -761,7 +766,7 @@ const memberColumns = sql`
       r.id as "requestId", r.leave_type_id as "leaveTypeId", lt.name as "leaveType", lt.code as "leaveCode", lt.leave_unit as unit,
       r.start_date::text as "startDate", r.end_date::text as "endDate", r.days::text as days, r.status::text as status,
       r.duration_type as "durationType", r.hours::text as hours,
-      r.unpaid_days::text as "unpaidDays", r.decided_at::text as "decidedAt", r.parent_group_id as "parentGroupId",
+      r.unpaid_days::text as "unpaidDays", r.decided_at::text as "decidedAt", r.parent_group_id as "parentGroupId", r.replaced_by_request_id is not null as replaced,
       exists (select 1 from ${leaveLedger} l where l.source_request_id = r.id and l.entry_type = 'debit') as charged,
       exists (select 1 from leave_request_attachment a where a.leave_request_id = r.id) as "hasDocument",
       (exists (select 1 from leave_request_date rd where rd.leave_request_id = r.id and nullif(btrim(rd.reject_reason), '') is not null)
@@ -779,6 +784,7 @@ const toMember = (m: MemberRow): LeaveHistoryMember => ({
   requestId: m.requestId, leaveTypeId: m.leaveTypeId, leaveType: m.leaveType, leaveCode: m.leaveCode, startDate: m.startDate, endDate: m.endDate,
   days: Number(m.days), status: m.status, unpaidDays: Number(m.unpaidDays ?? 0), charged: m.charged, decidedAt: m.decidedAt, hasDocument: m.hasDocument,
   unit: m.unit === 'hour' ? 'hour' : 'day', durationType: m.durationType, hours: m.hours == null ? null : Number(m.hours), hasRemark: m.hasRemark,
+  ...(m.replaced ? { replaced: true as const } : {}),
 });
 
 /** Every part of one application → its ONE line, in the list and in the open application alike. `group` is in date order. */
@@ -796,6 +802,7 @@ function historyLine(group: readonly MemberRow[]): LeaveHistoryLine {
     grouped: group.length > 1,
     emergency: group.some((m) => m.emergency),
     hasRemark: members.some((m) => m.hasRemark),
+    ...(members.some((m) => m.replaced) && members.some((m) => m.status === 'approved') ? { adjusted: true as const } : {}),
     members,
   };
 }
@@ -945,6 +952,17 @@ export type LeaveHistoryEvent = {
   splitFromId: string | null;
   /** A request to cancel that was closed because HR cancelled the leave itself. */
   superseded: boolean;
+  /** a57a182b — the other leave of a replacement: on the Annual Leave, the leave that took its dates; on the approval of that leave,
+   *  each Annual Leave application it took dates from. */
+  replacements?: LeaveHistoryReplacement[];
+};
+export type LeaveHistoryReplacement = {
+  otherId: string;
+  /** The name of the leave that replaced; null on its own side, where the other is Annual Leave. */
+  otherType: string | null;
+  reasonCode: string | null;
+  dates: string[];
+  returnedDays: number;
 };
 export type LeaveHistoryCancellation = {
   id: string; requestId: string; dates: string[]; status: string; reason: string | null; requestedAt: string;
@@ -1029,13 +1047,14 @@ export async function leaveManagementHistoryDetailsTx(
     order by c.created_at, c.id limit 50
   `);
   const groups = [...new Set(rows.map((r) => r.parentGroupId).filter((g): g is string => g != null))];
-  const events = await tx.execute<Omit<LeaveHistoryEvent, 'dateReasons' | 'cancelledIds'> & { dateReasons: unknown; cancelledIds: unknown }>(sql`
+  const events = await tx.execute<Omit<LeaveHistoryEvent, 'dateReasons' | 'cancelledIds' | 'replacements'> & { dateReasons: unknown; cancelledIds: unknown; replacements: unknown }>(sql`
     select ev.aggregate_id as "subjectId", ev.event_type as type, ${instantSql(sql`ev.occurred_at`)} as at,
       case when ev.actor_type = 'user' then ${actorDisplayNameSql(sql`ev.actor_id`)} end as actor, ev.actor_type = 'system' as automatic,
       case when jsonb_typeof(ev.payload -> 'step') = 'number' then (ev.payload ->> 'step')::int end as "stepIndex", ev.payload ->> 'kind' as "approverKind",
       ${decisionRemarkSql(sql`ev.payload`)} as remark, ${actingNoteSql(sql`ev.payload`)} as "actingNote", nullif(btrim(ev.payload ->> 'reason'), '') as reason, ev.payload -> 'perDate' as "dateReasons",
       ev.payload ->> 'cancelDate' as "cancelDate", ev.payload -> 'cancelledRowIds' as "cancelledIds", ev.payload ->> 'splitFromRequestId' as "splitFromId",
-      coalesce(ev.payload ->> 'supersededByAdminCancellation' = 'true', false) as superseded
+      coalesce(ev.payload ->> 'supersededByAdminCancellation' = 'true', false) as superseded,
+      case ev.event_type when 'leave-request.replaced' then jsonb_build_array(ev.payload) when 'leave-request.approved' then ev.payload -> 'replacedAnnualLeave' end as replacements
     from domain_event ev
     where ev.tenant_id = app.current_tenant_id() and ev.aggregate_type = any('{leave-request,leave-cancellation-request}'::text[])
       and ev.aggregate_id = any(${uuidArrayParam([...new Set([...ids, ...groups, ...cancellations.map((c) => c.id)])])})
@@ -1049,6 +1068,13 @@ export async function leaveManagementHistoryDetailsTx(
     where ${anyUuid(sql`a.leave_request_id`, ids)} order by a.created_at, a.id limit 50
   `);
   const texts = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+  const replacementsOf = (value: unknown): LeaveHistoryReplacement[] => (Array.isArray(value) ? (value as Record<string, unknown>[]) : []).flatMap((r) => {
+    const otherId = r?.replacedByRequestId ?? r?.requestId;
+    return typeof otherId !== 'string' ? [] : [{
+      otherId, otherType: typeof r.replacedByTypeName === 'string' ? r.replacedByTypeName : null, reasonCode: typeof r.reasonCode === 'string' ? r.reasonCode : null,
+      dates: texts(r.dates).sort(), returnedDays: Number(r.returnedDays ?? 0),
+    }];
+  });
   return {
     line: historyLine(rows),
     reason: rows.find((r) => r.reason)?.reason ?? null,
@@ -1058,8 +1084,8 @@ export async function leaveManagementHistoryDetailsTx(
       decision: { by: r.partDecidedBy, at: r.partDecidedAt, actingMode: r.partActingMode, onBehalfOf: r.partOnBehalfOf },
       steps: r.steps ?? [], dates: r.dates ?? [],
     })),
-    events: events.map((e) => ({
-      ...e, cancelledIds: texts(e.cancelledIds),
+    events: events.map(({ replacements, ...e }) => ({
+      ...e, cancelledIds: texts(e.cancelledIds), ...(Array.isArray(replacements) && replacements.length > 0 ? { replacements: replacementsOf(replacements) } : {}),
       dateReasons: (Array.isArray(e.dateReasons) ? (e.dateReasons as { date?: unknown; rejectReason?: unknown }[]) : [])
         .flatMap((d) => (typeof d?.date === 'string' ? [{ date: d.date, reason: typeof d.rejectReason === 'string' && d.rejectReason.trim() ? d.rejectReason : null }] : [])),
     })),

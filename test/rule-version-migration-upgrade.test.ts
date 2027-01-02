@@ -18,6 +18,7 @@ import {adminCtx,closeAll,owner,resetDb,seedBase} from './harness';
 import {copyTenantRowsAtPrefix} from './helpers/prefix-seed';
 import {legacyAiSensitive} from './helpers/ai-sensitive-legacy';
 import {changedBy10950,minimumAfter10950} from './helpers/leave-minimum-10950';
+import {tickedBy11220} from './helpers/leave-replaces-annual-11220';
 import {leaveCategoryFor} from '../lib/leave-category';
 beforeAll(async()=>{await resetDb();});afterAll(closeAll);
 
@@ -83,6 +84,8 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
   // unpaid leave allowed, the only ones it marks).
   // 10930 (df384f3d) appends reason_shown: present and true (the Reason field stays) on every retained type.
   // 10940 (54667f1a) appends when HR last changed how the days arrive: present and null (no change recorded) on every one.
+  // 11220 (a57a182b) appends the tick "Replace approved Annual Leave on the same dates": present on every retained type, and on for
+  // the sick, hospitalization and maternity ones, whose rule version moves once (checked below).
   const EVENT_QUOTA_COLUMNS=['event_days_per_event','event_max_events','event_max_total_days'] as const;
   const APPROVAL_WORKFLOW_COLUMNS=['approval_template_id'] as const;
   const EARNING_COLUMNS=['earning_changed_at'] as const;
@@ -103,9 +106,10 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
    expect(value.half_shift_full_deduction,'leave_type.half_shift_full_deduction added by the tail, off').toBe(false);
    expect(value.entitlement_type,'leave_type.entitlement_type added by the tail, Balance-Based').toBe('balance');
    expect(value.reason_shown,'leave_type.reason_shown added by the tail, shown').toBe(true);
+   expect(value.replaces_annual_leave,'leave_type.replaces_annual_leave from '+JSON.stringify([value.role,value.code])).toBe(tickedBy11220(value));
    expect(Object.hasOwn(value,'category'),'leave_type.category added by the tail').toBe(true);
    expect(value.category,'leave_type.category placed from '+JSON.stringify([value.role,value.name])).toBe(leaveCategoryFor({role:value.role as string|null,name:value.name as string}));
-   const original={...value};delete original.min_days_per_application;delete original.pending_year_cycle_job_id;delete original.ai_sensitive;delete original.category;delete original.follow_replacement_credit;delete original.half_shift_full_deduction;delete original.entitlement_type;delete original.reason_shown;
+   const original={...value};delete original.min_days_per_application;delete original.pending_year_cycle_job_id;delete original.ai_sensitive;delete original.category;delete original.follow_replacement_credit;delete original.half_shift_full_deduction;delete original.entitlement_type;delete original.reason_shown;delete original.replaces_annual_leave;
    for(const column of [...EVENT_QUOTA_COLUMNS,...TABLE_CARRY_COLUMNS,...RESIGNATION_COLUMNS,...APPROVAL_WORKFLOW_COLUMNS,...EARNING_COLUMNS])delete original[column];
    return {value:original};
   })});
@@ -143,10 +147,10 @@ it('applies the Teras tail from 0890/0891 on over populated leave policy and app
   const afterLedger=await target.db.execute<{hash:string;created_at:string}>(sql`select hash,created_at::text from drizzle.__drizzle_migrations order by created_at,id`);
   expect(afterLedger.slice(0,installed.length)).toEqual(beforeLedger);
   expect(afterLedger.slice(installed.length)).toEqual(tail.map(({tag,when})=>({hash:createHash('sha256').update(readFileSync(`db/migrations/${tag}.sql`)).digest('hex'),created_at:String(when)})));
-  // Versioned at 1 by the tail; a leave type 10020 backfilled moved once more, and one 10950 gave a minimum once more again
-  // (each its documented trigger effect).
+  // Versioned at 1 by the tail; a leave type 10020 backfilled moved once more, and one 10950 gave a minimum once more again,
+  // and one 11220 ticked once more (each its documented trigger effect).
   const typeVersions=Object.fromEntries(((await target.client.unsafe(`select id::text as id,rule_version from public.leave_type`)) as unknown as {id:string;rule_version:number}[]).map(row=>[row.id,row.rule_version]));
-  expect(typeVersions).toEqual(Object.fromEntries([...oldTypes.keys()].map(id=>[id,1+(backfilled.has(id)?1:0)+(changedBy10950(oldTypes.get(id)!)?1:0)])));
+  expect(typeVersions).toEqual(Object.fromEntries([...oldTypes.keys()].map(id=>[id,1+(backfilled.has(id)?1:0)+(changedBy10950(oldTypes.get(id)!)?1:0)+(tickedBy11220(oldTypes.get(id)!)?1:0)])));
   for(const table of ['leave_approval_policy','leave_approval_template']){
    expect(await target.client.unsafe(`select distinct rule_version from public.${table}`)).toEqual([{rule_version:1}]);
   }

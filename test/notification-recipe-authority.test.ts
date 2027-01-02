@@ -1,6 +1,7 @@
 /** Canonical recipe binding models only; actual audience/RLS proof remains native. */
 import {expect,it} from 'vitest';
 import {createNotificationRegistry,assertNotificationRecipeAudience,type NotificationRecipientReaders,type NotificationPayload,type NotificationSpec,type EventRef} from '../core/notification-registry';
+import {OWN_LEAVE_LIST_PATH} from '../lib/own-leave-list';
 import {nativeNotificationReaderSupport,nativeNotificationRecipeImplemented,notificationWorkerProjectionContract,notificationWorkerAssessmentContract,notificationWorkerProjection,UnsupportedNotificationFacts} from '../lib/notification-worker/projection';
 type Probe={calls:Array<{port:string;selector?:string}>};
 const subject='00000000-0000-4000-8000-000000000001',resolved='00000000-0000-4000-8000-000000000002';
@@ -9,7 +10,7 @@ const port=(name:string)=>(state:Probe)=>{state.calls.push({port:name});return P
 const readers:NotificationRecipientReaders<Probe>={
  probation:port('probation'),contract:port('contract'),onboardingDigest:port('onboardingDigest'),assessmentReminder:port('assessmentReminder'),
  rewardSuspension:port('rewardSuspension'),rewardUploadChecker:port('rewardUploadChecker'),rewardUploadReady:port('rewardUploadReady'),rewardRouted:port('rewardRouted'),rewardReviewCancelled:port('rewardReviewCancelled'),rewardPreparationReleased:port('rewardPreparationReleased'),rewardPreparationChanged:port('rewardPreparationChanged'),rewardPreparationInvalidated:port('rewardPreparationInvalidated'),rewardPoolChanged:port('rewardPoolChanged'),rewardApproved:port('rewardApproved'),rewardPlanRebound:port('rewardPlanRebound'),rewardPlanCompanyAdded:port('rewardPlanCompanyAdded'),rewardConfigChanged:port('rewardConfigChanged'),rewardLimitsReapplied:port('rewardLimitsReapplied'),rewardBranchInputsChanged:port('rewardBranchInputsChanged'),rewardOffcycleOpened:port('rewardOffcycleOpened'),rewardDataUpdated:port('rewardDataUpdated'),rewardDataFinal:port('rewardDataFinal'),rewardDataSyncFailed:port('rewardDataSyncFailed'),rewardEligibilityChanged:port('rewardEligibilityChanged'),
- leaveSubmitted:port('leaveSubmitted'),leaveCancellationSubmitted:port('leaveCancellationSubmitted'),overtimeSubmitted:port('overtimeSubmitted'),readinessNudge:port('readinessNudge'),peerFeedback:port('peerFeedback'),
+ leaveSubmitted:port('leaveSubmitted'),leaveCancellationSubmitted:port('leaveCancellationSubmitted'),leaveHr:port('leaveHr'),overtimeSubmitted:port('overtimeSubmitted'),readinessNudge:port('readinessNudge'),peerFeedback:port('peerFeedback'),
  assessmentReviewTask:(state,_event,phase)=>{state.calls.push({port:'assessmentReviewTask',selector:phase});return Promise.resolve([resolved]);},
  assessmentKpiApproval:port('assessmentKpiApproval'),legacyReviewStarted:port('legacyReviewStarted'),legacyReviewEvaluated:port('legacyReviewEvaluated'),legacyReviewDecidedLetter:port('legacyReviewDecidedLetter'),legacyReviewReminder:port('legacyReviewReminder'),
  delegationStarted:port('delegationStarted'),delegationEnded:port('delegationEnded'),leaveEscalation:port('leaveEscalation'),attendanceEscalation:port('attendanceEscalation'),automaticReviewChase:port('automaticReviewChase'),
@@ -18,7 +19,7 @@ const readers:NotificationRecipientReaders<Probe>={
 };
 const registry=createNotificationRegistry(readers),recipes=Object.entries(registry).flatMap(([eventType,value])=>(Array.isArray(value)?value:[value]).map(spec=>({eventType,spec})));
 const eligible=(spec:NotificationSpec<Probe>):NotificationPayload=>spec.recipientGuard?{[spec.recipientGuard.field]:spec.recipientGuard.not?false:true}:{};
-const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','supportDesk','payrollSubmissionNotice','rewardPlanCompanyAdded','rewardPlanRebound','rewardReviewCancelled','rewardConfigChanged','rewardLimitsReapplied','rewardBranchInputsChanged','rewardOffcycleOpened','rewardDataUpdated','rewardDataFinal','rewardDataSyncFailed','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase','rewardEligibilityChanged']);
+const unsupported=new Set(['attendanceEscalation','bulkJobInitiator','supportDesk','payrollSubmissionNotice','rewardPlanCompanyAdded','rewardPlanRebound','rewardReviewCancelled','rewardConfigChanged','rewardLimitsReapplied','rewardBranchInputsChanged','rewardOffcycleOpened','rewardDataUpdated','rewardDataFinal','rewardDataSyncFailed','rewardPreparationReleased','rewardPreparationChanged','rewardPreparationInvalidated','probation','leaveSubmitted','leaveCancellationSubmitted','leaveHr','overtimeSubmitted','readinessNudge','peerFeedback','assessmentReviewTask','assessmentKpiApproval','legacyReviewStarted','legacyReviewEvaluated','legacyReviewDecidedLetter','legacyReviewReminder','leaveEscalation','automaticReviewChase','missingClockFollowup','passportFollowup','lifecycleFollowup','employeeLoopDigest','approvalChase','rewardEligibilityChanged']);
 
 // Reviewed domain identities, independent of the registry's runtime count/factory expansion.
 const expectedRecipeKeys=[
@@ -56,6 +57,9 @@ const expectedRecipeKeys=[
  'leave-request.escalation-due|leave.escalation',
  'leave-request.on-behalf-decided|leave.on-behalf-decided',
  'leave-request.rejected|leave.rejected',
+ // a57a182b: approved Sick Leave replaces approved Annual Leave (the employee), and days back in a past leave year (HR).
+ 'leave-request.replaced|leave.replaced',
+ 'leave-request.returned-to-closed-year|leave.returned-to-closed-year',
  'leave-request.self-cancelled|leave.self-cancelled',
  'letter-request.declined|letter-request.declined',
  'notice.published|notice.published',
@@ -182,6 +186,22 @@ it('names the Leave helper that withdrew a request, and only for the database\'s
   .toBe("An employee's Leave helper withdrew their Fictional Leave application (2026-12-21 → 2026-12-22).");
  for(const agentAttribution of [null,'leave',{kind:'loop',agentKey:'leave'},{kind:'mandate',agentKey:'other'}])
   expect(selected.render({...facts,agentAttribution},event).body).toBe(person);
+});
+
+it('tells the employee which Annual Leave dates an approved sick leave replaced, and HR only of days back in a past leave year (a57a182b)',()=>{
+ const registry=createNotificationRegistry(readers),employee=registry['leave-request.replaced'],hr=registry['leave-request.returned-to-closed-year'];
+ if(!employee||Array.isArray(employee)||!hr||Array.isArray(hr))throw Error('One explicit recipe each required');
+ const facts={leaveTypeName:'Annual Leave',replacedByTypeName:'Medical Leave',dates:['2027-01-12','2027-01-13'],returnedDays:2,unpaidDays:0};
+ expect(employee.render(facts,event)).toEqual({severity:'info',title:'Annual Leave replaced',linkPath:`${OWN_LEAVE_LIST_PATH}?request=${event.aggregateId}`,
+  body:'Your Medical Leave was approved, so 12-Jan-2027, 13-Jan-2027 were taken out of your Annual Leave. 2 days went back to your balance.'});
+ expect(employee.render({...facts,dates:['2027-01-12'],returnedDays:0,unpaidDays:1},event).body).toBe('Your Medical Leave was approved, so 12-Jan-2027 was taken out of your Annual Leave.');
+ expect(employee.render({...facts,closedYearDays:1,closedYearEndedOn:'2026-12-31',withdrawnCancellationDates:['2027-01-13','2027-01-14']},event).body)
+  .toBe('Your Medical Leave was approved, so 12-Jan-2027, 13-Jan-2027 were taken out of your Annual Leave. 2 days went back to your balance. Of these, 1 day belongs to the leave year that ended on 31-Dec-2026, and the carry forward rule may take it away again. Your request to cancel 13-Jan-2027, 14-Jan-2027 was withdrawn, because some of its dates are no longer in this leave. Ask again for the other dates if you still need to.');
+ // Annual Leave that still waits has no type name in the event: its approved dates were taken out, and nothing had been charged yet.
+ expect(employee.render({...facts,leaveTypeName:null,returnedDays:0},event).title).toBe('Annual Leave replaced');
+ expect(hr.render({...facts,closedYearDays:3,closedYearEndedOn:'2026-12-31'},event)).toEqual({severity:'action',title:'Leave days returned to a past leave year',
+  body:"An approved Medical Leave replaced Annual Leave, and 3 day(s) went back to the leave year that ended on 31-Dec-2026. The carry forward rule may take them away again. Check the employee's balance.",
+  linkPath:`/admin/leave-config/leave-management?tab=history&emp=${subject}`});
 });
 
 const preparationRecipes=[

@@ -2299,7 +2299,7 @@ export function listLeaveTypeApplicationRules(
   ctx: SessionContext,
   opts: { reasonsFor?: string | null; scheduleFor?: string | null; drawnFor?: string | null } = {},
   outerTx?: Tx,
-): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null; proration: LeaveTypeProrationView | null; drawn: LeaveTypeDrawn | null }[]> {
+): Promise<{ id: string; minDaysPerApplication: string | null; keptDurations: string[] | null; hasApplications: boolean; halfShiftFullDeduction: boolean; replacesAnnualLeave: boolean; approvalTemplateId: string | null; reasonOptions: LeaveTypeReasonOption[] | null; schedule: StoredLeaveTypeSchedule | null; proration: LeaveTypeProrationView | null; drawn: LeaveTypeDrawn | null }[]> {
   return inTenantTransaction(ctx, outerTx, async (tx) => {
     const rows = await tx
       .select({
@@ -2310,6 +2310,7 @@ export function listLeaveTypeApplicationRules(
         // subquery would resolve to lr.id and so never match.
         hasApplications: sql<boolean>`exists (select 1 from leave_request lr where lr.leave_type_id = leave_type.id)`,
         halfShiftFullDeduction: leaveType.halfShiftFullDeduction,
+        replacesAnnualLeave: leaveType.replacesAnnualLeave,
         approvalTemplateId: leaveType.approvalTemplateId,
         reasonOptions: leaveTypeReasonOptionsSql(opts.reasonsFor ?? null),
         schedule: leaveTypeScheduleSql(opts.scheduleFor ?? null),
@@ -2772,6 +2773,8 @@ const leaveRequestSelection = {
   leaveCounting: leaveType.counting,
   leaveDayTypeInclusion: leaveType.dayTypeInclusion,
   typeCode: leaveType.code,
+  // a57a182b — the stored tick: only these rows are asked which approved Annual Leave they meet.
+  replacesAnnualLeave: leaveType.replacesAnnualLeave,
   appliedOn: leaveRequest.createdAt,
   startDate: leaveRequest.startDate,
   endDate: leaveRequest.endDate,

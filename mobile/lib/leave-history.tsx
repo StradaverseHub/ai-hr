@@ -219,6 +219,12 @@ export function LeaveDetailScreen({ id }: { id: string }) {
             : t('leaveCancelledOn', { date: fmtInstant(request.cancellation.cancelledAt) })}</Muted>
         {request.cancellation.reason && <Muted>{request.cancellation.reason}</Muted>}
       </Card>}
+      {/* a57a182b: approved Sick Leave took dates out of approved Annual Leave; the other application is one tap away. */}
+      {request.replacement && <Card>
+        {request.replacement.label && <Text style={{ color: palette.text, fontSize: 16, fontWeight: '600' }}>{request.replacement.label}</Text>}
+        <Muted>{request.replacement.text}</Muted>
+        {request.replacement.others.map((other) => <Button key={other.id} title={other.period} kind="quiet" onPress={() => router.push({ pathname: '/leave/[id]', params: { id: other.id } })} />)}
+      </Card>}
       {request.pendingCancellation && <Card>
         <Muted>{t('leaveCancellationRequested', { date: fmtInstant(request.pendingCancellation.requestedAt) })}</Muted>
         <Muted>{t('leaveCancellationDates', { dates: request.pendingCancellation.cancelDates.join(', ') })}</Muted>

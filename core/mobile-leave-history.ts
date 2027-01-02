@@ -22,13 +22,14 @@
  * Kept free of 'server-only' (mobile-command-receipt.ts says why).
  */
 import type { z } from 'zod';
-import type { SessionContext } from '../db/client';
+import { withTenant, type SessionContext } from '../db/client';
 import { countLeaveRequestsByStatus, employeeCancelOffers, leaveRequestDateBreakdown, listLeaveRequestsPage, pendingCancellationProgress } from './read';
 import { ownLeaveApprovalTrails, ownLeaveCancellations, ownLeaveRejections, type OwnApprovalTrail } from './my-leave';
 import { withMobileCommandReceipt } from './mobile-command-receipt';
 import * as leave from '../packs/leave/service';
 import { LeavePayrollBusyError, LeavePayrollClosedError } from '../packs/payroll/service';
 import { todayInKualaLumpur } from '../lib/hr-date';
+import { replacementNote } from '../lib/leave-annual-replacement-words';
 import { publicErrorMessage } from '../lib/public-error';
 import { applicationDateOutcomeRows, approverKindLabelKey, ownLeaveStatusKey, ownLeaveWithdrawable, pendingApprovalLine, stepApproverNames } from '../lib/my-leave-history';
 import { leaveStepLevels, openLeaveSteps, type LeaveStepState } from '../lib/leave-open-steps';
@@ -43,6 +44,8 @@ type Row = Awaited<ReturnType<typeof listLeaveRequestsPage>>['rows'][number];
 type Status = (typeof LEAVE_REQUEST_STATUSES)[number];
 /** The approver kind's server-translated label (leaveApproval.*), or null. Injected so core stays catalogue-free. */
 export type KindLabel = (labelKey: string) => string | null;
+/** `leave.annualReplacement.*` in the caller's language, injected for the same reason (board a57a182b). */
+export type ReplacementText = (key: string, values?: Record<string, string | number>) => string | null;
 
 const iso = (d: Date | string | null | undefined): string | null => (d == null ? null : (d instanceof Date ? d : new Date(String(d))).toISOString());
 const durationOf = (v: string | null) => (v === 'half_day_am' || v === 'half_day_pm' || v === 'hourly' ? v : 'full_day');
@@ -125,17 +128,18 @@ function approvalLevels(r: Row, trail: OwnApprovalTrail | undefined, kindLabel: 
 }
 
 /** One of the caller's own requests on `employmentId`, with everything the web's View panel shows. */
-export async function ownLeaveRequestDetail(ctx: SessionContext, employmentId: string, id: string, kindLabel: KindLabel): Promise<LeaveRequestDetailResult> {
+export async function ownLeaveRequestDetail(ctx: SessionContext, employmentId: string, id: string, kindLabel: KindLabel, replacementText?: ReplacementText): Promise<LeaveRequestDetailResult> {
   const r = await ownRow(ctx, employmentId, id);
   if (!r) return { outcome: 'refused', code: 'not_found' };
   const today = todayInKualaLumpur();
-  const [breakdown, offers, progress, trails, cancellations, rejections] = await Promise.all([
+  const [breakdown, offers, progress, trails, cancellations, rejections, notes] = await Promise.all([
     leaveRequestDateBreakdown(ctx, r.id),
     employeeCancelOffers(ctx, [r], today),
     r.status === 'approved' && r.pendingCancellationId ? pendingCancellationProgress(ctx, [r.pendingCancellationId]) : Promise.resolve(new Map()),
     ownLeaveApprovalTrails(ctx, [r.id]),
     r.status === 'cancelled' ? ownLeaveCancellations(ctx, [r.id]) : Promise.resolve(new Map()),
     r.status === 'rejected' ? ownLeaveRejections(ctx, [r.id]) : Promise.resolve(new Map()),
+    replacementText && (r.status === 'approved' || r.status === 'cancelled') ? withTenant(ctx, (tx) => leave.storedLeaveNotesTx(tx, [r.id]), { readOnlySnapshot: true }) : null,
   ]);
   const trail = trails.get(r.id);
   // The web's rule: the application's per-date outcome when there is one, else this row's own per-date record.
@@ -148,6 +152,8 @@ export async function ownLeaveRequestDetail(ctx: SessionContext, employmentId: s
   const cancelLevels = leaveStepLevels<LeaveStepState>(pending?.levels ?? []), waitingAt = cancelLevels.findIndex((level) => level.some((step) => step.status === 'pending'));
   const withdraw = ownLeaveWithdrawable(r);
   const hourly = r.durationType === 'hourly';
+  // a57a182b: what approved Sick Leave replaced, said on both of the employee's applications.
+  const note = replacementText ? replacementNote(notes?.replacements.get(r.id), (key, values) => replacementText(key, values) ?? '') : null;
   return {
     outcome: 'found',
     request: {
@@ -167,6 +173,7 @@ export async function ownLeaveRequestDetail(ctx: SessionContext, employmentId: s
       } : null,
       // The web offers Edit/Withdraw on a withdrawable row and otherwise the Cancel dates offer (null ⇒ none).
       actions: { withdraw, cancelDates: withdraw ? null : (offers.get(r.id) ?? null) },
+      replacement: note?.text ? { label: note.adjusted, text: note.text, others: note.others } : null,
     },
   };
 }
@@ -177,7 +184,7 @@ const NOT_FOUND = { outcome: 'refused', code: 'not_found' } as const;
 const KNOWN = new Set<string>(LEAVE_COMMAND_REFUSALS);
 /** The leave pack's own refusal classes, by the export-name allowlist the v1 submit route uses. */
 const isLeaveDomainError = (e: unknown) => Object.entries(leave).some(([n, v]) =>
-  /^(Leave|ReplacementCredit|InsufficientLeave|NegativeLeave|HourlyLeave|MissingReject).*Error$/.test(n) && typeof v === 'function' && e instanceof (v as typeof Error));
+  /^(Leave|ReplacementCredit|InsufficientLeave|NegativeLeave|HourlyLeave|MissingReject|AnnualLeave).*Error$/.test(n) && typeof v === 'function' && e instanceof (v as typeof Error));
 
 /** A leave service refusal as its v2 code (+ the domain's own sentence); anything else is rethrown (a 500). */
 export function leaveCommandRefusal(e: unknown): LeaveCommandRefusal {
