@@ -173,8 +173,9 @@ describe('67038202 · Replacement Credit',()=>{
 });
 
 describe('67038202 · who it does not reach',()=>{
- it('days before the Applies from date of the version that has it, also when they are counted again',async()=>{
-  const {employmentId,versionId}=await company(),before=day(2),after=day(12);
+ it('days before the Applies from date of the version that has it, also when they are counted again; from that date on it reaches them, also one already applied for',async()=>{
+  const {employmentId,personId,versionId}=await company(),before=day(2),after=day(12),asked=day(13);
+  await configureAttendanceSubmissionFixtures(b);const approver=await participantApprover(b),id=await ask(await employeeCtx(b,personId),employmentId,asked);
   await work(employmentId,before,'20:00:00');
   const was=await recorded(employmentId,before);
   expect(was.result).toMatchObject({minutes:'120/1'});expect(was.evidence).not.toContain('"minuteDeduction"');expect(JSON.stringify(was.mark)).not.toContain('"minuteDeduction"');
@@ -192,6 +193,9 @@ describe('67038202 · who it does not reach',()=>{
   expect(again.result).toEqual(was.result);expect(again.evidence).not.toContain('"minuteDeduction"');
   await work(employmentId,after,'20:00:00');
   expect((await recorded(employmentId,after)).result).toMatchObject({minutes:'90/1',worked:[120]});
+  // The group took its rules from the pattern when the request was filed, so the version in force on the day decides, not the one of the day it was filed.
+  await work(employmentId,asked,'20:00:00');
+  expect(await listAttendanceCorrections(approver.ctx,{requestId:id})).toMatchObject([{id,status:'pending',systemOtMinutes:120,minuteDeduction:WITHIN}]);
  },240_000);
  it('a Schedule Group that holds its own rules, whatever its pattern says',async()=>{
   const {employmentId}=await company({deduction:WITHIN,version:1}),date=day(source());
