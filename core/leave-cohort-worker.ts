@@ -8,6 +8,7 @@ import {randomUUID} from 'node:crypto';
 import {withTenant, type SessionContext, type Tx} from '../db/client';
 import {isAdmin} from '../lib/authz-model';
 import {publicErrorMessage} from '../lib/public-error';
+import {accrualDaysOf} from '../lib/leave-generation-days';
 import {generationTargetMode, type GenerationFailureReason} from '../lib/leave-generation-status';
 import {applyGenerationAccrual, assertInformationLeavePeriodTx, informationLeaveReviewEmploymentIdsTx, readEarnedAccrualRunInputsTx, type EarnedAccrualRunInputs, completeLeaveGeneration, leaveGenerationHandover, openLeaveYear, planLeaveGeneration,
   startGenerationAccrual, type EarnedAccrualResult, type FailedAccrualCall, type LeaveGenerationAccrualCall, type LeaveGenerationPlan, type LeaveGenerationResult, type LeaveYearGrantRow} from '../packs/leave/service';
@@ -172,8 +173,10 @@ type OpenStepResult = {rows: LeaveYearGrantRow[]; summary: LeaveCohortSummary | 
   review?: string[];
   /** What the batch read (core/leave-stage.ts), compared at release. */
   fp?: Record<string, string>; configFp?: string};
-type AccrueStepResult = {skip: true; error?: undefined} | {skip?: undefined; error: string; reason?: GenerationFailureReason} | (AccrualBatchOutcome & {skip?: undefined; error?: undefined});
-const isAccrued = (r: AccrueStepResult): r is AccrualBatchOutcome & {skip?: undefined; error?: undefined} => !r.skip && !r.error;
+/** ea0042b0 — `others`: the engine's summaries for the last days of service in this batch, beside the one for the call's own day. */
+type GenerationAccrualOutcome = AccrualBatchOutcome & {others?: LeaveCohortSummary[]};
+type AccrueStepResult = {skip: true; error?: undefined} | {skip?: undefined; error: string; reason?: GenerationFailureReason} | (GenerationAccrualOutcome & {skip?: undefined; error?: undefined});
+const isAccrued = (r: AccrueStepResult): r is GenerationAccrualOutcome & {skip?: undefined; error?: undefined} => !r.skip && !r.error;
 const generationPlanOf = (job: BulkJobRow) => (job.plan ?? {}) as GenerationStoredPlan;
 /** Release attempts before the job gives up because the selected employees keep changing (then nothing is kept). */
 export const LEAVE_STAGE_RELEASE_ATTEMPTS = 40;
@@ -217,6 +220,14 @@ async function openBatchTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, plan: L
   const fp = await leaveStageFingerprintsTx(tx, employmentIds, stagesOf(stage));
   return {rows: res.rows, summary, granted: res.granted, skipped: res.skipped, forfeits: res.forfeits, ...(review.length ? {review} : {}), fp, configFp: await leaveConfigFingerprintTx(tx)};
 }
+/** ea0042b0 — one batch's outcome over the days it was asked for. One day, which is every batch without somebody who joined and left in
+ *  the year, is that day's outcome as it is. */
+function accrualOfDays([first, ...rest]: AccrualBatchOutcome[]): GenerationAccrualOutcome {
+  if (!rest.length) return first;
+  const all = [first, ...rest];
+  return {summary: first.summary, others: rest.flatMap(o => o.summary ?? []), granted: all.reduce((n, o) => n + o.granted, 0), forfeits: all.reduce((n, o) => n + o.forfeits, 0),
+    pairs: all.flatMap(o => o.pairs), typeNames: [...new Map(all.flatMap(o => o.typeNames)).entries()]};
+}
 /** One earned batch of one part, staged: the batch's own handed employees across the part's handed leave types. A
  * refusal is returned (its writes rolled back by the savepoint), never thrown: it fails that earned part only. */
 async function accrueBatchTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, plan: LeaveGenerationPlan, stage: GenerationStage, part: AccrualPart, opens: OpenStepResult[], batch: string[]): Promise<AccrueStepResult> {
@@ -231,7 +242,11 @@ async function accrueBatchTx(tx: Tx, ctx: SessionContext, job: BulkJobRow, plan:
   if (!employmentIds.length) return {skip: true};
   await useLeaveStageTx(tx, part.stage, stagesOf(stage));
   try {
-    return await tx.transaction(savepoint => earnedAccrualBatchTx(savepoint, ctx, {asOf: call.asOf}, employmentIds, {leaveTypeIds: call.leaveTypeIds, generationRunId: job.id}));
+    return await tx.transaction(async savepoint => {
+      const days: AccrualBatchOutcome[] = [];
+      for (const day of accrualDaysOf(call, employmentIds)) days.push(await earnedAccrualBatchTx(savepoint, ctx, {asOf: day.asOf}, day.employmentIds, {leaveTypeIds: call.leaveTypeIds, generationRunId: job.id}));
+      return accrualOfDays(days);
+    });
   } catch (error) {
     if (isTransientBulkJobError(error)) throw error;
     // As in the synchronous run, a failed earned part is reported and never undoes the entitlement.
@@ -315,8 +330,12 @@ async function releaseUnit(ctx: SessionContext, job: BulkJobRow, unit: BulkJobUn
     for (const part of written) {
       const call = handover.calls.find(c => c.part === part.part);
       const accrues = (await appliedResults<AccrueStepResult>(tx, job, part.kind)).filter(isAccrued);
-      const accrual = call ? earnedAccrualRunSummary(accrues, call.employmentIds) : null;
-      if (accrual) await appendLeaveCohortSummaryTx(tx, ctx, 'leave.earned-accrual.run', accrual);
+      // ea0042b0 — one event for each day the part was worked out for, as the direct run leaves: one, unless somebody who left was picked.
+      const summaries = accrues.flatMap(o => [o.summary, ...(o.others ?? [])].map(summary => ({summary})));
+      for (const day of call ? accrualDaysOf(call) : []) {
+        const accrual = earnedAccrualRunSummary(summaries.filter(({summary}) => summary?.asOf === day.asOf), day.employmentIds);
+        if (accrual) await appendLeaveCohortSummaryTx(tx, ctx, 'leave.earned-accrual.run', accrual);
+      }
     }
     await setPlanTx(tx, unit, {released: true, restage: []});
   });

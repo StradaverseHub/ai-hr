@@ -18924,7 +18924,7 @@
         "joined_after_year": "Joins on {date}, after the {year} leave year ends",
         "left_before_year": "Left on {date}, before the {year} leave year starts",
         "not_started_yet": "Joins on {date}, later than today. Generate again once they have joined.",
-        "joined_and_left_in_year": "Joined and left within {year} ({from} to {to}); the entitlement was granted when they joined",
+        "joined_and_left_in_year": "Joined and left within {year} ({from} to {to}). To add earned leave, pick this employee by name.",
         "no_leave_type": "None of the chosen leave types has an entitlement table in force in {year}",
         "not_reached": "The run did not reach this employee"
       }

@@ -69,6 +69,10 @@
  * later ones included, and posts only a shortfall: an earlier month chosen later adds nothing and removes
  * nothing. Without a month (`plan.month` absent) the plan, the calls and the stored rows are what they were.
  *
+ * ── SOMEBODY WHO JOINED AND LEFT IN THE YEAR, PICKED BY NAME (ea0042b0) ───────────────────────────────
+ * A call is asked once more for each last day of service among such employees (`accrualDaysOf`): what they earned is worked out as at
+ * that day. Without one of them, which is every run by filters or by entitlement tables, a call is made once, as it always was.
+ *
  * ── NOBODY STOPS A RUN FOR EVERYBODY ELSE (fed8129b) ──────────────────────────────────────────────────
  * An employee whose record has a correction HR must review first is LEFT OUT of the run, and the run says so. It used to be refused
  * whole, for everyone. The engines' own guard is untouched and still refuses anything that includes them: this file, the background
@@ -96,7 +100,7 @@
  * what the plan's build notes ask for in as many words.
  */
 import { randomUUID } from 'node:crypto';
-import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, notInArray, sql, type SQL } from 'drizzle-orm';
 
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { appendEvent, actorOf } from '../db/events';
@@ -133,13 +137,14 @@ import {
 // a4c7243d stage 3 — the figure types, for the results list (screens read them from here, not the leave pack).
 export type { LeaveYearGrantFigures, LeaveYearGrantWarning } from './leave';
 import { actorDisplayNameSql } from './actor-display-names';
-import { resolveOrgCriteriaTargets, type OrgCriteria } from './org-criteria';
+import { orgCriteriaPredicate, resolveOrgCriteriaTargets, type OrgCriteria } from './org-criteria';
 import { isAdmin } from '../lib/authz-model';
 import { creditRunCovers, earnsOverYear, type LeaveEarningRow } from '../lib/leave-earning';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
 import { formatPayPeriodMonth, todayInKualaLumpur } from '../lib/hr-date';
 import { formatDmyTime } from '../lib/date-display';
 import { csvSafeCell } from '../lib/csv';
+import { accrualDaysOf } from '../lib/leave-generation-days';
 import { assertGenerationMonth, generationMonthKey, untilMonthAsOf } from '../lib/leave-generation-month';
 import { NOT_INCLUDED_REASONS, generationLinePasses, generationLineVerdict, generationResultVerdict, notIncludedReason, notIncludedVerdict, storedOutcome, type NotIncludedReason } from '../lib/leave-generation-results';
 import {
@@ -427,6 +432,11 @@ export type LeaveGenerationPlan = {
   asOf: string;
   asOfLate: string;
   targets: string[];
+  /**
+   * ea0042b0 — the employees HR picked by name who joined and left inside the year, with their last day of service: the day the earned
+   * accrual is asked for (`leaveGenerationHandover`). Absent when there are none, and in every other way of choosing.
+   */
+  leftInYear?: Record<string, string>;
   earnedAnnualTypeIds: string[];
   /** 54667f1a — those of them that are not Annual Leave. Absent when there are none. */
   otherEarningTypeIds?: string[];
@@ -464,12 +474,12 @@ async function ownCompaniesTx(tx: Tx, ctx: SessionContext): Promise<string[] | n
 
 /** The employments a run is for, in the order of their ids: matched, picked and employed, or in a table of its leave types, on either
  *  of its two dates. fed8129b: an administrator of some companies generates for those companies only, whoever else row security
- *  shows them. 470dbc9d: `tables` is what the tables left out, for the screen. */
+ *  shows them. 470dbc9d: `tables` is what the tables left out, for the screen. ea0042b0: and `leftInYear`, of the picked ones only. */
 async function selectedEmploymentsTx(
   tx: Tx,
   ctx: SessionContext,
   p: Pick<LeaveGenerationPlan, 'targetMode' | 'leaveTypeIds' | 'criteria' | 'givenIds' | 'asOf' | 'asOfLate'>,
-): Promise<{ targets: string[]; tables?: Omit<InEntitlementTables, 'employmentIds'> }> {
+): Promise<{ targets: string[]; tables?: Omit<InEntitlementTables, 'employmentIds'>; leftInYear?: Record<string, string> }> {
   const withinCompanies = (await ownCompaniesTx(tx, ctx)) ?? undefined;
   if (p.targetMode === 'tables') {
     const { employmentIds, ...tables } = await employmentsInEntitlementTablesTx(tx, { leaveTypeIds: p.leaveTypeIds, dates: [p.asOf, p.asOfLate], withinCompanies });
@@ -483,7 +493,38 @@ async function selectedEmploymentsTx(
         resolveOrgCriteriaTargets(tx, { criteria: {}, asOf: on, employmentIds: p.givenIds, withinCompanies })
       : resolveOrgCriteriaTargets(tx, { criteria: p.criteria, asOf: on, withinCompanies });
   const early = await at(p.asOf);
-  return { targets: p.asOfLate === p.asOf ? early : [...new Set([...early, ...(await at(p.asOfLate))])] };
+  if (p.asOfLate === p.asOf) return { targets: early };
+  const late = await at(p.asOfLate);
+  const left = p.targetMode === 'individual' ? await pickedAndLeftInYearTx(tx, p, withinCompanies) : [];
+  return {
+    targets: [...new Set([...early, ...late, ...left.map((e) => e.id)])],
+    ...(left.length ? { leftInYear: Object.fromEntries(left.map((e) => [e.id, e.lastDay])) } : {}),
+  };
+}
+
+/**
+ * ea0042b0 — OF THE EMPLOYEES HR PICKED BY NAME, those who joined in the year and left before its late edge. Neither of the two dates
+ * finds them, and nobody else adds what they earned: the hire grant gives nothing for a leave type that earns (core/org.ts). The
+ * shared predicate is asked as at each one's own joining date, so it stays the one definition of "employed", inside the same companies.
+ * Only for a run by name. Filters and entitlement tables never reach somebody who has come and gone. Nor does the Automatic
+ * Entitlement Scheduler through here: it asks for the last day itself, which is its late edge.
+ */
+async function pickedAndLeftInYearTx(
+  tx: Tx,
+  p: Pick<LeaveGenerationPlan, 'givenIds' | 'asOf' | 'asOfLate'>,
+  withinCompanies: string[] | undefined,
+): Promise<{ id: string; lastDay: string }[]> {
+  // ⚠️ An empty list is no restriction to the predicate, and here it has to be nobody.
+  if (p.givenIds.length === 0) return [];
+  return tx
+    .select({ id: employment.id, lastDay: sql<string>`${employment.terminatedOn}::text` })
+    .from(employment)
+    .where(and(
+      orgCriteriaPredicate({ criteria: {}, asOf: sql`${employment.hiredOn}`, employmentIds: p.givenIds, withinCompanies }),
+      gte(employment.hiredOn, p.asOf),
+      lt(employment.terminatedOn, p.asOfLate),
+    ))
+    .orderBy(employment.id);
 }
 
 /** fed8129b, 470dbc9d — everybody a run would be asked for, with nothing worked out: who is selected, and who was picked and is not.
@@ -548,12 +589,14 @@ export async function planLeaveGeneration(
   //     This is the pass that sees the joiners, and it reads their department / position as at then.
   //
   // The union only ever ADDS people, and every one it adds is re-tested by `openLeaveYear`'s own
-  // year-boundary conditions, so this widens WHO IS CONSIDERED and never what is granted. It is honest
-  // about one gap rather than hiding it: someone who joined AND left inside the year, both before the late
-  // edge, is in neither pass. Their entitlement was granted at hire and is theirs already.
+  // year-boundary conditions, so this widens WHO IS CONSIDERED and never what is granted.
+  //
+  // ea0042b0 — SOMEBODY WHO JOINED AND LEFT INSIDE THE YEAR, both before the late edge, is in neither pass. Leave given up front was
+  // given when they joined; leave that is earned over the year was not, and only HR can say that it is still due. So they are in the
+  // run when HR picks them by name, and in no other (`pickedAndLeftInYearTx`).
   const asOfLate = asOfForLeaveYear(year, today);
   // 470dbc9d — for a run over the entitlement tables this is where its employees are worked out: when it starts, by the server.
-  const { targets } = await withTenant(ctx, (tx) => selectedEmploymentsTx(tx, ctx, { targetMode, leaveTypeIds, criteria, givenIds, asOf, asOfLate }));
+  const { targets, leftInYear } = await withTenant(ctx, (tx) => selectedEmploymentsTx(tx, ctx, { targetMode, leaveTypeIds, criteria, givenIds, asOf, asOfLate }));
 
   // ⚠️⚠️ AN EMPTY TARGET SET MUST NOT MEAN "EVERYONE" — AND THE GUARD MUST SIT *BEFORE* THE ENGINE CALL.
   //
@@ -641,7 +684,7 @@ export async function planLeaveGeneration(
       : new Set<string>();
   // 790f6fbc — the types a month applies to are held back by the employee's OWN leave year, which may end before December.
   if (month) for (const key of await pairsWithNextCycleStarted(ctx, { employmentIds: targets, leaveTypeIds: month.leaveTypeIds, asOf: month.asOf, today })) nextYearStarted.add(key);
-  return { plan: { year, leaveTypeIds, targetMode, criteria, givenIds, today, asOf, asOfLate, targets, earnedAnnualTypeIds: [...earnedAnnualTypeIds], nextYearStarted: [...nextYearStarted], ...(month ? { month } : {}), ...(otherEarningTypeIds.length ? { otherEarningTypeIds } : {}) } };
+  return { plan: { year, leaveTypeIds, targetMode, criteria, givenIds, today, asOf, asOfLate, targets, ...(leftInYear ? { leftInYear } : {}), earnedAnnualTypeIds: [...earnedAnnualTypeIds], nextYearStarted: [...nextYearStarted], ...(month ? { month } : {}), ...(otherEarningTypeIds.length ? { otherEarningTypeIds } : {}) } };
 }
 
 /** 790f6fbc — does "Generate Entitlement Until Month" apply to this leave type? One that earns by the month (54667f1a: Annual
@@ -650,11 +693,12 @@ export function usesMonthlyAccrual(t: LeaveEarningRow & { accrualUnconfigured?: 
   return earnsOverYear(t) && t.accrualMethod === 'earned_monthly' && !isAccrualUnconfigured(t);
 }
 
-/** 790f6fbc — one accrual call of a run. 'rest' is the only one without a month. */
-export type LeaveGenerationAccrualCall = { part: 'rest' | 'monthly'; asOf: string; leaveTypeIds: string[]; employmentIds: string[] };
+/** 790f6fbc — one accrual call of a run. 'rest' is the only one without a month. ea0042b0: `lastDays` are its employees whose leave is
+ *  worked out for their last day of service instead, which is never after `asOf`. Absent when there are none. */
+export type LeaveGenerationAccrualCall = { part: 'rest' | 'monthly'; asOf: string; leaveTypeIds: string[]; employmentIds: string[]; lastDays?: Record<string, string> };
 
 /** r301 — which year-open lines the SAME generation hands to the earned accrual (see the notes in `generate`). */
-export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' | 'today' | 'asOfLate' | 'earnedAnnualTypeIds' | 'otherEarningTypeIds' | 'nextYearStarted' | 'month'>, engineRows: readonly LeaveYearGrantRow[]) {
+export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' | 'today' | 'asOfLate' | 'leftInYear' | 'earnedAnnualTypeIds' | 'otherEarningTypeIds' | 'nextYearStarted' | 'month'>, engineRows: readonly LeaveYearGrantRow[]) {
   const { year, today } = plan;
   const earnedAnnualTypeIds = new Set(plan.earnedAnnualTypeIds);
   const nextYearStarted = new Set(plan.nextYearStarted);
@@ -684,10 +728,14 @@ export function leaveGenerationHandover(plan: Pick<LeaveGenerationPlan, 'year' |
   /** The accrual calls the hand-over makes: none when there is nothing to hand over (or a future year), and one otherwise. A
    *  run until a month has a second one, for the leave types the month applies to, as at that month (790f6fbc). */
   const { month } = plan;
-  const callFor = (part: LeaveGenerationAccrualCall['part'], asOf: string, rows: readonly LeaveYearGrantRow[]): LeaveGenerationAccrualCall[] =>
-    rows.length > 0 && !skippedFutureYear
-      ? [{ part, asOf, leaveTypeIds: [...new Set(rows.map((r) => r.leaveTypeId))], employmentIds: [...new Set(rows.map((r) => r.employmentId))] }]
-      : [];
+  const callFor = (part: LeaveGenerationAccrualCall['part'], until: string, rows: readonly LeaveYearGrantRow[]): LeaveGenerationAccrualCall[] => {
+    if (rows.length === 0 || skippedFutureYear) return [];
+    const employmentIds = [...new Set(rows.map((r) => r.employmentId))];
+    // ea0042b0 — a run only for people who have left is worked out for the last of their last days, and says that date.
+    const left = Object.entries(plan.leftInYear ?? {}).filter(([id, lastDay]) => lastDay < until && employmentIds.includes(id));
+    const asOf = left.length < employmentIds.length ? until : left.map(([, lastDay]) => lastDay).sort()[left.length - 1];
+    return [{ part, asOf, leaveTypeIds: [...new Set(rows.map((r) => r.leaveTypeId))], employmentIds, ...(left.length ? { lastDays: Object.fromEntries(left) } : {}) }];
+  };
   const byMonth = (r: LeaveYearGrantRow) => month !== undefined && month.leaveTypeIds.includes(r.leaveTypeId);
   const calls = [
     ...callFor('rest', plan.asOfLate, handedLines.filter((r) => !byMonth(r))),
@@ -719,8 +767,13 @@ export function applyGenerationAccrual(
   accrual.posted += accrued.filter((p) => p.days > 0).length;
   accrual.upToDate += accrued.filter((p) => p.days <= 0).length;
   accrual.days = round2(accrued.reduce((n, p) => n + p.days, accrual.days));
-  // The calls of one run have different leave types, so their rows never meet.
-  accrual.byLeaveType = [...accrual.byLeaveType, ...summariseByLeaveType({ ...acc, pairs: accrued })].sort((a, b) => a.leaveTypeName.localeCompare(b.leaveTypeName));
+  // The calls of one run have different leave types, so their rows never meet. ea0042b0: the days of one call have the same ones.
+  for (const row of summariseByLeaveType({ ...acc, pairs: accrued })) {
+    const same = accrual.byLeaveType.find((r) => r.leaveTypeId === row.leaveTypeId);
+    if (!same) accrual.byLeaveType = [...accrual.byLeaveType, row];
+    else Object.assign(same, { posted: same.posted + row.posted, upToDate: same.upToDate + row.upToDate, days: round2(same.days + row.days) });
+  }
+  accrual.byLeaveType.sort((a, b) => a.leaveTypeName.localeCompare(b.leaveTypeName));
   accrual.forfeits += acc.forfeits;
   return accrued;
 }
@@ -791,7 +844,8 @@ async function generate(
   const failed: FailedAccrualCall[] = [];
   if (accrual) {
     startGenerationAccrual(accrual, plan, handover.calls);
-    for (const call of handover.calls) {
+    // ea0042b0 — once for each day a call is made for: one, unless HR picked somebody who joined and left in the year.
+    for (const call of handover.calls.flatMap((c) => accrualDaysOf(c).map((day) => ({ ...c, ...day })))) {
       try {
         const acc = await accrueEarnedLeave(ctx, { asOf: call.asOf, leaveTypeIds: call.leaveTypeIds, employmentIds: call.employmentIds, generationRunId, dryRun });
         accrued = [...accrued, ...applyGenerationAccrual(accrual, handover, acc)];
@@ -837,8 +891,9 @@ function failedPairs(
   const failureOf = new Map<string, GenerationFailureReason>();
   if (!failed.length) return failureOf;
   const nothingDue = new Set(lines.filter((l) => l.joinedAfterMonth !== undefined).map((l) => `${l.employmentId}|${l.leaveTypeId}`));
+  const askedFor = failed.map((call) => ({ ...call, people: new Set(call.employmentIds) }));
   for (const row of leaveGenerationHandover(plan, engineRows).handedLines) {
-    const call = failed.find((c) => c.leaveTypeIds.includes(row.leaveTypeId));
+    const call = askedFor.find((c) => c.leaveTypeIds.includes(row.leaveTypeId) && c.people.has(row.employmentId));
     if (call && !nothingDue.has(`${row.employmentId}|${row.leaveTypeId}`)) failureOf.set(`${row.employmentId}|${row.leaveTypeId}`, call.reason ?? 'engine_error');
   }
   return failureOf;

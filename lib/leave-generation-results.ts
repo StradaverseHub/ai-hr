@@ -89,7 +89,7 @@ export type NotIncludedReason = (typeof NOT_INCLUDED_REASONS)[number];
  *   · left before 1 January                                        → 'left_before_year'
  *   · joins after the late edge (later this year than today)       → 'not_started_yet'
  *   · joined after 1 January and left before the late edge         → 'joined_and_left_in_year'
- *     (the gap `planLeaveGeneration` documents: their entitlement was granted at hire)
+ *     (ea0042b0: since then a run by name selects them, so this is the reason of a run made before)
  * For an employee who WAS selected but has no line, the engine visited no leave type for this run
  * ('no_leave_type': none of the chosen types is one this sweep grants). Anything else is 'not_reached'
  * rather than a guess.

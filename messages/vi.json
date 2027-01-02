@@ -18924,7 +18924,7 @@
         "joined_after_year": "Vào làm ngày {date}, sau khi năm nghỉ phép {year} kết thúc",
         "left_before_year": "Nghỉ việc ngày {date}, trước khi năm nghỉ phép {year} bắt đầu",
         "not_started_yet": "Vào làm ngày {date}, sau hôm nay. Hãy tạo lại sau khi nhân viên đã vào làm.",
-        "joined_and_left_in_year": "Vào làm và nghỉ việc trong năm {year} ({from} đến {to}); quyền lợi đã được cấp khi vào làm",
+        "joined_and_left_in_year": "Vào làm và nghỉ việc trong năm {year} ({from} đến {to}). Để cộng ngày nghỉ tích lũy, hãy chọn nhân viên này theo tên.",
         "no_leave_type": "Không loại nghỉ nào đã chọn có bảng quyền lợi có hiệu lực trong năm {year}",
         "not_reached": "Đợt chạy này không áp dụng đến nhân viên này"
       }

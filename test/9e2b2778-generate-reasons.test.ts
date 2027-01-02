@@ -125,7 +125,7 @@ describe('9e2b2778 r2 · why a chosen employee was not included', () => {
     expect(notIncludedReason({ hiredOn: '2020-01-01', terminatedOn: '2024-06-30' }, p(false))).toBe('left_before_year');
     // Current year: the late edge is today, so a joiner later this year is "not started yet".
     expect(notIncludedReason({ hiredOn: '2025-12-20', terminatedOn: null }, p(false, true, '2025-12-18'))).toBe('not_started_yet');
-    // Joined after 1 January and left before the late edge: the gap planLeaveGeneration documents.
+    // Joined after 1 January and left before the late edge. Since ea0042b0 a run by name selects them, so a run made before has this.
     expect(notIncludedReason({ hiredOn: '2025-03-01', terminatedOn: '2025-06-30' }, p(false))).toBe('joined_and_left_in_year');
     expect(notIncludedReason({ hiredOn: '2020-01-01', terminatedOn: null }, p(false))).toBe('not_reached');
   });

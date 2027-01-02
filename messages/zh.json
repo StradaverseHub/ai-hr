@@ -18924,7 +18924,7 @@
         "joined_after_year": "入职日期为 {date}，晚于 {year} 休假年度结束",
         "left_before_year": "离职日期为 {date}，早于 {year} 休假年度开始",
         "not_started_yet": "入职日期为 {date}，晚于今天。请在其入职后再次生成。",
-        "joined_and_left_in_year": "在 {year} 年内入职并离职（{from} 至 {to}）；额度已在入职时发放",
+        "joined_and_left_in_year": "在 {year} 年内入职并离职（{from} 至 {to}）。如需增加累积假期，请按姓名选择此员工。",
         "no_leave_type": "所选假别在 {year} 年内都没有生效的额度表",
         "not_reached": "本次生成未涉及此员工"
       }
