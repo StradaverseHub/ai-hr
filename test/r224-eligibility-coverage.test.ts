@@ -221,8 +221,11 @@ describe('§C r224 · the three surfaces read the derivation rather than recompu
     expect(block).toContain('newTableReachesNobody(scopedHealth)');
     expect(block).toContain("t('createEndsSoleTableWarning'");
     expect(block).toContain("t('createNoRuleWarning'");
-    // On the CREATE form only: an edit is not the moment to say a table reaches nobody.
-    expect(block).toContain('!editingTemplate && scoped && scopedHealth');
+    // On the CREATE form only: an edit is not the moment to say a table reaches nobody. 45febbb2 — the drawer gets it with what
+    // it creates from, and the drawer that edits a table has no such prop.
+    expect(block).toContain('scoped && scopedHealth && newTableReachesNobody(scopedHealth)');
+    expect(block).toContain('create={step.eventCycle ? null : { reach: newTableReach }}');
+    expect(block.match(/newTableReach\b/g)).toHaveLength(2);
     for (const loc of LOCALES) {
       const ns = (JSON.parse(read(`messages/${loc}.json`)) as Record<string, any>).admin
         .entitlementTemplates as Record<string, string>;

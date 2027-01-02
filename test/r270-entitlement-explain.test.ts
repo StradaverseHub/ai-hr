@@ -90,8 +90,8 @@ describe('§A · 995387c6 — neither link points at a parameter nobody reads an
       'entitlementSelectionHref(table.leaveTypeId, table.lineageId)',
     );
     expect(entitlementSelectionHref('type-1', 'table-1')).toBe('/admin/leave-config/types?view=tables&leaveType=type-1&table=table-1#select-table-1');
-    expect(read('app/admin/leave-config/entitlement-tables/open-selection-from-hash.tsx')).toContain('/^#select-(.+)$/');
-    expect(read('app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx')).toContain('<OpenSelectionFromHash');
+    expect(read('app/admin/leave-config/entitlement-tables/open-table-from-hash.tsx')).toContain('/^#select-(.+)$/');
+    expect(read('app/admin/leave-config/entitlement-tables/leave-type-tables-step.tsx')).toContain('<OpenTableFromHash');
     // 10581fd1 — an address sent before that step was a part of the leave type's screen still opens there, `#part` and all.
     expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).toContain('<ForwardAddress to={moved} />');
   });

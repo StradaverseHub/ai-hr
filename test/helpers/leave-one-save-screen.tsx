@@ -13,8 +13,8 @@
  *
  * Test files that use it start with
  *   vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
- * The step Entitlement Table is a server drawing (entitlement-tables-block.tsx); its three parts that hold something are the real ones
- * here, put together as that file does: the default table, the table open for editing, and the form of a new table.
+ * The step Entitlement Table is a server drawing (entitlement-tables-block.tsx); its parts that hold something are the real ones here,
+ * put together as that file does: the default table, and the drawer that edits a table or makes a new one, opened by its links.
  */
 import Link from 'next/link';
 import { act } from '@testing-library/react';
@@ -24,22 +24,22 @@ import type { LeaveTypeTabCard } from '../../app/admin/actions';
 import type { LeaveTypeProrationView } from '../../core/leave-type-proration';
 import type { LeaveTypeScheduleView } from '../../core/leave-type-schedule';
 import { CoverageCards } from '../../app/admin/leave-config/entitlement-tables/coverage-cards';
-import { CreateTable } from '../../app/admin/leave-config/entitlement-tables/create-table';
 import { DefaultTableRow } from '../../app/admin/leave-config/entitlement-tables/default-table-row';
+import { OpenTable } from '../../app/admin/leave-config/entitlement-tables/open-table';
+import { OpenTableFromHash } from '../../app/admin/leave-config/entitlement-tables/open-table-from-hash';
+import { TableDrawer, type DrawerTable } from '../../app/admin/leave-config/entitlement-tables/table-drawer';
 import { LeaveTypeScreen, type SettingsDraw, type TablesDraw } from '../../app/admin/leave-config/types/leave-type-screen';
 import type { LeaveTypeStepProps, LeaveTypeTabsData } from '../../app/admin/leave-config/types/leave-type-tabs';
 import type { LeaveTypeScreenStep } from '../../app/admin/leave-config/types/leave-type-step-bar';
 import { LEAVE_TYPE_WORKSPACE_ATTR, WORKSPACE_CLS, WORKSPACE_FOOT_CLS } from '../../app/admin/leave-config/types/leave-type-workspace';
-import { HoldWhileUnsaved, SavedAtTheTop, SaveFirst, TabCardForm, type SaveLeaveTypeTab } from '../../app/admin/leave-config/types/tab-save';
+import { HoldWhileUnsaved, SaveFirst, type SaveLeaveTypeTab } from '../../app/admin/leave-config/types/tab-save';
 import { LeaveTypeUnsavedGuard } from '../../components/leave-type-unsaved-guard';
-import { OPEN_TABLE } from '../../components/leave-type-unsaved';
-import { EntitlementBandsEditor, EntitlementRangeDays } from '../../components/leave/entitlement-bands-editor';
-import { LEAVE_TYPE_SCREEN_VIEWS, leaveTypeScreenHref, leaveTypeViewFrom, type LeaveTypeScreenView } from '../../lib/leave-configuration-tabs';
+import { LEAVE_TYPE_SCREEN_VIEWS, NEW_TABLE, leaveTypeScreenHref, leaveTypeViewFrom, type LeaveTypeScreenView } from '../../lib/leave-configuration-tabs';
 import { cardStillAsDrawn, DRAWN_COLUMNS, DRAWN_MESSAGE_KEYS, leaveTypeCardFields, tableField, type LeaveTypeDrawn } from '../../lib/leave-type-card-fields';
 import { openAddress, router } from './address-store';
 import { nothingChanges, workflowField } from './approval-workflow-field';
 import { SCHEDULED_TYPE, prorationView, scheduleView } from './automatic-scheduler-screens';
-import { createProps, TYPE_CARRY } from './entitlement-create-screens';
+import { drawerProps, TYPE_CARRY } from './entitlement-create-screens';
 import { replacementLeaveType } from './follow-rl-credit-screens';
 import { payItems } from './leave-pay-item-screens';
 
@@ -49,7 +49,7 @@ export const STANDARD_TABLE = '0bbbbbbb-0000-4000-8000-000000000001';
 export const OFFICE_TABLE = '0bbbbbbb-0000-4000-8000-000000000002';
 export const at = (view: LeaveTypeScreenView, extra?: Record<string, string>) => leaveTypeScreenHref(LEAVE_ID, view, extra);
 
-type Table = { name: string; days: string; validFrom: string };
+type Table = { name: string; days: string; validFrom: string; selection?: DrawerTable['selection'] };
 export type Stored = {
   type: LeaveTypeTabsData;
   defaultTable: string | null;
@@ -157,7 +157,7 @@ export class OneSaveServer {
       notice: url.searchParams.get('error'),
       steps: this.steps ?? STEPS.flatMap(([id, opens]) => (opens === 'tables' && noBalance ? [] : [{ id, view: opens, label: item[id]!, description: stepDescription[id]!, href: at(opens), done: true }])),
       settings: view === 'tables' ? null : { ...from, props: { ...stepProps(this.stored), ...this.props } },
-      tables: view === 'tables' ? { ...from, node: <TablesStep stored={this.stored} editing={url.searchParams.get('editTemplate')} /> } : null,
+      tables: view === 'tables' ? { ...from, node: <TablesStep stored={this.stored} /> } : null,
     };
   }
 
@@ -197,21 +197,31 @@ export function stepProps({ type, schedule, proration }: Stored): LeaveTypeStepP
 }
 
 /** The parts of Entitlement Table that hold something, put together as the server does. */
-function TablesStep({ stored, editing }: { stored: Stored; editing: string | null }) {
-  const open = editing ? stored.tables[editing] : undefined;
+function TablesStep({ stored }: { stored: Stored }) {
   const inForce = Object.entries(stored.tables).map(([lineageId, { name }]) => ({ lineageId, name }));
   const isDefault = inForce.find((x) => x.lineageId === stored.defaultTable);
   return (
     <div className="space-y-6">
       <h2 className="text-lg font-semibold">Entitlement Tables</h2>
+      <OpenTable leaveTypeId={LEAVE_ID} table={NEW_TABLE}>Create a table</OpenTable>
       <CoverageCards typeId={LEAVE_ID} figures={{ covered: 4, uncovered: 1, review: 0, tables: 2 }} />
+      <TableDrawer
+        {...drawerProps({
+          leaveType: { id: LEAVE_ID, name: stored.type.name },
+          seedCarry: stored.carry,
+          tables: Object.entries(stored.tables).map(([lineageId, x]) => ({
+            lineageId, name: x.name, validFrom: x.validFrom, carry: stored.carry, selection: x.selection ?? null,
+            bands: [{ fromYears: '0', toYears: '', days: x.days, carryForwardDays: '', maxBalanceDays: '' }],
+          })),
+        })}
+      />
       <HoldWhileUnsaved key={LEAVE_ID} name="default-table" settings={['default_entitlement_template_lineage_id']}>
         <DefaultTableRow leaveTypeId={LEAVE_ID} returnFields={null} tables={inForce} saved={isDefault ? { ...isDefault, inForce: true } : null} />
       </HoldWhileUnsaved>
       <ul>
         {inForce.map((x) => (
           <li key={x.lineageId} data-testid={`row-${x.lineageId}`}>
-            {x.name} <Link href={at('tables', { editTemplate: x.lineageId })}>Edit {x.name}</Link>
+            {x.name} <OpenTable leaveTypeId={LEAVE_ID} table={x.lineageId}>Edit {x.name}</OpenTable>
           </li>
         ))}
       </ul>
@@ -220,22 +230,7 @@ function TablesStep({ stored, editing }: { stored: Stored; editing: string | nul
           <button type="submit">Stop a table</button>
         </form>
       </SaveFirst>
-      {editing && open ? (
-        <HoldWhileUnsaved key={editing} name={OPEN_TABLE} settings={[tableField(editing)]}>
-          <TabCardForm kind="table" needsBalance={open.name} className="space-y-4" data-testid="entitlement-table-form">
-            <input type="hidden" name="lineageId" value={editing} />
-            <input aria-label="Table name" name="name" defaultValue={open.name} required />
-            <input aria-label="Effective from" type="date" name="validFrom" defaultValue={open.validFrom} required />
-            <EntitlementBandsEditor key={editing} initial={[{ fromYears: '0', toYears: '', days: open.days, carryForwardDays: '', maxBalanceDays: '' }]} maxBands={20}>
-              <EntitlementRangeDays />
-            </EntitlementBandsEditor>
-            <Link href={at('tables')}>Close the table</Link>
-            <SavedAtTheTop />
-          </TabCardForm>
-        </HoldWhileUnsaved>
-      ) : (
-        <CreateTable {...createProps({ leaveType: { id: LEAVE_ID, name: stored.type.name }, seedCarry: stored.carry })} />
-      )}
+      <OpenTableFromHash tables={inForce.map((x) => x.lineageId)} canCreate />
     </div>
   );
 }

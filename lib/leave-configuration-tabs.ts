@@ -300,6 +300,26 @@ export function leaveTypeDuplicateHref(leaveTypeId: string): string {
   return `${LEAVE_TYPE_HREF}?duplicate=${encodeURIComponent(leaveTypeId)}`;
 }
 
+/**
+ * 45febbb2 — ONE ENTITLEMENT TABLE IS MADE AND EDITED IN A DRAWER OF THE ENTITLEMENT TABLE STEP, and what it holds is in the address:
+ * `editTemplate=<table>`, or `newTable=1` for a new one. So Back closes it, and a link can open it.
+ */
+export const EDIT_TABLE_PARAM = 'editTemplate';
+export const NEW_TABLE_PARAM = 'newTable';
+/** What `openTableOf` answers for a new table. */
+export const NEW_TABLE = 'new';
+/** What the drawer holds at an address: a table, `NEW_TABLE`, or '' while it is closed. */
+export function openTableOf(params: { get: (name: string) => string | null }): string {
+  return params.get(EDIT_TABLE_PARAM) || (params.get(NEW_TABLE_PARAM) === '1' ? NEW_TABLE : '');
+}
+/** The Entitlement Table step with that drawer open. */
+export function editEntitlementTableHref(leaveTypeId: string, tableLineageId: string): string {
+  return withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { [EDIT_TABLE_PARAM]: tableLineageId });
+}
+export function newEntitlementTableHref(leaveTypeId: string): string {
+  return withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { [NEW_TABLE_PARAM]: '1' });
+}
+
 /** ef42c78b — one table in the list of its leave type, marked. */
 export function entitlementTableHref(leaveTypeId: string, tableLineageId: string): string {
   return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { table: tableLineageId })}#table-${tableLineageId}`;
@@ -307,8 +327,8 @@ export function entitlementTableHref(leaveTypeId: string, tableLineageId: string
 
 /**
  * 4a310717 — WHERE AN ADDRESS THAT OPENED A TABLE OR A BENEFIT SCHEME ON LEAVE POLICY OPENS NOW: the Entitlement Table step.
- * Both edited what a table gives and to whom, and both are on the table's own row there. A scheme (`?editRule=`) is the
- * table's employee selection, so that panel opens with it (`#select-<table>`, entitlement-tables/open-selection-from-hash.tsx).
+ * Both edited what a table gives and to whom, and both are in the table's own drawer there. A scheme (`?editRule=`) is the
+ * table's employee selection, so the drawer opens at it (`#select-<table>`, entitlement-tables/open-table-from-hash.tsx).
  */
 export function entitlementSelectionHref(leaveTypeId: string, tableLineageId: string): string {
   return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { table: tableLineageId })}#select-${tableLineageId}`;

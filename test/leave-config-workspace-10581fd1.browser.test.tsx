@@ -23,7 +23,7 @@ import { NextIntlClientProvider, createTranslator } from 'next-intl';
 
 const edge = vi.hoisted(() => ({ locale: 'en', replacement: null as null | { readonly follows: boolean; readonly tables: readonly unknown[] } }));
 vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
-vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn() }));
+vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn(), updateEntitlementTemplateAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/create-actions', () => ({ checkNewEntitlementTableAction: vi.fn(), createEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => ({ searchEntitlementSelectionAction: vi.fn(), saveEntitlementSelectionAction: vi.fn(), listEntitlementSelectionSourcesAction: vi.fn(), listEntitlementTableEmployeesAction: vi.fn() }));

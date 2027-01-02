@@ -84,8 +84,9 @@ export const generateMetadata = ({ searchParams }: { searchParams: Promise<{ lea
 
 type Search = LeaveTypeTablesSearch & {
   error?: string;
-  /** With `view=tables` the table to edit there (`LeaveTypeTablesSearch`). `editTemplate` / `editRule` without it are older addresses that
-   *  opened a table or a benefit scheme here. */
+  /** With `view=tables` the table open in the drawer there, read in the browser (`openTableOf`). `editTemplate` / `editRule` without it
+   *  are older addresses that opened a table or a benefit scheme here. */
+  editTemplate?: string;
   editRule?: string;
   setup?: string;
   step?: string;

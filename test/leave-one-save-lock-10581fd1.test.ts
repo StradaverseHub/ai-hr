@@ -27,6 +27,7 @@ import { createEligibilityRule, createEntitlementTemplate, updateEntitlementTemp
 import { saveLeaveTypeTab, type LeaveTypeTabCommand } from '../core/leave-type-tab-save';
 import { LEAVE_TYPE_TAB_MAX_CARDS } from '../lib/leave-type-card-fields';
 import * as schema from '../db/schema';
+import { searchEntitlementSelection } from '../packs/leave/service';
 import type { SessionContext } from '../db/client';
 import type { LeaveTypeCardDrawn } from '../core/leave-type-tab-save';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
@@ -41,7 +42,7 @@ const TABLES = 16;
 /** One step's Save took 0.28 s at most on this installation's size when it was measured for PR 815. A ceiling for a shared runner. */
 const HELD_MS = 900;
 let b: Base, fixture: ScaleFixture, hr: SessionContext;
-const lineages: string[] = [];
+const lineages: string[] = [], grades: string[] = [];
 const reasons: string[] = [], items: string[] = [], workflows: string[] = [];
 
 beforeAll(async () => {
@@ -50,7 +51,6 @@ beforeAll(async () => {
   b = await seedBase();
   fixture = await buildScaleFixture(b, { employments: 1000, events: 200 });
   hr = fixture.personas.group;
-  const grades: string[] = [];
   for (let i = 0; i < TABLES; i += 1) {
     grades.push(await grade({ b }, `FG${i}`));
     const { lineageId } = await createEntitlementTemplate(hr, { leaveTypeId: b.annualLeaveTypeId, name: `Fictional Table ${i}`, serviceBands: [{ fromYears: 0, toYears: 5, days: 12 + i }, { fromYears: 5, toYears: null, days: 16 + i }], validFrom: '2020-01-01' });
@@ -71,8 +71,17 @@ beforeAll(async () => {
 }, 300_000);
 afterAll(closeAll);
 
+/** 45febbb2 — the employees of the table that is saved with them: its Job Grade, without one of them, and the figures HR saw for that. */
+type EmployeesOfTable = { lineageId: string; selection: Extract<LeaveTypeTabCommand, { kind: 'selection' }>['selection']; basis: string };
+async function employeesOfTable(n: number): Promise<EmployeesOfTable> {
+  const i = (n + 1) % TABLES, lineageId = lineages[i]!;
+  const [one] = await owner.client<{ id: string }[]>`select id from employment where grade_id = ${grades[i]!}::uuid order by id limit 1`;
+  const selection = { mode: 'criteria' as const, criteria: { gradeIds: [grades[i]!] }, takeOut: [one!.id] };
+  return { lineageId, selection, basis: (await searchEntitlementSelection(hr, { templateLineageId: lineageId, selection, figuresOnly: true })).check!.basis };
+}
+
 /** Every card of Annual Leave, each with a change; `n` makes the next round another change. */
-function everyCard(n: number): { step: 'basic' | 'policy' | 'application' | 'tables'; command: LeaveTypeTabCommand }[] {
+function everyCard(n: number, employees: EmployeesOfTable = { lineageId: lineages[(n + 1) % TABLES]!, selection: null!, basis: '' }): { step: 'basic' | 'policy' | 'application' | 'tables'; command: LeaveTypeTabCommand }[] {
   const id = b.annualLeaveTypeId, name = 'Annual Leave';
   const type = (params: Record<string, unknown>, identity = false): LeaveTypeTabCommand => ({ kind: 'type', identity, params: { id, name, a2cInBackground: true, ...params } as never });
   const [one, two] = [lineages[n % TABLES]!, lineages[(n + 1) % TABLES]!];
@@ -100,13 +109,15 @@ function everyCard(n: number): { step: 'basic' | 'policy' | 'application' | 'tab
     { step: 'application', command: type({ halfShiftFullDeduction: n % 2 === 0 }) },
     { step: 'tables', command: { kind: 'defaultTable', templateLineageId: one } },
     { step: 'tables', command: { kind: 'table', params: { lineageId: two, name: `Fictional Table ${(n + 1) % TABLES}`, serviceBands: [{ fromYears: 0, toYears: null, days: 10 + n }], validFrom: '2024-01-01', carry: undefined } } },
+    { step: 'tables', command: { kind: 'selection', templateLineageId: employees.lineageId, selection: employees.selection, basis: employees.basis } },
   ];
 }
 
 let round = 0;
 async function measure(label: string, pick: (step: string) => boolean) {
   round += 1;
-  const commands = everyCard(round).filter((card) => pick(card.step)).map((card) => card.command);
+  const employees = pick('tables') ? await employeesOfTable(round) : undefined;
+  const commands = everyCard(round, employees).filter((card) => pick(card.step)).map((card) => card.command);
   const page = await drawnPage(hr, b.annualLeaveTypeId);
   const drawn: LeaveTypeCardDrawn[] = commands.map(() => ({ fields: Object.keys(page), values: page }));
   at.locked = null;

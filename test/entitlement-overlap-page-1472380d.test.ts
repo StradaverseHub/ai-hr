@@ -225,8 +225,8 @@ describe('1472380d: the pages with the label', () => {
         const started = performance.now();
         const page = await draw(shared.id);
         if (i > 0) times.push(performance.now() - started);
-        const [form] = of(page, 'CreateTable');
-        expect(form.leaveType).toMatchObject({ id: shared.id });
+        const [drawer] = of(page, 'TableDrawer');
+        expect(drawer).toMatchObject({ leaveType: { id: shared.id }, create: {} });
       }
       state.session = { ...fixture.personas.group };
       const medianMs = Math.round([...times].sort((x, y) => x - y)[2]);

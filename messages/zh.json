@@ -15335,7 +15335,7 @@
       "workspaceCloseTableDescription": "您对当前打开的额度表所做的更改尚未保存。",
       "workspaceCloseTableLeave": "不保存并关闭",
       "workspaceDropDraftTitle": "放弃新的额度表？",
-      "workspaceDropDraftDescription": "新的额度表尚未创建。如果打开另一个额度表，您输入的内容将丢失。",
+      "workspaceDropDraftDescription": "新的额度表尚未创建。如果现在关闭，您输入的内容将丢失。",
       "workspaceDropDraftLeave": "放弃新的额度表"
     },
     "holidays": {
@@ -17581,7 +17581,7 @@
       "list": {
         "title": "额度表",
         "none": "还没有额度表。",
-        "add": "添加额度表",
+        "add": "创建额度表",
         "stored": "{count, plural, other {# 张已保存的额度表，此假期周期不使用}}",
         "showEarlier": "显示较早的版本",
         "earlierCount": "{count, plural, other {# 个版本，保留供参考}}",
@@ -18254,6 +18254,7 @@
         "saving": "正在保存…",
         "saved": "已保存",
         "failed": "未保存任何内容。请查看：{steps}。",
+        "failedHere": "未保存任何内容。原因显示在上方。",
         "cardInvalid": "此卡片中有字段为空或超出范围。",
         "invalid": "未保存任何内容。请重新加载页面后重试。",
         "eligibilityRemoved": "“谁可以享有”不再在此页面设置。已保存的条件保持不变，未保存任何内容。请重新加载页面后重试。",
@@ -18274,6 +18275,7 @@
         },
         "notSaved": "尚未保存：{steps}",
         "correct": "未保存任何内容。请修正{count, plural, other {# 个字段}}：{steps}。",
+        "correctHere": "未保存任何内容。请在此处修正{count, plural, other {# 个字段}}。",
         "offline": "没有网络连接，因此未保存任何内容。您的更改仍在此页面上。恢复连接后，请再次点击“保存”。",
         "saveOffline": "没有网络连接，因此无法确定您的更改是否已保存。这些更改仍在此页面上。恢复连接后，请再次点击“保存”。",
         "saveNoAnswer": "未收到答复，因此无法确定您的更改是否已保存。这些更改仍在此页面上。请再次点击“保存”。",

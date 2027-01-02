@@ -20,7 +20,7 @@ import type { SessionContext } from '@/db/client';
 import { isCalendarDate } from '@/lib/calendar-date';
 import type { EntitlementCoverageSummary } from '@/lib/entitlement-coverage';
 import { overlapDays, overlapLabels } from '@/lib/entitlement-overlap';
-import { leaveTypeScreenHref } from '@/lib/leave-configuration-tabs';
+import { NEW_TABLE } from '@/lib/leave-configuration-tabs';
 import { REQUEST_SELECTION_AXES } from '@/lib/replacement-request-selection';
 import { getScopeIds } from '@/lib/scope';
 import { entitlementCoverageSummary, entitlementOverlapsAhead, replacementCreditCompanies, type ReplacementCreditCompany } from '@/packs/leave/service';
@@ -35,20 +35,19 @@ import { EmployeeCoverage } from './coverage-section';
 import type { FollowingTypes } from './employee-tables';
 import { GoToLinkedPart } from './go-to-linked-part';
 import { EmployeeLookUp } from './look-up';
-import { OpenSelectionFromHash } from './open-selection-from-hash';
+import { OpenTable } from './open-table';
+import { OpenTableFromHash } from './open-table-from-hash';
 import { ReplacementCreditAssignment } from './replacement-credit-assignment';
 import { TableCarryCard } from './table-carry-card';
 
-/** What of the address changes what the server draws. The filter of Employee Coverage and its panels are read in the browser. */
+/** What of the address changes what the server draws. The table in the drawer, the filter of Employee Coverage and its panels are read in
+ *  the browser. */
 export type LeaveTypeTablesSearch = {
-  editTemplate?: string;
   /** 3a4efe9f — the table a deep link came here to show. With `coverage=1` it is a filter of Employee Coverage instead. */
   table?: string;
   coverage?: string;
   /** a32e894e Stage 2 — `1` draws the read-only carry forward comparison. */
   carryCompare?: string;
-  /** 3a4efe9f — the leave type to put the operator back on after a save made from an older page. */
-  returnTo?: string;
   asOf?: string;
 };
 
@@ -188,7 +187,6 @@ async function oneLeaveType({
       </>
     ),
   };
-  const addTable = `${sp.editTemplate ? leaveTypeScreenHref(type.id, 'tables') : ''}#new-entitlement-table`;
 
   return (
     <>
@@ -198,15 +196,15 @@ async function oneLeaveType({
           <p className="text-sm text-muted-foreground">{eventCycle ? t('stepEventCycle') : t('stepDescription')}</p>
         </div>
         {eventCycle ? null : (
-          <Link href={addTable} className={btnPrimary} data-testid="add-entitlement-table">
+          <OpenTable leaveTypeId={type.id} table={NEW_TABLE} className={btnPrimary} data-testid="add-entitlement-table">
             + {t('list.add')}
-          </Link>
+          </OpenTable>
         )}
       </div>
       {conditions}
       {eventCycle ? null : <CoverageCards typeId={type.id} figures={summary} />}
-      <EntitlementTablesBlock data={data} typeFilter={type.id} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} step={step} showConfigHealth={false} showBenefitSchemes={false} />
-      <OpenSelectionFromHash tables={openTables(data, type.id)} />
+      <EntitlementTablesBlock data={data} typeFilter={type.id} highlightTable={sp.table} step={step} showConfigHealth={false} showBenefitSchemes={false} />
+      <OpenTableFromHash tables={openTables(data, type.id)} canCreate={!eventCycle} />
       <GoToLinkedPart />
     </>
   );

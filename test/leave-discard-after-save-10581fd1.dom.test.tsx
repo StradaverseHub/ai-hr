@@ -11,15 +11,16 @@
  *   · the browser's Back meanwhile asks its own question on top of it, and neither leaves the page blocked;
  *   · somebody else's change is still taken over, and still not written over.
  *
- * For a field of Application Rules, the table open for editing and the default table. The shipping screen and bar with the stand-ins of
- * test/helpers/leave-one-save-screen.tsx. On the real pages: test/leave-config-workspace-10581fd1-rendered.test.ts. Fictional values.
+ * For a field of Application Rules and the default table. An entitlement table is open in a drawer over this bar (45febbb2), which closes
+ * with the Save: what is there when it is opened again before that page is, test/entitlement-table-drawer-45febbb2.dom.test.tsx. The
+ * shipping screen and bar with the stand-ins of test/helpers/leave-one-save-screen.tsx. On the real pages: test/leave-config-workspace-10581fd1-rendered.test.ts. Fictional values.
  */
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
-vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn() }));
+vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn(), updateEntitlementTemplateAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/create-actions', () => ({ checkNewEntitlementTableAction: vi.fn(), createEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => ({ searchEntitlementSelectionAction: vi.fn(), saveEntitlementSelectionAction: vi.fn(), listEntitlementSelectionSourcesAction: vi.fn(), listEntitlementTableEmployeesAction: vi.fn() }));
@@ -74,9 +75,6 @@ const lost = (server: OneSaveServer) => { server.hold = new Promise(() => {}); }
 type Field = HTMLInputElement | HTMLSelectElement;
 const noticeField = (): Field => stepBox('application')!.querySelector<HTMLInputElement>('input[name="minAdvanceDays"]')!;
 const noticeUnit = (): Field => stepBox('application')!.querySelector<HTMLSelectElement>('select[name="minAdvanceDayType"]')!;
-const tableName = (): Field => screen.getByRole<HTMLInputElement>('textbox', { name: 'Table name', hidden: true });
-/** The days of the table: 18 as it is stored, 21 as HR changes it. */
-const tableDays = () => [...screen.getByTestId('entitlement-table-form').querySelectorAll<HTMLInputElement>('input[type="number"]')].find((box) => [18, 21].includes(Number(box.value)))!;
 const defaultTable = (): Field => screen.getByTestId<HTMLSelectElement>('default-table-select');
 async function put(user: User, field: Field, value: string) {
   if (field instanceof HTMLSelectElement) await user.selectOptions(field, value);
@@ -124,14 +122,6 @@ const PARTS = [
     values: ['3', '7', '12'],
     other: { field: noticeUnit, value: 'working_days' },
     stored: (server: OneSaveServer) => String(server.stored.type.minAdvanceDays),
-  },
-  {
-    name: 'the table open for editing',
-    href: at('tables', { editTemplate: STANDARD_TABLE }),
-    field: tableName,
-    values: ['Standard Table', 'Fictional Saved Table', 'Fictional Typed Table'],
-    other: { field: (): Field => tableDays(), value: '21' },
-    stored: (server: OneSaveServer) => server.stored.tables[STANDARD_TABLE]!.name,
   },
   {
     name: 'the default table',
@@ -313,16 +303,15 @@ describe('10581fd1 · Discard Changes and the steps that are not on the screen',
     expect([server.stored.defaultTable, says(), alerts()]).toEqual([OFFICE_TABLE, BAR.saved, []]);
   });
 
-  it('the draft of a new table stays through the wait', async () => {
+  it('the draft of a new table that was begun before the page after a Save is there stays when it comes', async () => {
     const { user, server } = start(at('tables'));
     const draft = () => document.querySelector<HTMLInputElement>('[data-testid="entitlement-create-basic"] input[name="name"]')!;
-    await user.type(draft(), 'Fictional New Table');
     await put(user, defaultTable(), STANDARD_TABLE);
     const land = hold(server);
     await save(user);
-    await put(user, defaultTable(), OFFICE_TABLE);
-    await discard(user);
-    expect(question()).not.toBeNull();
+    await user.click(screen.getByRole('link', { name: 'Create a table' }));
+    await settle();
+    await user.type(draft(), 'Fictional New Table');
     await land();
     expect([question(), defaultTable().value, draft().value]).toEqual([null, STANDARD_TABLE, 'Fictional New Table']);
   });

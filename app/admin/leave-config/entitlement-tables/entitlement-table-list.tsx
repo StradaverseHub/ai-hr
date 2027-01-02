@@ -17,10 +17,11 @@ import { InquiryNote } from '@/components/leave/inquiry-note';
 import { Badge, Card, tableDateCls } from '@/components/ui';
 import { formatDmy } from '@/lib/date-display';
 import { DAY_DASH, dayPluralCategory, formatDays } from '@/lib/day-format';
-import { BELOW_LEAVE_TYPE_HEADER } from '@/lib/leave-configuration-tabs';
+import { BELOW_LEAVE_TYPE_HEADER, NEW_TABLE } from '@/lib/leave-configuration-tabs';
 import { overlapHash, type OverlapLabel } from '@/lib/entitlement-overlap';
 import { cn } from '@/lib/utils';
 import { CoverageLink, ENTITLEMENT_TABLE_LIST_ID } from './coverage-cards';
+import { OpenTable } from './open-table';
 import { OverlapMark } from './overlap-mark';
 import { OverlapPanel } from './overlap-panel';
 import { OverlapsUnread } from './overlap-unread';
@@ -76,7 +77,7 @@ export function EntitlementTableList({
   earlier,
   ownTierRules,
   highlight,
-  addHref,
+  canAdd,
   overlapsOf,
   overlapsUnread = false,
 }: {
@@ -88,8 +89,8 @@ export function EntitlementTableList({
   ownTierRules: LeaveTypeOwnTierRules | null;
   /** The table a link came here to show. */
   highlight?: string;
-  /** Where "Add Entitlement Table" goes when there is no table yet; null where none can be added. */
-  addHref: string | null;
+  /** Whether a table can be added; the list offers it itself while it has none. */
+  canAdd: boolean;
   /** The leave type's name, for the panel that settles overlapped tables. Without it no label is drawn. */
   overlapsOf?: string;
   /** Employees in several tables could not be counted for every day, so a label may be missing. */
@@ -118,10 +119,10 @@ export function EntitlementTableList({
         <Card>
           <div className="flex flex-wrap items-center gap-3 p-4 text-sm text-muted-foreground" data-testid="entitlement-tables-none">
             {t('list.none')}
-            {addHref ? (
-              <a href={addHref} className="font-medium text-primary underline underline-offset-4">
+            {canAdd ? (
+              <OpenTable leaveTypeId={leaveTypeId} table={NEW_TABLE} className="font-medium text-primary underline underline-offset-4">
                 {t('list.add')}
-              </a>
+              </OpenTable>
             ) : null}
           </div>
         </Card>

@@ -7,20 +7,22 @@
  *  §C a refusal keeps everything, opens the step of the first problem and marks each step that has one;
  *  §D two administrators: the same section is refused, also when the page was drawn again meanwhile; different ones are both saved;
  *  §E the reminder offers Save, and leaves only after a Save that went through; the draft of a new table is asked about by itself;
- *  §F the actions with a question of their own ask HR to save first; Enter in a field saves; it never starts creating a table;
+ *  §F the actions with a question of their own ask HR to save first, and so does opening a table; Enter in a field saves; it never
+ *     starts creating a table;
  *  §G No Balance chosen while a setting it does not use is unsaved;
  *  §H the sign-in ended, the connection is gone, or a Save was stored and its answer lost;
  *  §I Discard Changes;
  *  §J the scheduler and Allow proration of Leave Policy (80f9d462) are two cards of it like any other.
  *
- * What it writes is in test/leave-one-save-10581fd1-db.test.ts, how it looks in …-10581fd1.browser.test.tsx.
+ * What it writes is in test/leave-one-save-10581fd1-db.test.ts, how it looks in …-10581fd1.browser.test.tsx. The drawer a table is open
+ * in (45febbb2), by itself: test/entitlement-table-drawer-45febbb2.dom.test.tsx.
  */
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
-vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn() }));
+vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn(), updateEntitlementTemplateAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/create-actions', () => ({ checkNewEntitlementTableAction: vi.fn(), createEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => ({ searchEntitlementSelectionAction: vi.fn(), saveEntitlementSelectionAction: vi.fn(), listEntitlementSelectionSourcesAction: vi.fn(), listEntitlementTableEmployeesAction: vi.fn() }));
@@ -95,7 +97,14 @@ async function chooseCycle(user: User, value: string) {
   await user.click(document.getElementById(list.getAttribute('aria-controls')!)!.querySelector(`[data-value="${value}"]`)!);
   await settle();
 }
-const tableName = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Table name' });
+/** The name of the table that is open in the drawer, and the drawer's own Save. */
+const tableName = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Table Name *' });
+const saveTable = async (user: User) => { await user.click(screen.getByTestId('entitlement-drawer-save')); await settle(); };
+const openTable = async (user: User, link = 'Edit Standard Table') => { await user.click(screen.getByRole('link', { name: link })); await settle(); };
+/** The drawer once it has slid out. */
+const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+/** As a link to the employees of a table does, wherever it stands. */
+const goToTable = async (lineageId: string) => { act(() => { window.location.hash = `#select-${lineageId}`; }); await settle(60); };
 const draftName = () => document.querySelector<HTMLInputElement>('[data-testid="entitlement-create-basic"] input[name="name"]')!;
 const retype = async (user: User, field: HTMLInputElement, value: string) => { await user.clear(field); await user.type(field, value); await settle(); };
 const allowNegative = async (user: User, maximum = '5') => { await user.click(negativeBox()); await user.type(negativeMax(), maximum); await settle(); };
@@ -178,25 +187,28 @@ describe('§A one screen', () => {
     expect(says()).toBe('Not saved yet: Basic Information, Leave Policy, Application Rules');
   });
 
-  it('Entitlement Table is read when it is first opened, and keeps an open table and its text while another step is shown', async () => {
+  it('Entitlement Table is read when it is first opened; a table opened on it is not read again, and is kept until HR closes it', async () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
     open(server);
     await go(user, 'tables');
     expect(server.reads).toEqual([at('type'), at('tables')]);
-    await user.click(screen.getByRole('link', { name: 'Edit Standard Table' }));
-    act(() => router.push(at('tables', { editTemplate: STANDARD_TABLE })));
-    await settle();
+    await openTable(user);
+    expect([addressNow(), server.reads.length]).toEqual([{ view: 'tables', editTemplate: STANDARD_TABLE }, 2]);
     await retype(user, tableName(), 'Fictional Table');
+    expect(says()).toBe('Not saved yet: Entitlement Table');
+    // Two entries back is another step: the table would be closed by that.
+    await act(async () => { window.history.go(-2); await new Promise((done) => setTimeout(done, 60)); });
+    await user.click(within(dialog(LEAVE.workspaceCloseTableTitle)!).getByRole('button', { name: 'Stay' }));
+    await settle();
+    expect([addressNow(), shownStep(), tableName().value]).toEqual([{ view: 'tables', editTemplate: STANDARD_TABLE }, ['tables'], 'Fictional Table']);
+    await retype(user, tableName(), 'Standard Table');
+    await back();
+    expect([screen.queryByRole('alertdialog'), addressNow()], 'as it was: nothing is asked').toEqual([null, { view: 'tables' }]);
+    await closed();
     await go(user, 'policy');
-    expect(marks()).toEqual({ [STEP.tables]: UNSAVED });
-    const reads = server.reads.length;
     await go(user, 'tables');
-    expect(dialog(LEAVE.workspaceCloseTableTitle), 'its table is not closed by that, so nothing is asked').toBeNull();
-    expect(addressNow(), 'the step comes back as HR left it').toEqual({ view: 'tables', editTemplate: STANDARD_TABLE });
-    expect(tableName()).toHaveValue('Fictional Table');
-    expect(server.reads).toHaveLength(reads);
-    expect(bar().getByRole('status')).toHaveTextContent('Not saved yet: Entitlement Table');
+    expect([marks(), server.reads.length]).toEqual([{}, 2]);
   });
 
   it('a step is opened by its own address, by the keyboard, and the older addresses of the two steps are the same step', async () => {
@@ -419,14 +431,12 @@ describe('§C a refusal', () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
     open(server);
-    await go(user, 'tables');
-    act(() => router.push(at('tables', { editTemplate: OFFICE_TABLE })));
-    await settle();
-    tableName().value = '';
+    nameField().value = '';
     await go(user, 'application');
     await retype(user, noticeField(), '7');
+    expect([nameField().required, nameField().value]).toEqual([true, '']);
     await save(user);
-    expect([says(), sent(server).map((card) => card.kind)]).toEqual([BAR.saved, ['type']]);
+    expect([says(), sent(server).map((card) => [card.kind, posted(card, 'name'), posted(card, 'minAdvanceDays')])]).toEqual([BAR.saved, [['type', undefined, '7']]]);
   });
 });
 
@@ -465,13 +475,14 @@ describe('§D two administrators', () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
     open(server, at('tables', { editTemplate: STANDARD_TABLE }));
+    await settle();
     await retype(user, tableName(), 'Fictional Table');
     server.change((now) => ({ ...now, tables: { ...now.tables, [STANDARD_TABLE]: { ...now.tables[STANDARD_TABLE]!, name: 'Renamed By Another' } } }));
     act(() => router.replace(at('tables', { editTemplate: STANDARD_TABLE })));
     await settle();
     expect(screen.getByTestId(`row-${STANDARD_TABLE}`)).toHaveTextContent('Renamed By Another');
     expect(tableName()).toHaveValue('Fictional Table');
-    await save(user);
+    await saveTable(user);
     expect(screen.getByTestId('entitlement-table-form')).toHaveTextContent(CHANGED);
     expect([tableName().value, server.stored.tables[STANDARD_TABLE]!.name]).toEqual(['Fictional Table', 'Renamed By Another']);
   });
@@ -576,73 +587,65 @@ describe('§E leaving', () => {
     expect([onTheList(), server.saves.length]).toEqual([true, 0]);
   });
 
-  it('the draft of a new table: no Save sends or empties it, and it is asked about by itself', async () => {
+  it('the draft of a new table is no part of the Save, and is asked about by itself', async () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
     fromTheList(server, 'tables');
+    await openTable(user, 'Create a table');
     await user.type(draftName(), 'Fictional New Table');
     await settle();
-    // A draft alone is nothing the Save can take: no dot, and Save stays greyed out. A figure above it loses nothing either.
-    expect([says(), marks(), saveButton().disabled, warnsOnClose()]).toEqual(['', {}, true, true]);
-    await user.click(screen.getByTestId('coverage-card-uncovered'));
+    // A draft alone is nothing the Save can take: nothing in the bar, and Save stays greyed out.
+    expect([says(), saveButton().disabled, warnsOnClose()]).toEqual(['', true, true]);
+    await user.click(screen.getByTestId('entitlement-create-cancel'));
+    const closing = dialog(LEAVE.workspaceDropDraftTitle)!;
+    expect(closing).toHaveTextContent(LEAVE.workspaceDropDraftDescription);
+    expect(within(closing).getAllByRole('button').map((b) => b.textContent)).toEqual(['Stay', LEAVE.workspaceDropDraftLeave]);
+    await user.click(within(closing).getByRole('button', { name: 'Stay' }));
     await settle();
-    expect([screen.queryByRole('alertdialog'), addressNow(), draftName().value]).toEqual([null, { view: 'tables', coverage: '1', status: 'uncovered' }, 'Fictional New Table']);
-    await back();
+    expect([draftName().value, addressNow()]).toEqual(['Fictional New Table', { view: 'tables', newTable: '1' }]);
 
-    await user.selectOptions(defaultTable(), STANDARD_TABLE);
-    await go(user, 'application');
-    await retype(user, noticeField(), '7');
-    await save(user);
-    expect(sent(server).map((card) => card.kind)).toEqual(['type', 'defaultTable']);
-    await go(user, 'tables');
-    expect([draftName().value, marks(), defaultTable().value]).toEqual(['Fictional New Table', {}, STANDARD_TABLE]);
-
-    // Leaving with other changes too: Save saves those, then the draft is asked about.
-    await user.selectOptions(defaultTable(), OFFICE_TABLE);
+    // And off the leave type, over the step behind it.
+    await act(async () => { window.history.go(-2); await new Promise((done) => setTimeout(done, 60)); });
+    const leaving = dialog(LEAVE.workspaceLeaveUnsavedTitle)!;
+    expect(leaving).toHaveTextContent(LEAVE.workspaceLeaveDraftDescription);
+    expect(within(leaving).getAllByRole('button').map((b) => b.textContent)).toEqual(['Stay', 'Leave without saving']);
+    await user.click(within(leaving).getByRole('button', { name: 'Stay' }));
     await settle();
-    await user.click(screen.getByRole('link', { name: 'Leave Configuration' }));
-    expect(reminder()).toHaveTextContent('Not saved yet: Entitlement Table. The new entitlement table is not created yet, and Save does not create it.');
-    await user.click(within(reminder()!).getByRole('button', { name: 'Save' }));
-    await settle(80);
-    expect(server.stored.defaultTable).toBe(OFFICE_TABLE);
-    const alone = dialog(LEAVE.workspaceLeaveUnsavedTitle)!;
-    expect(alone).toHaveTextContent(LEAVE.workspaceLeaveDraftDescription);
-    expect(within(alone).getAllByRole('button').map((b) => b.textContent)).toEqual(['Stay', 'Leave without saving']);
-    await user.click(within(alone).getByRole('button', { name: 'Stay' }));
-    await settle();
-    expect([draftName().value, vi.mocked(createEntitlementTableAction).mock.calls.length]).toEqual(['Fictional New Table', 0]);
+    expect([draftName().value, onTheList(), server.saves.length, vi.mocked(createEntitlementTableAction).mock.calls.length]).toEqual(['Fictional New Table', false, 0, 0]);
   });
 
   it('opening another table closes the open one: asked first, with Save', async () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
     open(server, at('tables', { editTemplate: STANDARD_TABLE }));
+    await settle();
     await retype(user, tableName(), 'Fictional Table');
-    await user.click(screen.getByRole('link', { name: 'Edit Office Table' }));
+    await goToTable(OFFICE_TABLE);
     const asked = dialog(LEAVE.workspaceCloseTableTitle)!;
     expect(within(asked).getAllByRole('button').map((b) => b.textContent)).toEqual(['Stay', LEAVE.workspaceCloseTableLeave, 'Save']);
     await user.click(within(asked).getByRole('button', { name: 'Stay' }));
     await settle();
     expect([tableName().value, addressNow()]).toEqual(['Fictional Table', { view: 'tables', editTemplate: STANDARD_TABLE }]);
 
-    await user.click(screen.getByRole('link', { name: 'Edit Office Table' }));
+    await goToTable(OFFICE_TABLE);
     await user.click(within(dialog(LEAVE.workspaceCloseTableTitle)!).getByRole('button', { name: 'Save' }));
     await settle(80);
     expect(server.stored.tables[STANDARD_TABLE]!.name).toBe('Fictional Table');
-    expect([tableName().value, addressNow(), marks()]).toEqual(['Office Table', { view: 'tables', editTemplate: OFFICE_TABLE }, {}]);
+    expect([tableName().value, addressNow(), says()]).toEqual(['Office Table', { view: 'tables', editTemplate: OFFICE_TABLE }, BAR.saved]);
   });
 
   it('opening a table for editing would take the place of the draft: asked first, in words of its own', async () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
-    open(server, at('tables'));
+    open(server, at('tables', { newTable: '1' }));
+    await settle();
     await user.type(draftName(), 'Fictional New Table');
     await settle();
-    await user.click(screen.getByRole('link', { name: 'Edit Office Table' }));
+    await goToTable(OFFICE_TABLE);
     const asked = dialog(LEAVE.workspaceDropDraftTitle)!;
     await user.click(within(asked).getByRole('button', { name: 'Stay' }));
     await settle();
-    expect([draftName().value, addressNow()]).toEqual(['Fictional New Table', { view: 'tables' }]);
+    expect([draftName().value, addressNow()]).toEqual(['Fictional New Table', { view: 'tables', newTable: '1' }]);
   });
 });
 
@@ -664,13 +667,32 @@ describe('§F what still asks for itself, and Enter', () => {
     expect(stopped).toEqual(['Standard Table']);
   });
 
-  it('the draft of a new table is no such change', async () => {
+  it.each([['a table', 'Edit Standard Table', { editTemplate: STANDARD_TABLE }], ['a new one', 'Create a table', { newTable: '1' }]] as const)('so does opening %s, which has the same Save', async (_what, link, opened) => {
+    const user = userEvent.setup();
+    const server = new OneSaveServer(en);
+    open(server, at('tables'));
+    await user.selectOptions(defaultTable(), STANDARD_TABLE);
+    await settle();
+    await openTable(user, link);
+    expect([screen.queryByRole('dialog'), addressNow()]).toEqual([null, { view: 'tables' }]);
+    await user.click(within(dialog(BAR.saveFirst.title)!).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(server.stored.defaultTable).toBe(STANDARD_TABLE);
+    await openTable(user, link);
+    expect([screen.queryByRole('dialog') !== null, addressNow()]).toEqual([true, { view: 'tables', ...opened }]);
+  });
+
+  it('the draft of a new table that was dropped is no such change', async () => {
     const user = userEvent.setup();
     open(new OneSaveServer(en), at('tables'));
+    await openTable(user, 'Create a table');
     await user.type(draftName(), 'Fictional New Table');
     await settle();
+    await user.click(screen.getByTestId('entitlement-create-cancel'));
+    await user.click(within(dialog(LEAVE.workspaceDropDraftTitle)!).getByRole('button', { name: LEAVE.workspaceDropDraftLeave }));
+    await closed();
     await press(user, 'Stop a table');
-    expect([dialog(BAR.saveFirst.title), stopped, draftName().value]).toEqual([null, ['Standard Table'], 'Fictional New Table']);
+    expect([dialog(BAR.saveFirst.title), stopped, warnsOnClose()]).toEqual([null, ['Standard Table'], false]);
   });
 
   it.each([
@@ -682,6 +704,7 @@ describe('§F what still asks for itself, and Enter', () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
     open(server, href);
+    await settle();
     await change(user);
     await settle();
     await user.keyboard('{Enter}');
@@ -705,12 +728,11 @@ describe('§F what still asks for itself, and Enter', () => {
   it('Enter in the form of a new table neither saves nor starts creating it', async () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
-    open(server, at('application'));
-    await retype(user, noticeField(), '7');
-    await go(user, 'tables');
+    open(server, at('tables', { newTable: '1' }));
+    await settle();
     await user.type(draftName(), 'Fictional New Table{Enter}');
     await settle();
-    expect([server.saves.length, vi.mocked(createEntitlementTableAction).mock.calls.length, screen.queryByRole('dialog'), screen.queryByRole('alertdialog')]).toEqual([0, 0, null, null]);
+    expect([server.saves.length, vi.mocked(createEntitlementTableAction).mock.calls.length, screen.queryAllByRole('dialog').length, screen.queryByRole('alertdialog')]).toEqual([0, 0, 1, null]);
     expect(draftName()).toHaveValue('Fictional New Table');
   });
 });
@@ -926,13 +948,12 @@ describe('§H no answer', () => {
 });
 
 describe('§I Discard Changes', () => {
-  it('names the steps, and shows what is saved on every one of them; the draft of a new table stays', async () => {
+  it('names the steps, and shows what is saved on every one of them', async () => {
     const user = userEvent.setup();
     const server = new OneSaveServer(en);
     open(server);
     await retype(user, nameField(), 'Fictional Renamed Leave');
     await go(user, 'tables');
-    await user.type(draftName(), 'Fictional New Table');
     await user.selectOptions(defaultTable(), STANDARD_TABLE);
     await go(user, 'policy');
     await allowNegative(user);
@@ -945,7 +966,7 @@ describe('§I Discard Changes', () => {
     await user.click(discardButton());
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: LEAVE.discardChanges }));
     await settle();
-    expect([negativeBox().checked, nameField().value, defaultTable().value, draftName().value]).toEqual([false, NAME, '', 'Fictional New Table']);
+    expect([negativeBox().checked, nameField().value, defaultTable().value]).toEqual([false, NAME, '']);
     expect([says(), marks(), saveButton().disabled, discardButton().disabled, server.saves.length]).toEqual(['', {}, true, true, 0]);
   });
 });

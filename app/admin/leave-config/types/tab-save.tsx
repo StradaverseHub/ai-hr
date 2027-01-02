@@ -19,6 +19,10 @@
  *     the Code;
  *   · after saving the administrator stays on the same step and sees "Saved".
  *
+ * 45febbb2 — an entitlement table and its employees are two cards in a drawer over the Entitlement Table step
+ * (../entitlement-tables/table-drawer.tsx). The drawer is drawn outside the step's box, so its body carries the step's mark itself
+ * (`LEAVE_STEP_ATTR`), and its footer has a Save of its own look that asks this same Save (`useOneSave`).
+ *
  * HOW A CARD TAKES PART. A card that is a <form> renders <TabCardForm kind=…> in place of <form>. It snapshots what
  * the form would post when it appears, and compares again after each edit inside it, so a card is "changed" exactly
  * when what it would post differs from what it posted when it was drawn — the same test the details card's own Save
@@ -30,8 +34,8 @@
  * the SECTION headings (<SectionMarker />): the panel works out which section (`data-step-section`) holds each changed card, and
  * each card its last Save refused. 10581fd1: and on the steps of the bar (`useStepMarks`).
  *
- * What writes something else stays immediate, with its own question: creating an entitlement table, choosing its employees, stopping
- * or deleting it, and switching carry forward to the tables. With unsaved changes they ask HR to save first (`SaveFirst`).
+ * What writes something else stays immediate, with its own question: creating an entitlement table, stopping or deleting it, and
+ * switching carry forward to the tables. With unsaved changes they ask HR to save first (`SaveFirst`), and so does opening a table.
  */
 import {
   createContext,
@@ -62,7 +66,7 @@ import { drawnOfCard, leaveTypeCardFields, type LeaveTypeDrawn } from '@/lib/lea
 import { ENTER_OWNER_SELECTOR } from '@/lib/tab-save-dom';
 import { cn } from '@/lib/utils';
 import { LEAVE_SETTINGS_HREF } from '@/packs/leave';
-import type { LeaveTypeTabCard, SaveLeaveTypeTabResult } from '@/app/admin/actions';
+import type { LeaveTypeTabCard, SavedTableEmployees, SaveLeaveTypeTabResult } from '@/app/admin/actions';
 import { useChosenEntitlementType } from './leave-type-choices';
 import { sessionState, type SessionState } from './session-state';
 
@@ -76,9 +80,10 @@ export type TabCardProblem = { message?: string; invalid?: boolean; code?: strin
 export type TabCardCollected = { card: LeaveTypeTabCard } | { refused: number };
 
 /** ba72bef2 — what a card's `ask` answers: the question HR confirms before the Save, a problem that stops it (shown
- *  on the card), or null when there is nothing to ask. */
+ *  on the card), or null when there is nothing to ask. 45febbb2: `confirm` puts the question in a place of the card's own and
+ *  answers whether HR goes on. */
 export type TabCardQuestion = { title: string; description?: string; confirmLabel: string; body?: ReactNode };
-export type TabCardAnswer = TabCardQuestion | { problem: string } | null;
+export type TabCardAnswer = TabCardQuestion | { confirm: () => Promise<boolean> } | { problem: string } | null;
 
 type Entries = [string, string][];
 
@@ -114,7 +119,13 @@ type PanelApi = {
   changesOfABalance: () => string[];
   holdsChanges: () => boolean;
   askToSaveFirst: () => void;
+  /** 45febbb2 — told of every Save that went through, once its cards hold what was sent. */
+  afterSave: (told: (saved: TabSaved) => void) => () => void;
 };
+
+/** 45febbb2 — a Save that went through: the kinds of card it sent, what it did to a table's employees, and whether HR asked for it on
+ *  the way to somewhere else, which then follows by itself. */
+export type TabSaved = { kinds: readonly LeaveTypeTabCard['kind'][]; selection: SavedTableEmployees | null; leaving: boolean };
 
 /** A problem of the whole Save, in the server's words or ours. */
 type GeneralProblem = { message: string; code?: string };
@@ -156,7 +167,7 @@ const NO_WAIT: DiscardWait = { needed: false, running: false, start: () => {}, s
 const PanelContext = createContext<PanelApi | null>(null);
 const PanelStateContext = createContext<PanelState | null>(null);
 const StepDrawContext = createContext<StepDraw | null>(null);
-const HoldContext = createContext<((changed: boolean) => void) | null>(null);
+const HoldContext = createContext<((card: string, changed: boolean) => void) | null>(null);
 
 /** How often Discard Changes started the Entitlement Table step again: its parts start anew with it. */
 export const DiscardCount = createContext(0);
@@ -171,7 +182,8 @@ export function DrawnWith({ draw, children }: { draw: StepDraw | null; children:
 }
 
 /**
- * 10581fd1 — a part of the Entitlement Table step that can hold unsaved changes: the default table, and the table open for editing.
+ * 10581fd1 — a part of the Entitlement Table step that can hold unsaved changes: the default table, and the table open for editing with
+ * its employees (45febbb2: two cards, and the part is changed while either is).
  * The server draws that step again whenever it is opened, filtered or saved. While a card in here is changed, the part stays as it was
  * drawn, with the settings it was drawn with, so nothing HR typed is replaced and a section somebody else saved meanwhile is still
  * noticed. With nothing changed the newer drawing is taken over, and the fields start again only when it stores something else than
@@ -183,6 +195,12 @@ export function HoldWhileUnsaved({ name, settings, children }: { name: string; s
   const draw = useContext(StepDrawContext);
   const discards = useContext(DiscardCount);
   const [changed, setChanged] = useState(false);
+  const changedCards = useRef(new Set<string>());
+  const hold = useCallback((card: string, isChanged: boolean) => {
+    if (isChanged) changedCards.current.add(card);
+    else changedCards.current.delete(card);
+    setChanged(changedCards.current.size > 0);
+  }, []);
   const [held, setHeld] = useState({ children, draw, discards, round: 0 });
   const older = held.children !== children || held.draw !== draw || held.discards !== discards;
   if (older && (!changed || held.discards !== discards)) {
@@ -190,9 +208,9 @@ export function HoldWhileUnsaved({ name, settings, children }: { name: string; s
     const again = now !== null && draw !== null && settings.some((setting) => now[setting] !== draw.drawn[setting]);
     setHeld({ children, draw, discards, round: held.round + (again ? 1 : 0) });
   }
-  useReportLeaveTypeUnsaved(name, changed ? 1 : 0);
+  useReportLeaveTypeUnsaved(name, changed ? 1 : 0, useCallback(() => (panel?.holdsChanges() ? changedCards.current.size : 0), [panel]));
   return (
-    <HoldContext.Provider value={setChanged}>
+    <HoldContext.Provider value={hold}>
       <DrawnWith key={`${held.discards}.${held.round}`} draw={held.draw}>{held.children}</DrawnWith>
     </HoldContext.Provider>
   );
@@ -327,6 +345,7 @@ export function TabSavePanel({
   const busy = useRef(false);
   /** Cards of a Save whose answer never came. It may have been saved, so a change the next Save is refused for may be HR's own. */
   const noAnswer = useRef(new Set<string>());
+  const savedTold = useRef(new Set<(saved: TabSaved) => void>());
 
   const forgetStepRefused = useCallback(() => setStepRefused((now) => (now.text === null ? now : { ...now, text: null })), []);
   const setDirty = useCallback((id: string, isDirty: boolean) => {
@@ -491,7 +510,7 @@ export function TabSavePanel({
         setPhase('idle');
         if (answer) {
           asked.add(id);
-          if (!(await confirmed(answer, back))) return false;
+          if (!(await ('confirm' in answer ? answer.confirm() : confirmed(answer, back)))) return false;
         }
         confirmedAs.set(id, held);
         continue;
@@ -532,6 +551,8 @@ export function TabSavePanel({
       entries.forEach(([, card], i) => card.saved(sent[i]!.entries));
       setPhase('saved');
       latest.current.onSaved(values ? { values, at: at ?? Date.now() } : null, leaving);
+      const saved: TabSaved = { kinds: sent.map((card) => card.kind), selection: result.selection ?? null, leaving };
+      for (const told of savedTold.current) told(saved);
       return true;
     }
     let message: GeneralProblem | null = null;
@@ -596,6 +617,10 @@ export function TabSavePanel({
         }),
       holdsChanges: () => changedNow() > 0,
       askToSaveFirst: () => setSaveFirst({ back: document.activeElement instanceof HTMLElement ? document.activeElement : null }),
+      afterSave: (told) => {
+        savedTold.current.add(told);
+        return () => void savedTold.current.delete(told);
+      },
     }),
     [register, setDirty, requestSave, changedNow],
   );
@@ -683,6 +708,54 @@ export function useSaveFirst(): () => boolean {
     panel.askToSaveFirst();
     return true;
   }, [panel]);
+}
+
+/**
+ * 45febbb2 — whether the step around this is drawn from before a Save of this page that changed `setting`. Something that starts only
+ * now would show the older value, so it waits for the page after the Save.
+ */
+export function useDrawnBeforeSave(setting: string): boolean {
+  const panel = useContext(PanelContext);
+  const draw = useContext(StepDrawContext);
+  return panel !== null && draw !== null && panel.baseOf(draw)[setting] !== draw.drawn[setting];
+}
+
+/** 45febbb2 — hears of every Save that went through. */
+export function useAfterSave(told: (saved: TabSaved) => void): void {
+  const panel = useContext(PanelContext);
+  const now = useRef(told);
+  useEffect(() => {
+    now.current = told;
+  });
+  useEffect(() => panel?.afterSave((saved) => now.current(saved)), [panel]);
+}
+
+/**
+ * 45febbb2 — THE ONE SAVE, for a place that covers the bar at the top: whether there is something to save, what it is doing, and why it
+ * refused. The words are the bar's, but for a card that is refused here: its message stands on it, so no step is named. Null where no
+ * Save is around.
+ */
+export function useOneSave(here: LeaveTypeScreenView): { changed: boolean; saving: boolean; failed: boolean; refusal: string | null; save: () => void } | null {
+  const state = useContext(PanelStateContext);
+  const words = useRefusal();
+  const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
+  if (!state) return null;
+  const { phase, general, toCorrect, failedSteps } = state;
+  const onlyHere = general === null && failedSteps.length > 0 && failedSteps.every((step) => step === here);
+  const failed = phase === 'failed';
+  return {
+    changed: state.unsavedSteps.length > 0,
+    saving: phase === 'saving',
+    failed,
+    refusal: !failed ? null : !onlyHere ? words(state) : toCorrect > 0 ? tBar('correctHere', { count: toCorrect }) : tBar('failedHere'),
+    save: state.requestSave,
+  };
+}
+/** Why the last Save was refused, in words. */
+function useRefusal(): (state: PanelState) => string {
+  const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
+  return ({ general, toCorrect, failedSteps, named }) =>
+    general?.message ?? (toCorrect > 0 ? tBar('correct', { count: toCorrect, steps: named(failedSteps) }) : tBar('failed', { steps: named(failedSteps) }));
 }
 
 /** Whether the leave type's one Save is around this: a form inside leaves its own Save out. */
@@ -833,6 +906,7 @@ export function TabSaveBar() {
   const tStep = useTranslations('admin.leaveConfigMap.item');
   // 5bd47b9c — Discard Changes asks first; it is only enabled while something has changed.
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const refusal = useRefusal();
   const waits = state?.discardWait.running ?? false;
   const [waited, setWaited] = useState(waits);
   if (waited !== waits) {
@@ -841,10 +915,8 @@ export function TabSaveBar() {
     if (!waits) setConfirmDiscard(false);
   }
   if (!state) return null;
-  const { leaveTypeId, unsavedSteps, failedSteps, phase, toCorrect, general, notOpened, named, requestSave, discard, discardWait } = state;
+  const { leaveTypeId, unsavedSteps, phase, general, notOpened, named, requestSave, discard, discardWait } = state;
   const changed = unsavedSteps.length > 0;
-  const refusal = () =>
-    general?.message ?? (toCorrect > 0 ? tBar('correct', { count: toCorrect, steps: named(failedSteps) }) : tBar('failed', { steps: named(failedSteps) }));
   const says =
     notOpened ? (
       <p role="alert" className="text-destructive">
@@ -852,7 +924,7 @@ export function TabSaveBar() {
       </p>
     ) : phase === 'failed' ? (
       <p role="alert" className="text-destructive">
-        {refusal()}
+        {refusal(state)}
         {/* 4a310717 — the tables whose employees overlap are on the Entitlement Table step: straight to those employees. */}
         {general?.code === 'overlap' ? (
           <>
@@ -934,6 +1006,8 @@ function entersFrom(target: EventTarget | null): target is HTMLInputElement {
  * Basic Information, and before it is saved, the card is out of use the same way, dimmed in its place.
  *
  * `follows` (10581fd1): fields that only repeat a choice made on another card. A difference in them alone is not HR's change here.
+ *
+ * `onRefused` (45febbb2): told the code of a Save the server refused because of this card.
  */
 export function TabCardForm({
   kind,
@@ -943,6 +1017,7 @@ export function TabCardForm({
   outOfUse = false,
   needsBalance,
   follows,
+  onRefused,
   className,
   children,
   ...rest
@@ -954,6 +1029,7 @@ export function TabCardForm({
   outOfUse?: boolean;
   needsBalance?: string;
   follows?: readonly string[];
+  onRefused?: (code: string) => void;
   children?: ReactNode;
 } & Omit<FormHTMLAttributes<HTMLFormElement>, 'children' | 'onSubmit'>) {
   const panel = useContext(PanelContext);
@@ -969,9 +1045,9 @@ export function TabCardForm({
   const asks = ask !== undefined;
   const withoutBalance = needsBalance !== undefined && choice.chosen === 'none' && choice.stored !== 'none';
   const off = outOfUse || withoutBalance;
-  const now = useRef({ ask, check, draw, needsBalance });
+  const now = useRef({ ask, check, draw, needsBalance, onRefused });
   useEffect(() => {
-    now.current = { ask, check, draw, needsBalance };
+    now.current = { ask, check, draw, needsBalance, onRefused };
   });
   const out = useRef(off);
   const compareNow = useRef(() => {});
@@ -989,7 +1065,7 @@ export function TabCardForm({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tell = (changed: boolean) => {
       panel.setDirty(id, changed);
-      hold?.(changed);
+      hold?.(id, changed);
     };
     const compare = () => {
       if (timer !== undefined) clearTimeout(timer);
@@ -1072,7 +1148,10 @@ export function TabCardForm({
         touched = keyOf(entriesOf(form)) !== snapshotKey;
         tell(touched);
       },
-      showProblem: setProblem,
+      showProblem: (found) => {
+        setProblem(found);
+        if (found?.code) now.current.onRefused?.(found.code);
+      },
       reveal: () => {
         openFoldsAround(form);
         const own = toCorrect.length > 0 ? doc.getElementById(toCorrect[0]!) : null;
@@ -1097,7 +1176,7 @@ export function TabCardForm({
       observer.disconnect();
       if (timer !== undefined) clearTimeout(timer);
       unregister();
-      hold?.(false);
+      hold?.(id, false);
     };
   }, [panel, hold, id, kind, confirmKey, followsKey, asks]);
   useEffect(() => {

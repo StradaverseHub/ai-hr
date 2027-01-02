@@ -18,8 +18,7 @@
  * names) is still read whole: its place grows, and only what stands below it makes room. The section for Carry Forward and Maximum
  * Balance is the one part that opens, and only when HR opens it.
  */
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
 import { checkNewEntitlementTableAction, createEntitlementTableAction, type CreatedTable } from '@/app/admin/leave/entitlements/templates/create-actions';
 import { EntitlementSelectionDrawer, type EmployeeChoice } from '@/app/admin/leave/entitlements/templates/entitlement-selection-drawer';
@@ -30,79 +29,46 @@ import { EntitlementBandsEditor, EntitlementRangeCarry, EntitlementRangeMaximum,
 import { TableCarryFields } from '@/components/leave/table-carry-fields';
 import { inputCls } from '@/components/ui';
 import { DateField } from '@/components/ui/date-field';
-import { useUnsavedChangesGuard } from '@/components/ui/unsaved-changes';
-import { NEW_TABLE_DRAFT, useInLeaveTypeGuard, useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
+import { Drawer } from '@/components/ui/drawer';
+import { NEW_TABLE_DRAFT, useReportLeaveTypeUnsaved } from '@/components/leave-type-unsaved';
 import { sameTableCarry, tableCarryExpirySummary, tableCarryFromForm, tableCarrySummary, validateTableCarry } from '@/core/leave-table-carry';
-import { redrawPageKeepingFrame } from '@/lib/action-navigation';
 import { formatDmy } from '@/lib/date-display';
 import { NEW_TABLE_ID, SETTLED_MAX, type NewTableCheck, type SettledOverlap, type TableDraft } from '@/lib/entitlement-table-draft';
 import { leaveBusyWork } from '@/lib/leave-settings-busy';
 import { splitGroupLimits } from '@/lib/selection-limits';
 import { cn } from '@/lib/utils';
 import type { SelectionOp } from '@/packs/leave/service';
-import { StepShown, useSaveFirst } from '../types/tab-save';
 import { CreateReview } from './create-review';
+import { DrawerSection } from './drawer-section';
 import { OverlapDrawer, useSaveOf, type DraftOverlap } from './overlap-panel';
+import type { DrawerDoor, TableDrawerProps } from './table-drawer';
 
 /** A table without employees reaches nobody: everyone stays in the default table, or the leave type's only table stops being
  *  everybody's, or there is nothing else. `full` is the whole explanation, for the review. */
 export type NewTableReach = { kind: 'default' | 'ends' | 'none'; table: string; full: string };
 
-type CreateTableProps = {
-  leaveType: { id: string; name: string };
-  today: string;
-  /** `MAX_SERVICE_BANDS`, from the server, so the ceiling has one definition. */
-  maxTiers: number;
-  ownTierRules: LeaveTypeOwnTierRules | null;
-  /** The carry forward a new table starts with: its leave type's own, as the page was last drawn. */
-  seedCarry: TableCarry;
-  carryFromYear: number | null;
-  filterFields: SelectionFilterField[];
-  limitFields: SelectionFilterField[];
-  /** The leave type's tables as the list on the page words them. `until`: the last day. */
-  tables: { lineageId: string; validFrom: string; until: string | null; eligibility: ReactNode }[];
+type CreateTableProps = Omit<TableDrawerProps, 'tables' | 'create'> & DrawerDoor & {
   /** What a table without employees does on this leave type, when it reaches nobody. */
   reach: NewTableReach | null;
+  onCreated: (table: CreatedTable) => void;
 };
 
 /** The longest table name a figure has room for on a narrow screen. */
 const NAME_FITS = 40;
 
 export function CreateTable(props: CreateTableProps) {
-  const router = useRouter();
-  /** Counts the forms: another one is a blank one. */
-  const [round, setRound] = useState(0);
-  const [created, setCreated] = useState<CreatedTable | null>(null);
-  const start = () => setRound((n) => n + 1);
   return (
-    <div className="mt-4 space-y-4">
-      {created ? <Created table={created} /> : null}
-      <EntitlementBandsEditor key={round} initial={[]} maxBands={props.maxTiers} ownTierRules={props.ownTierRules}>
-        <CreateForm
-          {...props}
-          onTyping={() => setCreated(null)}
-          onCancel={start}
-          onCreated={(table) => {
-            setCreated(table);
-            start();
-            redrawPageKeepingFrame(router);
-          }}
-        />
-      </EntitlementBandsEditor>
-    </div>
+    <EntitlementBandsEditor initial={[]} maxBands={props.maxTiers} ownTierRules={props.ownTierRules}>
+      <CreateForm {...props} />
+    </EntitlementBandsEditor>
   );
 }
 
-/** What was created, where HR looks next: it is brought into view and read out. */
-function Created({ table }: { table: CreatedTable }) {
+/** What was created, above the list: the drawer gives it the focus when it has closed, so it is read out and in view. */
+export function TableCreated({ table, ref }: { table: CreatedTable; ref?: Ref<HTMLDivElement> }) {
   const t = useTranslations('admin.entitlementSelection.create.done');
   const tOverlap = useTranslations('admin.entitlementSelection.overlap');
   const saveOf = useSaveOf();
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    box.current?.focus({ preventScroll: true });
-    box.current?.scrollIntoView({ block: 'center' });
-  }, [table]);
   const { name, employees, startsOn, recalculating, lineageId } = table;
   // Only a table with employees can be saved as it stands, which is what works their balances out.
   const saves = employees === null ? null : name;
@@ -111,7 +77,7 @@ function Created({ table }: { table: CreatedTable }) {
       ? t(startsOn ? 'laterEmpty' : 'nowEmpty', { table: name, date: startsOn ? formatDmy(startsOn) : '' })
       : t(startsOn ? 'later' : 'now', { table: name, count: employees, date: startsOn ? formatDmy(startsOn) : '' });
   return (
-    <div ref={box} tabIndex={-1} role="status" className="space-y-3 outline-none" data-testid="entitlement-table-created">
+    <div ref={ref} tabIndex={-1} role="status" className="space-y-3 outline-none" data-testid="entitlement-table-created">
       <div className="rounded-lg border border-emerald-500/30 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 [overflow-wrap:anywhere] dark:bg-emerald-500/10 dark:text-emerald-300">
         <p className="font-semibold">{words}</p>
         <p>
@@ -146,9 +112,6 @@ function carryIn(form: HTMLFormElement, section: HTMLElement): Carry {
   return { fields, value, wrong };
 }
 
-/** A link to another part of this page leaves nothing. */
-const staysHere = (link: HTMLAnchorElement) => link.getAttribute('href')?.startsWith('#') === true;
-
 function CreateForm({
   leaveType,
   today,
@@ -157,12 +120,13 @@ function CreateForm({
   carryFromYear,
   filterFields,
   limitFields,
-  tables,
+  listed,
   reach,
-  onTyping,
-  onCancel,
+  open,
+  onClose,
+  onCloseAutoFocus,
   onCreated,
-}: CreateTableProps & { onTyping: () => void; onCancel: () => void; onCreated: (table: CreatedTable) => void }) {
+}: CreateTableProps) {
   const t = useTranslations('admin.entitlementSelection.create');
   const tPanel = useTranslations('admin.entitlementSelection');
   const tTable = useTranslations('admin.entitlementTemplates');
@@ -170,7 +134,8 @@ function CreateForm({
   const locale = useLocale();
   const format = useFormatter();
   const form = useRef<HTMLFormElement>(null);
-  const carrySection = useRef<HTMLDivElement>(null);
+  /** The Carry Forward fields: they are there a moment after the drawer opens, and then read. */
+  const [carryFields, setCarryFields] = useState<HTMLDivElement | null>(null);
 
   // ── The draft ──
   const tiers = useEntitlementRanges();
@@ -185,7 +150,7 @@ function CreateForm({
   const [carry, setCarry] = useState<Carry | null>(null);
   const [carryEdits, setCarryEdits] = useState(0);
   const [carryOpen, setCarryOpen] = useState(false);
-  const [open, setOpen] = useState<'select' | 'overlap' | 'review' | null>(null);
+  const [panel, openPanel] = useState<'select' | 'overlap' | 'review' | null>(null);
   const [tiersAtFirst] = useState(() => JSON.stringify(tiers));
 
   // 10581fd1 — THE LEAVE TYPE'S OWN CARRY FORWARD CAN CHANGE WHILE THE DRAFT IS OPEN: by the one Save of the screen, or by somebody else.
@@ -207,8 +172,8 @@ function CreateForm({
 
   // Read once the fields show the change.
   useEffect(() => {
-    if (form.current && carrySection.current) setCarry(carryIn(form.current, carrySection.current));
-  }, [carryEdits, tiers, carryFrom.round]);
+    if (form.current && carryFields) setCarry(carryIn(form.current, carryFields));
+  }, [carryEdits, tiers, carryFrom.round, carryFields]);
 
   // ── The figures ──
   const draft = useMemo<TableDraft>(() => ({ leaveTypeId: leaveType.id, name: '', validFrom, selection: choice, settled }), [leaveType.id, validFrom, choice, settled]);
@@ -220,7 +185,7 @@ function CreateForm({
   const request = useRef(0);
   // Without employees there is nothing to count until HR asks for the review, which needs to say who loses their table, or until a
   // creation was refused: the page then shows what is stored now.
-  const asks = validFrom !== '' && (choice !== null || open === 'review' || attempt > Number(answer?.to.split(' ', 1)[0] ?? 0));
+  const asks = validFrom !== '' && (choice !== null || panel === 'review' || attempt > Number(answer?.to.split(' ', 1)[0] ?? 0));
   /** One page of the employees HR has not chosen a table for, for the overlap panel. */
   const readDraft = useCallback<DraftOverlap['read']>(
     async (p) => {
@@ -252,7 +217,7 @@ function CreateForm({
     }, 250);
     return () => window.clearTimeout(timer);
   }, [asks, draft, wanted, tPanel]);
-  const check = choice || open === 'review' ? (answer?.check ?? null) : null;
+  const check = choice || panel === 'review' ? (answer?.check ?? null) : null;
   const current = answer?.to === wanted && !answer.check.settledChanged;
   const readError = asks && failed?.to === wanted ? failed.error : null;
   const waiting = asks && !current && !readError;
@@ -265,26 +230,9 @@ function CreateForm({
     setSettled([]);
   };
   const dirty = name !== '' || validFrom !== today || choice !== null || JSON.stringify(tiers) !== tiersAtFirst || ownCarry;
-  // 10581fd1 — on a leave type's screen its guard asks, one question for everything unsaved there; the draft is a part of its own in it,
-  // since no Save writes it.
-  const onScreen = useInLeaveTypeGuard();
-  useReportLeaveTypeUnsaved(NEW_TABLE_DRAFT, dirty ? 1 : 0);
-  useUnsavedChangesGuard(dirty && !onScreen, t('discard'), staysHere);
-  // D2 — creating, and choosing the employees, ask HR to save first while another change of the leave type is unsaved.
-  const saveFirst = useSaveFirst();
-  const openPanel = (panel: 'select' | 'overlap' | 'review') => {
-    if (!saveFirst()) setOpen(panel);
-  };
-  // A panel stands over the page, so it goes when HR leaves the step with the browser's Back.
-  const shown = useContext(StepShown);
-  if (!shown && open !== null) setOpen(null);
-  const typing = useRef(onTyping);
-  useEffect(() => {
-    typing.current = onTyping;
-  });
-  useEffect(() => {
-    if (dirty) typing.current();
-  }, [dirty]);
+  // 10581fd1 — the screen's guard asks before the drawer closes over it. The draft is a part of its own in it, since no Save writes it.
+  useReportLeaveTypeUnsaved(NEW_TABLE_DRAFT, open && dirty ? 1 : 0);
+  if (!open && panel !== null) openPanel(null);
 
   // ── What stands in the way ──
   const and = new Intl.ListFormat(locale === 'en' ? 'en-GB' : locale, { type: 'conjunction' });
@@ -312,7 +260,7 @@ function CreateForm({
   // ── Creating ──
   const [creating, setCreating] = useState(false);
   const create = async () => {
-    if (creating || !current || !check || !carry || reasons.length || saveFirst()) return;
+    if (creating || !current || !check || !carry || reasons.length) return;
     setCreating(true);
     setRefused(null);
     let res: Awaited<ReturnType<typeof createEntitlementTableAction>>;
@@ -326,15 +274,10 @@ function CreateForm({
     setRefused({ draft: typedKey, refusal: res });
     setAttempt((n) => n + 1);
     // Its figures are out of date: HR sees the new ones on the page and reviews them again.
-    if (res.stale) setOpen(null);
+    if (res.stale) openPanel(null);
   };
   const review = () => {
     if (ready) openPanel('review');
-  };
-  // D5 — Enter in a field of a leave type's screen saves what is changed, and never starts creating a table: here it does nothing.
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!onScreen) review();
   };
   const refusalText = refusal ? (refusal.busy ? `${t('refused.busy')} ${leaveBusyWork(tBusy, refusal.busy)} ${t('refused.again')}` : refusal.error) : null;
 
@@ -356,7 +299,7 @@ function CreateForm({
     </>
   ) : null;
   const eligibilityOf = (lineageId: string, asOf: string) =>
-    lineageId === NEW_TABLE_ID ? sentence : (tables.find((x) => x.lineageId === lineageId && x.validFrom <= asOf && (x.until === null || x.until >= asOf))?.eligibility ?? null);
+    lineageId === NEW_TABLE_ID ? sentence : (listed.find((x) => x.lineageId === lineageId && x.validFrom <= asOf && (x.until === null || x.until >= asOf))?.eligibility ?? null);
   /** How many employees follow which table, by HR's choices so far. */
   const follow = useMemo(() => {
     const byTable = new Map<string, { name: string; employees: number }>();
@@ -438,9 +381,39 @@ function CreateForm({
   const figure = (n: number | undefined) => (n === undefined ? '–' : format.number(n));
   const dim = cn(waiting && 'opacity-50');
   return (
-    <form ref={form} onSubmit={onSubmit} noValidate className="space-y-4" data-testid="entitlement-table-create">
-      <Section n={1} name="basic" title={t('basic')}>
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:max-w-4xl">
+    <Drawer
+      open={open}
+      onOpenChange={(next) => (next ? undefined : onClose())}
+      onCloseAutoFocus={onCloseAutoFocus}
+      title={t('title')}
+      description={leaveType.name}
+      className="lg:w-[56rem]"
+      footer={
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p
+            id="entitlement-create-off"
+            aria-live="polite"
+            data-testid="entitlement-create-off"
+            className={cn('h-20 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:h-15 sm:flex-1', refusalText || faults.length ? 'text-destructive' : 'text-muted-foreground')}
+          >
+            {refusalText ? `${refusalText} ` : null}
+            {offWords ?? (waiting && choice !== null ? tPanel('panel.off.checking') : null)}
+          </p>
+          <div className="flex shrink-0 justify-end gap-2">
+            <button type="button" className={cn(selectionBtn, 'pointer-coarse:min-h-11')} onClick={onClose} data-testid="entitlement-create-cancel">
+              {tPanel('cancel')}
+            </button>
+            <button type="button" onClick={review} className={cn(selectionPrimaryBtn, 'pointer-coarse:min-h-11')} disabled={!ready} aria-describedby="entitlement-create-off" data-testid="entitlement-create-review">
+              {t('review.open')}
+            </button>
+          </div>
+        </div>
+      }
+    >
+    {/* D5 — Enter in a field never starts creating a table. */}
+    <form ref={form} onSubmit={(e) => e.preventDefault()} noValidate className="space-y-4" data-testid="entitlement-table-create">
+      <Section name="basic" title={t('basic')}>
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <label className="block min-w-0 text-sm">
             <span className="mb-1 block text-muted-foreground">{t('name')} *</span>
             <input className={inputCls} name="name" value={name} maxLength={200} required aria-required onChange={(e) => setName(e.target.value)} />
@@ -462,11 +435,11 @@ function CreateForm({
         </div>
       </Section>
 
-      <Section n={2} name="tiers" title={t('tiers')}>
+      <Section name="tiers" title={t('tiers')}>
         <EntitlementTiers />
       </Section>
 
-      <Section n={3} name="employees" title={t('employees')}>
+      <Section name="employees" title={t('employees')}>
         {/* 10581fd1: beside each other by the room there is, not by the window (Monolith's side menu takes some of it); Carry Forward below too. */}
         <div className="@container">
           <div className="flex flex-col gap-3 @xl:flex-row @xl:items-start @xl:justify-between">
@@ -552,7 +525,7 @@ function CreateForm({
           </div>
         </div>
         <div
-          ref={carrySection}
+          ref={setCarryFields}
           id="entitlement-create-carry"
           hidden={!carryOpen}
           onChange={() => setCarryEdits((n) => n + 1)}
@@ -570,27 +543,7 @@ function CreateForm({
         </div>
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p
-          id="entitlement-create-off"
-          aria-live="polite"
-          data-testid="entitlement-create-off"
-          className={cn('min-h-30 min-w-0 text-sm leading-5 [overflow-wrap:anywhere] sm:min-h-15 sm:flex-1', refusalText || faults.length ? 'text-destructive' : 'text-muted-foreground')}
-        >
-          {refusalText ? `${refusalText} ` : null}
-          {offWords ?? (waiting && choice !== null ? tPanel('panel.off.checking') : null)}
-        </p>
-        <div className="flex shrink-0 justify-end gap-2">
-          <button type="button" className={selectionBtn} onClick={() => (!dirty || window.confirm(t('discard')) ? onCancel() : undefined)} data-testid="entitlement-create-cancel">
-            {tPanel('cancel')}
-          </button>
-          <button type={onScreen ? 'button' : 'submit'} onClick={onScreen ? review : undefined} className={selectionPrimaryBtn} disabled={!ready} aria-describedby="entitlement-create-off" data-testid="entitlement-create-review">
-            {t('review.open')}
-          </button>
-        </div>
-      </div>
-
-      {open === 'select' ? (
+      {panel === 'select' ? (
         <EntitlementSelectionDrawer
           templateLineageId={NEW_TABLE_ID}
           tableName={tableName}
@@ -610,13 +563,13 @@ function CreateForm({
               setChanged(false);
             },
           }}
-          onClose={() => setOpen(null)}
+          onClose={() => openPanel(null)}
         />
       ) : null}
-      {open === 'overlap' ? (
-        <OverlapDrawer leaveTypeId={leaveType.id} leaveTypeName={leaveType.name} day={validFrom} eligibilityOf={eligibilityOf} draft={overlapDraft} onClose={() => setOpen(null)} />
+      {panel === 'overlap' ? (
+        <OverlapDrawer leaveTypeId={leaveType.id} leaveTypeName={leaveType.name} day={validFrom} eligibilityOf={eligibilityOf} draft={overlapDraft} onClose={() => openPanel(null)} />
       ) : null}
-      {open === 'review' ? (
+      {panel === 'review' ? (
         <CreateReview
           name={tableName}
           leaveTypeName={leaveType.name}
@@ -633,25 +586,20 @@ function CreateForm({
           refusal={refusal ? { busy: refusal.busy !== undefined, text: refusalText ?? '' } : null}
           creating={creating}
           onRetry={() => setAttempt((n) => n + 1)}
-          onBack={() => setOpen(null)}
+          onBack={() => openPanel(null)}
           onCreate={() => void create()}
         />
       ) : null}
     </form>
+    </Drawer>
   );
 }
 
-function Section({ n, name, title, children }: { n?: number; name: string; title: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={`entitlement-create-${name}-title`} className="min-w-0 space-y-3 rounded-lg border border-border p-3 sm:p-4" data-testid={`entitlement-create-${name}`}>
-      <h4 id={`entitlement-create-${name}-title`} className="text-sm font-semibold">
-        {n ? `${n}. ` : null}
-        {title}
-      </h4>
-      {children}
-    </section>
-  );
-}
+const Section = ({ name, title, children }: { name: string; title: string; children: ReactNode }) => (
+  <DrawerSection id={`entitlement-create-${name}-title`} title={title} testId={`entitlement-create-${name}`}>
+    {children}
+  </DrawerSection>
+);
 
 function Figure({ n, label, dim, warn = false, testId, children }: { n: string; label: string; dim: string; warn?: boolean; testId: string; children?: ReactNode }) {
   return (

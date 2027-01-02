@@ -98,7 +98,10 @@ describe('§1 ee6b7c69 · one definition of the tables, on the Entitlement Table
       expect(code, `${name} must not carry its own bands editor`).not.toContain('<EntitlementBandsEditor');
       expect(code, `${name} must not carry its own rule form`).not.toContain('<EligibilityRuleForm');
     }
-    expect(blockSrc).toContain('<EntitlementBandsEditor');
+    // 45febbb2 — the block draws the drawer a table is edited in, and the drawer has the one editor of it.
+    expect(stripComments(blockSrc).match(/<TableDrawer\b/g)).toHaveLength(1);
+    expect(blockSrc).not.toContain('<EntitlementBandsEditor');
+    expect(stripComments(read('/app/admin/leave-config/entitlement-tables/table-drawer.tsx')).match(/<EntitlementBandsEditor\b/g)).toHaveLength(1);
     expect(blockSrc).toContain('<EligibilityRuleForm');
   });
 
@@ -255,8 +258,11 @@ describe('§4 ee6b7c69 · links in the block keep the leave type in view', () =>
     );
     const hrefs = blockSrc.match(/href=\{[^}]*\}/g) ?? [];
     const paramHrefs = hrefs.filter((h) => h.includes('editTemplate=') || h.includes('editRule=') || h === "href={href('?')}");
-    expect(paramHrefs.length, 'the two Edit links and the two Cancel links').toBe(4);
+    expect(paramHrefs.length, 'Edit and Cancel of a scheme').toBe(2);
     for (const h of paramHrefs) expect(h, `${h} must go through href()`).toContain('href(');
+    // 45febbb2 — a table is edited on its leave type's own step: the address is made from the row's leave type, never typed here.
+    expect(hrefs.filter((h) => h.includes('editEntitlementTableHref'))).toEqual(['href={editEntitlementTableHref(x.leaveTypeId, x.lineageId)}']);
+    expect(blockSrc).toContain('<OpenTable leaveTypeId={x.leaveTypeId} table={x.lineageId}');
   });
 
   it('and the search params survive on BOTH hosts — edit state is a URL, not client state', () => {

@@ -53,8 +53,12 @@ const read = (rel: string) => readFileSync(resolve(process.cwd(), rel), 'utf8');
  * MORE load-bearing, not less: the embedded mount is conditional (`activeStep === 'entitlement'`), so a
  * dropped key there would remount-and-re-seed on a step change and misbehave only when Edit is clicked
  * while already standing on the step — an intermittent version of the same data loss.
+ *
+ * 45febbb2 — the form stands in the drawer of that step now, which opens one table after another without any navigation at all. The
+ * shipping drawer going from one table to the next is tested in test/entitlement-table-drawer-45febbb2.dom.test.tsx §C.
  */
 const PAGE = 'app/admin/leave/entitlements/templates/entitlement-tables-block.tsx';
+const DRAWER = 'app/admin/leave-config/entitlement-tables/table-drawer.tsx';
 
 /** One saved template's bands, in the string shape the page's `toEditable` hands the editor. */
 const SAVED: EditableBand[] = [
@@ -126,11 +130,13 @@ describe('§1 4a1abc4a · clicking Edit is a client-side navigation, and the edi
     expect(daysBox().value, 'this is the wipe: an 18-day table showing an empty box').toBe('');
   });
 
-  it('the real block passes that key — the harness above is not the thing being shipped', () => {
-    const page = read(PAGE);
-    expect(page).toMatch(/<EntitlementBandsEditor\s+key=\{editingTemplate\.lineageId\}/);
-    // 1472380d — a new table is typed on a page of its own, which starts blank for every leave type.
-    expect(page).toMatch(/<CreateTable\s+key=\{formType\.id\}/);
+  it('the real drawer passes that key — the harness above is not the thing being shipped', () => {
+    const drawer = read(DRAWER);
+    expect(drawer).toContain('const { lineageId } = table;');
+    expect(drawer).toMatch(/<EntitlementBandsEditor\s+key=\{lineageId\}/);
+    // Every opening starts anew, for a table and for a new one, which starts blank.
+    expect(drawer).toMatch(/<EditTable\s+key=\{drawer\.times\}/);
+    expect(drawer).toMatch(/<CreateTable\s+key=\{drawer\.times\}/);
   });
 
   it('…and there is exactly ONE definition of that editor mount, so neither surface can drift', () => {
@@ -142,6 +148,7 @@ describe('§1 4a1abc4a · clicking Edit is a client-side navigation, and the edi
     // redirect stub now and the screen is `/admin/leave-config/entitlement-tables`. The assertion is
     // stronger for following it — a stub can never grow a second editor, and the live page can.
     const mounts = [
+      PAGE,
       'app/admin/leave-config/types/page.tsx',
       'app/admin/leave-config/entitlement-tables/page.tsx',
       'app/admin/leave-config/types/page.tsx',

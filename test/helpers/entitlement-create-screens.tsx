@@ -5,7 +5,7 @@
  * core/entitlement-table-create.ts.
  */
 import type { ComponentProps } from 'react';
-import type { CreateTable } from '../../app/admin/leave-config/entitlement-tables/create-table';
+import type { TableDrawer } from '../../app/admin/leave-config/entitlement-tables/table-drawer';
 import type { EntitlementOverlapPage, OverlapRow } from '../../lib/entitlement-overlap';
 import { NEW_TABLE_ID, type NewTableAnswer, type NewTableCheck, type SettledOverlap, type TableDraft } from '../../lib/entitlement-table-draft';
 import type { SelectionOp } from '../../packs/leave/service';
@@ -18,8 +18,9 @@ export const FILTER_FIELDS = [
   { name: 'gradeIds', label: 'Job Grade', options: [{ value: 'g1', label: 'JG1' }, { value: 'g2', label: 'JG2' }] },
 ];
 /** The leave type's own carry forward. */
-export const TYPE_CARRY: ComponentProps<typeof CreateTable>['seedCarry'] = { method: 'fixed', days: 5, percent: null, expiryMode: 'months', expiryMonths: 3, expiryMonth: null, expiryDay: null };
-export const createProps = (over: Partial<ComponentProps<typeof CreateTable>> = {}): ComponentProps<typeof CreateTable> => ({
+export const TYPE_CARRY: ComponentProps<typeof TableDrawer>['seedCarry'] = { method: 'fixed', days: 5, percent: null, expiryMode: 'months', expiryMonths: 3, expiryMonth: null, expiryDay: null };
+/** The drawer of the Entitlement Table step: it opens by the address (`?newTable=1`, `?editTemplate=<table>`). */
+export const drawerProps = (over: Partial<ComponentProps<typeof TableDrawer>> = {}): ComponentProps<typeof TableDrawer> => ({
   leaveType: LEAVE_TYPE,
   today: CREATE_TODAY,
   maxTiers: 20,
@@ -28,8 +29,9 @@ export const createProps = (over: Partial<ComponentProps<typeof CreateTable>> = 
   carryFromYear: null,
   filterFields: FILTER_FIELDS,
   limitFields: FILTER_FIELDS,
-  tables: [{ lineageId: ALL_STAFF.lineageId, validFrom: '2026-01-01', until: null, eligibility: 'All active employees' }],
-  reach: null,
+  listed: [{ lineageId: ALL_STAFF.lineageId, validFrom: '2026-01-01', until: null, eligibility: 'All active employees' }],
+  tables: [],
+  create: { reach: null },
   ...over,
 });
 

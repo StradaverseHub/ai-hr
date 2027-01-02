@@ -141,7 +141,7 @@ describe('45febbb2 · a table and its employees in one Save', () => {
     const before = await rows(), at = await lastEvent(), c = await cards();
     expect(await save(type, from(await drawnPage(hr, type), c.table(north, { name: 'Fictional North', days: 20, from: day(20) })))).toMatchObject({ ok: true, saved: 1 });
     expect(await rows()).toEqual(before);
-    expect(await eventsSince(at)).toEqual(['entitlement-template.updated']);
+    expect(await eventsSince(at), 'settings that start later are a new version of the table').toEqual(['entitlement-template.superseded']);
   });
 
   it('the settings start later, the employees count from today; of a table that has not started, from its first day', async () => {

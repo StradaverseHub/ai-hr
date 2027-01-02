@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { historyPlace, holdBack, returnToEntry, type HistoryPlace } from '@/lib/back-gate';
-import { leaveTypeStepOfAddress } from '@/lib/leave-configuration-tabs';
+import { leaveTypeStepOfAddress, openTableOf } from '@/lib/leave-configuration-tabs';
 import { UNSAVED_GUARD_IGNORE_SELECTOR } from '@/lib/unsaved-changes';
 import { LeaveTypeUnsavedContext, NEW_TABLE_DRAFT, OPEN_TABLE, type LeaveTypeUnsavedReporter, type SaveLeaveType } from './leave-type-unsaved';
 import { ConfirmDialog } from './ui/confirm-submit';
@@ -13,9 +13,6 @@ import { ConfirmDialog } from './ui/confirm-submit';
 type Loses = 'all' | 'table' | 'draft';
 /** `stays`: the answer opens something on this screen, so what is unsaved is still here to guard. */
 type Pending = { go: () => void; loses: Loses; stays?: boolean };
-
-/** The parameter that opens an entitlement table for editing. */
-const EDIT_PARAM = 'editTemplate';
 
 /**
  * a32e894e revision 4 — THE UNSAVED-CHANGES GUARD OF A LEAVE TYPE'S SCREEN (5bd47b9c stage 1's guard, which was part of
@@ -30,8 +27,9 @@ const EDIT_PARAM = 'editTemplate';
  *   · closing or reloading the tab: the browser's own warning.
  *
  * 10581fd1 (part 2) — THE STEPS ARE ONE SCREEN, and every opened step keeps what was typed, so going from one step to another, or to
- * a place on one, is not leaving and is not asked about. Two moves inside the screen do lose something: opening another entitlement
- * table for editing, or none, closes the one that is open, and takes the place of the draft of a new table.
+ * a place on one, is not leaving and is not asked about. 45febbb2: one move inside the screen does lose something. An entitlement
+ * table, or the draft of a new one, is open in a drawer over the Entitlement Table step, and an address without it closes it: its
+ * Cancel and X, Back, a link, another step.
  *
  * SAVE STANDS IN THE QUESTION TOO: it is the one Save of the bar, with its own questions, and only a Save that went through leaves.
  * Refused, HR stays and the bar says why. The draft of a new table is no part of it (only Review and Create writes it), so after a
@@ -56,7 +54,9 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
   const counts = useRef(new Map<string, () => number>());
   const holdsNow = useCallback(
     (key?: string) =>
-      key === undefined ? now.current.hasUnsaved || [...counts.current.values()].some((count) => count() > 0) : (now.current.unsaved[key] ?? 0) > 0,
+      key === undefined
+        ? now.current.hasUnsaved || [...counts.current.values()].some((count) => count() > 0)
+        : (now.current.unsaved[key] ?? 0) > 0 || (counts.current.get(key)?.() ?? 0) > 0,
     [],
   );
   // Set once HR has answered, so nothing asks a second time on the way out.
@@ -99,9 +99,8 @@ export function LeaveTypeUnsavedGuard({ name, children }: { name?: string; child
       const to = leaveTypeStepOfAddress(url);
       // The cards are compared only for a way off this screen: this also runs for every link that is clicked on it.
       if (!from || !to || from.leaveTypeId !== to.leaveTypeId) return holdsNow() ? 'all' : null;
-      // The other steps do not name a table, and leave the one that is open as it is.
-      if (to.view !== 'tables' || (url.searchParams.get(EDIT_PARAM) ?? '') === entry.current.editing) return null;
-      return holdsNow(OPEN_TABLE) ? 'table' : holdsNow(NEW_TABLE_DRAFT) && url.searchParams.get(EDIT_PARAM) ? 'draft' : null;
+      if (openTableAt(url) === entry.current.openTable) return null;
+      return holdsNow(OPEN_TABLE) ? 'table' : holdsNow(NEW_TABLE_DRAFT) ? 'draft' : null;
     },
     [entry, holdsNow],
   );
@@ -239,22 +238,18 @@ type Leaving = false | 'asked' | 'gone';
 type Entry = {
   href: string;
   state: unknown;
-  /** The table open for editing on the Entitlement Table step, '' for none. */
-  editing: string;
+  /** What the drawer of the Entitlement Table step holds at this address (`openTableOf`), '' while it is closed. */
+  openTable: string;
   place: HistoryPlace | null;
 };
+
+/** What the drawer of the Entitlement Table step holds at an address. It is closed on every other step. */
+const openTableAt = (url: URL) => (leaveTypeStepOfAddress(url)?.view === 'tables' ? openTableOf(url.searchParams) : '');
 
 /** The history entry the browser is on. `before`: what is not in its address. */
 function entryHere(before: Entry): Entry {
   const url = new URL(window.location.href);
-  const at = leaveTypeStepOfAddress(url);
-  return {
-    href: url.href,
-    state: window.history.state ?? before.state,
-    // Another step's address does not name the table that is still open on its own.
-    editing: at?.view === 'tables' ? (url.searchParams.get(EDIT_PARAM) ?? '') : before.editing,
-    place: historyPlace(),
-  };
+  return { href: url.href, state: window.history.state ?? before.state, openTable: openTableAt(url), place: historyPlace() };
 }
 
 /**
@@ -262,7 +257,7 @@ function entryHere(before: Entry): Entry {
  * whenever the address was drawn anew; its own state is kept with it, which is how the router knows an entry as its own.
  */
 function useLastEntry(pathname: string, params: { toString: () => string }) {
-  const entry = useRef<Entry>({ href: 'http://in-app.invalid/', state: null, editing: '', place: null });
+  const entry = useRef<Entry>({ href: 'http://in-app.invalid/', state: null, openTable: '', place: null });
   const leaveType = useRef<string | null>(null);
   useEffect(() => {
     entry.current = entryHere(entry.current);
@@ -284,8 +279,8 @@ const spareOf = (state: unknown): unknown => (historyPlace() ? state : { ...(sta
 /**
  * THE BROWSER'S BACK BUTTON. A page cannot refuse it: when `popstate` fires the address has already moved. So HR is brought back to
  * the entry they were on, and asked; going on makes the same way once more. A Back to another step, or to another view of the list of
- * employees, loses nothing and goes to the router as always. It is asked before the router and stops the event (lib/back-gate.ts), so
- * the router never hears of a Back that HR has not answered.
+ * employees, loses nothing and goes to the router as always, unless it closes the drawer of an entitlement table. It is asked before the
+ * router and stops the event (lib/back-gate.ts), so the router never hears of a Back that HR has not answered.
  *
  * THE SPARE ENTRY. Only a Back inside this document fires `popstate`. Where the leave type was opened by its own address (a bookmark, a
  * link from another site, a click on a page that was still loading), the page before is another document and Back would simply leave:

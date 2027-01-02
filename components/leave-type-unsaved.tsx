@@ -10,7 +10,7 @@
  *
  * 10581fd1 — the steps are one screen with one Save, so the question offers that Save (`useLeaveTypeSave`). Two parts report under a
  * name of their own, because a move INSIDE the screen can close them: the entitlement table open for editing, and the draft of a new
- * table, which no Save writes.
+ * table, which no Save writes. 45febbb2: both stand in the drawer of the Entitlement Table step, and closing it is such a move.
  */
 import { createContext, useContext, useEffect } from 'react';
 

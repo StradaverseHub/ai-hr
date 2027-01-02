@@ -165,12 +165,12 @@ export function LeaveTypeScreen({
   if (held !== heldBefore) setHeld(held);
   const { newest } = held;
 
-  // The address of Entitlement Table as HR left it, to come back to: its filter, its page, the table open for editing.
+  // The address of Entitlement Table as HR left it, to come back to: its filter and its page. 45febbb2: a drawer over it is closed then.
   const [tablesParams, setTablesParams] = useState('');
   const keep = addressed === 'tables' ? keptTablesParams(params) : tablesParams;
   if (keep !== tablesParams) setTablesParams(keep);
   const heldParams = useMemo(() => new URLSearchParams(keep), [keep]);
-  /** The steps as links. Entitlement Table's leads to that address too: a plain one would close the table open for editing, and ask. */
+  /** The steps as links. Entitlement Table's leads to that address too. */
   const links = useMemo(
     () => (keep ? held.steps.map((step) => (step.view === 'tables' ? { ...step, href: `${step.href.split('?')[0]}?${keep}` } : step)) : held.steps),
     [held.steps, keep],

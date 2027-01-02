@@ -15335,7 +15335,7 @@
       "workspaceCloseTableDescription": "Perubahan anda pada jadual kelayakan yang dibuka belum disimpan.",
       "workspaceCloseTableLeave": "Tutup tanpa menyimpan",
       "workspaceDropDraftTitle": "Buang jadual baharu?",
-      "workspaceDropDraftDescription": "Jadual kelayakan baharu belum dicipta. Jika anda membuka jadual lain, apa yang anda masukkan akan hilang.",
+      "workspaceDropDraftDescription": "Jadual kelayakan baharu belum dicipta. Jika anda menutupnya sekarang, apa yang anda masukkan akan hilang.",
       "workspaceDropDraftLeave": "Buang jadual baharu"
     },
     "holidays": {
@@ -17581,7 +17581,7 @@
       "list": {
         "title": "Jadual kelayakan",
         "none": "Belum ada jadual kelayakan.",
-        "add": "Tambah Jadual Kelayakan",
+        "add": "Cipta Jadual Kelayakan",
         "stored": "{count, plural, other {# jadual kelayakan tersimpan, tidak digunakan oleh kitaran cuti ini}}",
         "showEarlier": "Tunjukkan versi terdahulu",
         "earlierCount": "{count, plural, other {# versi, disimpan untuk rujukan}}",
@@ -18254,6 +18254,7 @@
         "saving": "Menyimpan…",
         "saved": "Disimpan",
         "failed": "Tiada apa-apa disimpan. Lihat {steps}.",
+        "failedHere": "Tiada apa-apa disimpan. Sebabnya ditunjukkan di atas.",
         "cardInvalid": "Satu medan dalam kad ini kosong atau di luar julat.",
         "invalid": "Tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
         "eligibilityRemoved": "“Siapa yang layak” tidak lagi ditetapkan di halaman ini. Syarat yang disimpan kekal seperti sedia ada dan tiada apa-apa disimpan. Muat semula halaman dan cuba lagi.",
@@ -18274,6 +18275,7 @@
         },
         "notSaved": "Belum disimpan: {steps}",
         "correct": "Tiada apa-apa disimpan. Betulkan {count, plural, other {# medan}} pada {steps}.",
+        "correctHere": "Tiada apa-apa disimpan. Betulkan {count, plural, other {# medan}} di sini.",
         "offline": "Tiada sambungan, jadi tiada apa-apa disimpan. Perubahan anda masih ada di halaman ini. Tekan Simpan sekali lagi apabila anda kembali dalam talian.",
         "saveOffline": "Tiada sambungan, jadi tidak diketahui sama ada perubahan anda telah disimpan. Perubahan itu masih ada di halaman ini. Tekan Simpan sekali lagi apabila anda kembali dalam talian.",
         "saveNoAnswer": "Jawapan tidak diterima, jadi tidak diketahui sama ada perubahan anda telah disimpan. Perubahan itu masih ada di halaman ini. Tekan Simpan sekali lagi.",

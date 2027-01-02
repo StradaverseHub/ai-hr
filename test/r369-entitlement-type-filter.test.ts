@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { resolveViewLeaveTypeId } from '../lib/entitlement-tables-scope';
-import { entitlementTableHref } from '../lib/leave-configuration-tabs';
+import { editEntitlementTableHref, entitlementTableHref, newEntitlementTableHref } from '../lib/leave-configuration-tabs';
 import { leaveTypeConfigHealth, newTableReachesNobody } from '../lib/leave-config-health';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import type { HealthLeaveType, HealthRule, HealthTemplate } from '../lib/leave-config-health';
@@ -196,8 +196,7 @@ describe('§3 · the filter reaches the warning, and the standalone tab reads it
     // r224 pins this same literal from the other side (test/r224-eligibility-coverage.test.ts). Held here
     // too, next to the reason it now means more than it did: `scoped` used to be `leaveTypeId != null` and
     // could therefore only ever be true on the leave type screen.
-    expect(blockCode).toContain('!editingTemplate && scoped && scopedHealth');
-    expect(blockCode).toContain('newTableReachesNobody(scopedHealth)');
+    expect(blockCode).toContain('scoped && scopedHealth && newTableReachesNobody(scopedHealth)');
   });
 
   it('the things that are about being INSIDE a leave type tab stay on `embedded`, not on `scoped`', () => {
@@ -220,28 +219,26 @@ describe('§3 · the filter reaches the warning, and the standalone tab reads it
     expect(mount.slice(0, mount.indexOf('/>'))).not.toContain('leaveTypeId');
   });
 
-  it('“+ New table” is a round trip: the create it opens posts the leave type to return to', () => {
+  it('“+ New table” and Edit open the leave type\'s own step, so after the save HR is where the table is listed', () => {
     // The approved plan's step 2.4 — saving brings the operator back to the leave type screen with the new
-    // table visible. `returnFor` in ./actions.ts already reads `embeddedLeaveTypeId` and `saved()` sends
-    // them to that type's tab 3; until r369 only the EMBEDDED mount posted it, so a create typed on the
-    // Entitlement tables tab always stayed there — right for someone who went there directly, wrong for
-    // someone who pressed "+ New table".
-    // 10581fd1 — the address is the leave type's own step, made by the one helper.
-    expect(blockCode).toContain("`${leaveTypeScreenHref(leaveTypeId ?? '', 'tables', { returnTo: leaveTypeId })}#new-entitlement-table`");
-    expect(blockCode).toContain('returnToType ? <input type="hidden" name="embeddedLeaveTypeId" value={returnToType} />');
-    expect(blockCode).toContain('{formReturnField}');
+    // table visible. 45febbb2 — a table is made and edited in the drawer of that screen and nowhere else, so there is no way
+    // back to carry along any more: the links lead there, and the drawer closes over the list.
+    expect(blockCode).toContain("const newTableHref = newEntitlementTableHref(leaveTypeId ?? '');");
+    expect(newEntitlementTableHref('type-1')).toBe('/admin/leave-config/types?view=tables&leaveType=type-1&newTable=1');
+    expect(blockCode).toContain('<Link href={editEntitlementTableHref(x.leaveTypeId, x.lineageId)}');
+    expect(editEntitlementTableHref('type-1', 'table-1')).toBe('/admin/leave-config/types?view=tables&leaveType=type-1&editTemplate=table-1');
+    expect(blockCode + stripComments(read(STANDALONE))).not.toMatch(/returnTo(?:Type)?\b/);
     // ⚠️ THE ROW CONTROLS MUST NOT GET IT. A Stop or Delete pressed on the Entitlement tables tab belongs
     // back on the Entitlement tables tab; bouncing a destructive save to another screen hides its result.
     expect(blockCode).toContain('const returnField = embedded ?');
-    expect(stripComments(read(STANDALONE))).toContain('returnToType={sp.returnTo}');
   });
 
-  it('the create page takes the type it is showing, so a filtered create is not a create with no type', () => {
+  it('the drawer takes the type it is showing, so a filtered create is not a create with no type', () => {
     // On the filtered standalone tab `leaveTypeId` is undefined. A create that took that one would have no leave type while the page
-    // names "Annual Leave". 1472380d — it is a page of its own now, and it is given the leave type in view, name and all.
-    expect(blockCode).toContain('scoped ? viewTypeId : undefined));');
-    expect(blockCode).toContain('leaveType={{ id: formType.id, name: formType.name }}');
-    expect(blockCode).not.toMatch(/<CreateTable[^>]*leaveTypeId=/);
+    // names "Annual Leave". 1472380d, 45febbb2 — the drawer is given the leave type in view, name and all, and is only there with one.
+    expect(blockCode).toContain('drawStep && step && scopedType && stepList ? (\n      <TableDrawer');
+    expect(blockCode).toContain('leaveType={{ id: scopedType.id, name: scopedType.name }}');
+    expect(blockCode).not.toMatch(/<TableDrawer[^>]*leaveTypeId=/);
   });
 
   it('a deep link can be scrolled to without JavaScript: the row head carries an id keyed on the LINEAGE', () => {
@@ -293,14 +290,16 @@ describe('§5 · tablesReadOnly — GATED, never forked, and never at the cost o
     for (const kept of [
       'action={retireEntitlementTemplateAction}',
       'action={deleteEntitlementTemplateAction}',
-      '?editTemplate=',
+      'editEntitlementTableHref(x.leaveTypeId, x.lineageId)',
       'name="validTo"',
       "t('deleteBlockedByRules'",
-      '<EntitlementEffectiveFromField />',
-      "<EntitlementSaveModeSubmit createLabel={t('createTemplate')} />",
-      '<EntitlementBandsEditor',
+      '<TableDrawer',
     ]) {
       expect(blockCode, `${kept} must survive the gate`).toContain(kept);
+    }
+    // 45febbb2 — what the form of a table holds went with it into the drawer.
+    for (const kept of ['<EntitlementEffectiveFromField />', '<EntitlementSaveModeNote />', '<EntitlementBandsEditor']) {
+      expect(stripComments(read('app/admin/leave-config/entitlement-tables/table-drawer.tsx')), `${kept} must survive the move`).toContain(kept);
     }
     // …and the gate itself, outside the row-controls slice anchor the r210 and r271 guards cut on.
     expect(blockCode).toContain('{r.firstOfTable && x ? (');
@@ -321,7 +320,7 @@ describe('§5 · tablesReadOnly — GATED, never forked, and never at the cost o
     // UNFILTERED tab would open a create form that cannot warn.
     expect(entitlementTableHref('type-1', 'table-1')).toBe('/admin/leave-config/types?view=tables&leaveType=type-1&table=table-1#table-table-1');
     expect(blockCode).toContain("const manageTableHref = (lineageId: string) => entitlementTableHref(leaveTypeId ?? '', lineageId);");
-    // …and the create form carries that fragment's target.
+    // …and the place where HR chooses the leave type of a new table carries the fragment the page's own button jumps to.
     expect(blockCode).toContain('id="new-entitlement-table"');
   });
 
@@ -452,13 +451,13 @@ describe('§4 · the filter’s own strings', () => {
     }
   });
 
-  it('the top-right button is a jump to the ONE create form, not a second form', () => {
+  it('the top-right button is a jump to where the leave type is chosen; the ONE create form is the drawer\'s', () => {
     // The approved sketch shows "+ New entitlement table" opposite the filter. The form itself stays at the
     // foot of the list; a second form here would be the fork this item removes.
     const standaloneCode = stripComments(read(STANDALONE));
     expect(standaloneCode).toContain('href="#new-entitlement-table"');
-    // 1472380d — the one form is the page that creates a table with its employees.
-    expect(standaloneCode).not.toContain('<CreateTable');
-    expect(stripComments(read(BLOCK)).match(/<CreateTable\b/g)).toHaveLength(1);
+    // 1472380d, 45febbb2 — the one form is the drawer of the leave type's step, which creates a table with its employees.
+    const drawer = stripComments(read('app/admin/leave-config/entitlement-tables/table-drawer.tsx'));
+    expect([standaloneCode, stripComments(read(BLOCK)), drawer].map((code) => code.match(/<CreateTable\b/g)?.length ?? 0)).toEqual([0, 0, 1]);
   });
 });

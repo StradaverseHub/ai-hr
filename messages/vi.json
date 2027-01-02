@@ -15335,7 +15335,7 @@
       "workspaceCloseTableDescription": "Các thay đổi của bạn trong bảng định mức đang mở chưa được lưu.",
       "workspaceCloseTableLeave": "Đóng không lưu",
       "workspaceDropDraftTitle": "Bỏ bảng mới?",
-      "workspaceDropDraftDescription": "Bảng định mức mới chưa được tạo. Nếu mở một bảng khác, những gì bạn đã nhập sẽ mất.",
+      "workspaceDropDraftDescription": "Bảng định mức mới chưa được tạo. Nếu đóng bây giờ, những gì bạn đã nhập sẽ mất.",
       "workspaceDropDraftLeave": "Bỏ bảng mới"
     },
     "holidays": {
@@ -17581,7 +17581,7 @@
       "list": {
         "title": "Bảng định mức",
         "none": "Chưa có bảng định mức nào.",
-        "add": "Thêm bảng định mức",
+        "add": "Tạo bảng định mức",
         "stored": "{count, plural, other {# bảng định mức đã lưu, chu kỳ nghỉ phép này không dùng}}",
         "showEarlier": "Hiển thị các phiên bản trước",
         "earlierCount": "{count, plural, other {# phiên bản, giữ lại để tham khảo}}",
@@ -18254,6 +18254,7 @@
         "saving": "Đang lưu…",
         "saved": "Đã lưu",
         "failed": "Chưa có gì được lưu. Hãy xem {steps}.",
+        "failedHere": "Chưa có gì được lưu. Lý do được hiển thị ở trên.",
         "cardInvalid": "Một trường trong thẻ này đang trống hoặc nằm ngoài phạm vi.",
         "invalid": "Chưa có gì được lưu. Hãy tải lại trang và thử lại.",
         "eligibilityRemoved": "“Ai đủ điều kiện” không còn được đặt trên trang này. Các điều kiện đã lưu giữ nguyên và chưa có gì được lưu. Hãy tải lại trang và thử lại.",
@@ -18274,6 +18275,7 @@
         },
         "notSaved": "Chưa lưu: {steps}",
         "correct": "Chưa có gì được lưu. Hãy sửa {count, plural, other {# trường}} ở {steps}.",
+        "correctHere": "Chưa có gì được lưu. Hãy sửa {count, plural, other {# trường}} ở đây.",
         "offline": "Không có kết nối, vì vậy chưa có gì được lưu. Các thay đổi của bạn vẫn còn trên trang này. Nhấn Lưu lại khi có kết nối.",
         "saveOffline": "Không có kết nối, nên không biết các thay đổi của bạn đã được lưu hay chưa. Các thay đổi vẫn còn trên trang này. Nhấn Lưu lại khi có kết nối.",
         "saveNoAnswer": "Không nhận được phản hồi, nên không biết các thay đổi của bạn đã được lưu hay chưa. Các thay đổi vẫn còn trên trang này. Hãy nhấn Lưu một lần nữa.",

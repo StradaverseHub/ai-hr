@@ -34,7 +34,7 @@ import { EntitlementTableList } from '../app/admin/leave-config/entitlement-tabl
 import { GoToLinkedPart } from '../app/admin/leave-config/entitlement-tables/go-to-linked-part';
 import { EmployeeLookUp } from '../app/admin/leave-config/entitlement-tables/look-up';
 import { TabSaveBar, TabSavePanel, type SaveLeaveTypeTab } from '../app/admin/leave-config/types/tab-save';
-import { employeeCoverageHref, employeeEntitlementHref, entitlementTableHref } from '../lib/leave-configuration-tabs';
+import { employeeCoverageHref, employeeEntitlementHref, entitlementTableHref, newEntitlementTableHref } from '../lib/leave-configuration-tabs';
 import { addressNow as wholeAddress, openAddress, router } from './helpers/address-store';
 import {
   ANNUAL, CLERKS, COMPANY, COVERAGE_PATH, COVERED, EVERYONE_ELSE, EXECUTIVES, GRADE, MISSING, NOBODY, SECTIONS, SEVERAL, TABLES, TODAY,
@@ -524,7 +524,7 @@ describe('the default table', () => {
 describe('the table list', () => {
   const months = { method: 'fixed', percent: null, days: 6, expiryMode: 'months', expiryMonths: 3, expiryMonth: null, expiryDay: null } as never;
   const list = (rows: ReturnType<typeof tableRow>[], earlier: ReturnType<typeof tableRow>[] = [], highlight?: string) => (
-    <EntitlementTableList leaveTypeId={ANNUAL.id} today={TODAY} rows={rows} earlier={earlier} ownTierRules={null} highlight={highlight} addHref="#new-entitlement-table" />
+    <EntitlementTableList leaveTypeId={ANNUAL.id} today={TODAY} rows={rows} earlier={earlier} ownTierRules={null} highlight={highlight} canAdd />
   );
   const texts = (id: string) => within(screen.getByTestId(`entitlement-table-row-${id}`)).getAllByRole('cell').map((td) => td.textContent);
 
@@ -587,6 +587,6 @@ describe('the table list', () => {
   it('no table yet: says so, with a way to add one', () => {
     show(list([]));
     expect(screen.getByTestId('entitlement-tables-none')).toHaveTextContent(tt.list.none);
-    expect(screen.getByRole('link', { name: tt.list.add })).toHaveAttribute('href', '#new-entitlement-table');
+    expect(screen.getByRole('link', { name: tt.list.add })).toHaveAttribute('href', newEntitlementTableHref(ANNUAL.id));
   });
 });

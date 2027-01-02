@@ -15335,7 +15335,7 @@
       "workspaceCloseTableDescription": "Your changes to the open entitlement table are not saved yet.",
       "workspaceCloseTableLeave": "Close without saving",
       "workspaceDropDraftTitle": "Discard the new table?",
-      "workspaceDropDraftDescription": "The new entitlement table is not created yet. If you open another table, what you entered will be lost.",
+      "workspaceDropDraftDescription": "The new entitlement table is not created yet. If you close it now, what you entered will be lost.",
       "workspaceDropDraftLeave": "Discard the new table"
     },
     "holidays": {
@@ -17581,7 +17581,7 @@
       "list": {
         "title": "Entitlement tables",
         "none": "No entitlement table yet.",
-        "add": "Add Entitlement Table",
+        "add": "Create Entitlement Table",
         "stored": "{count, plural, one {# stored entitlement table, not used by this leave cycle} other {# stored entitlement tables, not used by this leave cycle}}",
         "showEarlier": "Show earlier versions",
         "earlierCount": "{count, plural, one {# version, kept for reference} other {# versions, kept for reference}}",
@@ -18254,6 +18254,7 @@
         "saving": "Saving…",
         "saved": "Saved",
         "failed": "Nothing was saved. See {steps}.",
+        "failedHere": "Nothing was saved. The reason is shown above.",
         "cardInvalid": "A field in this card is missing or out of range.",
         "invalid": "Nothing was saved. Reload the page and try again.",
         "eligibilityRemoved": "“Who is eligible” is no longer set on this page. The saved conditions stay as they are and nothing was saved. Reload the page and try again.",
@@ -18274,6 +18275,7 @@
         },
         "notSaved": "Not saved yet: {steps}",
         "correct": "Nothing was saved. Correct {count, plural, one {# field} other {# fields}} on {steps}.",
+        "correctHere": "Nothing was saved. Correct {count, plural, one {# field} other {# fields}} here.",
         "offline": "There is no connection, so nothing was saved. Your changes are still on this page. Press Save again when you are back online.",
         "saveOffline": "There is no connection, so it is not known whether your changes were saved. They are still on this page. Press Save again when you are back online.",
         "saveNoAnswer": "The answer did not arrive, so it is not known whether your changes were saved. They are still on this page. Press Save again.",

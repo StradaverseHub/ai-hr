@@ -7,7 +7,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ACTION_FEEDBACK_PARAMS } from '@/lib/action-navigation';
-import { leaveTypeStepOfAddress } from '@/lib/leave-configuration-tabs';
+import { EDIT_TABLE_PARAM, leaveTypeStepOfAddress, NEW_TABLE_PARAM } from '@/lib/leave-configuration-tabs';
 import { addressWith } from './coverage-address';
 
 const HeldParams = createContext<URLSearchParams | null>(null);
@@ -22,8 +22,9 @@ export function useTablesSearchParams(): Pick<URLSearchParams, 'get' | 'getAll' 
   return useContext(HeldParams) ?? live;
 }
 
-/** An answer for one employee stands over the page, and a message was said once: neither is kept while another step is shown. */
-const NOT_KEPT = ['employee', 'lookup', 'asOf', ...ACTION_FEEDBACK_PARAMS] as const;
+/** What stands over the page (a table, the list of employees, an answer for one of them) closes when another step is shown, and a
+ *  message was said once: none of it is kept. */
+const NOT_KEPT = [EDIT_TABLE_PARAM, NEW_TABLE_PARAM, 'employee', 'lookup', 'asOf', ...ACTION_FEEDBACK_PARAMS] as const;
 /** The parameters to keep for the step, and to come back to. */
 export function keptTablesParams(params: Pick<URLSearchParams, 'toString'>): string {
   const kept = new URLSearchParams(params.toString());

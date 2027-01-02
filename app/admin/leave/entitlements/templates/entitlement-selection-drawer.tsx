@@ -375,6 +375,7 @@ export function EntitlementSelectionDrawer({
   };
   const viewName: Record<SelectionView, string> = {
     matching: t('panel.allMatching'),
+    group: t('panel.allMatching'),
     chosen: t('panel.figure.chosen'),
     inOther: t('panel.figure.inOther'),
     joining: t('panel.figure.joining'),

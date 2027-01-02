@@ -8,7 +8,7 @@ import { requireAdmin } from '@/lib/authz';
 // cannot disagree about whether a filter is in force.
 import { resolveViewLeaveTypeId } from '@/lib/entitlement-tables-scope';
 import { isCalendarDate } from '@/lib/calendar-date';
-import { leaveAssignmentForwardHref, leaveTypeStepMovedHref, LEAVE_TABLES_HREF } from '@/lib/leave-configuration-tabs';
+import { editEntitlementTableHref, leaveAssignmentForwardHref, leaveTypeStepMovedHref, LEAVE_TABLES_HREF } from '@/lib/leave-configuration-tabs';
 import { entitlementOverlapsToday } from '@/packs/leave/service';
 import { ForwardAddress } from '@/components/forward-address';
 import RouteLoading from '@/components/route-loading';
@@ -24,8 +24,7 @@ import { UncoveredEmployeesCard } from '../../leave/entitlements/templates/uncov
 import type { FollowingTypes } from './employee-tables';
 import { GoToLinkedPart } from './go-to-linked-part';
 import { EmployeeLookUp } from './look-up';
-import { openTables } from './leave-type-tables-step';
-import { OpenSelectionFromHash } from './open-selection-from-hash';
+import { ForwardSelection } from './open-table-from-hash';
 
 /**
  * a6fe37fc — ENTITLEMENT TABLES (`/admin/leave-config/entitlement-tables`): the list of every leave type's tables with its filter, the
@@ -36,12 +35,14 @@ import { OpenSelectionFromHash } from './open-selection-from-hash';
  * address that names a leave type here is an older one: it opens that step, with the filter, the table, the message and the `#part` it
  * asked for. Employee Assignment's addresses and older explain links do too (`leaveAssignmentForwardHref`).
  *
- * ONE COMPONENT, SEVERAL MOUNT POINTS (IA §2.3): the rows, their controls and the form are `EntitlementTablesBlock`'s on both.
+ * 45febbb2 — A TABLE IS MADE AND EDITED ON ITS LEAVE TYPE'S OWN STEP, in the drawer there: Edit, and a new table once its leave type is
+ * chosen, open that step. The rows and their other controls are `EntitlementTablesBlock`'s on both (IA §2.3).
  *
  * THE HEADING is the menu's own string (`leaveConfigPageHeader`), so the name in the menu and the name on the page cannot drift.
  */
 type Search = {
   error?: string;
+  /** 45febbb2 — an older address of the form that edited a table here. */
   editTemplate?: string;
   editRule?: string;
   /** 3a4efe9f (r369) — the leave type filter. A well-formed one opens that leave type's own step; anything else is every leave type
@@ -50,12 +51,6 @@ type Search = {
   /** 3a4efe9f — the table a deep link came here to show: highlighted, and scrolled to by the same link's
    *  `#table-<lineageId>` fragment. With `coverage=1` it is a filter of Employee Coverage instead. */
   table?: string;
-  /**
-   * 3a4efe9f — the leave type to put the operator back on after a save, set by "+ New table" on that leave type's own
-   * screen. It becomes the `embeddedLeaveTypeId` the edit form posts. An id, never a URL: `returnFor`'s header records
-   * that it is interpolated into a fixed internal path, so nothing hand-crafted can open a redirect through it.
-   */
-  returnTo?: string;
   /** ef42c78b — Employee Coverage and the look-up (./coverage-address.ts). The server reads only what changes what it draws. */
   coverage?: string;
   employee?: string;
@@ -99,6 +94,9 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
       return null;
     }),
   ]);
+  // 45febbb2 — the table an older address edited here opens on its leave type's step.
+  const edited = sp.editTemplate ? data.templates.find((x) => x.lineageId === sp.editTemplate && x.validTo == null) : undefined;
+  if (edited) redirect(editEntitlementTableHref(edited.leaveTypeId, edited.lineageId));
   // 10b59703 — this is a TAB of Entitlements: the heading and the description are the row's, and the
   // tab row below says which tab.
   const header = await leaveConfigPageHeader('entitlementTables');
@@ -198,8 +196,8 @@ export default async function LeaveConfigEntitlementTablesPage({ searchParams }:
             · `showBenefitSchemes={false}` (995387c6) — who a table selects is chosen on the table.
           No prop here names `leaveTypeId`, and two guards read the mount text to prove it: this mount carries NO
           HARDCODED leave type. What `typeFilter` adds is the operator's own choice, read from the URL. */}
-      <EntitlementTablesBlock data={data} overlaps={overlaps} typeFilter={sp.leaveType} highlightTable={sp.table} returnToType={sp.returnTo} editTemplate={sp.editTemplate} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
-      <OpenSelectionFromHash tables={openTables(data)} />
+      <EntitlementTablesBlock data={data} overlaps={overlaps} typeFilter={sp.leaveType} highlightTable={sp.table} editRule={sp.editRule} showConfigHealth={false} showBenefitSchemes={false} />
+      <ForwardSelection leaveTypeOf={Object.fromEntries(data.templates.filter((x) => x.validTo == null).map((x) => [x.lineageId, x.leaveTypeId]))} />
       <GoToLinkedPart />
 
       {/* 9e2a89e9 — every employee no entitlement table reaches, whatever the leave type. It sweeps every active

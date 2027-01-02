@@ -770,12 +770,13 @@ describe('§D r210 · Stop and Delete are ROW actions, on both blocks, and every
     expect(templateRows.length).toBeGreaterThan(200);
     expect(templateRows).toContain('action={retireEntitlementTemplateAction}');
     expect(templateRows).toContain('action={deleteEntitlementTemplateAction}');
-    expect(templateRows).toContain('?editTemplate=');
+    expect(templateRows).toContain('table={x.lineageId}');
+    expect(templateRows).toContain('editEntitlementTableHref(x.leaveTypeId, x.lineageId)');
     // The date is typed on the row, so Stop is genuinely "from a date" and not "from today". On the step's list, where the
     // column has no room for it, the same field is asked by the confirmation.
     expect(templateRows).toMatch(/type="date"\s+name="validTo"/);
     expect(templateRows).toContain("dateField: { name: 'validTo', label: t('stopFrom'), defaultValue: today }");
-    const grid = blockSrc.slice(blockSrc.indexOf('{gridRows.map((r) => {'), blockSrc.indexOf('{editingTemplate ? t('));
+    const grid = blockSrc.slice(blockSrc.indexOf('{gridRows.map((r) => {'), blockSrc.indexOf('id="new-entitlement-table"'));
     expect(grid).toContain('tableRowControls(x)');
     expect(blockSrc).toContain('actions: tableRowControls(x, true)');
     // Both confirmations name the record, which is the existing contract this item had to keep.
@@ -797,10 +798,8 @@ describe('§D r210 · Stop and Delete are ROW actions, on both blocks, and every
    * which is the complaint this item opens with.
    */
   it('the edit panels no longer carry their own Stop form', () => {
-    const templatePanel = blockSrc.slice(
-      blockSrc.indexOf("{editingTemplate ? t('editTemplateTitle')"),
-      blockSrc.indexOf('STEP 2: WHO GETS WHICH TABLE'),
-    );
+    // 45febbb2 — a table is edited in the drawer.
+    const templatePanel = read('app/admin/leave-config/entitlement-tables/table-drawer.tsx');
     const rulePanel = blockSrc.slice(blockSrc.indexOf("{editingRule ? t('editRuleTitle')"));
     expect(templatePanel.length).toBeGreaterThan(200);
     expect(rulePanel.length).toBeGreaterThan(200);

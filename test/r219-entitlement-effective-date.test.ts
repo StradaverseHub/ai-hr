@@ -469,6 +469,8 @@ describe('§F r219 → r224 · the form says which of the two saves it is about 
     resolve(ROOT, 'app/admin/leave/entitlements/templates/entitlement-tables-block.tsx'),
     'utf8',
   );
+  /** 45febbb2 — where a table is edited. */
+  const drawer = readFileSync(resolve(ROOT, 'app/admin/leave-config/entitlement-tables/table-drawer.tsx'), 'utf8');
   const ruleForm = readFileSync(resolve(ROOT, 'components/leave/eligibility-rule-form.tsx'), 'utf8');
   const saveMode = readFileSync(resolve(ROOT, 'components/leave/entitlement-save-mode.tsx'), 'utf8');
 
@@ -490,8 +492,9 @@ describe('§F r219 → r224 · the form says which of the two saves it is about 
    */
   it('r224 — neither form pre-fills TODAY over the version being edited', () => {
     // The template form's date box is the client island's, whose default is the version's own date.
-    expect(block).toContain('<EntitlementEffectiveFromField />');
-    expect(block).not.toContain('templateNotStarted');
+    expect(drawer).toContain('<EntitlementEffectiveFromField />');
+    expect(drawer).toContain('openValidFrom={table.validFrom}');
+    expect(block + drawer).not.toContain('templateNotStarted');
     // The rule form is handed the rule's OWN date, unconditionally.
     expect(block).toContain('validFrom: editingRule.validFrom,');
     expect(block).not.toContain('ruleNotStarted');
@@ -501,8 +504,9 @@ describe('§F r219 → r224 · the form says which of the two saves it is about 
     expect(saveMode).toContain("from '@/lib/entitlement-edit-mode'");
     expect(saveMode).toContain('entitlementEditMode(dates)');
     expect(saveMode).toContain('entitlementInPlaceChangesThePast(dates)');
-    // Both forms take their submit label from that resolution rather than from a server-computed prop.
-    expect(block).toContain('<EntitlementSaveModeSubmit createLabel={t(\'createTemplate\')} />');
+    // Both forms say it from that resolution rather than from a server-computed prop. 45febbb2 — a table is saved with the leave
+    // type's one Save, whose button says Save, so what it will do stands in the note beside the date.
+    expect(drawer).toContain('<EntitlementSaveModeNote />');
     expect(block).toContain("submitLabel={t('createRule')}");
     expect(ruleForm).toContain('useEntitlementSaveMode(');
     expect(ruleForm).toContain('{save.label}');

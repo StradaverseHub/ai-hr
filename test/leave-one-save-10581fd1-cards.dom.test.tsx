@@ -10,7 +10,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
-vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn() }));
+vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn(), updateEntitlementTemplateAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/create-actions', () => ({ checkNewEntitlementTableAction: vi.fn(), createEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => ({ searchEntitlementSelectionAction: vi.fn(), saveEntitlementSelectionAction: vi.fn(), listEntitlementSelectionSourcesAction: vi.fn(), listEntitlementTableEmployeesAction: vi.fn() }));
@@ -36,7 +36,9 @@ async function counted(type: Partial<LeaveTypeTabsData>, props: Partial<LeaveTyp
     if (view === 'tables' && type.entitlementType === 'none') continue;
     render(inWords('en', en, <OneLeaveType server={server} {...openLeaveType(server, at(view, view === 'tables' ? { editTemplate: STANDARD_TABLE } : undefined))} />));
     await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
-    cards[view] = stepBox(view)!.querySelectorAll('[data-tab-card]').length;
+    // A table is open in a drawer, drawn outside the step's box but marked as the step's.
+    expect(stepBox(view)).not.toBeNull();
+    cards[view] = document.querySelectorAll(`[data-leave-step="${view}"] [data-tab-card]`).length;
     cleanup();
   }
   return cards;

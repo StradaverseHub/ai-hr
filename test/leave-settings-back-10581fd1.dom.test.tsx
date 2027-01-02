@@ -4,9 +4,10 @@
  *
  *  §A it is the first control of the bar on every step, of a leave type with a balance and of a No Balance one, in the six
  *     languages; its full name is there however little of it is drawn; Previous Step and Next Step are gone;
- *  §B with something unsaved it asks first, on every step: Stay keeps the change, and once it is put back nothing is asked;
+ *  §B with something unsaved it asks first, on every step: Stay keeps the change, and once it is put back nothing is asked. 45febbb2: a
+ *     table is open in a drawer over the page, so for its fields the way out is the drawer's own;
  *  §C Entitlement Table (part 2: its default table and an open table are cards of the one Save): what is a change and what is not;
- *  §D the draft of a new table, which no Save writes, together with other changes: one question, and staying keeps both.
+ *  §D the draft of a new table, which no Save writes: its drawer asks in words of its own, and it is never unsaved beside other changes.
  *
  * What the question says and what its Save does: test/leave-one-save-10581fd1.dom.test.tsx.
  *
@@ -21,7 +22,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
-vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn() }));
+vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ setLeaveTypeDefaultTemplateAction: vi.fn(), updateEntitlementTemplateAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/create-actions', () => ({ checkNewEntitlementTableAction: vi.fn(), createEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => ({ searchEntitlementSelectionAction: vi.fn(), saveEntitlementSelectionAction: vi.fn(), listEntitlementSelectionSourcesAction: vi.fn(), listEntitlementTableEmployeesAction: vi.fn() }));
@@ -142,7 +143,10 @@ const inStep = <T extends HTMLElement>(view: LeaveTypeScreenView, selector: stri
 const leaveName = () => inStep<HTMLInputElement>('type', 'input[name="name"]:not([type="hidden"])');
 const negative = () => inStep<HTMLInputElement>('policy', '[data-testid="policy-negative-balance"] input[type="checkbox"]');
 const notice = () => inStep<HTMLInputElement>('application', 'input[name="minAdvanceDays"]');
-const nameOf = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Table name' });
+const nameOf = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Table Name *' });
+/** The drawer's own way out, and the drawer once it has slid out. */
+const cancel = () => screen.getByTestId('entitlement-drawer-cancel');
+const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 const defaultTable = () => screen.getByTestId<HTMLSelectElement>('default-table-select');
 const ranges = () => (JSON.parse(field<HTMLInputElement>('input[name="serviceBands"]').value) as unknown[]).length;
 const TABLES = at('tables'), OPEN = at('tables', { editTemplate: STANDARD_TABLE });
@@ -167,6 +171,9 @@ describe('§B with something unsaved it asks first', () => {
   it.each(CHANGES)('%s', async (where, address, shown, change, now, putBack) => {
     const user = userEvent.setup();
     show(screenAt(address));
+    await settle();
+    const inDrawer = address === OPEN;
+    const leave = () => user.click(inDrawer ? cancel() : back());
     const stored = shown();
     expect(stored).not.toBe(now);
     expect(warnsOnClose(), 'nothing is changed yet').toBe(false);
@@ -174,9 +181,9 @@ describe('§B with something unsaved it asks first', () => {
     await change(user);
     await settle();
     expect(shown()).toBe(now);
-    await user.click(back());
-    const dialog = within(await question());
-    expect(dialog.getByText(`Not saved yet: ${where.split(':')[0]}.`)).toBeVisible();
+    await leave();
+    const dialog = within(inDrawer ? await screen.findByRole('alertdialog', { name: LEAVE.workspaceCloseTableTitle }) : await question());
+    expect(dialog.getByText(inDrawer ? LEAVE.workspaceCloseTableDescription : `Not saved yet: ${where.split(':')[0]}.`)).toBeVisible();
     await user.click(dialog.getByRole('button', { name: LEAVE.workspaceLeaveUnsavedStay }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(shown(), 'Stay keeps the change').toBe(now);
@@ -186,8 +193,13 @@ describe('§B with something unsaved it asks first', () => {
     await putBack(user);
     await settle();
     expect(shown()).toEqual(stored);
-    await user.click(back());
+    await leave();
     expect(screen.queryByRole('alertdialog'), 'nothing is unsaved any more').toBeNull();
+    if (inDrawer) {
+      await closed();
+      expect(addressNow()).toEqual({ view: 'tables' });
+      await user.click(back());
+    }
     expect(followed).toEqual([LEAVE_SETTINGS_HREF]);
     expect(warnsOnClose()).toBe(false);
   });
@@ -197,8 +209,12 @@ describe('§C Entitlement Table', () => {
   it('going through the fields is no change', async () => {
     const user = userEvent.setup();
     show(screenAt(OPEN));
+    await settle();
     await user.click(nameOf());
     for (let i = 0; i < 6; i++) await user.tab();
+    await user.click(cancel());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await closed();
     await user.click(defaultTable());
     await settle();
     await user.click(back());
@@ -209,12 +225,13 @@ describe('§C Entitlement Table', () => {
   it('two changes: one put back leaves the other asked about', async () => {
     const user = userEvent.setup();
     show(screenAt(OPEN));
-    await user.selectOptions(defaultTable(), STANDARD_TABLE);
+    await settle();
+    await user.click(screen.getByRole('button', { name: en.admin.entitlementTemplates.bandAdd }));
     await retype(user, nameOf(), 'Fictional Table');
     await settle();
-    await user.selectOptions(defaultTable(), '');
+    await user.click(screen.getAllByRole('button', { name: new RegExp(en.admin.entitlementTemplates.bandRemove) }).at(-1)!);
     await settle();
-    expect(warnsOnClose(), 'the table is still changed').toBe(true);
+    expect([ranges(), warnsOnClose()], 'the table is still changed').toEqual([1, true]);
     await retype(user, nameOf(), 'Standard Table');
     await settle();
     expect(warnsOnClose()).toBe(false);
@@ -234,57 +251,72 @@ describe('§C Entitlement Table', () => {
     await question();
   });
 
-  it('one page has the question around the leave type; where no leave type is around it, the table\'s form keeps its own Save', () => {
+  it('one page has the question around the leave type, and the form of a table is only there: nowhere else can one be changed unasked', () => {
     const page = read('app/admin/leave-config/types/page.tsx');
     expect(page.match(/<LeaveTypeUnsavedGuard key=\{type\.id\} name=\{type\.name\}>/g)).toHaveLength(1);
     expect(page.indexOf('<LeaveTypeUnsavedGuard')).toBeLessThan(page.indexOf('<LeaveTypeScreen\n'));
     expect(read('app/admin/leave-config/entitlement-tables/page.tsx')).not.toContain('LeaveTypeUnsavedGuard');
     const block = read('app/admin/leave/entitlements/templates/entitlement-tables-block.tsx');
-    expect(block).toContain("{drawStep ? <SavedAtTheTop /> : <EntitlementSaveModeSubmit createLabel={t('createTemplate')} />}");
+    expect(block).not.toMatch(/updateEntitlementTemplateAction|EntitlementSaveModeSubmit/);
+    expect(block.match(/<TableDrawer\b/g)).toHaveLength(1);
+    expect(block).toContain('drawStep && step && scopedType && stepList ? (\n      <TableDrawer');
+    expect(read('app/admin/leave-config/entitlement-tables/table-drawer.tsx')).toContain('<TabCardForm kind="table"');
   });
 });
 
 describe('§D a new table that is not created yet', () => {
+  const NEW = at('tables', { newTable: '1' });
   const newName = () => field<HTMLInputElement>('[data-testid="entitlement-create-basic"] input[name="name"]');
-  const typeIt = (user: User) => user.type(newName(), 'Fictional New Table');
-  const chooseDefault = (user: User) => user.selectOptions(defaultTable(), STANDARD_TABLE);
+  const cancelNew = () => screen.getByTestId('entitlement-create-cancel');
 
-  it('a blank form asks nothing; with something typed Back to Leave Settings asks once, in words of its own', async () => {
+  it('a blank form asks nothing; with something typed closing it asks once, in words of its own', async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    show(screenAt(TABLES));
-    await user.click(newName());
-    await user.click(back());
-    expect(followed.splice(0)).toEqual([LEAVE_SETTINGS_HREF]);
-
-    await typeIt(user);
+    const drawn = show(screenAt(NEW));
     await settle();
+    await user.click(newName());
+    await user.click(cancelNew());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await closed();
+    expect(addressNow()).toEqual({ view: 'tables' });
     await user.click(back());
-    const asked = await screen.findByRole('alertdialog', { name: LEAVE.workspaceLeaveUnsavedTitle });
-    expect(asked).toHaveTextContent(LEAVE.workspaceLeaveDraftDescription);
+    expect(followed).toEqual([LEAVE_SETTINGS_HREF]);
+    drawn.unmount();
+
+    show(screenAt(NEW));
+    await settle();
+    await user.type(newName(), 'Fictional New Table');
+    await settle();
+    await user.click(cancelNew());
+    const asked = await screen.findByRole('alertdialog', { name: LEAVE.workspaceDropDraftTitle });
+    expect(asked).toHaveTextContent(LEAVE.workspaceDropDraftDescription);
     await user.click(within(asked).getByRole('button', { name: LEAVE.workspaceLeaveUnsavedStay }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect([followed, newName().value], 'staying keeps the page and the draft').toEqual([[], 'Fictional New Table']);
+    expect([newName().value, addressNow()], 'staying keeps the page and the draft').toEqual(['Fictional New Table', { view: 'tables', newTable: '1' }]);
     expect(confirm, 'and not in a second question of the browser').not.toHaveBeenCalled();
     confirm.mockRestore();
   });
 
-  it.each([
-    ['the default table, then the new one', [chooseDefault, typeIt]],
-    ['the new table, then the default one', [typeIt, chooseDefault]],
-  ] as const)('with an unsaved default table too, it asks one question about both, and staying keeps both: %s', async (_order, changes) => {
+  it('it is never unsaved beside another change: with one, its drawer does not open, and while it is open nothing behind it can be changed', async () => {
     const user = userEvent.setup();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    show(screenAt(TABLES));
-    for (const change of changes) await change(user);
+    const drawn = show(screenAt(NEW));
     await settle();
-    await user.click(back());
-    const asked = await question();
-    expect(asked).toHaveTextContent('Not saved yet: Entitlement Table. The new entitlement table is not created yet, and Save does not create it.');
-    await user.click(within(asked).getByRole('button', { name: LEAVE.workspaceLeaveUnsavedStay }));
+    await user.type(newName(), 'Fictional New Table');
+    expect([defaultTable().closest('[aria-hidden="true"]') !== null, document.body.style.pointerEvents]).toEqual([true, 'none']);
+    drawn.unmount();
+
+    show(screenAt(TABLES));
+    await user.selectOptions(defaultTable(), STANDARD_TABLE);
+    await settle();
+    // By the address too, as the browser's Forward does.
+    act(() => window.history.pushState(null, '', NEW));
+    await settle();
+    const asked = await screen.findByRole('alertdialog', { name: en.admin.leaveConfigTypes.saveBar.saveFirst.title });
+    expect([screen.queryByRole('dialog'), addressNow()]).toEqual([null, { view: 'tables' }]);
+    await user.click(within(asked).getByRole('button', { name: en.common.cancel }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect([followed, newName().value, defaultTable().value]).toEqual([[], 'Fictional New Table', STANDARD_TABLE]);
-    expect(confirm).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    expect(defaultTable()).toHaveValue(STANDARD_TABLE);
+    await user.click(back());
+    expect(await question()).toHaveTextContent('Not saved yet: Entitlement Table.');
   });
 });
