@@ -1030,6 +1030,7 @@
           "changed": "Sesuatu telah berubah sejak kad ini disediakan, jadi tiada apa yang disimpan. Tanya lagi untuk kad baharu.",
           "aiStopped": "Pusat AI dijeda atau dihadkan sekarang, jadi tiada apa yang disimpan. Gunakan halamannya.",
           "ownerRefused": "Peraturan cuti menolak ini sekarang, jadi tiada apa yang disimpan. Semak di halamannya.",
+          "openApprovals": "Buka Kelulusan untuk meluluskan ini, kerana ia turut menggantikan Cuti Tahunan yang telah diluluskan pada tarikh yang sama. Tiada apa yang disimpan. Anda masih boleh menolaknya di sini.",
           "busy": "Perubahan berkaitan sedang disimpan sekarang. Cuba lagi sebentar lagi.",
           "reasonRequired": "Taip sebab anda menolak.",
           "decisionRequired": "Pilih Luluskan atau Tolak.",

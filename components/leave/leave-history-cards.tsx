@@ -109,6 +109,9 @@ export type LeaveHistoryEntry = {
    * of raw ISO dates the event also carries. Absent or null for a whole-request rejection.
    */
   rejectedDates?: { date: string; reason: string | null }[] | null;
+  /** a57a182b — pre-translated: what approved Sick Leave did to this Annual Leave, or the Annual Leave this application took dates
+   *  from, with links that open the other application here. `adjusted` is the label beside an approved status. */
+  replacement?: { adjusted: string | null; text: string; links: { href: string; text: string; label: string }[] } | null;
   /** r302 — who cancelled the request and when (and the cancellation's reason), pre-translated lines. */
   cancellation: { lines: string[]; reason: string | null } | null;
   /** Pre-translated ADR-0065 pending-cancellation pill; null when none. */
@@ -195,6 +198,23 @@ export function LeaveHistoryCards({
     <Link href={to.href} scroll={false} className="font-mono font-semibold text-primary underline-offset-2 hover:underline">{text}</Link>
   );
 
+  /** "Automatically replaced by approved Sick Leave. View" */
+  const replacementLine = (r: NonNullable<LeaveHistoryEntry['replacement']>) => (
+    <span className="mt-1 block text-xs text-muted-foreground" data-testid="leave-replacement">
+      {r.text}
+      {r.links.map((link) => (
+        <span key={link.href}>
+          {' · '}
+          {/* Underlined without the class `underline`: in a table the theme draws that one as a button of its own. */}
+          <Link href={link.href} scroll={false} aria-label={link.label} className="whitespace-nowrap font-medium text-primary [text-decoration-line:underline] underline-offset-2">{link.text}</Link>
+        </span>
+      ))}
+    </span>
+  );
+  const adjustedChip = (label: string) => (
+    <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="leave-adjusted">{label}</span>
+  );
+
   /** A header cell that doubles as the narrow layout's label of the value beside it. */
   const cellLabel = (label: string) => (
     <span className="mr-2 text-xs font-medium text-muted-foreground lg:hidden">{label}</span>
@@ -271,11 +291,16 @@ export function LeaveHistoryCards({
                     {cellLabel(t('applications.applicationId'))}
                     <span className="font-mono text-xs">{e.applicationId}</span>
                   </td>
-                  <td className={cell}>
-                    <span className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${badgeCls(e.statusKey)}`}>
-                      {e.statusLabel}
+                  {/* On a small screen the theme gives a cell one height; this one grows with its lines. */}
+                  <td className={`${cell} max-lg:h-auto! max-lg:min-h-11`}>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <span className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${badgeCls(e.statusKey)}`}>
+                        {e.statusLabel}
+                      </span>
+                      {e.replacement?.adjusted && adjustedChip(e.replacement.adjusted)}
                     </span>
                     {e.approverLine && <span className="mt-1 block text-xs text-muted-foreground">{e.approverLine}</span>}
+                    {e.replacement && replacementLine(e.replacement)}
                   </td>
                   <td className="block py-0.5 lg:table-cell lg:py-2.5 lg:text-right lg:align-top">
                     <button
@@ -357,12 +382,14 @@ export function LeaveHistoryCards({
                   <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${badgeCls(selected.statusKey)}`}>
                     {selected.statusLabel}
                   </span>
+                  {selected.replacement?.adjusted && adjustedChip(selected.replacement.adjusted)}
                   {/* r301: the status badge already reads "Pending Cancellation" — the pill would repeat it. */}
                   {selected.cancelPendingLabel && selected.statusKey !== 'pendingCancellation' && (
                     <span className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-700 dark:bg-amber-500/10 dark:text-amber-400">
                       {selected.cancelPendingLabel}
                     </span>
                   )}
+                  {selected.replacement && <span className="basis-full">{replacementLine(selected.replacement)}</span>}
                 </span>,
               )}
               {field(

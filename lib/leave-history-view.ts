@@ -8,7 +8,7 @@
  * to its approval level by the level it says it is for, never by a time that looks close.
  */
 import type {
-  LeaveHistoryCancellation, LeaveHistoryDetails, LeaveHistoryEvent, LeaveHistoryMember, LeaveHistoryPart, LeaveHistoryStep, LeaveTakenRecord,
+  LeaveHistoryCancellation, LeaveHistoryDetails, LeaveHistoryEvent, LeaveHistoryMember, LeaveHistoryPart, LeaveHistoryReplacement, LeaveHistoryStep, LeaveTakenRecord,
 } from '@/packs/leave/service';
 import { formatDmyTime } from './date-display';
 import { todayInKualaLumpur } from './hr-date';
@@ -172,6 +172,10 @@ export type HistoryEntryKind =
   /** A request to cancel some or all dates, with what was decided about it. */
   | 'cancellation'
   | 'datesCancelled' | 'cancelledByHr' | 'withdrawn' | 'datesCorrected' | 'reminder'
+  /** a57a182b — on Annual Leave: approved Sick Leave took some or all of its dates. */
+  | 'replaced'
+  /** a57a182b — on the leave that did: the Annual Leave it took dates from. */
+  | 'replacedAnnual'
   /** An event this screen has no words for. Its stored name is never shown. */
   | 'other';
 export type HistoryEntry = {
@@ -197,8 +201,11 @@ export type HistoryEntry = {
   rejectedDates: { date: string; reason: string | null }[];
   /** The dates a cancellation is about. */
   dates: string[];
-  /** What became of a request to cancel. Null while it waits. */
-  decided: { outcome: 'approved' | 'rejected' | 'closed'; who: string | null; at: string | null; automatic: boolean;
+  /** a57a182b — the other leave, on the two replacement entries. */
+  replacement?: LeaveHistoryReplacement;
+  /** What became of a request to cancel. Null while it waits. `closed`: HR cancelled the leave; `overtaken`: approved Sick Leave took
+   *  dates of it (a57a182b). */
+  decided: { outcome: 'approved' | 'rejected' | 'closed' | 'overtaken'; who: string | null; at: string | null; automatic: boolean;
     /** Only when it was decided on behalf of its approver (8c6b510b). */
     actingMode?: string; onBehalfOf?: string | null } | null;
 };
@@ -210,13 +217,13 @@ export type ApprovalHistory = {
 
 const REQUEST = 'leave-request.';
 /** Written together with another event that already tells the reader: a second entry would only repeat it. */
-const COMPANIONS = new Set(['credit-dates.frozen', 'per-date.initialized', 'on-behalf-decided', 'split', 'approved', 'date.decided'].map((e) => REQUEST + e));
+const COMPANIONS = new Set(['credit-dates.frozen', 'per-date.initialized', 'on-behalf-decided', 'split', 'approved', 'date.decided', 'returned-to-closed-year'].map((e) => REQUEST + e));
 /** Written on an application for HR's holiday calendar (core/holidays.ts): nothing happened to the application itself. */
 const NOT_ITS_HISTORY = new Set(['holiday.completeness.warned']);
 const EVENT_KIND: Record<string, HistoryEntryKind> = {
   [`${REQUEST}edited`]: 'edited', [`${REQUEST}document.attached`]: 'document', [`${REQUEST}cancelled`]: 'datesCancelled',
   [`${REQUEST}admin-cancelled`]: 'cancelledByHr', [`${REQUEST}self-cancelled`]: 'withdrawn', [`${REQUEST}dates-corrected`]: 'datesCorrected',
-  [`${REQUEST}escalation-due`]: 'reminder',
+  [`${REQUEST}escalation-due`]: 'reminder', [`${REQUEST}replaced`]: 'replaced',
 };
 
 const entry = (kind: HistoryEntryKind, over: Partial<HistoryEntry> = {}): HistoryEntry => ({
@@ -341,12 +348,13 @@ function decisionsOf(chain: Chain, events: readonly LeaveHistoryEvent[], submitt
 
 function cancellationEntry(c: LeaveHistoryCancellation, events: readonly LeaveHistoryEvent[]): HistoryEntry {
   const of = (type: string) => events.findLast((e) => e.subjectId === c.id && e.type === `leave-cancellation.${type}`);
-  const requested = of('requested'), decision = c.status === 'approved' ? of('approved') : c.status === 'rejected' ? of('rejected') : undefined;
+  const requested = of('requested'), overtaken = c.status === 'rejected' ? of('overtaken') : undefined;
+  const decision = overtaken ?? (c.status === 'approved' ? of('approved') : c.status === 'rejected' ? of('rejected') : undefined);
   const who = c.decidedBy ?? decision?.actor ?? null;
   return entry('cancellation', {
     at: c.requestedAt, who: requested?.actor ?? null, automatic: requested?.automatic === true, dates: c.dates, remark: c.reason, actingNote: decision?.actingNote ?? null,
     decided: c.status === 'approved' || c.status === 'rejected'
-      ? { outcome: decision?.superseded ? 'closed' : c.status, who, at: c.decidedAt ?? decision?.at ?? null, automatic: who === null && decision?.automatic === true,
+      ? { outcome: overtaken ? 'overtaken' : decision?.superseded ? 'closed' : c.status, who, at: c.decidedAt ?? decision?.at ?? null, automatic: who === null && decision?.automatic === true,
         ...(c.actingMode ? { actingMode: c.actingMode, onBehalfOf: c.onBehalfOf ?? null } : {}) } : null,
   });
 }
@@ -378,10 +386,15 @@ export function approvalHistory(details: LeaveHistoryDetails): ApprovalHistory {
     const cancelled = cancellations.filter((c) => mine.has(c.requestId));
     const approvals = cancelled.filter((c) => c.status === 'approved'), approvalEvents = events.filter((e) => e.type === 'leave-cancellation.approved' && approvals.some((c) => c.id === e.subjectId));
     for (const c of cancelled) out.push({ at: c.requestedAt, rank: 3, entry: cancellationEntry(c, events) });
+    const replacedIds = new Set(events.flatMap((e) => (e.type === `${REQUEST}replaced` ? e.cancelledIds : [])));
     let sentAt: string | null = null;
     for (const e of events) {
       if (!mine.has(e.subjectId)) continue;
+      // a57a182b — one entry for each Annual Leave application whose dates this approval took.
+      if (e.type === `${REQUEST}approved`) for (const replacement of e.replacements ?? []) out.push({ at: e.at, rank: 3, entry: entry('replacedAnnual', { at: e.at, automatic: true, dates: replacement.dates, replacement }) });
       if (e.type === `${REQUEST}submitted`) { sentAt = e.at; continue; }
+      // The replacement's own entry says which dates went, and why.
+      if (e.type === `${REQUEST}cancelled` && replacedIds.has(e.subjectId)) continue;
       // The approved request to cancel already says which dates went and why.
       if (e.type === `${REQUEST}cancelled` && (approvalEvents.some((a) => a.cancelledIds.includes(e.subjectId)) || (e.cancelDate !== null && approvals.some((c) => c.dates.includes(e.cancelDate!))))) continue;
       if (COMPANIONS.has(e.type) || NOT_ITS_HISTORY.has(e.type) || e.type === `${REQUEST}step.approved` || e.type === `${REQUEST}rejected`) continue;
@@ -390,6 +403,7 @@ export function approvalHistory(details: LeaveHistoryDetails): ApprovalHistory {
       const kind = EVENT_KIND[e.type] ?? 'other';
       out.push({ at: e.at, rank: kind === 'edited' || kind === 'document' ? 1 : 3, entry: entry(kind, {
         at: e.at, who: e.actor, automatic: e.automatic, remark: e.reason ?? e.remark, dates: kind === 'datesCancelled' && e.cancelDate ? [e.cancelDate] : [],
+        ...(kind === 'replaced' && e.replacements?.[0] ? { dates: e.replacements[0].dates, replacement: e.replacements[0] } : {}),
       }) });
     }
     return out;

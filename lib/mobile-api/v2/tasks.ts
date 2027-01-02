@@ -1,7 +1,7 @@
 /**
  * M08 — the approver's task list, one task's facts and the native decision. v2 only: v1's task kinds are closed
  * (lib/mobile-api/contract.ts TasksResponse), so replacement leave and notice acknowledgements appear here only.
- * Imported by route handlers AND by the Expo app, so this file stays dependency-free (zod and common.ts only, no
+ * Imported by route handlers AND by the Expo app, so this file stays dependency-free (zod, common.ts and v1's contract.ts only, no
  * server module, no 'server-only').
  *
  * Nothing here is an approval rule. Who is assigned, what is pending, the expected step/stage and every decision
@@ -22,6 +22,7 @@
  * core/claims.ts decideClaim; receipts viewable through the task-scoped document route; no bulk.
  */
 import { z } from 'zod';
+import { AnnualReplacementText } from '../contract';
 import { commandOf, pageOf, refusalOf } from './common';
 import { MoneyV2 } from './pay';
 import { ClaimFieldAnswerV2, ClaimReceiptV2 } from './claims';
@@ -133,6 +134,8 @@ export const LeaveTaskDetailV2 = z.object({
   company: name.nullable().optional(),
   /** True when a document is attached that this approver does not open: HR checks it. Optional for older servers. */
   documentWithHr: z.boolean().optional(),
+  /** a57a182b: the approved Annual Leave this approval replaces, in words. Optional for older servers, null when there is none. */
+  annualReplacement: AnnualReplacementText.nullable().optional(),
 });
 export const LeaveCancellationTaskDetailV2 = z.object({
   kind: z.literal('leaveCancellation'), ...common,
@@ -238,7 +241,8 @@ export type TaskDecisionCommand = z.infer<typeof TaskDecisionCommand>;
  */
 export const TASK_DECISION_REFUSALS = [...TASK_ADMISSION_REFUSALS, 'reason_required', 'stale_step', 'request_conflict', 'employment_required', 'decision_refused'] as const;
 export type TaskDecisionRefusalCode = (typeof TASK_DECISION_REFUSALS)[number];
-export const TaskDecisionRefusal = refusalOf(TASK_DECISION_REFUSALS);
+/** `localized`: the message is already in the reader's language (board a57a182b), so the app prints it in every language. */
+export const TaskDecisionRefusal = refusalOf(TASK_DECISION_REFUSALS).extend({ localized: z.boolean().optional() });
 export type TaskDecisionRefusal = z.infer<typeof TaskDecisionRefusal>;
 /** `pending_next_step`: this level is recorded and the request waits at the next one. */
 export const TaskDecisionResult = z.discriminatedUnion('outcome', [

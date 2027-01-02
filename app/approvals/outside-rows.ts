@@ -13,6 +13,8 @@ export type LeaveApprovalRow = Pick<LeaveRequestRow,
   | 'hasDocument' | 'currentStepKind' | 'currentStepIndex' | 'stepCount' | 'openStepKinds' | 'openLevel' | 'submittedByName' | 'reason' | 'employeeRemark'
 > & {
   outsideCompany?: string;
+  /** a57a182b — the leave type's tick; not told to an approver from outside the reporting line, whose answer comes another way. */
+  replacesAnnualLeave?: boolean;
   /** The earlier application's id, when the viewer reads this request through their own access (c507f512). */
   resubmittedFromId?: string | null;
   /** Its short Application ID, all an approver from outside the reporting line is given. */

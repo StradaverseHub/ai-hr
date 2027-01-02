@@ -201,6 +201,11 @@ export function LeaveRequestForm({options,today,onSubmitted,notices={},cards=[]}
     {draft.command.durationType==='hourly'&&draft.preview?.days==null?<Muted>{t('hourlyReview')}</Muted>:<Row label={t('deductedDays')} value={fmtDays(draft.preview?.days??null)}/>}
     {!!draft.preview?.unpaidDays&&<Row label={t('unpaidDays')} value={fmtDays(draft.preview.unpaidDays)}/>}
     {draft.document&&<Row label={t('supportingDocument')} value={draft.document.name}/>}
+    {/* a57a182b: approved Annual Leave on the same dates. The server's own sentences, in the phone's language. */}
+    {draft.preview?.annualReplacement&&<View style={{padding:14,borderWidth:1,borderColor:palette.border,gap:6}}>
+      <Text style={{color:palette.text,fontSize:16,fontWeight:'600'}}>{draft.preview.annualReplacement.heading}</Text>
+      {draft.preview.annualReplacement.lines.map(line=><Muted key={line}>{line}</Muted>)}
+    </View>}
     {draft.command.reason&&<Muted>{draft.command.reason}</Muted>}
     {(draft.preview?.overrides??[]).map(o=><View key={o.consentToken} style={{padding:14,borderWidth:1,borderColor:palette.border,gap:6}}>
       <Muted>{o.action==='convert_to_emergency'&&o.toTypeName?t('convertNotice',{from:o.fromTypeName??selected?.name??'',to:o.toTypeName}):o.action==='split_unpaid'?t('splitNotice',{paid:o.paidDays??0,unpaid:o.unpaidDays??0}):t('ruleBlocked')}</Muted>

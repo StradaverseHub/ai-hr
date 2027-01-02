@@ -27,3 +27,10 @@ export const cancellationSplitGroupSql = sql<boolean>`(
       and s.parent_group_id = ${leaveRequest.parentGroupId} and s.status = 'cancelled')
 )`;
 
+/** The same question for a statement that reads leave_request under an alias. */
+export const cancellationSplitGroupOfSql = (alias: string) => {
+  const row = { tenantId: sql.raw(`${alias}.tenant_id`), employmentId: sql.raw(`${alias}.employment_id`), parentGroupId: sql.raw(`${alias}.parent_group_id`) };
+  return sql<boolean>`(${row.parentGroupId} is not null and not ${originSql(row)}
+    and exists (select 1 from leave_request s where s.tenant_id=${row.tenantId} and s.employment_id=${row.employmentId}
+      and s.parent_group_id=${row.parentGroupId} and s.status='cancelled'))`;
+};

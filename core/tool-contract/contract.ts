@@ -466,7 +466,7 @@ export function invokeChangeTx(contract:ToolContract,tx:Tx,ctx:SessionContext):T
    if(!isRecord(preview)||typeof preview.allowed!=='boolean'||subjectProblem(preview.subject))return failed('preview');
    if(preview.companyId!==null&&!(typeof preview.companyId==='string'&&UUID.test(preview.companyId)))return failed('preview');
    if(!preview.allowed)return CODE.test(preview.code)?Object.freeze({allowed:false as const,code:preview.code,companyId:preview.companyId?.toLowerCase()??null,
-    subject:frozenSubject(preview.subject)}):failed('preview');
+    subject:frozenSubject(preview.subject),...(preview.answerOnly===true?{answerOnly:true as const}:{})}):failed('preview');
    if(typeof preview.reviewedDigest!=='string'||!HEX64.test(preview.reviewedDigest)||typeof preview.subjectIsCaller!=='boolean'||preview.companyId===null)return failed('preview');
    const live=preview.live;
    if(live!==undefined&&!(isRecord(live)&&(live.cannotUndo===undefined||live.cannotUndo===true)&&(live.movesMoney===undefined||live.movesMoney===true)

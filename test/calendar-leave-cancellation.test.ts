@@ -14,7 +14,7 @@ vi.mock('next-intl/server', async () => {
   const {readFileSync}=await import('node:fs');
   const catalogue=JSON.parse(readFileSync('messages/en.json','utf8')) as Record<string,AbstractIntlMessages>;
   return {getLocale:async()=> 'en',getTranslations:async(namespace:string)=>{
-    const messages=catalogue[namespace];if(!messages)throw Error(`Unexpected namespace ${namespace}`);
+    const messages=namespace.split('.').reduce<AbstractIntlMessages|undefined>((at,part)=>at?.[part] as AbstractIntlMessages|undefined,catalogue);if(!messages)throw Error(`Unexpected namespace ${namespace}`);
     return createTranslator({locale:'en',messages});
   }};
 });

@@ -13,6 +13,7 @@
 import type { Tx } from '../../db/client';
 import { holiday, leaveType } from '../../db/schema';
 import { seededLeaveTypeAiSensitive } from '../../core/ai-sensitive-names';
+import { leaveTypeStartsReplacingAnnualLeave } from '../../lib/leave-annual-replacement';
 import { leaveCategoryFor } from '../../lib/leave-category';
 import { NEW_LEAVE_TYPE_MINIMUM } from '../../lib/leave-durations';
 import { unpaidLeaveColumns } from '../../lib/leave-entitlement-type';
@@ -54,6 +55,8 @@ export async function seedReferenceDataMY(tx: Tx, tenantId: string): Promise<Rec
         category: leaveCategoryFor({ role: null, name: lt.name }),
         // 54667f1a (D8): full days only, until HR says otherwise.
         minDaysPerApplication: NEW_LEAVE_TYPE_MINIMUM,
+        // a57a182b (D1): the rule migration 11220 applied to existing tenants. The catalogue carries no role, so the code decides.
+        replacesAnnualLeave: leaveTypeStartsReplacingAnnualLeave({ role: null, code: lt.code, entitlementType: lt.noBalance ? 'none' : 'balance' }),
       })
       .returning({ id: leaveType.id });
     leaveTypeIds[lt.code] = row.id;
