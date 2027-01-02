@@ -8,8 +8,8 @@
  *  · HR chooses JG1, ticks the five, reads the numbers and confirms: All Staff goes to 257 and says "except 5 employees", the
  *    label is gone, the page says what was done, and the resolver gives exactly those five the days of JG1 and nobody else others.
  *  · Three more employees get the grade later: the label is back with three, and on a phone of 390 HR settles them for All Staff.
- *  · Select Eligible Employees of All Staff shows who was taken out; putting one back while JG1 has them is refused; once JG1 has
- *    not, it is saved.
+ *  · The drawer of All Staff shows who was taken out; ticking one of them while JG1 has them is refused; once JG1 has not, it is
+ *    saved.
  *  · THE PANEL HOLDS STILL through all of it, to half a pixel, and so does the page behind it.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -268,24 +268,25 @@ it('labels the tables that share employees, moves them in one confirmed step, an
   expect(await cell(JG1, 3)).toContain('except 3 employees');
 
   // ── Put back. JG1 has the first one, so that is refused; the grade changes, and it is saved. ──
-  const selectPanel = page.getByTestId('entitlement-selection-panel');
   const openSelection = async () => {
     await page.goto('about:blank');
-    await page.goto(`${typeUrl}&editTemplate=${type.tables[STAFF]}#select-${type.tables[STAFF]}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
-    await selectPanel.waitFor();
-    await answered();
+    await page.goto(`${typeUrl}#select-${type.tables[STAFF]}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
     await page.getByTestId('entitlement-selection-except').getByRole('button', { name: panelWords.seeTakenOut }).click();
     await answered();
-    await dialog.getByRole('button', { name: `Put ${FIVE[0]} back into this table` }).click();
+    const tick = dialog.getByRole('checkbox', { name: `Include ${FIVE[0]}` });
+    expect(await tick.isChecked()).toBe(false);
+    await tick.click();
     await answered();
   };
+  const saveTable = page.getByTestId('entitlement-drawer-save');
   await openSelection();
   expect(await page.getByTestId('entitlement-selection-except').innerText()).toContain('Except 4 employees taken out by HR. 1 employee will be put back.');
-  await soon(() => page.getByTestId('entitlement-selection-off').innerText()).toBe('Save is off: 1 employee would be in two tables.');
+  await saveTable.click();
+  await soon(() => page.locator('[data-tab-card="selection"] > [role="alert"]').innerText()).toBe('Not saved: 1 employee would be in two tables. Take them out of one of the tables, then save.');
   await shot('11-put-back-1280-en');
   await owner.db.update(s.employment).set({ gradeId: jg4.id }).where(eq(s.employment.id, employments[0]));
   await openSelection();
-  await page.getByTestId('entitlement-selection-save').click();
+  await saveTable.click();
   await page.getByTestId('entitlement-selection-confirm').click();
   await dialog.waitFor({ state: 'detached' });
   await soon(() => cell(STAFF, 3), { timeout: 60_000 }).toContain('except 4 employees');

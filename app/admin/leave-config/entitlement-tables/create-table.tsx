@@ -293,8 +293,10 @@ function CreateForm({
     if (res.ok) return onCreated(res.value);
     setRefused({ draft: typedKey, refusal: res });
     setAttempt((n) => n + 1);
-    // Its figures are out of date: HR sees the new ones on the page and reviews them again.
-    if (res.stale) openPanel(null);
+    if (!res.stale) return;
+    // Its figures are out of date: HR sees the new ones on the form and reviews them again.
+    selection.readAgain();
+    openPanel(null);
   };
   const review = () => {
     if (ready) openPanel('review');
@@ -509,7 +511,7 @@ function CreateForm({
                   data-block="notice"
                   data-testid="entitlement-create-notice"
                   className={cn(
-                    'flex min-h-43 flex-col justify-between gap-2 rounded-md border px-3 py-2 text-sm leading-5 sm:min-h-20 sm:flex-row sm:items-center sm:gap-4',
+                    'flex min-h-51 flex-col justify-between gap-2 rounded-md border px-3 py-2 text-sm leading-5 sm:min-h-20 sm:flex-row sm:items-center sm:gap-4',
                     !notice
                       ? 'border-transparent'
                       : notice.look === 'fault'

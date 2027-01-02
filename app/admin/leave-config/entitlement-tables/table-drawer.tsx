@@ -289,8 +289,9 @@ function EditTable({ table, savedAt, open, onClose, onCloseAutoFocus, ...props }
           </button>
         </div>
       ) : (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-testid="entitlement-drawer-footer">
-          <div aria-live="polite" className="flex h-10 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:flex-1" data-testid="entitlement-drawer-says">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between" data-testid="entitlement-drawer-footer">
+          {/* A long reason is read whole: it takes its room from the lower edge of the form, and the buttons stay where they are. */}
+          <div aria-live="polite" className="flex max-h-40 min-h-10 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:flex-1" data-testid="entitlement-drawer-says">
             <p className="my-auto text-destructive">{save?.refusal}</p>
           </div>
           <div className="flex shrink-0 justify-end gap-2">

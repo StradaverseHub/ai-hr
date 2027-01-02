@@ -1,15 +1,17 @@
 /**
- * Board 1472380d — THE PAGE THAT CREATES AN ENTITLEMENT TABLE, in the browser: name and first day, tiers, employees, the overlap, the
- * review, the one write. The server actions are stand-ins that answer the page's own questions: what is checked is what HR sees, what
- * the page SENDS, and when it sends nothing.
+ * Boards 1472380d, 45febbb2 — THE DRAWER THAT CREATES AN ENTITLEMENT TABLE, in the browser: name and first day, tiers, employees, the
+ * overlap, the review, the one write. The server actions are stand-ins that answer the drawer's own questions: what is checked is what
+ * HR sees, what the drawer SENDS, and when it sends nothing.
  *  - a blank form says what is still to do, quietly, and Review and Create is off; it comes on when everything is right;
  *  - the fault of a tier stands under the tier with its box marked, and the button's sentence names the tier;
  *  - choosing employees saves nothing; the figures are the server's; an overlap blocks the creation until HR settles it, and is
  *    settled without a write; changing the employees or the day asks HR again;
+ *  - the overlap and the review stand in the place of the form, never in a second drawer, and lead back to it as HR left it;
  *  - the review shows the same figures and the other tables before and after, and only Create Table writes: once, with the basis;
  *  - a refusal of every kind keeps everything HR typed, and says why;
- *  - after it the page says what was created over a blank form, and is drawn again without its frame.
- * The service is proven against Postgres in test/entitlement-table-create-1472380d.test.ts. Names are fictional.
+ *  - after it the drawer closes, the page says what was created, and is drawn again without its frame.
+ * What closing with a draft asks is in test/entitlement-table-drawer-45febbb2.dom.test.tsx. The service is proven against Postgres in
+ * test/entitlement-table-create-1472380d.test.ts. Names are fictional.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -22,8 +24,7 @@ import vietnamese from '../messages/vi.json';
 import zh from '../messages/zh.json';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 
-const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), back: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/admin/leave-config/entitlement-tables', useSearchParams: () => new URLSearchParams() }));
+vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
 const actions = vi.hoisted(() => ({ checkNewEntitlementTableAction: vi.fn(), createEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/create-actions', () => actions);
 const overlap = vi.hoisted(() => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
@@ -34,14 +35,15 @@ vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => sel
 import { TableDrawer } from '../app/admin/leave-config/entitlement-tables/table-drawer';
 import { NEW_TABLE_ID } from '../lib/entitlement-table-draft';
 import type { EntitlementSelectionPage, SelectionCheckRow } from '../packs/leave/service';
+import { addressNow, openAddress, router } from './helpers/address-store';
 import { CREATE_TODAY, GROUP, TYPE_CARRY, drawerProps, createServer, type CreateAsk } from './helpers/entitlement-create-screens';
 import { ALL_STAFF, LEAVE_TYPE, NAMES } from './helpers/entitlement-overlap-screens';
 
 const words = en.admin.entitlementSelection.create;
-const ADDRESS = `/admin/leave-config/entitlement-tables?leaveType=${LEAVE_TYPE.id}`;
+const ADDRESS = `/admin/leave-config/types?leaveType=${LEAVE_TYPE.id}&view=tables`;
 const NAME = 'Standard Annual Leave, JG1';
 
-const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(300); });
+const settle = (ms = 300) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const press = (el: HTMLElement, init?: MouseEventInit) => act(async () => { fireEvent.click(el, init); });
 const type = (el: HTMLElement, value: string) => act(async () => { fireEvent.change(el, { target: { value } }); });
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => screen.getByTestId<T>(id);
@@ -52,17 +54,20 @@ const box = (tier: number, label: string) => screen.getByRole<HTMLInputElement>(
 const [FROM, TO, DAYS] = [en.admin.entitlementTemplates.bandFrom, en.admin.entitlementTemplates.bandTo, en.admin.entitlementTemplates.entitledDays];
 const off = () => text('entitlement-create-off');
 const reviewButton = () => byId<HTMLButtonElement>('entitlement-create-review');
-const figures = () => ['matching', 'overlapping', 'only'].map((x) => byId(`entitlement-create-${x}`).firstElementChild!.textContent);
+const selected = () => text('entitlement-selection-selected');
+const notice = () => text('entitlement-create-notice');
+/** There is one drawer, whatever it shows. */
+const drawer = () => { const all = screen.getAllByRole('dialog'); expect(all).toHaveLength(1); return all[0]!; };
 const asked = () => actions.checkNewEntitlementTableAction.mock.calls.map(([x]) => x as CreateAsk);
 
 const row = (n: number): SelectionCheckRow => ({
   employmentId: `00000000-0000-4000-9000-${String(n + 1).padStart(12, '0')}`, name: NAMES[n], employeeCode: `FX-000${n + 1}`, jobGrade: 'JG1', company: 'Cendana Office', selected: true, tableNow: null, tableAfter: null, other: null,
 });
-/** What the selection panel reads for a table that does not exist yet: 28 employees, five of them in another table too. */
-const selectionPage = (): EntitlementSelectionPage => ({
-  rows: [0, 1, 2].map(row), more: false, matching: 28, ticks: { selected: 28, selectable: 28 },
+/** What Employee Selection reads for a table that does not exist yet: 28 employees, five of them in another table too. */
+const selectionPage = (chosen = 28): EntitlementSelectionPage => ({
+  rows: [0, 1, 2].map(row), more: false, matching: 28, ticks: { selected: chosen, selectable: 28 - chosen },
   check: {
-    asOf: CREATE_TODAY, startsLater: false, basis: 'panel-basis', chosen: 28, inOther: { employees: 5, tables: [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, employees: 5 }] },
+    asOf: CREATE_TODAY, startsLater: false, basis: 'panel-basis', chosen, inOther: { employees: 5, tables: [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, employees: 5 }] },
     joining: 28, leaving: { employees: 0, to: [] }, withoutTable: { before: 0, after: 0, joining: 0, leaving: 0 }, tables: [], later: null, refusal: null, someCompaniesOnly: false,
   },
 });
@@ -79,17 +84,13 @@ async function fill() {
   await type(nameBox(), NAME);
   await type(box(1, DAYS), '8');
 }
-/** The panel as HR uses it: the company and the grade ticked, then handed over. */
+/** As HR does it: the company and the grade ticked. */
 async function choose() {
-  await press(byId('entitlement-create-select'));
-  await settle();
-  for (const [field, option] of [['Company', 'Cendana Office'], ['Job Grade', 'JG1']]) {
-    await press(within(screen.getByRole('dialog')).getByRole('button', { name: field }));
+  for (const [field, option] of [['Company', 'Cendana Office'], ['Job Grade', 'JG1']] as const) {
+    await press(within(drawer()).getByRole('button', { name: field }));
     await press(screen.getByRole('checkbox', { name: option }));
     await act(async () => { fireEvent.mouseDown(document.body); });
   }
-  await settle();
-  await press(byId('entitlement-selection-save'));
   await settle();
 }
 async function resolveAll(table: string) {
@@ -104,12 +105,14 @@ async function resolveAll(table: string) {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  for (const f of [...Object.values(actions), ...Object.values(overlap), ...Object.values(selection), ...Object.values(router), faults]) f.mockReset();
+  for (const f of [...Object.values(actions), ...Object.values(overlap), ...Object.values(selection), faults]) f.mockReset();
   const server = createServer();
   actions.checkNewEntitlementTableAction.mockImplementation(async (ask: CreateAsk) => server(ask));
   actions.createEntitlementTableAction.mockResolvedValue({ ok: true, value: { lineageId: 'new-1', name: NAME, employees: 28, startsOn: null, recalculating: true } });
-  selection.searchEntitlementSelectionAction.mockImplementation(async () => ({ ok: true, value: selectionPage() }));
-  window.history.replaceState(null, '', ADDRESS);
+  selection.searchEntitlementSelectionAction.mockImplementation(async (ask: { selection: { criteria?: object; everyone?: boolean } }) => ({
+    ok: true, value: selectionPage(ask.selection.everyone || Object.keys(ask.selection.criteria ?? {}).length ? 28 : 0),
+  }));
+  openAddress(`${ADDRESS}&newTable=1`);
   Element.prototype.scrollIntoView = vi.fn();
 });
 afterEach(() => {
@@ -131,7 +134,7 @@ describe('the form', () => {
     expect(byId('entitlement-create-off').className).not.toContain('text-destructive');
     expect(reviewButton().disabled).toBe(true);
     expect(byId('entitlement-tier-problem-1').textContent).toBe('');
-    expect(figures()).toEqual(['–', '–', '–']);
+    expect([selected(), notice()]).toEqual(['0 employees selected', '']);
     expect(text('entitlement-create-carry-line')).toBe('Same as the leave type: up to 5 days, expires 3 months after the year ends, no maximum balance');
     expect(actions.checkNewEntitlementTableAction).not.toHaveBeenCalled();
   });
@@ -248,81 +251,79 @@ describe('the leave type\'s own Carry Forward changes while the draft is open', 
 });
 
 describe('the employees', () => {
-  it('choosing them saves nothing; the panel hands the choice back, and the figures are the server\'s', async () => {
+  it('choosing them saves nothing, and the figures are the server\'s', async () => {
     draw();
     await fill();
     await choose();
     expect(selection.saveEntitlementSelectionAction).not.toHaveBeenCalled();
-    expect(selection.searchEntitlementSelectionAction.mock.calls[0][0]).toMatchObject({ newTable: { leaveTypeId: LEAVE_TYPE.id, name: NAME, validFrom: CREATE_TODAY } });
+    expect(selection.searchEntitlementSelectionAction.mock.calls.at(-1)![0]).toMatchObject({ newTable: { leaveTypeId: LEAVE_TYPE.id, name: NAME, validFrom: CREATE_TODAY }, figuresOnly: true });
     expect(asked().at(-1)!.draft).toMatchObject({ leaveTypeId: LEAVE_TYPE.id, validFrom: CREATE_TODAY, selection: GROUP, settled: [] });
-    expect(figures()).toEqual(['28', '5', '23']);
-    expect(text('entitlement-create-overlapping')).toContain(`Also in ${ALL_STAFF.name}`);
-    expect(text('entitlement-create-sentence')).toBe('Everyone whose Company is Cendana Office, and whose Job Grade is JG1.New joiners who match are added automatically.');
-    expect(text('entitlement-create-notice')).toContain('5 employees overlap. Choose which table they follow before you create this one.');
+    expect(selected()).toBe('28 employees selected');
+    expect(text('entitlement-selection-sentence')).toBe('Everyone whose Company is Cendana Office, and whose Job Grade is JG1.New joiners who match are added automatically.');
+    expect(notice()).toBe(`5 employees are already in ${ALL_STAFF.name}. Before you create the table, you choose which one they follow.View and resolve`);
     expect(off()).toBe('Create is off: choose a table for 5 employees.');
     expect(reviewButton().disabled).toBe(true);
-    await press(byId('entitlement-create-names'));
-    expect(screen.getByRole('dialog'), 'the names behind the figure').toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: `Include ${NAMES[0]}` }), 'no name before the preview').toBeNull();
+    await press(byId('entitlement-selection-preview'));
+    await settle();
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: `Include ${NAMES[0]}` }).checked).toBe(true);
   });
 
-  it('by name: an employee of another table can be ticked, the panel asks for no confirmation, and opens again with the ticks HR made', async () => {
+  it('by name: an employee of another table can be ticked, nobody ticked is a table without employees, and the ticks stand when HR comes back from the review', async () => {
     const taken: SelectionCheckRow = { ...row(0), selected: false, tableNow: { lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name }, other: { lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name } };
     selection.searchEntitlementSelectionAction.mockImplementation(async (ask: { selection: { ops?: unknown[] } }) => {
       const ticked = (ask.selection.ops ?? []).length > 0;
       const page = selectionPage();
       return { ok: true, value: { ...page, rows: [{ ...taken, selected: ticked }], check: { ...page.check!, chosen: ticked ? 1 : 0, inOther: ticked ? { employees: 1, tables: [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, employees: 1 }] } : { employees: 0, tables: [] } } } };
     });
+    const server = createServer({ names: [] });
+    actions.checkNewEntitlementTableAction.mockImplementation(async (ask: CreateAsk) => server(ask));
     draw();
     await fill();
-    await press(byId('entitlement-create-select'));
+    await press(within(drawer()).getByRole('radio', { name: new RegExp(`^${en.admin.entitlementSelection.panel.byName}`) }));
+    await press(byId('entitlement-selection-preview'));
     await settle();
-    const dialog = () => screen.getByRole('dialog');
-    await press(within(dialog()).getByRole('radio', { name: new RegExp(`^${en.admin.entitlementSelection.panel.byName}`) }));
+    expect([selected(), asked(), reviewButton().disabled]).toEqual(['0 employees selected', [], false]);
+    expect(text('entitlement-selection-list-note')).toBe(en.admin.entitlementSelection.panel.draft.note);
+    const tick = () => within(drawer()).getByRole<HTMLInputElement>('checkbox', { name: `Include ${NAMES[0]}` });
+    expect(tick().disabled, 'of another table, and still free to choose').toBe(false);
+    await press(tick());
     await settle();
-    expect(text('entitlement-selection-off')).toBe(en.admin.entitlementSelection.panel.draft.off.noName);
-    expect(byId<HTMLButtonElement>('entitlement-selection-save').disabled).toBe(true);
-    const tick = within(dialog()).getByRole<HTMLInputElement>('checkbox', { name: `Include ${NAMES[0]}` });
-    expect(tick.disabled, 'of another table, and still free to choose').toBe(false);
-    await press(tick);
-    await settle();
-    expect(text('entitlement-selection-message')).toContain(en.admin.entitlementSelection.panel.draft.conflict);
-    expect(byId<HTMLButtonElement>('entitlement-selection-save').disabled).toBe(false);
-    await press(byId('entitlement-selection-save'));
-    await settle();
-    expect(screen.queryByRole('dialog')).toBeNull();
     const ops = [{ kind: 'add', employmentIds: [taken.employmentId] }];
     expect(asked().at(-1)!.draft.selection).toMatchObject({ mode: 'named', ops });
-    expect(text('entitlement-create-sentence')).toContain(words.joinersNotAdded);
-    await press(byId('entitlement-create-select'));
+    expect(text('entitlement-selection-sentence')).toContain(en.admin.entitlementSelection.panel.joinersNotAdded);
+    await press(reviewButton());
     await settle();
-    expect(selection.searchEntitlementSelectionAction.mock.calls.at(-1)![0]).toMatchObject({ selection: { mode: 'named', ops } });
+    expect(byId('entitlement-create-review-step').textContent).toContain('1 employee chosen by name');
+    await press(byId('entitlement-create-back'));
+    expect([tick().checked, selected(), document.activeElement]).toEqual([true, '1 employee selected', reviewButton()]);
     expect(selection.saveEntitlementSelectionAction).not.toHaveBeenCalled();
   });
 
-  it('an overlap is settled without a write, for some and then for the rest, and the panel closes when nobody is left', async () => {
+  it('an overlap is settled without a write, for some and then for the rest, in the place of the form, which comes back when nobody is left', async () => {
     draw();
     await fill();
     await choose();
     await press(byId('entitlement-create-resolve'));
     await settle();
-    expect(screen.getByRole('dialog').textContent).toContain('5 employees are in the new table and in another one.');
+    expect(drawer().textContent).toContain('5 employees are in the new table and in another one.');
+    expect(byId('entitlement-table-create').className, 'the form is out of sight').toContain('hidden');
     await press(screen.getByRole('radio', { name: new RegExp(`^${ALL_STAFF.name}`) }));
     await press(screen.getByRole('checkbox', { name: `Tick ${NAMES[0]}` }));
     await settle();
     await press(byId('entitlement-overlap-follow'));
     await settle();
-    expect(screen.getByRole('dialog').textContent, 'it stays for the ones still to settle').toContain('4 employees are in the new table and in another one.');
+    expect(drawer().textContent, 'it stays for the ones still to settle').toContain('4 employees are in the new table and in another one.');
     expect(screen.queryByRole('checkbox', { name: `Tick ${NAMES[0]}` })).toBeNull();
     await press(screen.getByRole('radio', { name: new RegExp(`^${NAME}`) }));
     await press(byId('entitlement-overlap-all'));
     await settle();
     await press(byId('entitlement-overlap-follow'));
     await settle();
-    expect(screen.queryByTestId('entitlement-overlap-panel')).toBeNull();
+    expect([screen.queryByTestId('entitlement-overlap-panel'), byId('entitlement-table-create').className.includes('hidden')]).toEqual([null, false]);
     expect(overlap.followEntitlementTableAction).not.toHaveBeenCalled();
     expect(overlap.searchEntitlementOverlapAction).not.toHaveBeenCalled();
-    expect(figures()).toEqual(['28', '0', '27']);
-    expect(text('entitlement-create-notice')).toContain(`1 employee follows ${ALL_STAFF.name}. 4 employees follow this table.`);
+    expect(notice()).toContain(`1 employee follows ${ALL_STAFF.name}. 4 employees follow this table.`);
     expect(asked().at(-1)!.draft.settled).toEqual([
       { keepLineageId: ALL_STAFF.lineageId, ops: [{ kind: 'add', employmentIds: [row(0).employmentId] }], employees: 1 },
       { keepLineageId: NEW_TABLE_ID, ops: [{ kind: 'addFiltered', filter: { search: '', criteria: {} } }], employees: 4 },
@@ -330,7 +331,25 @@ describe('the employees', () => {
     expect(reviewButton().disabled).toBe(false);
     await press(byId('entitlement-create-choose-again'));
     await settle();
-    expect(figures()).toEqual(['28', '5', '23']);
+    expect(notice()).toContain('5 employees are already in');
+    expect(off()).toBe('Create is off: choose a table for 5 employees.');
+  });
+
+  it('Escape leads from the overlap and from the review back to the form, one step and no further', async () => {
+    draw();
+    await fill();
+    await choose();
+    await press(byId('entitlement-create-resolve'));
+    await settle();
+    const escape = () => act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }); });
+    await escape();
+    expect([screen.queryByTestId('entitlement-overlap-panel'), addressNow().newTable, nameBox().value]).toEqual([null, '1', NAME]);
+    await resolveAll(NAME);
+    await press(reviewButton());
+    await settle();
+    expect(screen.getByTestId('entitlement-create-review-step')).toBeTruthy();
+    await escape();
+    expect([screen.queryByTestId('entitlement-create-review-step'), addressNow().newTable, nameBox().value]).toEqual([null, '1', NAME]);
   });
 
   it('another first day asks HR again, and so does an overlap that is not the one HR settled', async () => {
@@ -342,7 +361,7 @@ describe('the employees', () => {
     await type(dateBox(), '2027-02-01');
     await settle();
     expect(asked().at(-1)!.draft).toMatchObject({ validFrom: '2027-02-01', settled: [] });
-    expect(text('entitlement-create-notice')).toContain('The employees or the date changed, so choose again which table they follow.');
+    expect(notice()).toContain('The employees or the date changed, so choose again which table they follow.');
     await resolveAll(NAME);
     const six = createServer({ names: [...NAMES, 'Farid Fictional'] });
     actions.checkNewEntitlementTableAction.mockImplementation(async (ask: CreateAsk) => six(ask));
@@ -352,7 +371,7 @@ describe('the employees', () => {
     await settle();
     await settle();
     expect(asked().at(-1)!.draft.settled).toEqual([]);
-    expect(figures()[1]).toBe('6');
+    expect(notice()).toContain('6 employees are already in');
     expect(off()).toContain(words.refused.stale);
     expect(off()).toContain('choose a table for 6 employees');
     expect(nameBox().value).toBe(NAME);
@@ -383,7 +402,7 @@ describe('the employees', () => {
     expect(reviewButton().disabled).toBe(true);
     await press(byId('entitlement-create-retry'));
     await settle();
-    expect(figures()).toEqual(['28', '5', '23']);
+    expect(notice()).toContain('5 employees are already in');
   });
 
   it('without employees the page says what such a table does, and the table can still be created', async () => {
@@ -430,12 +449,14 @@ describe('the review and the creation', () => {
     });
     expect(text('entitlement-table-created')).toBe(`${NAME} is created with 28 employees.${en.admin.entitlementSelection.overlap.done.balances} ${words.done.see}`);
     expect(within(byId('entitlement-table-created')).getByRole('link').getAttribute('href')).toBe('#table-new-1');
-    expect(nameBox().value, 'a blank form for the next one').toBe('');
-    expect(figures()).toEqual(['–', '–', '–']);
+    // It slides out before it is gone.
+    await settle(500);
+    expect([screen.queryByRole('dialog'), addressNow()]).toEqual([null, { view: 'tables' }]);
     expect(router.replace, 'drawn again without its frame').toHaveBeenCalledWith(ADDRESS, { scroll: false });
     expect(router.refresh).not.toHaveBeenCalled();
-    await type(nameBox(), 'Another');
-    expect(screen.queryByTestId('entitlement-table-created')).toBeNull();
+    act(() => window.history.pushState(null, '', `${ADDRESS}&newTable=1`));
+    await settle();
+    expect([nameBox().value, screen.queryByTestId('entitlement-table-created')], 'a blank form for the next one, and the message has gone').toEqual(['', null]);
   });
 
   it.each([
@@ -475,7 +496,7 @@ describe('the review and the creation', () => {
     await press(byId('entitlement-create-confirm'));
     const message = text('entitlement-table-created');
     expect(message).toContain(`${NAME} is created. From 01-Feb-2027 it has 28 employees.`);
-    expect(message).toContain(`${notByItself} To bring their balances up to date, open “Select Eligible Employees” of ${NAME} on or after that day and press “Save Selection”.`);
+    expect(message).toContain(`${notByItself} To bring their balances up to date, edit ${NAME} on or after that day, tick “${en.admin.entitlementSelection.panel.balancesAgain}” under Employee Selection and press “Save”.`);
     expect(message).not.toContain('being recalculated');
   });
 
@@ -483,7 +504,7 @@ describe('the review and the creation', () => {
     await toReview();
     actions.createEntitlementTableAction.mockResolvedValue({ ok: true, value: { lineageId: 'new-1', name: NAME, employees: 28, startsOn: null, recalculating: false } });
     await press(byId('entitlement-create-confirm'));
-    expect(text('entitlement-table-not-started')).toBe(`${words.done.notStarted} To start it now, open “Select Eligible Employees” of ${NAME} and press “Save Selection”.`);
+    expect(text('entitlement-table-not-started')).toBe(`${words.done.notStarted} To start it now, edit ${NAME}, tick “${en.admin.entitlementSelection.panel.balancesAgain}” under Employee Selection and press “Save”.`);
   });
 
   it('employees the leave type\'s only table leaves without one are counted before the creation', async () => {
@@ -512,25 +533,10 @@ describe('the review and the creation', () => {
     expect(said).toContain('3 employees move here from another table, because until the Benefit Effective Date their leave follows the earlier Job Grade.');
     expect(said).toContain(`${ALL_STAFF.name}262259`);
   });
-
-  it('Cancel asks before it throws away what was typed, and asks nothing on a blank form', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    draw();
-    await press(byId('entitlement-create-cancel'));
-    expect(confirm).not.toHaveBeenCalled();
-    await fill();
-    await press(byId('entitlement-create-cancel'));
-    expect(confirm).toHaveBeenCalledWith(words.discard);
-    expect(nameBox().value).toBe(NAME);
-    confirm.mockReturnValue(true);
-    await press(byId('entitlement-create-cancel'));
-    expect(nameBox().value).toBe('');
-    expect(box(1, DAYS).value).toBe('');
-  });
 });
 
 describe('the words in every language', () => {
-  it.each(Object.keys(RAW) as (keyof typeof RAW)[])('%s: the form with a fault, the panel, the overlap, the review and the message are all in it', async (locale) => {
+  it.each(Object.keys(RAW) as (keyof typeof RAW)[])('%s: the form with a fault, the preview, the overlap, the review and the message are all in it', async (locale) => {
     draw({}, locale);
     const seen: string[] = [];
     const look = () => seen.push(document.body.textContent ?? '', ...[...document.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')!));
@@ -543,20 +549,16 @@ describe('the words in every language', () => {
     await type(second()[2], '12');
     expect(text('entitlement-tier-problem-2')).not.toBe('');
     look();
-    await press(byId('entitlement-create-select'));
+    await press(byId('entitlement-selection-choice').querySelector<HTMLInputElement>('[data-block="everyone"] input')!);
+    await press(byId('entitlement-selection-preview'));
     await settle();
-    look();
-    await press(byId('entitlement-selection-panel').querySelector<HTMLInputElement>('[data-block="everyone"] input')!);
-    await settle();
-    await press(byId('entitlement-selection-save'));
-    await settle();
-    expect(figures()).toEqual(['28', '5', '23']);
+    expect(selected()).toContain('28');
     look();
     await type(second()[0], '2');
     await press(byId('entitlement-create-resolve'));
     await settle();
     look();
-    await press(screen.getAllByRole('radio')[0]);
+    await press(within(byId('entitlement-overlap-panel')).getAllByRole('radio')[0]!);
     await press(byId('entitlement-overlap-all'));
     await settle();
     await press(byId('entitlement-overlap-follow'));
@@ -571,7 +573,7 @@ describe('the words in every language', () => {
     const said = seen.join(' ');
     expect(said).not.toMatch(/\[\[|\]\]|\{\w+[,}]|admin\.entitlement/);
     if (locale !== 'en') {
-      const english = [words.title, words.overlap.replace(/<.*?>/g, ''), words.review.open, words.review.colService, words.carry, words.employees].filter((x) => said.includes(x));
+      const english = [words.title, words.review.open, words.review.colService, words.carry, words.employees, en.admin.entitlementSelection.panel.preview, en.admin.entitlementSelection.panel.groupNote].filter((x) => said.includes(x));
       expect(english, 'nothing is left in English').toEqual([]);
     }
   });

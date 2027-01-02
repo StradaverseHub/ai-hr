@@ -1,13 +1,16 @@
 /**
- * Board 4a310717 — SELECT ELIGIBLE EMPLOYEES RENDERED in a real browser on the real page, against the real services (Turbopack
- * preview, test database, a fictional company of 61 employees). Pictures go to AIHR_FOCUSED_EVIDENCE_DIR.
+ * Boards 4a310717, 45febbb2 — EMPLOYEE SELECTION IN THE DRAWER OF A TABLE, RENDERED in a real browser on the real page, against the real
+ * services (Turbopack preview, test database, a fictional company of 61 employees). Pictures go to AIHR_FOCUSED_EVIDENCE_DIR.
  *
- *  · By group at 1280: the figures of the saved group; a grade another table has is a conflict and Save is off; a change that
- *    moves employees is confirmed first, stored, and leaves the group's hire date limit where it was.
- *  · By name: starts from the group; "Tick all matching" passes over the other table's employees, who are grey; stored as ticked.
+ *  · By group at 1280: no name before Preview Employees; the figures of the saved group; a grade another table has is a conflict, which
+ *    the Save refuses; a change that moves employees is confirmed first, in the same drawer, stored, and leaves the group's hire date
+ *    limit where it was.
+ *  · HR unticks one of the group: stored as taken out of it, and the group stays the group.
+ *  · By name: starts from the group without the one taken out; "Select All" passes over the other table's employees, who are grey;
+ *    stored as ticked.
  *  · Somebody changes the other table meanwhile: the save is refused, the tick stays, and the next save goes through.
- *  · On a phone of 390 the panel fits.
- *  · THE PANEL HOLDS STILL through all of it: every block, filter and button of it stands where it stood, to half a pixel
+ *  · On a phone of 390 the drawer fits.
+ *  · THE DRAWER HOLDS STILL through all of it: every block, filter and button stands where it stood, to half a pixel
  *    (every language and every message: test/entitlement-selection-panel-4a310717.browser.test.tsx).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -19,12 +22,10 @@ import * as s from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { LOCALE_COOKIE } from '../i18n/config';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import en from '../messages/en.json';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
 import { leaveTypeWith } from './helpers/entitlement-coverage-fixture';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
-const words = en.admin.entitlementSelection;
 let preview: OwnedVisualPreview | undefined;
 let browser: Browser | undefined;
 afterAll(async () => {
@@ -35,7 +36,7 @@ afterAll(async () => {
 }, 30_000);
 
 const soon = <T,>(read: () => T | Promise<T>, options = { timeout: 30_000 }) => expect.poll(read, options);
-/** What stands in the panel, in its order there: a name to report it by, and left, top, width, height. */
+/** What stands in Employee Selection, in its order there: a name to report it by, and left, top, width, height. */
 type Places = { name: string; at: number[] }[];
 const moved = (before: Places, after: Places) => before.flatMap((x, i) => (after[i]?.at.every((n, side) => Math.abs(n - x.at[side]) <= 0.5) ? [] : [`${x.name}: ${x.at} -> ${after[i]?.at ?? 'gone'}`]));
 
@@ -73,6 +74,8 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
       from entitlement_eligibility_rule r where r.template_lineage_id = ${office}::uuid and r.valid_to is null`));
     return rule;
   };
+  const takenOut = async () => Array.from(await owner.db.execute<{ id: string }>(sql`select x.employment_id::text as id from entitlement_eligibility_exclusion x
+    join entitlement_eligibility_rule r on r.id = x.rule_id where r.template_lineage_id = ${office}::uuid and r.valid_to is null`)).map((x) => x.id);
 
   const origin = 'http://127.0.0.1:3189';
   const browserErrors: string[] = [];
@@ -88,34 +91,48 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
 
   const shot = (name: string) => page.screenshot({ path: join(evidence, `4a310717-${name}.png`) });
   const dialog = page.getByRole('dialog');
-  const panel = page.getByTestId('entitlement-selection-panel');
-  const save = page.getByTestId('entitlement-selection-save');
+  const save = page.getByTestId('entitlement-drawer-save');
+  const message = () => page.getByTestId('entitlement-selection-message').innerText();
+  /** What the Save said on the card. */
+  const refusal = page.locator('[data-tab-card="selection"] > [role="alert"]');
   const block = (name: string) => dialog.locator(`[data-block="${name}"]`);
   const figure = (name: string) => page.getByTestId(`selection-figure-${name}`).locator('span').first();
   const figures = async () => Object.fromEntries(await Promise.all(['chosen', 'inOther', 'joining', 'leaving', 'noTable'].map(async (name) => [name, Number(await figure(name).innerText())])));
-  const off = () => page.getByTestId('entitlement-selection-off').innerText();
   const answered = async () => {
+    await page.waitForTimeout(400);
+    await soon(() => block('figures').locator('[aria-busy]').getAttribute('aria-busy')).toBe('false');
     await soon(() => block('list').getAttribute('aria-busy')).toBe('false');
-    await soon(off).not.toBe(words.panel.off.checking);
   };
+  /** By the old link to this table's employees, which opens the drawer, and then the names. */
   const open = async () => {
     // From another address, so the page is loaded with the hash it is opened by.
     await page.goto('about:blank');
-    expect((await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}&editTemplate=${office}#select-${office}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
-    await panel.waitFor();
-    await answered();
+    expect((await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}#select-${office}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
+    await page.getByTestId('entitlement-selection-choice').waitFor();
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
+    await soon(() => page.getByTestId('entitlement-selection-selected').innerText()).toMatch(/\d/);
+    expect(await dialog.innerText(), 'no name before the preview').not.toContain('Fictional Person');
+    await page.getByTestId('entitlement-selection-preview').click();
+    await answered();
     expect(await dialog.innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
   };
+  /** The list ends where its rows end, so its height is its own. */
   const places = (): Promise<Places> =>
-    dialog.evaluate((root) =>
-      [...root.querySelectorAll('[data-block], [data-block="mode"] label, [data-block="filters"] button[aria-labelledby], [data-block="figures"] button, [data-block="list-heading"] > *, [data-testid="entitlement-selection-off"], [data-testid="entitlement-selection-save"]')]
+    dialog.evaluate((root) => {
+      root.querySelector('[data-drawer-body]')!.scrollTop = 0;
+      return [...root.querySelectorAll('[data-block], [data-block="mode"] label, [data-block="filters"] button[aria-labelledby], [data-block="selected"] > *, [data-block="figures"] button, [data-block="list-heading"] > *, [data-testid="entitlement-drawer-says"], [data-testid="entitlement-drawer-save"]')]
         .filter((e) => e.getClientRects().length > 0)
         .map((e) => {
           const r = e.getBoundingClientRect();
-          return { name: e.getAttribute('data-block') ?? e.getAttribute('data-testid') ?? e.textContent?.slice(0, 30) ?? '', at: [r.left, r.top, r.width, r.height] };
-        }),
-    );
+          return { name: e.getAttribute('data-block') ?? e.getAttribute('data-testid') ?? e.textContent?.slice(0, 30) ?? '', at: [r.left, r.top, r.width, e.getAttribute('data-block') === 'list' ? 0 : r.height] };
+        });
+    });
+  /** Saved, with the question before it answered. */
+  const saveIt = async () => {
+    await save.click();
+    await page.getByTestId('entitlement-selection-confirm').click();
+    await dialog.waitFor({ state: 'detached' });
+  };
   /** Does something, waits for the answer, and notes what stands elsewhere afterwards. */
   const still = async (what: string, act: () => Promise<unknown>) => {
     const before = await places();
@@ -139,14 +156,20 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
   // ── By group. ──
   expect(await figures()).toEqual({ chosen: 30, inOther: 0, joining: 0, leaving: 0, noTable: 21 });
   expect(await page.getByTestId('entitlement-selection-kept').innerText()).toContain('01-Jan-1990');
+  const toSelection = () => page.getByTestId('entitlement-form-employees').scrollIntoViewIfNeeded();
+  await toSelection();
   await shot('01-by-group');
   await still('1280, a grade another table has', () => toggle(gradeLabel, 'Fictional G7'));
   expect(await figures()).toMatchObject({ chosen: 40, inOther: 10 });
-  expect([await off(), await save.isDisabled()]).toEqual(['Save is off: 10 employees would be in two tables.', true]);
+  expect(await message()).toContain('10 employees are already in Senior Management.');
   await still('1280, the names behind the figure', () => page.getByTestId('selection-figure-inOther').click());
   expect(await block('list').locator('tbody tr').count()).toBe(10);
   await shot('02-in-another-table');
-  await still('1280, back to the group', () => page.getByTestId('selection-figure-inOther').click());
+  await save.click();
+  await soon(() => refusal.innerText()).toBe('Not saved: 10 employees would be in two tables. Take them out of one of the tables, then save.');
+  await shot('02-refused-in-two-tables');
+  await page.getByTestId('selection-figure-inOther').click();
+  await answered();
   await still('1280, a search', () => block('list-heading').locator('input').fill('person 0'));
   await still('1280, no search', () => block('list-heading').locator('input').fill(''));
   await still('1280, two other grades', () => toggle(gradeLabel, 'Fictional G7', 'Fictional G3', 'Fictional G8'));
@@ -155,6 +178,7 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
   await save.click();
   const confirm = page.getByTestId('entitlement-selection-confirm-step');
   await confirm.waitFor();
+  expect(await dialog.count(), 'in the same drawer').toBe(1);
   expect(await confirm.locator('tbody tr').allInnerTexts()).toEqual([
     expect.stringMatching(/^Office Staff\s+30\s+30\s+10 join, 10 leave$/),
     expect.stringMatching(/^Senior Management\s+10\s+10\s+No change$/),
@@ -168,30 +192,39 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
   await dialog.waitFor({ state: 'detached' });
   const group = await stored();
   expect([group.mode, [...(group.criteria.gradeIds as string[])].sort(), group.criteria.hiredFrom]).toEqual(['criteria', [grade('G4'), grade('G5'), grade('G8')].sort(), '1990-01-01']);
-  expect(new URL(page.url()).hash).toBe('');
-  await soon(() => page.getByTestId(`select-employees-${office}`).count(), { timeout: 60_000 }).toBeGreaterThan(0);
+  expect([new URL(page.url()).hash, new URL(page.url()).searchParams.get('editTemplate')]).toEqual(['', null]);
+  expect(await page.getByTestId('entitlement-selection-saved').innerText()).toContain('Saved. 30 employees are in Office Staff.');
+  await shot('03-saved');
+
+  // ── One of the group is taken out of it. Person 02 has Fictional G4. ──
+  await open();
+  const person = (n: string) => block('list').getByRole('checkbox', { name: `Include Fictional Person ${n}`, exact: true });
+  await still('1280, one of the group unticked', () => person('02').click());
+  expect(await figures()).toEqual({ chosen: 29, inOther: 0, joining: 0, leaving: 1, noTable: 22 });
+  expect(await page.getByTestId('entitlement-selection-except').innerText()).toContain('Except 1 employee taken out by HR.');
+  await shot('03-taken-out');
+  await saveIt();
+  expect([(await stored()).mode, await takenOut()]).toEqual(['criteria', [employments[2]!.id]]);
 
   // ── By name. ──
   await open();
-  expect(await figures()).toEqual({ chosen: 30, inOther: 0, joining: 0, leaving: 0, noTable: 21 });
+  expect(await figures()).toEqual({ chosen: 29, inOther: 0, joining: 0, leaving: 0, noTable: 22 });
   await still('1280, by name', () => block('mode').getByRole('radio').nth(1).click());
-  expect(await figures()).toEqual({ chosen: 30, inOther: 0, joining: 0, leaving: 0, noTable: 21 });
+  expect(await figures()).toEqual({ chosen: 29, inOther: 0, joining: 0, leaving: 0, noTable: 22 });
   // The list starts with the group's filters, so "all matching" would be the group again.
   await still('1280, the list of everybody', () => toggle(gradeLabel, 'Fictional G4', 'Fictional G5', 'Fictional G8'));
-  expect(await figures(), 'filters choose nobody by name').toMatchObject({ chosen: 30, joining: 0 });
-  await still('1280, tick all matching', () => block('list-heading').getByRole('button', { name: words.panel.tickAll, exact: true }).click());
-  expect(await figures()).toEqual({ chosen: 51, inOther: 0, joining: 21, leaving: 0, noTable: 0 });
+  expect(await figures(), 'filters choose nobody by name').toMatchObject({ chosen: 29, joining: 0 });
+  await still('1280, Select All', () => page.getByTestId('entitlement-selection-select-all').click());
+  expect(await figures()).toEqual({ chosen: 51, inOther: 0, joining: 22, leaving: 0, noTable: 0 });
   const grey = block('list').locator('tr[data-taken]');
   expect(await grey.count()).toBeGreaterThan(5);
   expect(await grey.first().innerText()).toContain('Senior Management');
   expect(await grey.first().getByRole('checkbox').isDisabled()).toBe(true);
-  const first = block('list').getByRole('checkbox', { name: 'Include Fictional Person 00', exact: true });
-  await still('1280, one unticked', () => first.click());
-  expect(await figures()).toMatchObject({ chosen: 50, joining: 20, noTable: 1 });
+  await still('1280, one unticked', () => person('00').click());
+  expect(await figures()).toMatchObject({ chosen: 50, joining: 21, noTable: 1 });
+  await toSelection();
   await shot('04-by-name');
-  await save.click();
-  await page.getByTestId('entitlement-selection-confirm').click();
-  await dialog.waitFor({ state: 'detached' });
+  await saveIt();
   const expected = employments.filter((_, n) => n % 6 !== 4 && n !== 0).map((e) => e.id);
   const reviewer = Array.from(await owner.db.execute<{ id: string }>(sql`select id from employment where person_id = ${admin.personId}::uuid`))[0].id;
   const named = await stored();
@@ -199,26 +232,26 @@ it('chooses by group and by name, confirms who moves, stores it, and holds still
 
   // ── The other table changes while HR chooses. ──
   await open();
-  await block('list').getByRole('checkbox', { name: 'Include Fictional Person 01', exact: true }).click();
+  await person('01').click();
   await answered();
   await owner.client`update entitlement_eligibility_rule set criteria = criteria || '{"hiredFrom":"1991-01-01"}'::jsonb where template_lineage_id = ${type.tables['Senior Management']}::uuid`;
   await save.click();
   await page.getByTestId('entitlement-selection-confirm').click();
-  await soon(() => page.getByTestId('entitlement-selection-message').innerText()).toBe('Not saved. The entitlement tables of Fictional Panel Leave were changed while this panel was open. The figures above are up to date again. Check them, then save.');
+  await soon(() => refusal.innerText()).toBe('The entitlement tables of Fictional Panel Leave were changed while you were choosing. The figures here are up to date again. Check them, then save.');
   await answered();
-  expect(await block('list').getByRole('checkbox', { name: 'Include Fictional Person 01', exact: true }).isChecked()).toBe(false);
+  expect(await person('01').isChecked()).toBe(false);
   expect((await stored()).members).toHaveLength(50);
   await shot('05-changed-meanwhile');
-  await save.click();
-  await page.getByTestId('entitlement-selection-confirm').click();
-  await dialog.waitFor({ state: 'detached' });
+  await saveIt();
   expect((await stored()).members).toHaveLength(49);
 
   // ── A phone. ──
   await page.setViewportSize({ width: 390, height: 844 });
   await open();
-  expect(await dialog.evaluate((root) => [...root.querySelectorAll('[data-block], [data-block] *')].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().right > window.innerWidth + 0.5).map((e) => e.outerHTML.slice(0, 100)))).toEqual([]);
+  expect(await dialog.evaluate((root) => [...root.querySelectorAll('*:not(.sr-only)')].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().right > window.innerWidth + 0.5).map((e) => e.outerHTML.slice(0, 100)))).toEqual([]);
   await shot('06-phone');
+  await toSelection();
+  await shot('06-phone-selection');
   await still('390, by group', () => block('mode').getByRole('radio').nth(0).click());
   await still('390, a grade another table has', () => toggle(gradeLabel, 'Fictional G7'));
   await shot('07-phone-conflict');

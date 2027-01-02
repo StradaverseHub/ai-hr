@@ -11,7 +11,7 @@
  *  - after it the page says what was done, and is drawn again without its frame. A move for a later day says that days already given
  *    stay as they are on that day, and a recalculation that did not start is said, each with what HR can do;
  *  - overlaps that could not be read are said in one line over the list, with another try, and nowhere else.
- *  - Select Eligible Employees says who was taken out of a group, and puts them back by name or all at once.
+ * Who was taken out of a group, and putting them back: test/entitlement-selection-panel-4a310717.dom.test.tsx.
  * The services are proven against Postgres in test/entitlement-overlap-1472380d.test.ts, and that nothing moves in
  * test/entitlement-overlap-panel-1472380d.browser.test.tsx. Names are fictional.
  */
@@ -29,13 +29,9 @@ const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/admin/leave-config/entitlement-tables', useSearchParams: () => new URLSearchParams() }));
 const actions = vi.hoisted(() => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => actions);
-const selection = vi.hoisted(() => ({ searchEntitlementSelectionAction: vi.fn(), saveEntitlementSelectionAction: vi.fn(), listEntitlementSelectionSourcesAction: vi.fn(), listEntitlementTableEmployeesAction: vi.fn() }));
-vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => selection);
 
 import { EntitlementTableList } from '../app/admin/leave-config/entitlement-tables/entitlement-table-list';
-import { EntitlementSelectionDrawer } from '../app/admin/leave/entitlements/templates/entitlement-selection-drawer';
 import { overlapDays, overlapLabels } from '../lib/entitlement-overlap';
-import type { EntitlementSelectionPage, SelectionCheckRow } from '../packs/leave/service';
 import { ALL_STAFF, CHOSEN, JG1, LEAVE_TYPE, NAMES, OVERLAP_TODAY, overlapServer } from './helpers/entitlement-overlap-screens';
 import { tableRow } from './helpers/entitlement-coverage-screens';
 
@@ -82,7 +78,7 @@ async function ready() {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  for (const f of [...Object.values(actions), ...Object.values(selection), ...Object.values(router)]) f.mockReset();
+  for (const f of [...Object.values(actions), ...Object.values(router)]) f.mockReset();
   answer();
   actions.followEntitlementTableAction.mockResolvedValue({ ok: true, value: { table: JG1.name, employees: 5, from: [ALL_STAFF.name], startsOn: null, recalculating: true, balancesTable: JG1.name } });
   window.history.replaceState(null, '', ADDRESS);
@@ -182,7 +178,7 @@ describe('the panel', () => {
     await settle();
     await press(followButton());
     const step = screen.getByTestId('entitlement-overlap-confirm-step').textContent!;
-    expect(step).toContain(`From 01-Jan-2027 their leave follows ${ALL_STAFF.name}. Until then nothing changes. ${words.notByItself} To bring their balances up to date, open “Select Eligible Employees” of ${ALL_STAFF.name} on or after that day and press “Save Selection”.`);
+    expect(step).toContain(`From 01-Jan-2027 their leave follows ${ALL_STAFF.name}. Until then nothing changes. ${words.notByItself} To bring their balances up to date, edit ${ALL_STAFF.name} on or after that day, tick “${en.admin.entitlementSelection.panel.balancesAgain}” under Employee Selection and press “Save”.`);
     expect(step, 'no recalculation is promised').not.toContain(words.confirm.balances);
     // No table can be saved as it stands: the limit is said, and no way that would not work.
     await press(screen.getByRole('button', { name: 'Back' }));
@@ -192,7 +188,7 @@ describe('the panel', () => {
     await press(followButton());
     const without = screen.getByTestId('entitlement-overlap-confirm-step').textContent!;
     expect(without).toContain(words.notByItself);
-    expect(without).not.toContain('Save Selection');
+    expect(without).not.toContain('To bring their balances up to date');
   });
 
   it('"Select all" is one change with the search in it, and single ticks travel together', async () => {
@@ -350,13 +346,13 @@ describe('Follow This Table', () => {
     expect(actions.followEntitlementTableAction).toHaveBeenCalledTimes(1);
     await act(async () => done({ ok: true, value: { table: JG1.name, employees: 1, from: [ALL_STAFF.name], startsOn: '2027-01-01', recalculating: null, balancesTable: JG1.name } }));
     expect(screen.getByTestId('entitlement-overlap-done').textContent).toBe(
-      `Saved. From 01-Jan-2027, 1 employee will follow ${JG1.name}.Taken out of: ${ALL_STAFF.name}. ${words.notByItself} To bring their balances up to date, open “Select Eligible Employees” of ${JG1.name} on or after that day and press “Save Selection”.`,
+      `Saved. From 01-Jan-2027, 1 employee will follow ${JG1.name}.Taken out of: ${ALL_STAFF.name}. ${words.notByItself} To bring their balances up to date, edit ${JG1.name} on or after that day, tick “${en.admin.entitlementSelection.panel.balancesAgain}” under Employee Selection and press “Save”.`,
     );
     expect(screen.queryByTestId('entitlement-overlap-not-started'), 'it was not to start').toBeNull();
   });
 
   it.each([
-    ['with the table to save again', JG1.name, ` To start it now, open “Select Eligible Employees” of ${JG1.name} and press “Save Selection”.`],
+    ['with the table to save again', JG1.name, ` To start it now, edit ${JG1.name}, tick “${en.admin.entitlementSelection.panel.balancesAgain}” under Employee Selection and press “Save”.`],
     ['with no table that can be saved as it stands', null, ' '],
   ])('says when the balances could not be started, %s', async (_, balancesTable, advice) => {
     actions.followEntitlementTableAction.mockResolvedValueOnce({ ok: true, value: { table: JG1.name, employees: 5, from: [ALL_STAFF.name], startsOn: null, recalculating: false, balancesTable } });
@@ -408,71 +404,5 @@ describe('Follow This Table', () => {
     await press(followButton());
     await press(screen.getByTestId('entitlement-overlap-confirm'));
     expect(message()).toContain(words.saveFailed);
-  });
-});
-
-describe('Select Eligible Employees of a table somebody was taken out of', () => {
-  const panel = en.admin.entitlementSelection.panel;
-  const row = (n: number, over: Partial<SelectionCheckRow> = {}): SelectionCheckRow => ({
-    employmentId: `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`, name: NAMES[n - 1], employeeCode: `FX-${n}`, company: 'Fictional Trading', jobGrade: 'JG1', selected: false,
-    tableNow: { lineageId: JG1.lineageId, name: JG1.name }, tableAfter: { lineageId: JG1.lineageId, name: JG1.name }, other: null, ...over,
-  });
-  const NONE = { before: 0, after: 0, joining: 0, leaving: 0 };
-  const answerFor = (ask: { view: string; selection: { putBack?: 'all' | string[] } }): { ok: true; value: EntitlementSelectionPage } => {
-    const back = ask.selection.putBack === 'all' ? 2 : (ask.selection.putBack?.length ?? 0);
-    const out = [1, 2].map((n) => row(n, { takenOut: { from: '2026-12-01', puttingBack: back === 2 || (back === 1 && n === 1) } }));
-    return {
-      ok: true,
-      value: {
-        rows: ask.view === 'takenOut' ? out : [row(3)], more: false, matching: ask.view === 'takenOut' ? 2 : 257,
-        check: {
-          asOf: OVERLAP_TODAY, startsLater: false, basis: 'b', chosen: 257 + back, inOther: { employees: 0, tables: [] }, joining: back, leaving: { employees: 0, to: [] }, withoutTable: NONE,
-          tables: [{ lineageId: ALL_STAFF.lineageId, name: ALL_STAFF.name, ...NONE, before: 257, after: 257 + back, joining: back }], later: null, refusal: null, someCompaniesOnly: false, takenOut: { staying: 2 - back, puttingBack: back },
-        },
-      },
-    };
-  };
-  beforeEach(() => {
-    selection.searchEntitlementSelectionAction.mockImplementation(async (ask) => answerFor(ask));
-    selection.saveEntitlementSelectionAction.mockResolvedValue({ ok: true, value: { memberCount: null, retiredRules: 0, employees: 258, startsOn: null, recalculating: true } });
-  });
-  const drawer = () =>
-    render(wrap(
-      <EntitlementSelectionDrawer templateLineageId={ALL_STAFF.lineageId} tableName={ALL_STAFF.name} leaveTypeName={LEAVE_TYPE.name} savedMode="criteria" savedCriteria={{ companyIds: ['c1'] }}
-        filterFields={[{ name: 'companyIds', label: 'Company', options: [{ value: 'c1', label: 'Fictional Trading' }] }]} limitFields={[]} legacyRuleCount={1} onClose={() => undefined} onSaved={() => undefined} />,
-    ));
-  const except = () => screen.getByTestId('entitlement-selection-except').textContent;
-  const lastSelection = () => selection.searchEntitlementSelectionAction.mock.calls.at(-1)![0];
-
-  it('says how many, shows their names, and puts one back only when it is saved', async () => {
-    drawer();
-    await settle();
-    expect(except()).toBe(`Except 2 employees taken out by HR. ${panel.seeTakenOut} ${panel.putAllBack}`);
-    expect(lastSelection().selection.putBack ?? [], 'nobody by itself').toEqual([]);
-    await press(screen.getByRole('button', { name: panel.seeTakenOut }));
-    await settle();
-    expect(lastSelection().view).toBe('takenOut');
-    await press(screen.getByRole('button', { name: `Put ${NAMES[0]} back into this table` }));
-    await settle();
-    expect(lastSelection().selection.putBack).toEqual([row(1).employmentId]);
-    expect(except()).toContain('1 employee will be put back.');
-    expect(screen.getByRole('button', { name: `Keep ${NAMES[0]} out of this table` })).toBeTruthy();
-    expect(selection.saveEntitlementSelectionAction).not.toHaveBeenCalled();
-    await press(screen.getByTestId('entitlement-selection-save'));
-    await press(screen.getByTestId('entitlement-selection-confirm'));
-    expect(selection.saveEntitlementSelectionAction.mock.calls[0][0]).toMatchObject({ mode: 'criteria', criteria: { companyIds: ['c1'] }, putBack: [row(1).employmentId], basis: 'b' });
-  });
-
-  it('puts all of them back at once, or keeps them out after all', async () => {
-    drawer();
-    await settle();
-    await press(screen.getByRole('button', { name: panel.putAllBack }));
-    await settle();
-    expect(lastSelection().selection.putBack).toBe('all');
-    expect(except()).toContain('2 employees will be put back.');
-    await press(within(screen.getByTestId('entitlement-selection-except')).getByRole('button', { name: panel.keepOut }));
-    await settle();
-    expect(lastSelection().selection.putBack ?? []).toEqual([]);
-    expect(except()).toContain('Except 2 employees taken out by HR.');
   });
 });

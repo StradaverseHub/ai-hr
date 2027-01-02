@@ -1,14 +1,14 @@
 /**
- * Board 0daeb440 — THE REPORTED JOURNEY RENDERED in a real browser on the real page, against the real services (Turbopack
+ * Boards 0daeb440, 45febbb2 — THE REPORTED JOURNEY RENDERED in a real browser on the real page, against the real services (Turbopack
  * preview, test database, a fictional company of 61 employees). Pictures go to AIHR_FOCUSED_EVIDENCE_DIR.
  *
  *  · A new entitlement table is saved and its employees are chosen at once, while the recalculation its creation started is some
- *    of the way through and the leave settings are held: the panel says so in the words HR approved, with the figures of the
- *    recalculation, keeps the choice, and is saved by pressing Save Selection again.
+ *    of the way through and the leave settings are held: the table's drawer says so beside its Save, with the figures of the
+ *    recalculation, keeps the choice, and is saved by pressing Save again.
  *  · A save that waits its turn is saved when the step in front of it is done. The page then says how many employees are in the
  *    table and that balances are being worked out again.
- *  · While it saves both buttons are grey and nothing in the panel can be changed. The panel HOLDS STILL through waiting, the
- *    refusal and the figures read again, and the whole message can be read, at 1280 and at 390 wide in the three looks.
+ *  · While it saves both buttons are grey and nothing in the drawer can be changed. The drawer HOLDS STILL through waiting and the
+ *    refusal, and the whole message can be read, at 1280 and at 390 wide in the three looks.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -30,11 +30,10 @@ import { moved, placesSeen, watchPlaces } from './helpers/holds-still';
 import { holdLock, savesWaiting } from './helpers/leave-settings-turn';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
 
-const words = en.admin.entitlementSelection;
-const PANEL = '[data-testid="entitlement-selection-panel"]';
-/** Every block, filter, figure and button of the panel. */
-const PARTS = [`${PANEL} [data-block]`, `${PANEL} [data-block="mode"] label`, `${PANEL} [data-block="filters"] button[aria-labelledby]`, `${PANEL} [data-block="figures"] button`,
-  '[data-testid="entitlement-selection-off"]', '[data-testid="entitlement-selection-save"]', ':has(+ [data-testid="entitlement-selection-save"])'].join(', ');
+const PANEL = '[data-testid="entitlement-table-drawer"]';
+/** Every block, field, filter, figure and button of the drawer. */
+const PARTS = [`${PANEL} section`, `${PANEL} [data-block]`, `${PANEL} [data-block="mode"] label`, `${PANEL} input[name="name"]`, `${PANEL} [data-block="filters"] button[aria-labelledby]`, `${PANEL} [data-block="selected"] button`,
+  `${PANEL} [data-block="figures"] button`, '[data-testid="entitlement-drawer-cancel"]', '[data-testid="entitlement-drawer-save"]'].join(', ');
 let preview: OwnedVisualPreview | undefined;
 let browser: Browser | undefined;
 afterAll(async () => {
@@ -45,7 +44,7 @@ afterAll(async () => {
 }, 30_000);
 const soon = <T,>(read: () => T | Promise<T>, options = { timeout: 30_000 }) => expect.poll(read, options);
 
-it('a table is created and its employees saved at once: the panel waits, says what is going on, keeps the choice and holds still', async ({ signal }) => {
+it('a table is created and its employees saved at once: the drawer waits, says what is going on, keeps the choice and holds still', async ({ signal }) => {
   const database = new URL(process.env.TEST_DATABASE_URL!);
   expect(['127.0.0.1', 'localhost'].includes(database.hostname)).toBe(true);
   expect(database.pathname).toMatch(/test/);
@@ -88,24 +87,25 @@ it('a table is created and its employees saved at once: the panel waits, says wh
 
   const shot = (name: string) => page.screenshot({ path: join(evidence, `0daeb440-${name}.png`) });
   const dialog = page.getByRole('dialog');
-  const save = page.getByTestId('entitlement-selection-save');
-  const cancel = dialog.getByRole('button', { name: words.cancel, exact: true });
-  const message = page.getByTestId('entitlement-selection-message');
+  const save = page.getByTestId('entitlement-drawer-save');
+  const cancel = page.getByTestId('entitlement-drawer-cancel');
+  const message = page.getByTestId('entitlement-drawer-says');
   const block = (name: string) => dialog.locator(`[data-block="${name}"]`);
   const chosen = async () => Number(await page.getByTestId('selection-figure-chosen').locator('span').first().innerText());
   const answered = async () => {
+    await page.waitForTimeout(400);
+    await soon(() => block('figures').locator('[aria-busy]').getAttribute('aria-busy')).toBe('false');
     await soon(() => block('list').getAttribute('aria-busy')).toBe('false');
-    await soon(() => page.getByTestId('entitlement-selection-off').innerText()).not.toBe(words.panel.off.checking);
   };
   const atRest = () => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity));
   const ready = async (selector: string) => {
     await page.waitForFunction((at) => { const el = document.querySelector(at); return !!el && Object.keys(el).some((key) => key.startsWith('__reactFiber')); }, selector);
   };
   const opened = async () => {
-    await page.locator(PANEL).waitFor();
-    await ready('[data-testid="entitlement-selection-save"]');
-    await answered();
+    // The drawer is opened by the browser, so its controls work once it is there.
+    await page.getByTestId('entitlement-selection-preview').click();
     await atRest();
+    await answered();
     expect(await dialog.innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|\[\[/);
   };
   const grade = async (...names: string[]) => {
@@ -117,20 +117,18 @@ it('a table is created and its employees saved at once: the panel waits, says wh
     await answered();
   };
   const confirm = page.getByTestId('entitlement-selection-confirm');
-  /** Presses Save Selection, and Save again on the step that says who moves, when somebody does. */
+  /** Presses Save, and again on the step that says who moves, when somebody does. */
   const press = async (moves: boolean) => {
     await save.click();
     if (moves) await confirm.click();
   };
-  /** Saves while the settings are held past the bound: what the panel says, and that nothing of it moved. */
+  /** Saves while the settings are held past the bound: what the drawer says, and that nothing of it moved. */
   const refusedWhileHeld = async (name: string, moves: boolean) => {
-    const [area, pressed, other] = moves
-      ? [page.getByTestId('entitlement-selection-confirm-step'), confirm, dialog.getByRole('button', { name: words.panel.confirm.back, exact: true })]
-      : [page.locator(PANEL), save, cancel];
+    const area = page.locator(PANEL);
+    const [pressed, other] = moves ? [confirm, page.getByTestId('entitlement-drawer-back')] : [save, cancel];
     const held = await inUse();
     let said: string;
     try {
-      await save.scrollIntoViewIfNeeded();
       await watchPlaces(page, PARTS);
       await press(moves);
       await soon(() => area.getAttribute('inert')).not.toBeNull();
@@ -138,16 +136,14 @@ it('a table is created and its employees saved at once: the panel waits, says wh
       expect(await pressed.innerText()).toContain('Saving');
       await soon(() => savesWaiting(b.tenantId)).toBe(1);
       await shot(`${name}-saving`);
-      await message.getByRole('alert').waitFor();
+      await soon(async () => (await message.innerText()).trim()).not.toBe('');
       await answered();
       said = (await message.innerText()).trim();
       const seen = await placesSeen(page);
-      expect(Object.keys(seen).length, 'non-vacuous: the parts of the panel were watched').toBeGreaterThan(20);
+      expect(Object.keys(seen).length, 'non-vacuous: the parts of the drawer were watched').toBeGreaterThan(20);
       checks[`${name}: moved`] = moved(seen);
-      expect(await page.getByTestId('entitlement-selection-off').innerText(), 'beside the button, wherever the panel is scrolled to').toBe('Not saved yet.');
       checks[`${name}: hidden part of the message, in px`] = await message.evaluate((el) => Math.max(0, el.scrollHeight - el.clientHeight));
       expect([await save.isDisabled(), await cancel.isDisabled(), await page.locator(PANEL).getAttribute('inert')], `${name}: it can be saved again`).toEqual([false, false, null]);
-      await message.scrollIntoViewIfNeeded();
       await shot(`${name}-not-saved`);
     } finally {
       await held.release();
@@ -155,7 +151,7 @@ it('a table is created and its employees saved at once: the panel waits, says wh
     return said;
   };
 
-  // ── The table is created without employees (1472380d), and its panel is opened by its address. ──
+  // ── The table is created without employees (1472380d), and its drawer is opened by its address. ──
   expect((await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}`, { waitUntil: 'domcontentloaded', timeout: 180_000 }))?.status()).toBe(200);
   await ready('[data-testid="add-entitlement-table"]');
   await page.getByTestId('add-entitlement-table').click();
@@ -166,9 +162,9 @@ it('a table is created and its employees saved at once: the panel waits, says wh
   const created = page.getByTestId('entitlement-table-created');
   await created.waitFor();
   const lineage = (await created.getByRole('link').getAttribute('href'))!.replace('#table-', '');
-  await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}&editTemplate=${lineage}#select-${lineage}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+  await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}#select-${lineage}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
   await opened();
-  expect(await dialog.innerText()).toContain('Select Eligible Employees: Office Staff');
+  expect(await dialog.innerText()).toContain('Office Staff');
 
   // ── The recalculation it started is some of the way through. ──
   const job = async () => Array.from(await owner.db.execute<{ state: string; done: number; total: number }>(sql`select state, steps_done as done, steps_total as total from bulk_job where tenant_id = ${b.tenantId}::uuid and kind = 'leave_recalc' order by created_at limit 1`))[0];
@@ -177,8 +173,8 @@ it('a table is created and its employees saved at once: the panel waits, says wh
   expect([running.state, running.done > 0, running.done < running.total]).toEqual(['running', true, true]);
   await grade('Fictional G4');
   expect(await chosen()).toBe(20);
-  const figures = `Leave balances are being worked out from an earlier change (${running.done} of ${running.total} employees done).`;
-  expect(await refusedWhileHeld('01-laptop', true)).toBe(`Not saved yet. ${figures} Your 20 employees are still chosen here. Press Save Selection again in about a minute.`);
+  const busy = `Nothing was changed yet. Leave balances are being worked out from an earlier change (${running.done} of ${running.total} employees done). Try again in about a minute.`;
+  expect(await refusedWhileHeld('01-laptop', true)).toBe(busy);
   expect(await chosen(), 'the choice is still there').toBe(20);
   expect(await stored('Office Staff')).toEqual([]);
 
@@ -189,11 +185,11 @@ it('a table is created and its employees saved at once: the panel waits, says wh
   await step.release();
   await dialog.waitFor({ state: 'detached' });
   expect(await stored('Office Staff')).toEqual([[grades[1]]]);
-  const green = page.locator('[data-testid^="selection-saved-"]');
+  const green = page.getByTestId('entitlement-selection-saved');
   await green.waitFor();
   expect((await green.innerText()).split('\n').filter(Boolean)).toEqual(['Saved. 20 employees are in Office Staff.', 'Leave balances are being worked out again. You can leave this page.']);
-  // The page is drawn again with the new figures, and the confirmation stays.
-  await soon(() => page.getByTestId('entitlement-form-eligibility').innerText(), { timeout: 60_000 }).toContain('G4');
+  // The page is drawn again with the new employees, and the confirmation stays.
+  await soon(() => page.getByTestId('entitlement-table-list').innerText(), { timeout: 60_000 }).toContain('G4');
   expect(await green.count()).toBe(1);
   await green.scrollIntoViewIfNeeded();
   await shot('02-saved');
@@ -206,11 +202,13 @@ it('a table is created and its employees saved at once: the panel waits, says wh
       if (theme === 'atelier' && width === 1280) continue;
       await page.setViewportSize({ width, height });
       await page.goto('about:blank');
-      await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}&editTemplate=${office}#select-${office}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
+      await page.goto(`${origin}/admin/leave-config/types?view=tables&leaveType=${type.id}#select-${office}`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
       await opened();
       expect(await page.evaluate(() => document.documentElement.getAttribute('data-ui-theme'))).toBe(theme);
-      expect(await refusedWhileHeld(`03-${theme}-${width}`, false)).toBe(`Not saved yet. ${figures} Your 20 employees are still chosen here. Press Save Selection again in about a minute.`);
-      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), 'the panel fits').toBeLessThanOrEqual(0);
+      // Nobody moves, so nothing is asked: the employees as they are, with their balances worked out again.
+      await page.locator('input[name="balancesAgain"]').click();
+      expect(await refusedWhileHeld(`03-${theme}-${width}`, false)).toBe(busy);
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), 'the drawer fits').toBeLessThanOrEqual(0);
     }
   }
   await save.click();

@@ -1,44 +1,29 @@
 /**
- * Board 1472380d — THE PAGE THAT CREATES AN ENTITLEMENT TABLE HOLDS STILL, and its words and headings fit, measured in a real engine
- * (jsdom computes no layout).
+ * Boards 1472380d, 45febbb2 — THE DRAWER THAT CREATES AN ENTITLEMENT TABLE HOLDS STILL, and its words and headings fit, measured in a
+ * real engine (jsdom computes no layout).
  *
  *  - HR types a tier with a fault and puts it right, chooses employees, meets an overlap, a refusal, a failed read and employees who
  *    would lose their table, settles the overlap and is refused by the creation: every figure and sentence changes inside a place that
  *    is there from the start. Every block, box and button is measured before and after each step, in all six languages at 1280 and 390
  *    wide, and in all three looks. Only what HR asks for moves anything: another tier, or the closed section opened;
- *  - nothing is wider than the page, and no word of a table heading, a figure or a button is broken;
- *  - the review: nothing wider than it, Create Table does not move while it creates, its table headings keep whole words;
+ *  - nothing is wider than the drawer, and no word of a table heading or a button is broken;
+ *  - the review, in the place of the form: nothing wider than it, Create Table does not move while it creates, its table headings keep
+ *    whole words;
  *  - from the keyboard: the boxes, the tiers, the buttons and the closed section are reached in the order they are read.
  * The last case takes a reserved height away and expects the measurement to say so. The server actions are stand-ins. Names are
- * invented.
+ * invented. Employee Selection itself, with its preview: test/entitlement-selection-panel-4a310717.browser.test.tsx.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 
-const { router, actions, others } = vi.hoisted(() => ({
-  router: { replace: vi.fn(), push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() },
-  actions: { checkNewEntitlementTableAction: vi.fn(), createEntitlementTableAction: vi.fn() },
-  others: { searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn(), searchEntitlementSelectionAction: vi.fn(), saveEntitlementSelectionAction: vi.fn(), listEntitlementSelectionSourcesAction: vi.fn(), listEntitlementTableEmployeesAction: vi.fn() },
-}));
-vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/admin/leave-config/entitlement-tables', useSearchParams: () => new URLSearchParams() }));
+const actions = vi.hoisted(() => ({ checkNewEntitlementTableAction: vi.fn(), createEntitlementTableAction: vi.fn() }));
+vi.mock('next/navigation', async () => (await import('./helpers/address-store')).navigation);
+vi.mock('../app/admin/leave/entitlements/templates/actions', () => ({ updateEntitlementTemplateAction: vi.fn() }));
 vi.mock('../app/admin/leave/entitlements/templates/create-actions', () => actions);
-vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => others);
-vi.mock('../app/admin/leave/entitlements/templates/selection-actions', () => others);
-/** The panel is measured in its own test; here it hands over what HR chose there, another group every time. */
-vi.mock('../app/admin/leave/entitlements/templates/entitlement-selection-drawer', async () => {
-  const { GROUP } = await import('./helpers/entitlement-create-screens');
-  let turn = 0;
-  const another = () => ({ ...GROUP, criteria: { ...GROUP.criteria, gradeIds: [++turn % 2 ? 'g1' : 'g2'] } });
-  return {
-    EntitlementSelectionDrawer: ({ newTable, onClose }: { newTable: { onChosen: (choice: unknown) => void }; onClose: () => void }) => (
-      <button type="button" data-testid="stand-in-panel" style={{ position: 'fixed', top: 0, left: 0 }} onClick={() => { newTable.onChosen(another()); onClose(); }}>
-        choose
-      </button>
-    ),
-  };
-});
+vi.mock('../app/admin/leave/entitlements/templates/overlap-actions', () => ({ searchEntitlementOverlapAction: vi.fn(), followEntitlementTableAction: vi.fn() }));
+vi.mock('../app/admin/leave/entitlements/templates/selection-actions', async () => (await import('./helpers/entitlement-selection-answers')).selectionActions);
 
 import '../app/globals.css';
 import '../app/action-feedback.css';
@@ -53,9 +38,11 @@ import zh from '../messages/zh.json';
 import { TableDrawer } from '../app/admin/leave-config/entitlement-tables/table-drawer';
 import { ORGANISATION_NAME_DEFAULTS, fillOrganisationCatalog } from '../lib/organisation-names';
 import { UI_THEMES, type UiTheme } from '../lib/ui-theme';
+import { openAddress } from './helpers/address-store';
 import { brokenWords } from './helpers/broken-words';
 import { drawerProps, createServer, type CreateAsk } from './helpers/entitlement-create-screens';
 import { ALL_STAFF, LEAVE_TYPE } from './helpers/entitlement-overlap-screens';
+import { selectionActions, selectionCheck, selectionPage } from './helpers/entitlement-selection-answers';
 
 const RAW = { en, ms, ta, th, vi: vi_, zh } as const;
 type Locale = keyof typeof RAW;
@@ -83,23 +70,32 @@ async function mount(width: Width, locale: Locale, look: UiTheme) {
   document.body.style.margin = '0';
   const messages = fillOrganisationCatalog(RAW[locale], ORGANISATION_NAME_DEFAULTS[locale]) as unknown as typeof en;
   const reach = { kind: 'ends' as const, table: '', full: messages.admin.entitlementTemplates.createEndsSoleTableWarning.replace('{type}', LEAVE_TYPE.name) };
+  openAddress(`/admin/leave-config/types?leaveType=${LEAVE_TYPE.id}&view=tables&newTable=1`);
   render(
     <NextIntlClientProvider locale={locale} timeZone="Asia/Kuala_Lumpur" messages={messages as never}>
-      <main data-testid="main" style={{ boxSizing: 'border-box', width: width === 390 ? 390 : width - 248, padding: width === 390 ? '0 16px' : '0 32px', overflowX: 'clip' }}>
+      <main>
         <TableDrawer {...drawerProps({ listed: [{ lineageId: LONG.lineageId, validFrom: '2026-01-01', until: null, eligibility: 'Company: Fictional Integrated Manufacturing and Logistics' }], create: { reach } })} />
       </main>
     </NextIntlClientProvider>,
   );
   await document.fonts.ready;
+  await vi.waitFor(() => expect(byId('entitlement-table-create')).toBeTruthy());
+  // The drawer slides in; measured where it comes to stand.
+  await act(async () => { await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))); });
   return messages;
 }
 beforeEach(() => {
   answer = overlapping;
   actions.checkNewEntitlementTableAction.mockImplementation(async (ask: CreateAsk) => answer(ask));
+  selectionActions.searchEntitlementSelectionAction.mockImplementation(async ({ selection }) => {
+    const chosen = selection.mode === 'criteria' && Object.keys(selection.criteria).length ? 12345 : 0;
+    return selectionPage({ matching: 12345, ticks: { selected: chosen, selectable: 12345 - chosen }, check: selectionCheck({ chosen }) });
+  });
 });
 afterEach(async () => {
   cleanup();
   vi.clearAllMocks();
+  selectionActions.searchEntitlementSelectionAction.mockReset();
   document.head.querySelectorAll('[data-test-style]').forEach((node) => node.remove());
   document.documentElement.removeAttribute('data-ui-theme');
   document.body.style.margin = '';
@@ -111,18 +107,30 @@ const press = (el: Element) => act(async () => { (el as HTMLElement).click(); })
 const type = (el: Element, value: string) => act(async () => { fireEvent.change(el, { target: { value } }); });
 const box = (tier: number, column: 0 | 1 | 2) => byId(`entitlement-tier-${tier}`).querySelectorAll('input')[column];
 const nameBox = () => byId('entitlement-create-basic').querySelector<HTMLInputElement>('input[name="name"]')!;
-/** The figures are the answer to what is on screen. */
-const answered = () => vi.waitFor(() => expect(byId('entitlement-table-create').querySelector('[data-block="figures"]')!.getAttribute('aria-busy')).toBe('false'), { timeout: 3000 });
-const at = (count: number) => vi.waitFor(() => expect(byId('entitlement-create-overlapping').firstElementChild!.textContent!.replace(/\D/g, '')).toBe(String(count)), { timeout: 3000 });
+const dialog = () => screen.getByRole('dialog');
+/** The one part of the drawer that scrolls. */
+const scrolls = () => dialog().querySelector<HTMLElement>('[data-drawer-body]')!;
+/** The figures are the answer to what is on screen: how many are selected, and what the new table means for the others. */
+const answered = (messages: typeof en) => vi.waitFor(() => {
+  expect(byId('entitlement-selection-selected').className).not.toContain('opacity-50');
+  expect(byId('entitlement-create-off').textContent).not.toContain(messages.admin.entitlementSelection.panel.off.checking);
+}, { timeout: 3000 });
+/** HR ticks one more value, or takes it off: another group every time. */
+async function choose(axis: 0 | 1, option: string) {
+  await press(byId('entitlement-selection-choice').querySelectorAll('[data-block="filters"] button[aria-labelledby]')[axis]!);
+  await press(within(dialog()).getByRole('checkbox', { name: option }));
+  await act(async () => { fireEvent.mouseDown(document.body); });
+}
 
 type Places = Map<string, readonly number[]>;
 /** Every section, block, box and button of the form but a button the notice brings: left, top, width, height. */
 function places(): Places {
   const out: Places = new Map();
   const form = byId('entitlement-table-create');
+  scrolls().scrollTop = 0;
   const add = (name: string, el: Element) => {
     const r = el.getBoundingClientRect();
-    if (r.width) out.set(name, [r.left + window.scrollX, r.top + window.scrollY, r.width, r.height]);
+    if (r.width) out.set(name, [r.left, r.top, r.width, r.height]);
   };
   form.querySelectorAll('section, [data-block], [data-testid]').forEach((el, i) => {
     if (el.parentElement!.closest('[data-block="notice"]')) return;
@@ -130,9 +138,10 @@ function places(): Places {
   });
   form.querySelectorAll('input, select, button').forEach((el, i) => {
     if (el.closest('[data-block="notice"]') || el.closest('[hidden]')) return;
-    add(`control ${el.getAttribute('aria-label') ?? el.getAttribute('data-testid') ?? el.getAttribute('name') ?? i}`, el);
+    add(`control ${el.getAttribute('aria-label') ?? el.getAttribute('data-testid') ?? (el.getAttribute('name') ? `${el.getAttribute('name')} ${el.getAttribute('type') === 'radio' ? el.getAttribute('value') : ''}` : i)}`, el);
   });
   add('the form', form);
+  for (const id of ['entitlement-create-off', 'entitlement-create-cancel', 'entitlement-create-review']) add(id, byId(id));
   return out;
 }
 const moved = (before: Places) => {
@@ -141,7 +150,7 @@ const moved = (before: Places) => {
 };
 /** The sentences HR has to read are read whole, without a scroll in their place. */
 const cutOff = () =>
-  ['entitlement-create-notice', 'entitlement-create-off', 'entitlement-create-carry-line', 'entitlement-create-matching', 'entitlement-create-overlapping', 'entitlement-create-only', 'entitlement-create-review-message']
+  ['entitlement-create-notice', 'entitlement-create-off', 'entitlement-create-carry-line', 'entitlement-selection-selected', 'entitlement-create-review-message']
     .flatMap((id) => screen.queryAllByTestId(id))
     .filter((e) => e.scrollHeight > e.clientHeight + 1)
     .map((e) => `cut off: ${e.dataset.testid} ${e.scrollHeight} in ${e.clientHeight}`);
@@ -179,7 +188,7 @@ const tierRoom = (problems: Record<string, string>) => {
   });
   return [...faults, ...boxes, ...(inLine ? [] : [`Remove is out of line: ${[row.top, row.bottom, remove.top, remove.bottom, remove.left, fault.right]}`]), ...(open.length === 1 ? words : [`${open.length} last tiers`])];
 };
-/** What is wider than the part of the page it stands in. */
+/** What is wider than the part of the drawer it stands in. */
 const tooWide = (root: HTMLElement) => {
   const area = root.getBoundingClientRect();
   return [...root.querySelectorAll<HTMLElement>('*:not(.sr-only)')]
@@ -187,7 +196,7 @@ const tooWide = (root: HTMLElement) => {
     .map((e) => `too wide: ${e.outerHTML.slice(0, 120)}`);
 };
 
-describe('the page holds still', () => {
+describe('the drawer holds still', () => {
   it.each(CASES)('%i wide, %s, %s', async (width, locale, look) => {
     const messages = await mount(width, locale, look);
     const words = messages.admin.entitlementSelection.create;
@@ -206,8 +215,9 @@ describe('the page holds still', () => {
     const step = (name: string) => { steps[name] = [...moved(start), ...tooWide(form), ...cutOff()]; };
     /** Three tables with the longest names: the place of the sentence grows, and what stands above it stays. */
     const grown = (name: string) => {
-      const bottom = start.get('entitlement-create-notice')![1] + 1;
-      const above = new Map([...start].filter(([place, [, top]]) => top < bottom && !['the form', 'entitlement-create-employees', 'entitlement-create-notice'].includes(place)));
+      const bottom = start.get('entitlement-create-notice')![1]! + 1;
+      const foot = ['entitlement-create-off', 'entitlement-create-cancel', 'entitlement-create-review'];
+      const above = new Map([...start].filter(([place, [, top]]) => foot.includes(place) || (top! < bottom && !['the form', 'entitlement-create-employees', 'entitlement-selection-choice', 'entitlement-create-notice', 'notice'].includes(place))));
       expect(above.size, 'non-vacuous').toBeGreaterThan(20);
       steps[name] = [...moved(above), ...tooWide(form), ...cutOff()];
     };
@@ -230,30 +240,28 @@ describe('the page holds still', () => {
     expect(byId('entitlement-create-off').textContent).toBe('');
     step('put right');
 
-    const choose = async () => {
-      await press(byId('entitlement-create-select'));
-      await press(byId('stand-in-panel'));
-    };
-    await choose();
+    await choose(0, 'Cendana Office');
     step('employees chosen, not counted yet');
-    await answered();
-    expect(byId('entitlement-create-overlapping').textContent, 'a name too long for a figure is in the panel').not.toContain(LONG.name);
-    if (locale === 'en') expect(byId('entitlement-create-overlapping').textContent).toContain('Also in 1 other table');
+    await answered(messages);
+    expect(byId('entitlement-create-notice').textContent).toContain(LONG.name);
     step('an overlap');
     const headings = brokenWords(form.querySelector('[data-testid="entitlement-tiers"] thead')!);
     expect(headings, 'the headings of the tiers').toEqual([]);
-    for (const id of ['entitlement-create-matching', 'entitlement-create-overlapping', 'entitlement-create-only', 'entitlement-create-select', 'entitlement-create-resolve', 'entitlement-create-cancel', 'entitlement-create-review']) expect(brokenWords(byId(id)), id).toEqual([]);
+    for (const id of ['entitlement-selection-selected', 'entitlement-selection-select-all', 'entitlement-selection-deselect-all', 'entitlement-selection-preview', 'entitlement-create-resolve', 'entitlement-create-cancel', 'entitlement-create-review']) expect(brokenWords(byId(id)), id).toEqual([]);
 
     // Settled for all of them: the notice says who follows which table.
     await press(byId('entitlement-create-resolve'));
-    await vi.waitFor(() => expect(screen.getAllByRole('radio').length).toBe(2), { timeout: 3000 });
-    await press(screen.getAllByRole('radio')[0]);
+    const tables = () => screen.queryByTestId('entitlement-overlap-panel')?.querySelectorAll('input[type="radio"]') ?? [];
+    await vi.waitFor(() => expect(tables().length).toBe(2), { timeout: 3000 });
+    steps['the overlap'] = tooWide(dialog());
+    await press(tables()[0]!);
     await vi.waitFor(() => expect(byId<HTMLInputElement>('entitlement-overlap-all').disabled).toBe(false), { timeout: 3000 });
     await press(byId('entitlement-overlap-all'));
     await vi.waitFor(() => expect(byId<HTMLButtonElement>('entitlement-overlap-follow').disabled).toBe(false), { timeout: 3000 });
     await press(byId('entitlement-overlap-follow'));
     await vi.waitFor(() => expect(screen.queryByTestId('entitlement-overlap-panel')).toBeNull(), { timeout: 3000 });
-    await at(0);
+    await answered(messages);
+    await vi.waitFor(() => expect(byId('entitlement-create-choose-again')).toBeTruthy(), { timeout: 3000 });
     step('settled');
 
     // Create, refused: first by somebody else's work, then because the figures are out of date.
@@ -261,12 +269,10 @@ describe('the page holds still', () => {
     let finish!: (value: unknown) => void;
     actions.createEntitlementTableAction.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
     await press(byId('entitlement-create-review'));
-    await act(async () => { await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))); });
-    const review = () => screen.getByRole('dialog');
     const confirm = byId('entitlement-create-confirm');
     const buttons = () => ['entitlement-create-confirm', 'entitlement-create-back', 'entitlement-create-review-message'].map((id) => { const r = byId(id).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 2) / 2); });
     const still = buttons();
-    steps['the review'] = [...tooWide(review()), ...cutOff(), ...[...byId('entitlement-create-review-step').querySelectorAll('thead')].flatMap(brokenWords).map((w) => `broken: ${w}`)];
+    steps['the review'] = [...tooWide(dialog()), ...cutOff(), ...[...byId('entitlement-create-review-step').querySelectorAll('thead')].flatMap(brokenWords).map((w) => `broken: ${w}`)];
     for (const refusal of [{ ok: false, error: '', busy: { work: 'recalculating', done: 1046, total: 12345 } }, { ok: false, error: words.refused.stale, stale: true }]) {
       await press(confirm);
       steps[`${refusal.stale ? 'stale' : 'busy'}: creating`] = buttons().every((b, i) => b.every((n, j) => n === still[i][j])) ? [] : [`${JSON.stringify(still)} -> ${JSON.stringify(buttons())}`];
@@ -276,10 +282,10 @@ describe('the page holds still', () => {
         steps['busy: refused'] = [...(buttons().every((b, i) => b.every((n, j) => n === still[i][j])) ? [] : [`the review moved: ${JSON.stringify(still)} -> ${JSON.stringify(buttons())}`]), ...cutOff()];
       }
     }
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 3000 });
-    await answered();
+    await vi.waitFor(() => expect(screen.queryByTestId('entitlement-create-review-step')).toBeNull(), { timeout: 3000 });
+    await answered(messages);
     expect(byId('entitlement-create-off').textContent).toContain(words.refused.stale.slice(0, 20));
-    step('refused, on the page');
+    step('refused, on the form');
 
     for (const [name, next] of [
       ['tables of other companies', refusedAs('out_of_scope')],
@@ -291,8 +297,8 @@ describe('the page holds still', () => {
     ] as const) {
       const said = byId('entitlement-create-notice').textContent;
       answer = next;
-      await choose();
-      await answered();
+      await choose(1, 'JG2');
+      await answered(messages);
       await vi.waitFor(() => expect(['', said]).not.toContain(byId('entitlement-create-notice').textContent), { timeout: 3000 });
       (name.startsWith('three') ? grown : step)(name);
     }
@@ -300,13 +306,14 @@ describe('the page holds still', () => {
 
     // The closed section opens under everything above it, and only the buttons below it make room.
     answer = createServer({ names: [] });
-    const above = [...places()].filter(([, [, top]]) => top < start.get('entitlement-create-carry-open')![1] + 1);
+    const above = [...places()].filter(([name, [, top]]) => name !== 'the form' && top! < start.get('entitlement-create-carry-open')![1]! + 1);
     await press(byId('entitlement-create-carry-open'));
     const now = places();
-    expect(above.filter(([name, was]) => name !== 'the form' && !now.get(name)?.every((n, i) => Math.abs(n - was[i]) <= 0.5)).map(([name]) => name)).toEqual([]);
+    expect(above.length, 'non-vacuous').toBeGreaterThan(10);
+    expect(above.filter(([name, was]) => !now.get(name)?.every((n, i) => Math.abs(n - was[i]) <= 0.5)).map(([name]) => name)).toEqual([]);
     expect(now.get('entitlement-create-carry-section')![3]).toBeGreaterThan(100);
     expect(tooWide(form)).toEqual([]);
-    expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(width);
+    expect([scrolls().scrollWidth <= scrolls().clientWidth, dialog().getBoundingClientRect().right <= width], 'nothing scrolls sideways').toEqual([true, true]);
   }, 90_000);
 
   it('the measurement itself says so when a place follows its words', async () => {
@@ -314,13 +321,12 @@ describe('the page holds still', () => {
     style.dataset.testStyle = '';
     style.textContent = '[data-block="notice"] { min-height: 0 !important; }';
     document.head.append(style);
-    await mount(390, 'en', 'atelier');
+    const messages = await mount(390, 'en', 'atelier');
     const before = places();
-    await press(byId('entitlement-create-select'));
-    await press(byId('stand-in-panel'));
-    await answered();
+    await choose(0, 'Cendana Office');
+    await answered(messages);
     expect(moved(before).join('\n')).toMatch(/^entitlement-create-notice: /m);
-    expect(moved(before).join('\n')).toMatch(/^entitlement-create-off: /m);
+    expect(moved(before).join('\n')).toMatch(/^entitlement-selection-selected: /m);
   });
 });
 
@@ -335,17 +341,18 @@ it('from the keyboard: the boxes, the tiers and the buttons in the order they ar
   await userEvent.keyboard('8{Tab}');
   expect(document.activeElement, 'the last tier cannot be removed, so the next stop adds one').toBe(byId('entitlement-tier-add'));
   await userEvent.keyboard('{Tab}');
-  expect(document.activeElement).toBe(byId('entitlement-create-select'));
-  await userEvent.keyboard('{Tab}');
   expect(document.activeElement).toBe(byId('entitlement-create-carry-open'));
   await userEvent.keyboard('{Enter}');
   expect(byId('entitlement-create-carry-section').hidden).toBe(false);
   await userEvent.keyboard('{Enter}');
+  await userEvent.keyboard('{Tab}');
+  expect(byId('entitlement-create-employees').contains(document.activeElement), 'then Employee Selection').toBe(true);
+  byId('entitlement-selection-preview').focus();
   await userEvent.keyboard('{Tab}{Tab}');
-  expect(document.activeElement).toBe(byId('entitlement-create-review'));
+  expect(document.activeElement, 'past Cancel').toBe(byId('entitlement-create-review'));
   await userEvent.keyboard('{Enter}');
-  await screen.findByRole('dialog');
+  await screen.findByTestId('entitlement-create-review-step');
   await userEvent.keyboard('{Escape}');
-  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await vi.waitFor(() => expect(screen.queryByTestId('entitlement-create-review-step')).toBeNull());
   await vi.waitFor(() => expect(document.activeElement).toBe(byId('entitlement-create-review')));
 });

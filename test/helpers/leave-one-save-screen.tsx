@@ -19,7 +19,7 @@
 import Link from 'next/link';
 import { act } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import type { LeaveTypeTabCard } from '../../app/admin/actions';
 import type { LeaveTypeProrationView } from '../../core/leave-type-proration';
 import type { LeaveTypeScheduleView } from '../../core/leave-type-schedule';
@@ -103,6 +103,11 @@ function written(stored: Stored, card: LeaveTypeTabCard): Stored {
     const [band] = JSON.parse(posted('serviceBands')!) as { days: number }[];
     return { ...stored, tables: { ...stored.tables, [lineageId]: { ...stored.tables[lineageId]!, name: posted('name')!, days: Number(band!.days).toFixed(2) } } };
   }
+  if (card.kind === 'selection') {
+    const lineageId = posted('lineageId')!;
+    const { mode, criteria = {} } = JSON.parse(posted('selection')!) as { mode: 'criteria' | 'named'; criteria?: Record<string, unknown> };
+    return { ...stored, tables: { ...stored.tables, [lineageId]: { ...stored.tables[lineageId]!, selection: { mode, criteria, rules: 1 } } } };
+  }
   if (posted('identity') === '1') Object.assign(type, { name: posted('name'), code: posted('code') ?? type.code, entitlementType: posted('entitlementType') ?? type.entitlementType });
   if (on('yearCycle')) Object.assign(type, { yearCycleOverride: posted('yearCycleValue'), eventDaysPerEvent: posted('eventDaysPerEvent') ?? null });
   if (posted('minAdvance') === '1') type.minAdvanceDays = posted('minAdvanceDays') ? Number(posted('minAdvanceDays')) : null;
@@ -128,6 +133,10 @@ export class OneSaveServer {
   hold: Promise<void> | null = null;
   /** What this test's page draws beside the stored settings. */
   props: Partial<LeaveTypeStepProps> = {};
+  /** The same for the drawer of an entitlement table. */
+  drawer: Partial<ComponentProps<typeof TableDrawer>> = {};
+  /** What a Save answers about a table's employees: how many they are then, and the day it takes effect when that is after today. */
+  employees: { employees: number | null; startsOn: string | null } = { employees: 64, startsOn: null };
   /** The steps of the bar when a test gives them itself (what is completed, a leave type with three of them). */
   steps: LeaveTypeScreenStep[] | null = null;
   show: ((drawing: Drawing) => void) | null = null;
@@ -157,7 +166,7 @@ export class OneSaveServer {
       notice: url.searchParams.get('error'),
       steps: this.steps ?? STEPS.flatMap(([id, opens]) => (opens === 'tables' && noBalance ? [] : [{ id, view: opens, label: item[id]!, description: stepDescription[id]!, href: at(opens), done: true }])),
       settings: view === 'tables' ? null : { ...from, props: { ...stepProps(this.stored), ...this.props } },
-      tables: view === 'tables' ? { ...from, node: <TablesStep stored={this.stored} /> } : null,
+      tables: view === 'tables' ? { ...from, node: <TablesStep stored={this.stored} drawer={this.drawer} /> } : null,
     };
   }
 
@@ -175,7 +184,8 @@ export class OneSaveServer {
     });
     if (errors.length > 0) return { ok: false, errors };
     this.change((before) => input.cards.reduce(written, before));
-    return { ok: true, saved: input.cards.length, drawn: drawnOf(this.stored), at: this.clock };
+    const chosen = input.cards.find((card) => card.kind === 'selection')?.entries.find(([field]) => field === 'lineageId')?.[1];
+    return { ok: true, saved: input.cards.length, drawn: drawnOf(this.stored), at: this.clock, ...(chosen ? { selection: { lineageId: chosen, ...this.employees } } : {}) };
   };
 }
 
@@ -197,7 +207,7 @@ export function stepProps({ type, schedule, proration }: Stored): LeaveTypeStepP
 }
 
 /** The parts of Entitlement Table that hold something, put together as the server does. */
-function TablesStep({ stored }: { stored: Stored }) {
+function TablesStep({ stored, drawer }: { stored: Stored; drawer: OneSaveServer['drawer'] }) {
   const inForce = Object.entries(stored.tables).map(([lineageId, { name }]) => ({ lineageId, name }));
   const isDefault = inForce.find((x) => x.lineageId === stored.defaultTable);
   return (
@@ -210,9 +220,10 @@ function TablesStep({ stored }: { stored: Stored }) {
           leaveType: { id: LEAVE_ID, name: stored.type.name },
           seedCarry: stored.carry,
           tables: Object.entries(stored.tables).map(([lineageId, x]) => ({
-            lineageId, name: x.name, validFrom: x.validFrom, carry: stored.carry, selection: x.selection ?? null,
+            lineageId, name: x.name, validFrom: x.validFrom, isDefault: lineageId === stored.defaultTable, carry: stored.carry, selection: x.selection ?? null,
             bands: [{ fromYears: '0', toYears: '', days: x.days, carryForwardDays: '', maxBalanceDays: '' }],
           })),
+          ...drawer,
         })}
       />
       <HoldWhileUnsaved key={LEAVE_ID} name="default-table" settings={['default_entitlement_template_lineage_id']}>
