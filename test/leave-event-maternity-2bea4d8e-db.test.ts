@@ -15,12 +15,13 @@ import * as schema from '../db/schema';
 import { LeaveTypeRuleError, updateLeaveType } from '../core/admin';
 import { adminCancelLeave, EventLeaveQuotaExceededError, leaveTypeApplySummary, previewLeaveDeduction } from '../core/leave';
 import { listLeaveTypes } from '../core/read';
+import { followsReplacementCredit } from '../core/replacement-leave-link';
 import { withTenant } from '../db/client';
 import { todayInKualaLumpur } from '../lib/hr-date';
 import { APPLY_STEPS } from '../packs/leave/changes';
 import { bookableWeekdays } from './helpers/leave-year-days';
 import { APPLY_ON, D, addDays, sickReplacesAnnualFixture, type SickReplacesAnnualFixture } from './helpers/sick-replaces-annual-fixture';
-import { adminCtx, closeAll, ledgerBalance, migrateTestDb, owner, resetDb, seedBase } from './harness';
+import { adminCtx, closeAll, ledgerBalance, migrateTestDb, owner, resetDb, seedBase, setModule } from './harness';
 
 let f: SickReplacesAnnualFixture;
 beforeAll(migrateTestDb);
@@ -82,6 +83,25 @@ describe('§1 who may choose it, and for which leave types', () => {
     expect(empty).toBeInstanceOf(LeaveTypeRuleError);
     expect(String(empty)).toMatch(/Days per event/);
     expect(await stored(id)).toEqual({ cycle: null, days: null, most: null });
+  });
+
+  // The page greys the choice by `followsReplacementCredit` (leave-type-settings.tsx): what it offers is not refused here, and the reverse.
+  it('Replacement Leave that follows its credit: refused where the organisation has Replacement Credit, inactive or not, and open where it has not', async () => {
+    const id = await f.addType({ code: 'RL', name: 'Replacement Leave', role: 'replacement', followReplacementCredit: true, yearCycleOverride: 'c2c' });
+    const on = { followReplacementCredit: true };
+    await setModule(f.b.tenantId, 'toil', 'active');
+    const has = adminCtx(f.b);
+    expect(followsReplacementCredit(on, has)).toBe(true);
+    for (const archivedAt of [new Date(), null]) {
+      await owner.db.update(schema.leaveType).set({ archivedAt }).where(eq(schema.leaveType.id, id));
+      expect(await failure(setEvent(id, 5, null, has)), archivedAt ? 'inactive' : 'active').toMatchObject({ reason: 'leave_cycle' });
+      expect(await stored(id)).toEqual({ cycle: 'c2c', days: null, most: null });
+    }
+    await setModule(f.b.tenantId, 'toil', null);
+    const without = adminCtx(f.b);
+    expect(followsReplacementCredit(on, without)).toBe(false);
+    await setEvent(id, 5, null, without);
+    expect(await stored(id)).toEqual({ cycle: 'event', days: '5.00', most: null });
   });
 
   it('an employee and another group\'s HR cannot', async () => {

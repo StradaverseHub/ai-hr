@@ -171,6 +171,9 @@ export type LeaveTypeTabsData = {
    *  given each leave year, may not use the Event / Lifetime Quota. Decided on the server, never re-spelt here. Optional
    *  for older callers and fixtures: absent reads as not refused. */
   eventCycleRefused?: boolean;
+  /** 2bea4d8e — whether the leave type, as stored, follows Replacement Credit: the service's own answer (core/replacement-leave-link.ts),
+   *  the box and the add-on together, also for an inactive leave type, whose box is not on the page. Absent reads as no. */
+  followsCredit?: boolean;
   /** 2bea4d8e — what the law gives for each event, for Maternity and Paternity Leave: shown under the figures HR enters.
    *  From the country pack. Absent or null: no line. `times`: for how many events. */
   eventLegal?: { use: 'maternity'; days: number } | { use: 'paternity'; days: number; times: number } | null;
@@ -385,6 +388,7 @@ export function LeaveTypeStep({
     eventMaxEvents = null,
     eventMaxTotalDays = null,
     eventCycleRefused = false,
+    followsCredit = false,
     eventLegal = null,
     entitlementType = 'balance',
     noBalanceRefused = null,
@@ -453,7 +457,7 @@ export function LeaveTypeStep({
   // 80f9d462 — the other choices of Leave Policy a section beside them follows before they are saved. The card that holds each one
   // reports it, also when Discard Changes draws the card again from what is stored.
   const [chosen, setChosen] = useState<ChosenEarning>({ method: rules.accrualMethod ?? null, usable: rules.accrualUnconfigured == null && !sweep.notInUse });
-  const [follows, setFollows] = useState(replacement?.follows === true);
+  const [follows, setFollows] = useState(followsCredit || replacement?.follows === true);
   const [joinersTicked, setJoinersTicked] = useState(proration?.joiners === true);
   const greyTicks = prorationBlocks({
     cycle: cycleChoice || null,
@@ -681,7 +685,9 @@ export function LeaveTypeStep({
                     ]}
                   />
                   {cycleChoice === 'event' ? (
-                    <div data-testid="event-quota-fields" className="grid items-end gap-2 sm:grid-cols-3">
+                    // A phone gives each figure the whole line. Elsewhere as many stand beside each other as have room for "No limit" in
+                    // every language.
+                    <div data-testid="event-quota-fields" className="grid items-end gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
                       <Field label={t('subStep.eventDaysPerEvent')} required requiredAriaLabel={tTabs('step1Layout.required')}>
                         <input
                           type="number"
@@ -692,7 +698,7 @@ export function LeaveTypeStep({
                           required
                           defaultValue={eventDaysPerEvent ?? ''}
                           aria-label={t('subStep.eventDaysPerEvent')}
-                          className={cn(inputCls, 'w-28')}
+                          className={inputCls}
                         />
                       </Field>
                       <Field label={t('subStep.eventMaxEvents')}>
@@ -705,7 +711,7 @@ export function LeaveTypeStep({
                           defaultValue={eventMaxEvents ?? ''}
                           placeholder={t('subStep.eventNoLimit')}
                           aria-label={t('subStep.eventMaxEvents')}
-                          className={cn(inputCls, 'w-28')}
+                          className={inputCls}
                         />
                       </Field>
                       <Field label={t('subStep.eventMaxTotalDays')}>
@@ -718,10 +724,10 @@ export function LeaveTypeStep({
                           defaultValue={eventMaxTotalDays ?? ''}
                           placeholder={t('subStep.eventNoLimit')}
                           aria-label={t('subStep.eventMaxTotalDays')}
-                          className={cn(inputCls, 'w-28')}
+                          className={inputCls}
                         />
                       </Field>
-                      <div className="space-y-1 text-xs text-muted-foreground sm:col-span-3">
+                      <div className="col-span-full space-y-1 text-xs text-muted-foreground">
                         {eventLegal ? (
                           <p data-testid="event-quota-legal">
                             {eventLegal.use === 'maternity'

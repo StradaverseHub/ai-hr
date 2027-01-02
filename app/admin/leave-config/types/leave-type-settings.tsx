@@ -35,6 +35,7 @@ import { earningNeedsConfirming, earningNotInUse, earningRefusedFor } from '@/li
 import { leaveTypeHasNoBalance } from '@/lib/leave-entitlement-type';
 import { scheduleHidden } from '@/lib/leave-schedule';
 import { annualLeaveTypeOf, leaveTypeIs } from '@/lib/leave-type-role';
+import { followsReplacementCredit } from '@/packs/leave/service';
 import { setLeaveTypeRulesAction, updateLeaveTypeAction } from '../../actions';
 import { approvalWorkflowOf } from './approval-workflow-data';
 import { SavedConditionsLine, savedConditions } from './eligibility-conditions';
@@ -155,6 +156,7 @@ export async function leaveTypeSettingsDraw(s: SessionContext, type: LeaveTypeSc
     eventMaxTotalDays: lt.eventMaxTotalDays == null ? null : Number(lt.eventMaxTotalDays),
     // The refusal is the engine's own predicate (role first, then the seeded code).
     eventCycleRefused: eventCycleRefusedFor(lt),
+    followsCredit: followsReplacementCredit(lt, s),
     eventLegal: eventLegalFigure(lt),
     role: lt.role ?? null,
     counting: lt.counting,

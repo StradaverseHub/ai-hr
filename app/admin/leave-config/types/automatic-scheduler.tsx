@@ -68,6 +68,10 @@ export function AutomaticSchedulerCard({
   const tRules = useTranslations('admin.leaveConfigTypes.step1Rules');
   // One that is still on although the leave type cannot have it, as saved, can always be turned off.
   const blocked = schedule.enabled && blockNow === schedule.block ? null : blockNow;
+  // The line about the first run is not for a leave type that is saved as one that cannot have a schedule. 2bea4d8e: when a Save makes it
+  // one, the room of the line stays as long as the page is open, so the Save moves nothing below it.
+  const hasFirstRun = !schedule.enabled && (schedule.block === null || blocked === null);
+  const [onOpening] = useState({ hasFirstRun, monthlyRun: schedule.monthlyRun });
   return (
     <PolicyBox
       id={placeId}
@@ -101,16 +105,16 @@ export function AutomaticSchedulerCard({
         <AllowProration key={[proration.joiners, proration.leavers].join()} id={id} stored={proration} blocks={prorationBlocks} onJoiners={onJoiners} />
       ) : null}
       {/* Last of what can come and go with a choice, so nothing above it moves. */}
-      {schedule.enabled || (schedule.block !== null && blocked !== null) ? null : (
+      {hasFirstRun || (onOpening.hasFirstRun && !schedule.enabled) ? (
         <p
           data-testid={blocked ? undefined : 'automatic-scheduler-first-run'}
           aria-hidden={blocked ? true : undefined}
           className={cn('rounded-md bg-muted px-3 py-2 text-xs text-foreground', blocked && 'invisible')}
         >
           {t.rich('firstRun', { link: generateLink })}
-          {schedule.monthlyRun ? ` ${t('monthlyRun')}` : null}
+          {(hasFirstRun ? schedule : onOpening).monthlyRun ? ` ${t('monthlyRun')}` : null}
         </p>
-      )}
+      ) : null}
       {/* D5: Annual Leave given up front counts a leave year that has days as opened, so days that wait for the month end would be lost. */}
       {schedule.enabled && annualDaily ? (
         <p data-testid="automatic-scheduler-to-full" className="rounded-md bg-muted px-3 py-2 text-xs text-foreground">{t.rich('dailyToFull', { link: generateLink })}</p>

@@ -2,7 +2,7 @@
  *  - Maternity and Paternity Leave may choose Event / Lifetime Quota; under the figures HR enters stands what the law gives, from the
  *    country pack, and nothing is filled in or refused for it;
  *  - a leave type that may not choose it says why in the open list: Annual Leave, and Replacement Leave by the Follow RL Credit box as
- *    it is on the page;
+ *    it is on the page, or as it is stored where an inactive leave type shows no box;
  *  - the two fields that cannot be empty, Leave cycle and Days per event, have an asterisk; the two that can have none;
  *  - "Days given earlier…" is said until the change is saved, and its place stays when it is.
  * The rules are test/leave-event-maternity-2bea4d8e-db.test.ts; how it looks is test/leave-type-setup-2bea4d8e-rendered.test.ts. */
@@ -103,7 +103,10 @@ describe.each(LOCALES)('%s', (locale) => {
     expect([closed(await following.row('event')), described(await following.row('event'))]).toEqual([true, sub(locale).yearTypeEventNotCredit]);
     // The other cycles say what they always said.
     expect(described(await following.row('c2c'))).toBe(sub(locale).yearTypeC2cHelp);
-    expect([...annual.errors, ...following.errors]).toEqual([]);
+    cleanup();
+    const inactive = open(locale, { followsCredit: true });
+    expect([closed(await inactive.row('event')), described(await inactive.row('event'))]).toEqual([true, sub(locale).yearTypeEventNotCredit]);
+    expect([...annual.errors, ...following.errors, ...inactive.errors]).toEqual([]);
   });
 });
 

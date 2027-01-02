@@ -1,14 +1,15 @@
 /**
  * Board 2bea4d8e — "+ ADD LEAVE" AND THE LEAVE CYCLE, in a real browser against the real pages (preview server, test database, a
  * fictional HR administrator), with the keyboard alone:
- *  1. + Add Leave at 1280 and 390 wide in every look of the app, light and dark, at 768 and 375 too, and in Tamil, which has the longest
- *     words: Save without the choice says so under the cards, puts the focus on them and creates nothing, and not one part moves;
+ *  1. + Add Leave at 1280 and 390 wide in every look of the app, light and dark, at 768 and 375 too, and in Tamil and Vietnamese, which
+ *     have the longest words: Save without the choice says so under the cards, puts the focus on them and creates nothing, and not one
+ *     part moves;
  *  2. without a Code the browser goes there first; a Code that is taken is refused with everything still typed; then the leave type is
  *     created as chosen, and Application Rules shows the choice;
  *  3. Leave Policy: Maternity and Paternity Leave may choose Event / Lifetime Quota and read what the law gives; Annual Leave, and
  *     Replacement Leave that follows its credit, read why they may not: the keyboard reaches the line, and Enter on it changes nothing.
- *     Nothing of the card moves when the choice is saved. The list of the earning methods, whose greyed lines give no reason, still
- *     passes over them.
+ *     Nothing of the card moves when the choice is saved, and "No limit" is not cut in its field. The list of the earning methods, whose
+ *     greyed lines give no reason, still passes over them.
  * What is drawn is checked softly, so one run shows every finding and takes every picture. What is stored and refused is
  * test/leave-event-maternity-2bea4d8e-db.test.ts and test/leave-type-add-2bea4d8e-db.test.ts. Screenshots go to
  * AIHR_FOCUSED_EVIDENCE_DIR. Select test/security-center-sidebar.dom.test.tsx in the same run: the runner installs the fonts for Tamil
@@ -26,7 +27,8 @@ import { leaveTypeScreenHref } from '../lib/leave-configuration-tabs';
 import { DEFAULT_UI_THEME, UI_THEME_COOKIE, UI_THEMES, type UiTheme } from '../lib/ui-theme';
 import en from '../messages/en.json';
 import ta from '../messages/ta.json';
-import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase } from './harness';
+import vi from '../messages/vi.json';
+import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, setModule } from './harness';
 import { placesSeen, watchPlaces, type Places } from './helpers/holds-still';
 import { contrasts } from './helpers/leave-calendar-rendered';
 import { OwnedVisualPreview } from './helpers/owned-visual-preview';
@@ -42,13 +44,14 @@ afterAll(async () => {
 
 const LIST = '/admin/leave-config/types';
 const SIZES = { 1280: { width: 1280, height: 900 }, 768: { width: 768, height: 1024 }, 390: { width: 390, height: 844 }, 375: { width: 375, height: 812 } } as const;
-const WORDS = { en, ta } as const;
+const WORDS = { en, ta, vi } as const;
 type Look = { size: keyof typeof SIZES; locale: keyof typeof WORDS; shade: 'light' | 'dark'; theme: UiTheme };
 const look = (size: Look['size'], locale: Look['locale'], shade: Look['shade'], theme: UiTheme = DEFAULT_UI_THEME): Look => ({ size, locale, shade, theme });
 const DESKTOP = look(1280, 'en', 'light'), PHONE = look(390, 'en', 'light');
 const LOOKS: Look[] = [
   DESKTOP, PHONE, look(1280, 'en', 'dark'), look(390, 'en', 'dark'), look(768, 'en', 'light'), look(375, 'en', 'light'),
-  look(1280, 'ta', 'light'), look(390, 'ta', 'light'), look(375, 'ta', 'dark'),
+  look(1280, 'ta', 'light'), look(768, 'ta', 'light'), look(390, 'ta', 'light'), look(375, 'ta', 'dark'),
+  look(1280, 'vi', 'light'), look(768, 'vi', 'light'), look(375, 'vi', 'light'), look(1280, 'vi', 'light', 'monolith'),
   ...UI_THEMES.filter((theme) => theme !== DEFAULT_UI_THEME).flatMap((theme) => ([1280, 390] as const).flatMap((size) => [look(size, 'en', 'light', theme), look(size, 'en', 'dark', theme)])),
 ];
 /** A phone stacks what stands side by side on a wider screen. */
@@ -86,6 +89,8 @@ it('HR adds a leave type and sets leave given per event, with the keyboard, and 
   const type = async (values: Omit<typeof s.leaveType.$inferInsert, 'tenantId'>) => (await owner.db.insert(s.leaveType).values({ tenantId: b.tenantId, paid: true, counting: 'calendar_days', yearCycleOverride: 'c2c', ...values }).returning({ id: s.leaveType.id }))[0]!.id;
   const maternity = await type({ code: 'MATERNITY', name: 'Maternity Leave', role: 'maternity' });
   const paternity = await type({ code: 'PATERNITY', name: 'Paternity Leave', role: 'paternity' });
+  // Replacement Leave follows its credit only where the organisation has Replacement Credit.
+  await setModule(b.tenantId, 'toil', 'active');
   const replacement = await type({ code: 'REPLACEMENT', name: 'Replacement Leave', role: 'replacement', followReplacementCredit: true });
   const codes = async () => (await owner.db.select({ code: s.leaveType.code }).from(s.leaveType).where(eq(s.leaveType.tenantId, b.tenantId))).map((row) => row.code).sort();
   const before = await codes();
@@ -255,6 +260,17 @@ it('HR adds a leave type and sets leave given per event, with the keyboard, and 
     for (let tries = 0; tries < 20 && drawn.includes(false); tries++) { await at.waitForTimeout(150); drawn = await look(); }
     return drawn;
   };
+  /** The words of each hint and the room of its field, in pixels. A hint that is cut does not show in scrollWidth. */
+  const hintRoom = (at: Page) => at.locator('[data-testid="event-quota-fields"] input[placeholder]').evaluateAll((els) => els.map((el) => {
+    const field = el as HTMLInputElement, style = getComputedStyle(field), words = document.createElement('span');
+    words.textContent = field.placeholder;
+    Object.assign(words.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', fontFamily: style.fontFamily, fontSize: style.fontSize, fontWeight: style.fontWeight, letterSpacing: style.letterSpacing, textTransform: style.textTransform });
+    document.body.append(words);
+    const width = words.getBoundingClientRect().width;
+    words.remove();
+    // 16: the arrows of a number field keep their room while they are not drawn.
+    return { words: Math.ceil(width), room: Math.floor(field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 16) };
+  }));
   const optionSays = (at: Page) => at.locator(`${event} [data-option-description]`).innerText().then(plain);
   for (const l of LOOKS) {
     const name = nameOf(l), S = WORDS[l.locale].admin.leave.subStep, at = await as(l);
@@ -290,18 +306,31 @@ it('HR adds a leave type and sets leave given per event, with the keyboard, and 
     expect.soft(legal, name).toBe(plain(S.eventLegalMaternity.replace('{days}', '98')));
     const lines = await contrasts(at, '[data-testid="event-quota-legal"], [data-testid="event-quota-earlier-days"]', 'text');
     expect.soft(Math.min(...lines), `${name}: the lines under the figures can be read`).toBeGreaterThanOrEqual(4.5);
-    // Where the three figures stand side by side they stand on one line, also when a caption takes two.
+    // Figures beside each other stand on one line, also when a caption takes two; where the page is wide all three do.
     const tops = await at.locator('[data-testid="event-quota-fields"] input').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-    checks[`maternity ${name}`] = { legal, lines, tops, sideways: await sideways(at) };
+    const noLimit = await hintRoom(at);
+    checks[`maternity ${name}`] = { legal, lines, tops, noLimit, sideways: await sideways(at) };
     save();
     if (canDraw(l.locale)) {
       expect.soft(await sideways(at), `${name}: the page does not slide sideways`).toBeLessThanOrEqual(0);
-      if (!narrow(l)) expect.soft(new Set(tops).size, `${name}: the three figures stand on one line`).toBe(1);
+      if (narrow(l)) expect.soft(new Set(tops).size, `${name}: each figure has a line of its own`).toBe(3);
+      else if (l.theme === DEFAULT_UI_THEME) expect.soft(new Set(tops).size, `${name}: the three figures stand on one line`).toBe(1);
+      expect.soft(tops.filter((top) => tops.some((other) => other !== top && Math.abs(other - top) < 40)), `${name}: figures beside each other stand on one line`).toEqual([]);
+      expect.soft(noLimit.length, name).toBe(2);
+      expect.soft(noLimit.filter((hint) => hint.words > hint.room), `${name}: "No limit" has room in its field`).toEqual([]);
     }
     await at.getByTestId('event-quota-fields').scrollIntoViewIfNeeded();
     await shot(at, `3-maternity-${name}-chosen`);
     await at.context().close();
   }
+
+  // An inactive Replacement Leave shows no Follow RL Credit box. It follows its credit all the same, and the list says so.
+  await owner.db.update(s.leaveType).set({ archivedAt: new Date() }).where(eq(s.leaveType.id, replacement));
+  const inactive = await as(DESKTOP);
+  await openList(inactive, replacement);
+  expect.soft([await inactive.locator(event).getAttribute('aria-disabled'), await optionSays(inactive)], 'inactive Replacement Leave says why').toEqual(['true', plain(en.admin.leave.subStep.yearTypeEventNotCredit)]);
+  await shot(inactive, '3-replacement-inactive');
+  await inactive.context().close();
 
   // Paternity Leave, chosen, filled in and saved with the keyboard.
   const hr = await as(DESKTOP), sub = en.admin.leave.subStep;
