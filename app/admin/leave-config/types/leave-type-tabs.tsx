@@ -687,7 +687,7 @@ export function LeaveTypeStep({
                   {cycleChoice === 'event' ? (
                     // A phone gives each figure the whole line. Elsewhere as many stand beside each other as have room for "No limit" in
                     // every language.
-                    <div data-testid="event-quota-fields" className="grid items-end gap-2 sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+                    <div data-testid="event-quota-fields" className="grid items-end gap-2 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
                       <Field label={t('subStep.eventDaysPerEvent')} required requiredAriaLabel={tTabs('step1Layout.required')}>
                         <input
                           type="number"

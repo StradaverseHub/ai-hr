@@ -268,8 +268,10 @@ it('HR adds a leave type and sets leave given per event, with the keyboard, and 
     document.body.append(words);
     const width = words.getBoundingClientRect().width;
     words.remove();
-    // 16: the arrows of a number field keep their room while they are not drawn.
-    return { words: Math.ceil(width), room: Math.floor(field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 16) };
+    // From the outer width: the clientWidth of a text field leaves the padding out here. 16: the arrows of a number field keep their room
+    // while they are not drawn.
+    const sides = [style.borderLeftWidth, style.borderRightWidth, style.paddingLeft, style.paddingRight].reduce((sum, side) => sum + parseFloat(side), 0);
+    return { words: Math.ceil(width), room: Math.floor(field.getBoundingClientRect().width - sides - 16) };
   }));
   const optionSays = (at: Page) => at.locator(`${event} [data-option-description]`).innerText().then(plain);
   for (const l of LOOKS) {
