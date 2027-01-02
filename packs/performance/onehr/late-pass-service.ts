@@ -56,9 +56,10 @@ async function submitted(tx: Tx, ctx: SessionContext, cycleId: string, part: Lat
   return row?.done === true;
 }
 
+/** No answer counts as released, so nothing opens on it. */
 async function released(tx: Tx, cycleId: string, subjectId: string): Promise<boolean> {
-  const [row] = await tx.execute<{ out: boolean }>(sql`select app.onehr_subject_released(${cycleId}::uuid, ${subjectId}::uuid) as out`);
-  return row?.out === true;
+  const [row] = await tx.execute<{ out: boolean | null }>(sql`select app.onehr_subject_released(${cycleId}::uuid, ${subjectId}::uuid) as out`);
+  return row?.out !== false;
 }
 
 function reasonOf(raw: string, missing: string): string {
@@ -330,7 +331,7 @@ export async function teamIds(tx: Tx, ctx: SessionContext, access: Access, manag
 /** Each person's three parts, in one read. */
 async function teamMembers(tx: Tx, ctx: SessionContext, access: Access, cycle: Cycle, cycleId: string, managerId: string, ids: string[], now: Date): Promise<TeamMember[]> {
   if (!ids.length) return [];
-  const rows = await tx.execute<{ id: string; part: TeamPart; done: boolean | null; released: boolean; open: boolean }>(sql`
+  const rows = await tx.execute<{ id: string; part: TeamPart; done: boolean | null; released: boolean | null; open: boolean }>(sql`
     select s.id, p.part,
       app.onehr_step_submitted(${cycleId}::uuid, p.part, s.id, ${managerId}::uuid, null::uuid) as done,
       app.onehr_subject_released(${cycleId}::uuid, s.id) as released,
@@ -349,7 +350,7 @@ async function teamMembers(tx: Tx, ctx: SessionContext, access: Access, cycle: C
       const row = mine.find(r => r.part === part);
       return [part, row?.done ? 'reopen' : !row?.open && cycle.closed(part as WindowCell) ? 'time' : 'none'];
     })) as Record<TeamPart, TeamOutcome>;
-    return { id, name: person.name, employeeNo: person.employeeNo, released: mine.some(r => r.released), takingPart: !out.has(id), parts };
+    return { id, name: person.name, employeeNo: person.employeeNo, released: mine.some(r => r.released !== false), takingPart: !out.has(id), parts };
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
