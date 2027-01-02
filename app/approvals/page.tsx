@@ -822,8 +822,8 @@ export default async function ApprovalsPage({
                       </span>
                     )}
                     {/* 67038202: the minutes worked and the rule in words; the result exists only after the decision. They may run onto a
-                        second line, so they never push Reason and Action further to the right. */}
-                    {c.minuteDeduction && <p className="mt-1 whitespace-normal text-xs" data-overtime-deduction-rule="">{c.systemOtMinutes != null && <span className="block">{tDeduction('actual')}: {formatMinutesToHM(c.systemOtMinutes)}</span>}{tDeduction('label')}: {overtimeDeductionRuleText(tDeduction, c.minuteDeduction)}<span className="block">{tDeduction('ruleAfterApproval')}</span></p>}
+                        second line and ask for no more room than the requested window above them, so Reason and Action keep theirs. */}
+                    {c.minuteDeduction && <p className="mt-1 max-w-56 whitespace-normal text-xs" data-overtime-deduction-rule="">{c.systemOtMinutes != null && <span className="block">{tDeduction('actual')}: {formatMinutesToHM(c.systemOtMinutes)}</span>}{tDeduction('label')}: {overtimeDeductionRuleText(tDeduction, c.minuteDeduction)}<span className="block">{tDeduction('ruleAfterApproval')}</span></p>}
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">
                     {c.reason ?? '—'}

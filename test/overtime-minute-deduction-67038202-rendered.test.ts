@@ -11,7 +11,8 @@
  *    date stay fixed only where the table has room; on a phone, a tablet and 1024 beside the employee list they scroll with the table.
  *  · No page slides sideways, nothing that is drawn moves while it loads, and no text is missing. What moved only because the font of the
  *    Employee ID arrived late is written down under its own name.
- *  · The words of the deduction never make a table wider, so Status, Reason and Action stand where they stand without them. On the card of an
+ *  · The words of the deduction never make a table wider, so Status, Reason and Action stand where they stand without them. Beside the rule on
+ *    a request for one date, Proposed and Reason are as wide as without it, and the row is as high. On the card of an
  *    application they fit in the box at 1280, and never stand one word a line.
  * Three tests on one preparation and one preview, so that one that stops does not hide the others.
  */
@@ -43,7 +44,7 @@ afterAll(async()=>{
  const failures=results.flatMap(r=>r.status==='rejected'?[r.reason]:[]);if(failures.length)throw new AggregateError(failures,'67038202 rendered cleanup failed');
 },30_000);
 
-const SIZES={wide:{width:1280,height:900},tablet:{width:768,height:1024},phone:{width:375,height:812},narrow:{width:390,height:844},laptop:{width:1024,height:768}} as const;
+const SIZES={wide:{width:1280,height:900},tablet:{width:768,height:1024},phone:{width:375,height:812},narrow:{width:390,height:844},laptop:{width:1024,height:768},large:{width:1680,height:1050}} as const;
 type Size=keyof typeof SIZES;type Theme='light'|'dark';
 const PATTERNS='/admin/attendance/settings/overtime-patterns',BOX='[data-ot-minute-deduction]';
 const RULES={...PLAIN_RULES,minuteDeduction:{condition:'upTo' as const,minutes:30,upToMinutes:180,breakConfirmed:true as const}};
@@ -113,12 +114,18 @@ const ruleLines=(page:Page)=>page.locator('[data-application-deduction]').evalua
 });
 /** How many of these words of the deduction stand in a table, and which of them make it wider than it is without them. */
 const wider=(page:Page,selector:string)=>page.evaluate(selector=>{
- const all=[...document.querySelectorAll<HTMLElement>(selector)];
- return {found:all.length,wider:all.flatMap(one=>{
-  const box=one.closest('table')!.parentElement!,now=box.scrollWidth;one.style.display='none';const plain=box.scrollWidth;one.style.display='';
-  return now===plain?[]:[`${one.textContent} ${now}, otherwise ${plain}`];
- })};
+ const all=[...document.querySelectorAll<HTMLElement>(selector)],widths=()=>all.map(one=>one.closest('table')!.parentElement!.scrollWidth);
+ const now=widths();for(const one of all)one.style.display='none';const plain=widths();for(const one of all)one.style.display='';
+ return {found:all.length,wider:all.flatMap((one,i)=>now[i]===plain[i]?[]:[`${one.textContent} ${now[i]}, otherwise ${plain[i]}`])};
 },selector);
+/** Requests for one date: how wide Proposed and Reason are and how high the row is, as it stands and without the rule on any of them. */
+const besideTheRule=(page:Page)=>page.evaluate(()=>{
+ const rules=[...document.querySelectorAll<HTMLElement>('[data-overtime-deduction-rule]')];
+ const sizes=()=>rules.map(rule=>{const cell=rule.closest('td')!,size=(el:Element)=>el.getBoundingClientRect();
+  return {proposed:Math.round(size(cell).width),reason:Math.round(size(cell.nextElementSibling!).width),row:Math.round(size(cell.parentElement!).height)};});
+ const now=sizes();for(const rule of rules)rule.style.display='none';const plain=sizes();for(const rule of rules)rule.style.display='';
+ return {now,plain};
+});
 
 async function prepare(){
  const database=new URL(process.env.TEST_DATABASE_URL!);expect(['127.0.0.1','localhost'].includes(database.hostname)).toBe(true);expect(database.pathname).toMatch(/test/);
@@ -282,14 +289,14 @@ it('shows the setting at three widths, in both themes and six languages, and mov
 it('shows the setting, the breakdown and a request before and after the decision in Monolith and 390 wide too',async()=>{
  const {hr,boss,evidence,checks,check,noErrors,settled,moved,open,fits,approve,addresses:{editor,breakdown,approvals,teamDay,detail}}=stage;
  /** One page in the normal look and in Monolith, 1280 and 390 wide; `drawn`: the normal look at 1280 is among the pictures above or below. */
- const looks=async(at:{name:string;who:string;address:string;ready:string;says:string[];see?:string;drawn?:boolean;act?:(page:Page,size:Size)=>Promise<void>})=>{
+ const looks=async(at:{name:string;who:string;address:string;ready:string;says:string[];see?:string;drawn?:boolean;act?:(page:Page,size:Size,name:string)=>Promise<void>})=>{
   for(const [look,size] of [['atelier','wide'],['atelier','narrow'],['monolith','wide'],['monolith','narrow']] as const){
    if(at.drawn&&look==='atelier'&&size==='wide')continue;
    const name=`look-${at.name}-${look}-${size}`,page=await open(name,at.who,at.address,at.ready,size,'light','en',look);
    expect.soft(await page.evaluate(()=>document.documentElement.getAttribute('data-ui-theme')),name).toBe(look);
    checks[`${name}: moved while loading`]=await moved(page);
    checks[`${name}: still running at rest`]=await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running').map(a=>`${(a as CSSAnimation).animationName} ${a.timeline?.constructor.name} ${a.effect?.getComputedTiming().iterations}`));
-   await at.act?.(page,size);await settled(page);await fits(page,name);
+   await at.act?.(page,size,name);await settled(page);await fits(page,name);
    // Monolith writes labels in capitals.
    const said=(await page.locator('main').innerText()).replace(/\s+/g,' ').toLowerCase();for(const text of at.says)expect.soft(said,name).toContain(text.toLowerCase());
    if(at.see)check(`${name}: what lies over the words`,await over(page,at.see),[]);
@@ -302,7 +309,10 @@ it('shows the setting, the breakdown and a request before and after the decision
  await looks({name:'breakdown',who:hr,address:breakdown,ready:'main table',says:[TAKEN],see:TAKEN,drawn:true,act:opened});
  // Before the decision the manager reads the minutes worked and the rule; afterwards the result, on the employee's day. HR reads it on the request too.
  await looks({name:'request-before',who:boss,address:approvals,ready:'[data-overtime-deduction-rule]',says:['Actual overtime: 3h Overtime',`Overtime Minute Deduction: ${RULE}`,'The result is worked out after approval.'],see:RULE,
-  act:async(page,size)=>{expect.soft(await ruleLines(page),`request-before ${size}: lines of the rule on the card`).toBeLessThanOrEqual(size==='narrow'?4:5);}});
+  act:async(page,size,name)=>{
+   const lines=await ruleLines(page);checks[`${name}: lines of the rule on the card`]=lines;expect.soft(lines,`${name}: lines of the rule on the card`).toBeLessThanOrEqual(size==='narrow'?4:5);
+   const {now,plain}=await besideTheRule(page);expect.soft(now.length,name).toBe(2);check(`${name}: Proposed, Reason and the row beside the rule`,now,plain);
+  }});
  await approve();
  await looks({name:'request-after-manager',who:boss,address:teamDay,ready:'[data-day-section="overtime"]',says:['2h 30m',TAKEN],see:TAKEN});
  // HR's two buttons under Actions are wider in Monolith: at 390 the second one stands under the first, where it once reached past the page.
@@ -330,6 +340,7 @@ it('shows the employee, HR and the approver the minutes and the reason, at three
   if(at.name==='approval'){
    const room=await page.locator('[data-overtime-application] table').evaluate(table=>{const box=table.parentElement!;return [box.scrollWidth,box.clientWidth];});
    const lines=await ruleLines(page);checks[`${name}: lines of the rule on the card`]=lines;expect.soft(lines,`${name}: lines of the rule on the card`).toBeLessThanOrEqual(4);
+   const {now,plain}=await besideTheRule(page);check(`${name}: Proposed, Reason and the row beside the rule`,now,plain);
    checks[`${name}: the table and its box`]=room;if(size==='wide')check(`${name}: the table is wider than its box by`,room[0]-room[1],0);
   }
   if(at.details){
@@ -349,6 +360,10 @@ it('shows the employee, HR and the approver the minutes and the reason, at three
   await page.screenshot({path:join(evidence,`67038202-${name}.png`),fullPage:true});
   await page.context().close();
  }
+ // A large window, where the browser shares out the room that is left: the rule takes none of it from Reason.
+ {const name='approval-large-light',page=await open(name,boss,approvals,'[data-overtime-deduction-rule]','large'),{now,plain}=await besideTheRule(page);
+  check(`${name}: Proposed, Reason and the row beside the rule`,now,plain);await fits(page,name);check(`${name}: what lies over the words`,await over(page,'30 minutes, up to 180 minutes a day'),[]);
+  await page.screenshot({path:join(evidence,`67038202-${name}.png`),fullPage:true});await page.context().close();}
  // 1024 wide, beside the employee list: the columns scroll. Without the list the table has room, and they are fixed while Details is open.
  {const name='breakdown-laptop-light',see='3h 00m less 30 minutes for a break',page=await open(name,hr,breakdown,'main table','laptop');
   check(`${name}: the ID, the name and the date`,await sideways(page),SCROLLING);
