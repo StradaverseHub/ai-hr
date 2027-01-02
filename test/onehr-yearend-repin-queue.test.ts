@@ -47,7 +47,10 @@ const queued = async () => (await owner.db.select().from(y.onehrYeRepinQueue)).m
 const asCalc = <T>(tenantId: string, fn: (tx: Tx) => Promise<T>): Promise<T> => calc.withTenant(CALC(tenantId), fn);
 const seen = async (tenantId: string, table: string): Promise<number> => asCalc(tenantId, async (tx) => (await tx.execute(sql.raw(`select tenant_id from ${table}`))).length);
 /** Year-End tables the re-pin never reads. A new table must be put on app.onehr_ye_calc_attach()'s list or here. */
-const HIDDEN = ['activity_log', 'calib_bu_panel_unit', 'calib_unit_join', 'cycle_exclusion', 'cycle_participant', 'leader_release', 'offline_result', 'report_release', 'tb_round', 'user_role', 'user_role_module'];
+const HIDDEN = ['activity_log', 'calib_bu_panel_unit', 'calib_unit_join', 'chair_call', 'curve_pass', 'cycle_exclusion', 'cycle_module', 'cycle_participant', 'offline_band', 'offline_result',
+  'pbt_achievement', 'profile_follow', 'profile_refusal', 'release_facts', 'report_release', 'scope_move', 'tb_round', 'tb_round1_mark', 'tbox_person', 'tbox_saved', 'user_role', 'user_role_module'];
+/** And the ones it reads: 44 whole, and some columns of a person, a calibrator's move and a leader's release. */
+const READ = 44 + 3;
 const OWN_TENANT = '(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))';
 const DENIED = /permission denied for table/;
 
@@ -58,8 +61,11 @@ describe('an ordinary app user', () => {
     }
     expect(await queued()).toEqual([]);
   });
-  it('can\'t ask who they are, or whose seat they hold, on its own', async () => {
-    for (const q of ['app.onehr_ye_me()', 'app.onehr_ye_seats_over(50, array[1])']) expect(await refused(withTenant(boss, (tx) => tx.execute(sql.raw(`select ${q}`)))), q).toMatch(/permission denied for function/);
+  it('can\'t ask whose seat anyone holds, and is told only their own person id', async () => {
+    for (const as of [boss, caller]) expect(await refused(withTenant(as, (tx) => tx.execute(sql`select app.onehr_ye_seats_over(50, array[1])`)))).toMatch(/permission denied for function/);
+    await load(caller.tenantId, 'users', [{ id: 50, employee_id: 'EX50', full_name: 'Person Fifty', role: 'user', employment_id: callerJob }, { id: 51, employee_id: 'EX51', full_name: 'Person Fifty-one', role: 'user' }]);
+    const me = async (as: SessionContext) => [...await withTenant(as, (tx) => tx.execute<{ id: number | null }>(sql`select app.onehr_ye_me() as id`))][0].id;
+    expect([await me(caller), await me(plain), await me(boss), await me({ ...caller, tenantId: other.tenantId })]).toEqual([50, null, null, null]);
   });
   it('can\'t set the retry columns, read the queue, change it or empty it: nor can an admin', async () => {
     await put(plain);
@@ -293,7 +299,7 @@ describe('asking for a re-pin', () => {
       exists (select 1 from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.grantee = 0) as everyone
       from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname in ('onehr_ye_me', 'onehr_ye_seats_over', 'onehr_ye_repin_ask') order by 1`)];
     const pinned = { definer: true, config: ['search_path=pg_catalog, public, pg_temp'], everyone: false };
-    expect(fns).toEqual([{ name: 'onehr_ye_me', app: false, ...pinned }, { name: 'onehr_ye_repin_ask', app: true, ...pinned }, { name: 'onehr_ye_seats_over', app: false, ...pinned }]);
+    expect(fns).toEqual([{ name: 'onehr_ye_me', app: true, ...pinned }, { name: 'onehr_ye_repin_ask', app: true, ...pinned }, { name: 'onehr_ye_seats_over', app: false, ...pinned }]);
   });
   it('the table itself refuses a malformed event or axis, even from the installation', async () => {
     for (const [event, axes] of [['', null], ['Not an event', null], ['e', ['kpi']], ['e', ['talent']], ['e', []]] as [string, string[] | null][]) expect(await refused(put(admin, event, axes))).toMatch(/check constraint/);
@@ -335,15 +341,16 @@ describe('the calculation\'s login', () => {
     expect(rows.filter((r) => r.change).map((r) => r.name)).toEqual(['onehr_ye_repin_queue', 'onehr_ye_result_pin']);
     expect(rows.filter((r) => r.remove).map((r) => r.name)).toEqual(['onehr_ye_repin_queue']);
   });
-  it('is refused a person\'s contact and employment details, and a calibrator\'s reason', async () => {
-    for (const q of ['email from onehr_ye_person', 'employee_id from onehr_ye_person', 'employment_id from onehr_ye_person', 'confirmation_date from onehr_ye_person', 'justification from onehr_ye_calib_adjustment']) {
+  it('is refused a person\'s contact and employment details, and a calibrator\'s reason, and when a leader was shown a result', async () => {
+    for (const q of ['email from onehr_ye_person', 'employee_id from onehr_ye_person', 'employment_id from onehr_ye_person', 'confirmation_date from onehr_ye_person', 'justification from onehr_ye_calib_adjustment',
+      'released_at from onehr_ye_leader_release']) {
       expect(await refused(asCalc(admin.tenantId, (tx) => tx.execute(sql.raw(`select ${q}`)))), q).toMatch(DENIED);
     }
   });
   it('is held to its tenant by every policy written for it', async () => {
     const rows = [...await owner.db.execute(sql`select p.polname as name, pg_get_expr(p.polqual, p.polrelid) as reads, pg_get_expr(p.polwithcheck, p.polrelid) as writes, p.polcmd as cmd
       from pg_policy p where 'ai_hr_ye_calc'::regrole = any(p.polroles)`)] as { name: string; reads: string; writes: string | null; cmd: string }[];
-    expect(rows.length).toBe(44 + 2 + 3); // a read policy on each listed table, the person and the adjustment; the pin's correction; the queue's retry and removal
+    expect(rows.length).toBe(READ + 3); // a read policy on each table it reads; the pin's correction; the queue's retry and removal
     for (const r of rows) expect([r.reads, r.writes], r.name).toEqual([OWN_TENANT, r.cmd === 'w' ? OWN_TENANT : null]);
   });
   it('sees its own tenant\'s rows and no other\'s, and nothing with no tenant set', async () => {
@@ -382,7 +389,8 @@ describe('attaching the login', () => {
   it('a second run changes nothing and keeps the rows; a grant it does not give is taken back', async () => {
     await put(admin);
     const before = await shape();
-    expect(await attach()).toBe(57 - HIDDEN.length);
+    expect(await attach()).toBe(READ);
+    expect(before.length).toBe(READ + HIDDEN.length);
     expect(await shape()).toEqual(before);
     expect(before.find((r) => r.relname === getTableName(y.onehrYeRepinQueue))).toMatchObject({ relrowsecurity: true, relforcerowsecurity: false });
     expect((await owner.db.select().from(y.onehrYeRepinQueue)).length).toBe(1);
