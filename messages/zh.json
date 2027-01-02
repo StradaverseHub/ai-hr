@@ -18002,25 +18002,16 @@
       }
     },
     "entitlementCoverage": {
-      "figuresLabel": "员工覆盖数字",
       "status": {
         "covered": "已覆盖",
         "uncovered": "未覆盖",
         "review": "需要检查"
       },
-      "cardNote": {
-        "covered": "获得一张额度表",
-        "uncovered": "没有获得额度表",
-        "review": "获得额度表，但需要检查",
-        "tables": "今天使用中"
-      },
-      "totalTables": "额度表总数",
-      "sum": "{covered} + {uncovered} + {review} = {total} 名在职员工（在您管理的[[legalEntity.other]]中）。选择一个数字即可查看其记录。",
       "figuresFailed": "无法读取数字。下方的额度表仍可使用。",
       "tryAgain": "重试",
       "title": "员工覆盖",
       "intro": "查看每位员工获得哪张额度表。",
-      "ownEligibility": "此假期类型有自己的条件，显示在上方。这些数字和名单只针对额度表。不符合这些条件的员工会标为“不符合此假期类型的资格”。",
+      "ownEligibility": "此假期类型有自己的条件，显示在额度表步骤中。此名单只针对额度表。不符合这些条件的员工会标为“不符合此假期类型的资格”。",
       "search": "搜索",
       "searchPlaceholder": "姓名或员工编号",
       "filter": {
@@ -18065,6 +18056,7 @@
         "takenOut": "已被 HR 从额度表中移出"
       },
       "employeeDetails": "员工详情",
+      "back": "返回名单",
       "employeeIdIs": "员工编号 {id}",
       "employeeDetailsOf": "{type}：此员工获得的额度表",
       "employeeFailed": "无法读取此员工。",
@@ -18114,7 +18106,12 @@
       "lookUp": "查询员工",
       "lookUpHelp": "查看一位员工在每种假期类型下获得哪张额度表。",
       "anotherEmployee": "查询其他员工",
-      "showUncovered": "显示没有额度表适用的员工"
+      "showUncovered": "显示没有额度表适用的员工",
+      "line": {
+        "uncovered": "{count, plural, other {# 名员工没有获得额度表。}}",
+        "review": "{count, plural, other {# 名员工只获得默认表，并且其资料缺少一项。}}",
+        "see": "查看姓名"
+      }
     },
     "personnel": {
       "benefitScheme": {

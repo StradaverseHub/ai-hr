@@ -18002,25 +18002,16 @@
       }
     },
     "entitlementCoverage": {
-      "figuresLabel": "Employee coverage figures",
       "status": {
         "covered": "Covered",
         "uncovered": "Uncovered",
         "review": "Requires Review"
       },
-      "cardNote": {
-        "covered": "Receive a table",
-        "uncovered": "Receive no table",
-        "review": "Receive a table, check needed",
-        "tables": "In use today"
-      },
-      "totalTables": "Total Tables",
-      "sum": "{covered} + {uncovered} + {review} = {total} active {total, plural, one {employee} other {employees}} in the [[legalEntity.otherLower]] you manage. Select a figure to see its records.",
       "figuresFailed": "The figures could not be read. The tables below still work.",
       "tryAgain": "Try again",
       "title": "Employee Coverage",
       "intro": "See which entitlement table each employee receives.",
-      "ownEligibility": "This leave type has conditions of its own, shown above. The figures and this list are about tables only. An employee outside those conditions is marked “Not eligible for this leave type”.",
+      "ownEligibility": "This leave type has conditions of its own, shown on the Entitlement Table step. This list is about tables only. An employee outside those conditions is marked “Not eligible for this leave type”.",
       "search": "Search",
       "searchPlaceholder": "Name or employee ID",
       "filter": {
@@ -18065,6 +18056,7 @@
         "takenOut": "Taken out of a table by HR"
       },
       "employeeDetails": "Employee details",
+      "back": "Back to the list",
       "employeeIdIs": "Employee ID {id}",
       "employeeDetailsOf": "{type}: the entitlement table this employee receives",
       "employeeFailed": "This employee could not be read.",
@@ -18114,7 +18106,12 @@
       "lookUp": "Look up an employee",
       "lookUpHelp": "See which entitlement table one employee receives for every leave type.",
       "anotherEmployee": "Look up another employee",
-      "showUncovered": "Show employees no entitlement table reaches"
+      "showUncovered": "Show employees no entitlement table reaches",
+      "line": {
+        "uncovered": "{count, plural, one {# employee receives no table.} other {# employees receive no table.}}",
+        "review": "{count, plural, one {# employee receives only the default table, and a detail of their profile is missing.} other {# employees receive only the default table, and a detail of their profiles is missing.}}",
+        "see": "See names"
+      }
     },
     "personnel": {
       "benefitScheme": {

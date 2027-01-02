@@ -18002,25 +18002,16 @@
       }
     },
     "entitlementCoverage": {
-      "figuresLabel": "Angka liputan pekerja",
       "status": {
         "covered": "Diliputi",
         "uncovered": "Tidak diliputi",
         "review": "Perlu Semakan"
       },
-      "cardNote": {
-        "covered": "Menerima jadual",
-        "uncovered": "Tidak menerima jadual",
-        "review": "Menerima jadual, perlu disemak",
-        "tables": "Digunakan hari ini"
-      },
-      "totalTables": "Jumlah Jadual",
-      "sum": "{covered} + {uncovered} + {review} = {total} pekerja aktif dalam [[legalEntity.otherLower]] yang anda urus. Pilih satu angka untuk melihat rekodnya.",
       "figuresFailed": "Angka tidak dapat dibaca. Jadual di bawah masih berfungsi.",
       "tryAgain": "Cuba lagi",
       "title": "Liputan Pekerja",
       "intro": "Lihat jadual kelayakan yang diterima oleh setiap pekerja.",
-      "ownEligibility": "Jenis cuti ini mempunyai syaratnya sendiri, ditunjukkan di atas. Angka dan senarai ini hanya tentang jadual. Pekerja di luar syarat itu ditandakan “Tidak layak untuk jenis cuti ini”.",
+      "ownEligibility": "Jenis cuti ini mempunyai syaratnya sendiri, ditunjukkan pada langkah Jadual Kelayakan. Senarai ini hanya tentang jadual. Pekerja di luar syarat itu ditandakan “Tidak layak untuk jenis cuti ini”.",
       "search": "Cari",
       "searchPlaceholder": "Nama atau ID pekerja",
       "filter": {
@@ -18065,6 +18056,7 @@
         "takenOut": "Dikeluarkan daripada jadual oleh HR"
       },
       "employeeDetails": "Butiran pekerja",
+      "back": "Kembali ke senarai",
       "employeeIdIs": "ID Pekerja {id}",
       "employeeDetailsOf": "{type}: jadual kelayakan yang diterima oleh pekerja ini",
       "employeeFailed": "Pekerja ini tidak dapat dibaca.",
@@ -18114,7 +18106,12 @@
       "lookUp": "Cari seorang pekerja",
       "lookUpHelp": "Lihat jadual kelayakan yang diterima oleh seorang pekerja untuk setiap jenis cuti.",
       "anotherEmployee": "Cari pekerja lain",
-      "showUncovered": "Tunjukkan pekerja yang tidak dicapai oleh mana-mana jadual kelayakan"
+      "showUncovered": "Tunjukkan pekerja yang tidak dicapai oleh mana-mana jadual kelayakan",
+      "line": {
+        "uncovered": "{count, plural, other {# pekerja tidak menerima jadual.}}",
+        "review": "{count, plural, other {# pekerja hanya menerima jadual lalai, dan satu butiran profil mereka tiada.}}",
+        "see": "Lihat nama"
+      }
     },
     "personnel": {
       "benefitScheme": {

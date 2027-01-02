@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * ef42c78b: the words of Employee Coverage, once, for the list and the panel. A status is always a word with an icon. A
+ * ef42c78b: the words of Employee Coverage, once, for the list and for one employee. A status is always a word with an icon. A
  * selection reads in the picker's own words (lib/entitlement-criteria-summary.ts), its hire date and years of service limits
  * included, as the table list writes it.
  */
@@ -14,9 +14,9 @@ import type { CoverageReason, CoverageStatus } from '@/lib/entitlement-coverage'
 import { criteriaLines, isEveryoneCriteria } from '@/lib/entitlement-criteria-summary';
 
 export const STATUS_LOOK = {
-  covered: { icon: CircleCheck, badge: 'success', figure: 'text-emerald-600 dark:text-emerald-400' },
-  uncovered: { icon: CircleX, badge: 'danger', figure: 'text-red-600 dark:text-red-400' },
-  review: { icon: CircleAlert, badge: 'warning', figure: 'text-amber-600 dark:text-amber-400' },
+  covered: { icon: CircleCheck, badge: 'success' },
+  uncovered: { icon: CircleX, badge: 'danger' },
+  review: { icon: CircleAlert, badge: 'warning' },
 } as const satisfies Record<CoverageStatus, unknown>;
 
 export function CoverageStatusBadge({ status }: { status: CoverageStatus }) {

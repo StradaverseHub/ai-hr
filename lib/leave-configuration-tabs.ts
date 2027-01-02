@@ -344,17 +344,19 @@ export function tableCarryCardHref(leaveTypeId: string, extra?: Readonly<Record<
  *  itself scrolls, under the bar with the four buttons: app/globals.css keeps that bar's room.) */
 export const BELOW_LEAVE_TYPE_HEADER = 'scroll-mt-3';
 
-/** ef42c78b — the anchor of the Employee Coverage section on the Entitlement Table step. */
+/** ef42c78b — the anchor Employee Coverage had while it stood on the Entitlement Table step. 45febbb2: a saved link that names it opens
+ *  the drawer (entitlement-tables/open-table-from-hash.tsx). */
 export const EMPLOYEE_COVERAGE_ID = 'employee-coverage';
 
-/** The Employee Coverage list of one leave type, with any filter (`status`, `table`, `q`) already set. */
+/** Employee Coverage of one leave type, a drawer over its Entitlement Table step, with any filter (`status`, `table`, `q`) already
+ *  set: `coverage=1` opens it. */
 export function employeeCoverageHref(leaveTypeId: string, filter?: Readonly<Record<string, string | null | undefined>>): string {
-  return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { coverage: '1', ...filter })}#${EMPLOYEE_COVERAGE_ID}`;
+  return withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, { coverage: '1', ...filter });
 }
 
 /**
- * One employee on the Entitlement Table step: with a leave type, that employee's details panel; without one, the look-up
- * that answers for every leave type at once.
+ * One employee on the Entitlement Table step: with a leave type, that employee in Employee Coverage's drawer; without one, the
+ * look-up that answers for every leave type at once.
  */
 export function employeeEntitlementHref(employmentId: string, at?: { leaveTypeId?: string | null; asOf?: string | null }): string {
   const asked = { employee: employmentId, asOf: at?.asOf };
@@ -398,7 +400,7 @@ export function leaveAssignmentForwardHref(p: LeaveAssignmentParams): string {
   const q = p.explainQ?.trim() || null;
   const opens = employmentId ? { employee: employmentId } : q ? (leaveTypeId ? { coverage: '1' } : { lookup: '1' }) : {};
   const query = { ...opens, q, asOf: p.explainAsOf, error: p.error };
-  if (leaveTypeId) return `${withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, query)}${!employmentId && q ? `#${EMPLOYEE_COVERAGE_ID}` : ''}`;
+  if (leaveTypeId) return withLeaveType(LEAVE_TABLES_HREF, leaveTypeId, query);
   const asked = new URLSearchParams(Object.entries(query).flatMap(([k, v]) => (v ? [[k, v]] : [])));
   return `${LEAVE_TABLES_HREF}${asked.size ? `?${asked.toString()}` : ''}`;
 }

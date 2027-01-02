@@ -9,6 +9,8 @@ import { useCallback, useLayoutEffect, useRef, type ReactNode, type RefObject } 
 import { cn } from '@/lib/utils';
 
 const VIEW_ATTR = 'data-drawer-view';
+/** For the drawer's `className`: the scroll bar has its place kept, so what stands beside it does not get narrower when rows arrive. */
+export const STEADY_BODY = '[&_[data-drawer-body]]:[scrollbar-gutter:stable]';
 
 /** `view`: what is shown instead of the form, null for the form itself. `backTo`: takes the focus when HR comes back, where the button
  *  that led away had lost it already. */

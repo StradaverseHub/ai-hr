@@ -20,7 +20,7 @@ import { DAY_DASH, dayPluralCategory, formatDays } from '@/lib/day-format';
 import { BELOW_LEAVE_TYPE_HEADER, NEW_TABLE } from '@/lib/leave-configuration-tabs';
 import { overlapHash, type OverlapLabel } from '@/lib/entitlement-overlap';
 import { cn } from '@/lib/utils';
-import { CoverageLink, ENTITLEMENT_TABLE_LIST_ID } from './coverage-cards';
+import { CoverageLink } from './coverage-line';
 import { OpenTable } from './open-table';
 import { OverlapMark } from './overlap-mark';
 import { OverlapPanel } from './overlap-panel';
@@ -107,10 +107,8 @@ export function EntitlementTableList({
     rows.find((r) => r.lineageId === lineageId && r.validFrom <= asOf && (r.until === null || r.until >= asOf))?.eligibility ?? null;
   return (
     <section
-      id={ENTITLEMENT_TABLE_LIST_ID}
-      tabIndex={-1}
       aria-label={t('list.title')}
-      className={cn(BELOW_LEAVE_TYPE_HEADER, 'space-y-3 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/40')}
+      className="space-y-3"
       data-testid="entitlement-table-list"
     >
       {overlapsOf ? <OverlapPanel leaveTypeId={leaveTypeId} leaveTypeName={overlapsOf} eligibilityOf={eligibilityOf} /> : null}

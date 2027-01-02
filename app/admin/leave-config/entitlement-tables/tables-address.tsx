@@ -8,7 +8,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ACTION_FEEDBACK_PARAMS } from '@/lib/action-navigation';
 import { EDIT_TABLE_PARAM, leaveTypeStepOfAddress, NEW_TABLE_PARAM } from '@/lib/leave-configuration-tabs';
-import { addressWith } from './coverage-address';
+import { COVERAGE_CLOSED, addressWith } from './coverage-address';
 
 const HeldParams = createContext<URLSearchParams | null>(null);
 
@@ -28,7 +28,9 @@ const NOT_KEPT = [EDIT_TABLE_PARAM, NEW_TABLE_PARAM, 'employee', 'lookup', 'asOf
 /** The parameters to keep for the step, and to come back to. */
 export function keptTablesParams(params: Pick<URLSearchParams, 'toString'>): string {
   const kept = new URLSearchParams(params.toString());
-  for (const name of NOT_KEPT) kept.delete(name);
+  // `table` belongs to the list of employees while that is open, and marks a table on the step otherwise.
+  const closed = kept.get('coverage') === '1' ? Object.keys(COVERAGE_CLOSED) : [];
+  for (const name of [...NOT_KEPT, ...closed]) kept.delete(name);
   return kept.toString();
 }
 

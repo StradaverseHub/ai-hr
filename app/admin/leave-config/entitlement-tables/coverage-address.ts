@@ -1,9 +1,10 @@
 /**
- * ef42c78b: THE ADDRESS IS THE STATE of the Employee Coverage list and its panel, so a refresh, Back and a sent link keep
- * the place. What an address holds is only ever a question: a value that is not an id or a known word is left out here, and
- * the reader (core/entitlement-coverage.ts) checks every one again.
+ * ef42c78b: THE ADDRESS IS THE STATE of Employee Coverage, its list and one employee in it, so a refresh, Back and a sent link keep
+ * the place. 45febbb2: it is a drawer, open while the address has `coverage=1` or names an employee. What an address holds is only
+ * ever a question: a value that is not an id or a known word is left out here, and the reader (core/entitlement-coverage.ts) checks
+ * every one again.
  *
- * `table` has two readers. On its own it marks a table in the list above, as it always has; with `coverage=1` it is a filter
+ * `table` has two readers. On its own it marks a table in the list of the step, as it always has; with `coverage=1` it is a filter
  * of this list.
  */
 import { COVERAGE_STATUSES, type EntitlementCoverageFilter } from '@/lib/entitlement-coverage';
@@ -28,14 +29,19 @@ const KNOWN: Record<CoverageListParam, (v: string) => boolean> = {
   status: (v) => (COVERAGE_STATUSES as readonly string[]).includes(v),
 };
 
+/** Everything the list can be narrowed by, cleared. */
+export const NO_FILTERS = { q: null, company: null, grade: null, type: null, table: null, status: null, cursor: null, employee: null, asOf: null } as const;
+/** And the drawer closed: nothing of it stays in the address, where `table` alone means another thing. */
+export const COVERAGE_CLOSED = { ...NO_FILTERS, coverage: null } as const;
+
 export type CoverageView = {
-  /** The list was asked for: draw it at once rather than when it is scrolled to. */
+  /** The list was asked for. Without it only the employee was. */
   asked: boolean;
   filter: EntitlementCoverageFilter;
   cursor: string | null;
-  /** The employee whose panel is open. */
+  /** The employee who is shown instead of the list. */
   employee: string | null;
-  /** The day the panel answers for, as written; null is today. */
+  /** The day the answer for that employee is for, as written; null is today. */
   asOf: string | null;
 };
 

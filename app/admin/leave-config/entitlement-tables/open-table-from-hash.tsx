@@ -1,9 +1,10 @@
 'use client';
 
 /**
- * ef42c78b, 45febbb2: LINKS THAT NAMED A PLACE ON THE ENTITLEMENT TABLE STEP OPEN THE DRAWER NOW (./table-drawer.tsx).
+ * ef42c78b, 45febbb2: LINKS THAT NAMED A PLACE ON THE ENTITLEMENT TABLE STEP OPEN A DRAWER NOW (./table-drawer.tsx).
  * `#select-<table>` ("Edit selection: <table>" on a list of employees in two tables, a saved link) opens it on that table, which then
- * goes to its employees; `#new-entitlement-table` was the place of the form, for a new table or for the one the address names.
+ * goes to its employees; `#new-entitlement-table` was the place of the form, for a new table or for the one the address names; and
+ * `#employee-coverage` was the list of employees under the tables (./coverage-section.tsx).
  *
  * The address is completed in its place, so Back leads where it led. 10581fd1: the step stays on the page while another step is shown,
  * so a link from there is noticed by the address it brings; and a table open with unsaved changes, or the draft of a new one, is asked
@@ -12,18 +13,21 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAskBeforeGoingTo } from '@/components/leave-type-unsaved';
-import { EDIT_TABLE_PARAM, entitlementSelectionHref, leaveTypeStepOfAddress, NEW_TABLE_PARAM, openTableOf } from '@/lib/leave-configuration-tabs';
+import { EDIT_TABLE_PARAM, EMPLOYEE_COVERAGE_ID, entitlementSelectionHref, leaveTypeStepOfAddress, NEW_TABLE_PARAM, openTableOf } from '@/lib/leave-configuration-tabs';
 import { addressWith } from './coverage-address';
 import { useTablesSearchParams } from './tables-address';
 
 /** Where the form of a table stood. */
 const FORM_HASH = '#new-entitlement-table';
+/** Where the list of employees stood. */
+const COVERAGE_HASH = `#${EMPLOYEE_COVERAGE_ID}`;
 /** The table whose employees an address names, or undefined. */
 const selectedIn = (hash: string) => hash.match(/^#select-(.+)$/)?.[1];
 
 export function OpenTableFromHash({ tables, canCreate }: {
   /** Tables that can be opened. */
   tables: readonly string[];
+  /** Its days come from its tables, so one can be made and employees are covered by them. */
   canCreate: boolean;
 }) {
   const params = useTablesSearchParams();
@@ -36,6 +40,10 @@ export function OpenTableFromHash({ tables, canCreate }: {
       const isOpen = openTableOf(now);
       if (hash === FORM_HASH) {
         window.history.replaceState(null, '', isOpen || !canCreate ? pathname + search : addressWith(now, { [NEW_TABLE_PARAM]: '1' }));
+        return;
+      }
+      if (hash === COVERAGE_HASH) {
+        window.history.replaceState(null, '', isOpen || !canCreate ? pathname + search : addressWith(now, { coverage: '1' }));
         return;
       }
       const lineageId = selectedIn(hash);

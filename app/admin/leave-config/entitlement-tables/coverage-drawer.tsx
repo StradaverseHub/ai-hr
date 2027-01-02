@@ -1,23 +1,22 @@
 'use client';
 
 /**
- * ef42c78b: ONE EMPLOYEE, one leave type: the table they receive and why, or why there is none. Opened from a row, a figure's
- * list, the look-up or a link; the address holds who and on which day. Read when it opens; "Other leave types" and "Every
- * table checked" are read when they are opened. Nothing here assigns a table: the sentences say which selection to edit.
+ * ef42c78b: ONE EMPLOYEE, one leave type: the table they receive and why, or why there is none. Opened from a row of the list, the
+ * look-up or a link; the address holds who and on which day. 45febbb2: it stands in the place of the list, in the same drawer
+ * (./coverage-section.tsx). Read when it opens; "Other leave types" and "Every table checked" are read when they are opened. Nothing
+ * here assigns a table: the sentences say which selection to edit.
  */
 import { useId, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronDown, CircleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { EligibilityRulesTable } from '@/app/admin/leave/entitlements/templates/eligibility-explain';
-import { useAddressDrawer } from '@/components/leave/address-drawer';
 import { inputCls } from '@/components/ui';
 import { DateField } from '@/components/ui/date-field';
-import { Drawer } from '@/components/ui/drawer';
 import type { CriteriaSection } from '@/core/org-criteria-form';
 import { isCalendarDate } from '@/lib/calendar-date';
 import { formatDmy } from '@/lib/date-display';
-import type { EntitlementCoverageDetail, EntitlementCoverageRow } from '@/lib/entitlement-coverage';
+import type { EntitlementCoverageDetail } from '@/lib/entitlement-coverage';
 import { entitlementTableHref } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
 import { explainEntitlementCoverageAction, readEmployeeTablesAction, readEntitlementCoverageAction } from './coverage-actions';
@@ -32,86 +31,59 @@ const askRules = (question: string) => explainEntitlementCoverageAction(JSON.par
 /** A day an employee can be asked about. A year being typed ("0202") is not one yet. */
 export const askableDay = (value: string) => isCalendarDate(value) && value >= '1950-01-01';
 
-type Shown = { employmentId: string | null; known: EntitlementCoverageRow | null; asOf: string | null };
+/** Reads one employee: `employmentId` null asks nothing. */
+export function useCoverageOf(leaveTypeId: string, employmentId: string | null, asOf: string | null) {
+  return useAnswer(employmentId ? JSON.stringify({ leaveTypeId, employmentId, ...(asOf ? { asOf } : {}) }) : null, askDetail);
+}
 
-export function CoverageDrawer({
+/** One employee's opened parts, typed date and answers never carry over to the next: give it the employee as `key`. */
+export function CoverageOfOne({
   leaveType,
   employmentId,
-  known,
+  detail,
   asOf,
   today,
   sections,
   following,
   onAsOf,
-  onClose,
-  returnFocusTo,
 }: {
   leaveType: { id: string; name: string };
-  /** Who is open, from the address; null when nobody is. */
-  employmentId: string | null;
-  /** The list's own row of this employee, so the name shows at once. */
-  known: EntitlementCoverageRow | null;
-  /** The day in the address, as written; null is today. */
+  employmentId: string;
+  /** `useCoverageOf` of this employee. */
+  detail: ReturnType<typeof useCoverageOf>;
+  /** The day it is asked for; null is today. */
   asOf: string | null;
   today: string;
   sections: readonly CriteriaSection[];
   following: FollowingTypes;
   onAsOf: (asOf: string | null) => void;
-  onClose: () => void;
-  returnFocusTo: (employmentId: string) => HTMLElement | null;
 }) {
   const t = useTranslations('admin.entitlementCoverage');
-  const day = asOf && askableDay(asOf) && asOf !== today ? asOf : null;
-  const drawer = useAddressDrawer<Shown>(employmentId, { employmentId, known, asOf: day });
-  const shown = drawer.body;
-  const id = shown?.employmentId ?? null;
-  const detail = useAnswer(id ? JSON.stringify({ leaveTypeId: leaveType.id, employmentId: id, ...(shown?.asOf ? { asOf: shown.asOf } : {}) }) : null, askDetail);
-  const who = detail.value ?? shown?.known ?? null;
-
   return (
-    <Drawer
-      open={drawer.open}
-      onOpenChange={(open) => {
-        if (open) return;
-        drawer.startClosing();
-        onClose();
-      }}
-      title={who?.employeeName ?? t('employeeDetails')}
-      description={who?.employeeCode ? t('employeeIdIs', { id: who.employeeCode }) : t('employeeDetailsOf', { type: leaveType.name })}
-      onCloseAutoFocus={(event) => {
-        event.preventDefault();
-        // The row keeps its place on the page: the keyboard goes back to it and nothing scrolls.
-        if (id) returnFocusTo(id)?.focus({ preventScroll: true });
-      }}
-    >
-      {id ? (
-        // One employee's opened parts, typed date and answers never carry over to the next.
-        <div key={id} className="space-y-5 text-sm" data-testid="coverage-drawer">
-          <DayField asOf={shown?.asOf ?? null} today={today} onAsOf={onAsOf} />
-          {detail.value === undefined ? (
-            detail.error !== null ? (
-              <Failed text={detail.error || t('employeeFailed')} onRetry={detail.retry} />
-            ) : (
-              <p role="status" className="text-muted-foreground">{t('loading')}</p>
-            )
-          ) : detail.value === null ? (
-            <p role="status" data-testid="coverage-drawer-nobody">
-              {t('notEmployed', { date: formatDmy(shown?.asOf ?? today) })}
-            </p>
-          ) : (
-            <Answer leaveType={leaveType} detail={detail.value} asOf={shown?.asOf ?? null} today={today} sections={sections} />
-          )}
-          <Part title={t('otherLeaveTypes')}>
-            <OtherLeaveTypes employmentId={id} asOf={shown?.asOf ?? null} following={following} except={leaveType.id} />
-          </Part>
-          <p>
-            <Link href={`/admin/personnel/${id}`} className="font-medium text-primary underline underline-offset-4">
-              {t('openProfile')}
-            </Link>
-          </p>
-        </div>
-      ) : null}
-    </Drawer>
+    <div className="space-y-5 text-sm" data-testid="coverage-drawer">
+      <DayField asOf={asOf} today={today} onAsOf={onAsOf} />
+      {detail.value === undefined ? (
+        detail.error !== null ? (
+          <Failed text={detail.error || t('employeeFailed')} onRetry={detail.retry} />
+        ) : (
+          <p role="status" className="text-muted-foreground">{t('loading')}</p>
+        )
+      ) : detail.value === null ? (
+        <p role="status" data-testid="coverage-drawer-nobody">
+          {t('notEmployed', { date: formatDmy(asOf ?? today) })}
+        </p>
+      ) : (
+        <Answer leaveType={leaveType} detail={detail.value} asOf={asOf} today={today} sections={sections} />
+      )}
+      <Part title={t('otherLeaveTypes')}>
+        <OtherLeaveTypes employmentId={employmentId} asOf={asOf} following={following} except={leaveType.id} />
+      </Part>
+      <p>
+        <Link href={`/admin/personnel/${employmentId}`} className="font-medium text-primary underline underline-offset-4">
+          {t('openProfile')}
+        </Link>
+      </p>
+    </div>
   );
 }
 

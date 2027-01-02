@@ -18002,25 +18002,16 @@
       }
     },
     "entitlementCoverage": {
-      "figuresLabel": "Số liệu nhân viên theo bảng định mức",
       "status": {
         "covered": "Đã có bảng",
         "uncovered": "Chưa có bảng",
         "review": "Cần xem lại"
       },
-      "cardNote": {
-        "covered": "Nhận một bảng",
-        "uncovered": "Không nhận bảng nào",
-        "review": "Nhận một bảng, cần kiểm tra",
-        "tables": "Đang dùng hôm nay"
-      },
-      "totalTables": "Tổng số bảng",
-      "sum": "{covered} + {uncovered} + {review} = {total} nhân viên đang làm việc trong các [[legalEntity.otherLower]] bạn quản lý. Chọn một con số để xem danh sách.",
       "figuresFailed": "Không đọc được số liệu. Các bảng bên dưới vẫn dùng được.",
       "tryAgain": "Thử lại",
       "title": "Nhân viên và bảng định mức",
       "intro": "Xem mỗi nhân viên nhận bảng định mức nào.",
-      "ownEligibility": "Loại nghỉ phép này có điều kiện riêng, hiển thị ở trên. Số liệu và danh sách này chỉ nói về bảng định mức. Nhân viên không đáp ứng các điều kiện đó được ghi “Không đủ điều kiện cho loại nghỉ phép này”.",
+      "ownEligibility": "Loại nghỉ phép này có điều kiện riêng, hiển thị ở bước Bảng định mức. Danh sách này chỉ nói về bảng định mức. Nhân viên không đáp ứng các điều kiện đó được ghi “Không đủ điều kiện cho loại nghỉ phép này”.",
       "search": "Tìm kiếm",
       "searchPlaceholder": "Tên hoặc mã nhân viên",
       "filter": {
@@ -18065,6 +18056,7 @@
         "takenOut": "HR đã đưa ra khỏi một bảng"
       },
       "employeeDetails": "Chi tiết nhân viên",
+      "back": "Quay lại danh sách",
       "employeeIdIs": "Mã nhân viên {id}",
       "employeeDetailsOf": "{type}: bảng định mức mà nhân viên này nhận",
       "employeeFailed": "Không đọc được nhân viên này.",
@@ -18114,7 +18106,12 @@
       "lookUp": "Tra cứu nhân viên",
       "lookUpHelp": "Xem một nhân viên nhận bảng định mức nào cho từng loại nghỉ phép.",
       "anotherEmployee": "Tra cứu nhân viên khác",
-      "showUncovered": "Hiển thị nhân viên không có bảng định mức nào áp dụng"
+      "showUncovered": "Hiển thị nhân viên không có bảng định mức nào áp dụng",
+      "line": {
+        "uncovered": "{count, plural, other {# nhân viên không nhận bảng nào.}}",
+        "review": "{count, plural, other {# nhân viên chỉ nhận bảng mặc định, và hồ sơ của họ còn thiếu một thông tin.}}",
+        "see": "Xem tên"
+      }
     },
     "personnel": {
       "benefitScheme": {

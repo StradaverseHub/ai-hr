@@ -51,7 +51,7 @@ import { HoldWhileUnsaved, LEAVE_STEP_ATTR, TabCardForm, useAfterSave, useDrawnB
 import { addressWith } from './coverage-address';
 import { CreateTable, TableCreated, type NewTableReach } from './create-table';
 import { DrawerSection } from './drawer-section';
-import { DrawerView, useDrawerView } from './drawer-view';
+import { DrawerView, STEADY_BODY, useDrawerView } from './drawer-view';
 import { OPENS_TABLE_ATTR } from './open-table';
 import { useTablesSearchParams, writeTablesAddress } from './tables-address';
 
@@ -277,7 +277,7 @@ function EditTable({ table, savedAt, open, onClose, onCloseAutoFocus, ...props }
       }}
       title={asked ? tPanel('confirm.title', { table: table.name }) : `${t('editTemplateTitle')}: ${table.name}`}
       description={asked ? asked.words : props.leaveType.name}
-      className="lg:w-[56rem]"
+      className={cn('lg:w-[56rem]', STEADY_BODY)}
       footer={asked ? (
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={cn(selectionBtn, 'pointer-coarse:min-h-11')} onClick={goBack} disabled={asked.going} data-testid="entitlement-drawer-back">

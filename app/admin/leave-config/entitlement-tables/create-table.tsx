@@ -40,7 +40,7 @@ import { cn } from '@/lib/utils';
 import type { SelectionOp } from '@/packs/leave/service';
 import { CreateReview } from './create-review';
 import { DrawerSection } from './drawer-section';
-import { DrawerView, useDrawerView } from './drawer-view';
+import { DrawerView, STEADY_BODY, useDrawerView } from './drawer-view';
 import { OverlapList, useSaveOf, type DraftOverlap } from './overlap-panel';
 import type { DrawerDoor, TableDrawerProps } from './table-drawer';
 
@@ -410,7 +410,7 @@ function CreateForm({
       }}
       title={panel === 'overlap' ? tOverlap('title') : t(panel === 'review' ? 'review.title' : 'title')}
       description={panel === 'overlap' && overlaps ? `${leaveType.name}. ${tOverlap('draft.intro', { count: overlaps })}` : leaveType.name}
-      className="lg:w-[56rem]"
+      className={cn('lg:w-[56rem]', STEADY_BODY)}
       footer={
         <>
           <div ref={setFoot} className={panel === null ? 'hidden' : undefined} />

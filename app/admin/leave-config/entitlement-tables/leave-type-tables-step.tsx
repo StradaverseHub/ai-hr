@@ -1,8 +1,11 @@
 import 'server-only';
 /**
- * ef42c78b, 10581fd1 — THE ENTITLEMENT TABLE STEP OF ONE LEAVE TYPE: four figures, the default table, one list of tables, Employee
- * Coverage, the carry forward switch, and the table form. It is one of the steps of the leave type's screen
- * (../types/leave-type-screen.tsx) and is read when it is first opened, by the same page and under the same guard as the others.
+ * ef42c78b, 10581fd1 — THE ENTITLEMENT TABLE STEP OF ONE LEAVE TYPE: the default table, one list of tables and the carry forward
+ * switch. It is one of the steps of the leave type's screen (../types/leave-type-screen.tsx) and is read when it is first opened, by the
+ * same page and under the same guard as the others.
+ *
+ * 45febbb2 — WHAT HR WORKS IN OPENS OVER IT, when it is asked for and as the address says: a table in the drawer that makes and edits it,
+ * and Employee Coverage. Above the list stands one line, only when an employee is not looked after by any table.
  *
  * COST. It reads the tables' configuration and one summary statement (core/entitlement-coverage.ts), in place of the measure of every
  * leave type's tables. The list of employees and the employee panel are read on demand.
@@ -30,7 +33,7 @@ import { Card, btnPrimary } from '@/components/ui';
 import { EntitlementTablesBlock, loadEntitlementTablesData, type EntitlementTablesData } from '../../leave/entitlements/templates/entitlement-tables-block';
 import { SavedConditionsBox, savedConditions } from '../types/eligibility-conditions';
 import type { TablesDraw } from '../types/leave-type-screen';
-import { CoverageCards } from './coverage-cards';
+import { CoverageLine } from './coverage-line';
 import { EmployeeCoverage } from './coverage-section';
 import type { FollowingTypes } from './employee-tables';
 import { GoToLinkedPart } from './go-to-linked-part';
@@ -135,8 +138,8 @@ async function oneLeaveType({
       tables: data.templates.filter((x) => x.leaveTypeId === type.id),
       selections: data.rules.filter((x) => lineages.has(x.templateLineageId)),
     }).length > 1;
-  // The figures are one statement. If it cannot be read, the page still works: the cards say so and offer another try. So does the
-  // list where an overlap may be missing.
+  // The figures are one statement. If it cannot be read, the page still works: the line above the list says so and offers another try. So
+  // does the list where an overlap may be missing.
   const [summary, ahead] = eventCycle
     ? [null, []]
     : await Promise.all([
@@ -172,20 +175,7 @@ async function oneLeaveType({
     eventCycle,
     overlaps: overlapLabels([...(summary ? [{ asOf: summary.asOf, employees: summary.severalTables, perTable: summary.perTable }] : []), ...(ahead ?? [])]),
     overlapsUnread: !eventCycle && (summary === null || ahead === null),
-    afterList: eventCycle ? null : (
-      <>
-        <EmployeeCoverage
-          key={type.id}
-          leaveType={{ id: type.id, name: type.name }}
-          tables={inForce.map(({ lineageId, name }) => ({ lineageId, name }))}
-          sections={data.criteriaSections}
-          today={data.today}
-          hasOwnEligibility={summary?.hasOwnEligibility ?? false}
-          following={followingTypes}
-        />
-        {carryCard}
-      </>
-    ),
+    afterList: eventCycle ? null : carryCard,
   };
 
   return (
@@ -202,8 +192,19 @@ async function oneLeaveType({
         )}
       </div>
       {conditions}
-      {eventCycle ? null : <CoverageCards typeId={type.id} figures={summary} />}
+      {eventCycle ? null : <CoverageLine typeId={type.id} figures={summary} />}
       <EntitlementTablesBlock data={data} typeFilter={type.id} highlightTable={sp.table} step={step} showConfigHealth={false} showBenefitSchemes={false} />
+      {eventCycle ? null : (
+        <EmployeeCoverage
+          key={type.id}
+          leaveType={{ id: type.id, name: type.name }}
+          tables={inForce.map(({ lineageId, name }) => ({ lineageId, name }))}
+          sections={data.criteriaSections}
+          today={data.today}
+          hasOwnEligibility={summary?.hasOwnEligibility ?? false}
+          following={followingTypes}
+        />
+      )}
       <OpenTableFromHash tables={openTables(data, type.id)} canCreate={!eventCycle} />
       <GoToLinkedPart />
     </>
