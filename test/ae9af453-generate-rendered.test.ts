@@ -79,8 +79,8 @@ function installRects() {
   (window as unknown as Watched).__rects = ({ root, within, leaveOut }) => {
     const out: Record<string, [number, number, number, number]> = {};
     const place = within ? document.querySelector(root) : null;
-    // Generate Entitlement's form has no box of its own (598a34e2): its first part stands at its corner.
-    const from = (place && getComputedStyle(place).display === 'contents' ? place.firstElementChild : place)?.getBoundingClientRect();
+    // Generate Entitlement's form has no box of its own (598a34e2): its steps stand at its corner.
+    const from = (place && getComputedStyle(place).display === 'contents' ? place.querySelector('[data-action-region]') : place)?.getBoundingClientRect();
     for (const el of document.querySelectorAll<HTMLElement>(`${root} :is([data-testid], [data-step], input, select, textarea, button, summary, nav, ul, th, legend, label, h1, h2, h3)`)) {
       const r = el.getBoundingClientRect();
       if ((r.width === 0 && r.height === 0) || el.matches('[data-testid="employee-picker-count"], [data-testid="generate-records-range"]') || (leaveOut && el.closest(leaveOut))) continue;

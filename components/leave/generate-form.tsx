@@ -394,35 +394,41 @@ export function GenerateForm({
       </Card>
 
       {/* Back on the left and Next on the right of every step, in one place: the bottom of the window. Why the button is off stands
-          beside it, and above both buttons where there is no room for it, so no word is cut and the buttons stay where they are. An
-          open list ends above the bar. */}
+          beside it, and below 1024 px on lines of its own above both, so no word is cut and the buttons stay where they are: there a
+          long name takes a second line inside its button and never sends it to another row. An open list ends above the bar. */}
       <div
         {...{ [FLOATING_BAR_ATTR]: '' }}
-        className="sticky bottom-0 z-20 mt-auto flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-card-foreground shadow-[0_-4px_12px_rgb(0_0_0/0.06)] lg:min-h-16 lg:flex-nowrap monolith:border-ink monolith:px-0 monolith:shadow-none"
+        className="sticky bottom-0 z-20 mt-auto flex shrink-0 flex-col gap-2 border-t border-border bg-card px-4 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-card-foreground shadow-[0_-4px_12px_rgb(0_0_0/0.06)] lg:min-h-16 lg:flex-row lg:items-center lg:justify-between lg:gap-4 monolith:border-ink monolith:px-0 monolith:shadow-none"
         data-testid="generate-footer"
       >
-        {at > 0 ? (
-          <Button type="button" variant="outline" className="shrink-0" onClick={() => show(STEP_KEYS[at - 1])}>
-            {t('adjustmentsBack')}
-          </Button>
-        ) : (
-          <span />
-        )}
         {said ? (
-          <span data-testid="generate-beside" className="w-full text-xs text-muted-foreground max-lg:order-first sm:text-sm lg:ml-auto lg:w-auto lg:min-w-0 lg:text-right">
-            {said}
-          </span>
+          <span data-testid="generate-beside" className="text-xs text-muted-foreground sm:text-sm lg:order-1 lg:ml-auto lg:min-w-0 lg:text-right">{said}</span>
         ) : null}
-        {step === 'process' ? (
-          // It takes the place of Next, so the second click of a double click on Next must not start the run.
-          <Button key="generate" type="submit" className="shrink-0" disabled={!canGenerate} onClick={(e) => e.detail > 1 && e.preventDefault()}>
-            {t('generateButton')}
-          </Button>
-        ) : (
-          <Button key="next" type="button" className="shrink-0" onClick={() => show(STEP_KEYS[at + 1])} disabled={step === 'employees' && nobodyPicked}>
-            {t('adjustmentsNext')}
-          </Button>
-        )}
+        <div className="flex items-end justify-between gap-4 lg:contents">
+          {at > 0 ? (
+            <Button type="button" variant="outline" className="shrink-0" onClick={() => show(STEP_KEYS[at - 1])}>
+              {t('adjustmentsBack')}
+            </Button>
+          ) : (
+            <span />
+          )}
+          {step === 'process' ? (
+            // It takes the place of Next, so the second click of a double click on Next must not start the run.
+            <Button
+              key="generate"
+              type="submit"
+              className="max-lg:h-auto! max-lg:min-h-9 max-lg:whitespace-normal max-lg:[overflow-wrap:anywhere] lg:order-2 lg:shrink-0 monolith:min-h-11"
+              disabled={!canGenerate}
+              onClick={(e) => e.detail > 1 && e.preventDefault()}
+            >
+              {t('generateButton')}
+            </Button>
+          ) : (
+            <Button key="next" type="button" className="shrink-0 lg:order-2" onClick={() => show(STEP_KEYS[at + 1])} disabled={step === 'employees' && nobodyPicked}>
+              {t('adjustmentsNext')}
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   );

@@ -92,7 +92,7 @@ const toggleType = async (locale: Locale, name: string) => {
 /** Everything on step 1 that is not a tag of a chosen leave type, from the form's own corner. The count of leave types is by its
  * row: its own words change with the number, and take one line or two. */
 const places = () => {
-  const from = form().firstElementChild!.getBoundingClientRect();
+  const from = form().querySelector('[data-action-region]')!.getBoundingClientRect();
   return [...form().querySelectorAll<HTMLElement>('select, button, h2, h3, dt, dd, [role="status"], [data-testid="generate-until-month"]')]
     .map((el) => (el.matches('span[role="status"]') ? el.parentElement! : el))
     .filter((el) => el.getClientRects().length > 0 && !el.closest('li'))
@@ -107,7 +107,7 @@ describe('the month field', () => {
     expect(before.length).toBeGreaterThan(10);
     const check = (what: string) => {
       for (const { el, at } of before.filter((b) => b.el.isConnected)) {
-        const from = form().firstElementChild!.getBoundingClientRect(), r = el.getBoundingClientRect();
+        const from = form().querySelector('[data-action-region]')!.getBoundingClientRect(), r = el.getBoundingClientRect();
         [r.left - from.left, r.top - from.top, r.height].forEach((v, i) => expect(Math.abs(v - at[i]), `${what}: ${el.tagName} ${(el.textContent ?? '').slice(0, 30)}`).toBeLessThanOrEqual(0.5));
       }
     };

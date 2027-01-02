@@ -49,7 +49,9 @@ const BOX: Record<GenerationTargetMode, string> = {
   criteria: 'grow shrink-0 basis-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)] max-h-[78rem]',
   individual: 'max-h-[clamp(14rem,calc(100dvh_-_var(--around)),78rem)]',
 };
-const AROUND = '[--around:34rem] monolith:[--around:42rem] sm:[--around:26rem] sm:monolith:[--around:32rem]';
+/** The highest case of the six languages that was measured (681, 596, 407 and 446 px), and room for a line more: a phone, a tablet, and
+ *  a computer in Atelier and Classic, and in Monolith. */
+const AROUND = '[--around:44rem] sm:[--around:39rem] lg:[--around:27rem] lg:monolith:[--around:30rem]';
 /** The names of the columns stay while the rows pass under them: nothing shows through, and the line below goes with them. */
 const headCls = cn(thCls, 'border-b-0! bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))] shadow-[inset_0_-1px_0_var(--border)] atelier:bg-sidebar');
 
@@ -134,7 +136,8 @@ export function GenerateSelection({
   return (
     <section aria-busy={busy} data-testid="generate-selected" className={cn('flex min-w-0 flex-col gap-2', mode !== 'individual' && 'grow')}>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p role="status" className={cn('flex min-h-10 min-w-0 flex-wrap items-baseline gap-x-2 text-sm transition-opacity', busy && 'opacity-60')}>
+        {/* Below 1280 px how they were chosen always has a line of its own, so longer words there move nothing. */}
+        <p role="status" className={cn('flex min-h-15 min-w-0 flex-col gap-x-2 text-sm transition-opacity xl:min-h-10 xl:flex-row xl:flex-wrap xl:items-baseline', busy && 'opacity-60')}>
           {selected === null ? (
             failed ? <SelectionFailed onRetry={list.refresh} /> : <span className="text-muted-foreground">{t('adjustmentsMatchedPending')}</span>
           ) : (
@@ -149,7 +152,7 @@ export function GenerateSelection({
             </>
           )}
         </p>
-        <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full shrink-0 sm:w-72" />
+        <PagedSearchBox list={list} label={tGenerate('search')} placeholder={tGenerate('search')} className="w-full shrink-0 sm:w-56 xl:w-72" />
       </div>
       {mode === 'tables' ? (
         // Its place is kept while the number is read, and where nobody is left out.
