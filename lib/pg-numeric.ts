@@ -54,6 +54,13 @@ export function coalescedNegatedSumText(values:readonly PgNumeric[]):string{
  * character, both across line breaks. A NULL value never matches (SQL unknown is not true in a WHERE). */
 export function sqlLike(value:string|null|undefined,pattern:string):boolean{
  if(value==null)return false;
+ let matcher=likeMatchers.get(pattern);
+ if(!matcher){matcher=likeMatcher(pattern);likeMatchers.set(pattern,matcher);}
+ return matcher.test(value);
+}
+/** One matcher for each pattern: the patterns are a few constants of the code, asked of every ledger row of a file. */
+const likeMatchers=new Map<string,RegExp>();
+function likeMatcher(pattern:string):RegExp{
  let source='';
  for(let index=0;index<pattern.length;index++){
   const character=pattern[index];
@@ -62,6 +69,6 @@ export function sqlLike(value:string|null|undefined,pattern:string):boolean{
   else if(character==='_')source+='[\\s\\S]';
   else source+=escapeRegExp(character);
  }
- return new RegExp('^'+source+'$','u').test(value);
+ return new RegExp('^'+source+'$','u');
 }
 const escapeRegExp=(text:string)=>text.replace(/[.*+?^${}()|[\]\\/-]/g,'\\$&');

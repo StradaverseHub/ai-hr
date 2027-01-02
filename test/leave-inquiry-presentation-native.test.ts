@@ -6,7 +6,7 @@ import * as database from '../db/client';
 import * as schema from '../db/schema';
 import {leaveInquiryContext,leaveInquirySnapshot,leaveInquiryBalancePairs,leaveInquiryBalancePairsTx,leaveInquiryRecordsPage,leaveInquiryRecordsPageTx,readLeaveInquiryPicker,readLeaveInquiryPickerTx} from '../core/leave-inquiry';
 import {listEmployees,leaveBalanceInquiryMembershipTx} from '../core/read';
-import {inquiryBalancePage} from '../app/leave/balance-rows/inquiry-data';
+import {inquiryBalanceFile} from '../app/leave/balance-rows/inquiry-data';
 import {parseInquiryQuery,InquiryQueryError} from '../lib/leave-inquiry-query';
 import {todayInKualaLumpur} from '../lib/hr-date';
 import {adminCtx,closeAll,migrateTestDb,owner,resetDb,seedBase,type Base} from './harness';
@@ -57,9 +57,9 @@ it('projects the same legacy rows without extra private fields, including ended/
 it('denies committed revocation before protected reads and retains actor/input/returned-row immutability',async()=>{
  const input=query({type:b.annualLeaveTypeId}),companies=[b.companyId],scope=await leaveInquiryContext(ctx,companies,input);
  scope.companyIds.push(foreignCompany);scope.employees[0].employmentId=foreignId;companies.length=0;
- const original=await leaveInquiryBalancePairs(ctx,scope,input,'en',{limit:25,offset:0});expect(original.total).toBe(124);
- original.rows[0].employee.employmentId=foreignId;original.rows[0].employee.name='Caller mutation';
- const stable=await leaveInquiryBalancePairs(ctx,scope,input,'en',{limit:25,offset:0});expect(stable.rows.every(row=>row.employee.employmentId!==foreignId&&row.employee.name!=='Caller mutation')).toBe(true);
+ const original=await leaveInquiryBalancePairs(ctx,scope,input,'en');expect(original).toHaveLength(124);
+ original[0].employee.employmentId=foreignId;original[0].employee.name='Caller mutation';
+ const stable=await leaveInquiryBalancePairs(ctx,scope,input,'en');expect(stable.every(row=>row.employee.employmentId!==foreignId&&row.employee.name!=='Caller mutation')).toBe(true);
  await expect(leaveInquiryBalancePairs({...ctx},{...scope},input,'en')).rejects.toBeInstanceOf(InquiryQueryError);
  const removed=await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId,b.adminUserId)).returning();
  const debug=database.client.options.debug,reads:string[]=[];database.client.options.debug=(_connection:number,text:string)=>{reads.push(text);};
@@ -76,9 +76,9 @@ it('lets an admitted coherent snapshot finish while the next snapshot denies the
  const input=query({type:b.annualLeaveTypeId});let removed:(typeof schema.roleAssignment.$inferSelect)[]=[];
  try{
   await leaveInquirySnapshot(ctx,[b.companyId],input,async(tx,scope)=>{
-   const before=await leaveInquiryBalancePairsTx(tx,ctx,scope,input,'en',{limit:25,offset:0});
+   const before=await leaveInquiryBalancePairsTx(tx,ctx,scope,input,'en');
    removed=await owner.db.delete(schema.roleAssignment).where(eq(schema.roleAssignment.appUserId,b.adminUserId)).returning();
-   const after=await leaveInquiryBalancePairsTx(tx,ctx,scope,input,'en',{limit:25,offset:0});expect(after).toEqual(before);
+   const after=await leaveInquiryBalancePairsTx(tx,ctx,scope,input,'en');expect(after).toEqual(before);
   });
   await expect(leaveInquiryContext(ctx,[b.companyId],input)).rejects.toBeInstanceOf(InquiryQueryError);
  }finally{if(removed.length)await owner.db.insert(schema.roleAssignment).values(removed);}
@@ -90,17 +90,17 @@ it('keeps context, eligibility and canonical hydration coherent across company a
  let previous:Awaited<ReturnType<typeof leaveInquiryContext>>|undefined;
  await leaveInquirySnapshot(ctx,[b.companyId],input,async(tx,scope)=>{
   previous=scope;
-  const before=await inquiryBalancePage(ctx,scope,input,'en',input.pq,tx);
-  expect(before.total).toBe(1);expect(before.rows[0].employee.company).toBe('Acme Sdn Bhd');expect(before.rows[0].leaveType).toBe('Annual Leave');
+  const before=await inquiryBalanceFile(ctx,scope,input,'en',tx);
+  expect(before).toHaveLength(1);expect(before[0].employee.company).toBe('Acme Sdn Bhd');expect(before[0].leaveType).toBe('Annual Leave');
   await owner.db.update(schema.employment).set({companyId:destination.id}).where(eq(schema.employment.id,ids[0]));
   await owner.db.update(schema.leaveType).set({name:'Changed after admission',eligibility:{gender:['male']}}).where(eq(schema.leaveType.id,b.annualLeaveTypeId));
-  expect(await inquiryBalancePage(ctx,scope,input,'en',input.pq,tx)).toEqual(before);
+  expect(await inquiryBalanceFile(ctx,scope,input,'en',tx)).toEqual(before);
  });
- // A prior context is selection intent only. The standalone page re-admits it,
+ // A prior context is selection intent only. The standalone file re-admits it,
  // so a transferred selected subject refuses rather than mixing old/new facts.
- await expect(inquiryBalancePage(ctx,previous!,input,'en')).rejects.toBeInstanceOf(InquiryQueryError);
+ await expect(inquiryBalanceFile(ctx,previous!,input,'en')).rejects.toBeInstanceOf(InquiryQueryError);
  const current=await leaveInquiryContext(ctx,[destination.id],input);
- expect((await inquiryBalancePage(ctx,current,input,'en')).rows).toEqual([]);
+ expect(await inquiryBalanceFile(ctx,current,input,'en')).toEqual([]);
 });
 
 it('loads one type catalogue per physical read and preserves old six-locale Unicode/deep ordering exactly',async()=>{
@@ -121,8 +121,8 @@ it('loads one type catalogue per physical read and preserves old six-locale Unic
    });
    const debug=database.client.options.debug,statements:string[]=[];database.client.options.debug=(_connection:number,text:string)=>{statements.push(text);};
    try{
-    const actual=await leaveInquiryBalancePairs(ctx,scope,query({sort,dir}),locale,{limit:25,offset:150});
-    expect(actual.total).toBe(expected.length);expect(actual.rows).toEqual(expected.slice(150,175));
+    const actual=await leaveInquiryBalancePairs(ctx,scope,query({sort,dir}),locale);
+    expect(actual).toEqual(expected);
     expect(statements.filter(text=>/from "leave_type"(?:\s|$)/.test(text))).toHaveLength(1);
    }finally{database.client.options.debug=debug;}
   }
@@ -197,8 +197,8 @@ it('re-admits standalone All and selected scopes after an actual company transfe
  await owner.db.update(schema.employment).set({companyId:destination.id}).where(eq(schema.employment.id,ids[0]));
  // The group-wide HR principal still has native RLS access to B, but the original
  // inquiry selection intent is A. A fresh physical read must not reuse A metadata.
- const after=await leaveInquiryBalancePairs(ctx,scope,all,'en',{limit:200,offset:0});
- expect(after.total).toBe(123);expect(after.rows.every(row=>row.employee.employmentId!==ids[0]&&row.employee.companyId===b.companyId)).toBe(true);
+ const after=await leaveInquiryBalancePairs(ctx,scope,all,'en');
+ expect(after).toHaveLength(123);expect(after.every(row=>row.employee.employmentId!==ids[0]&&row.employee.companyId===b.companyId)).toBe(true);
  expect((await leaveInquiryRecordsPage(ctx,scope,all)).total).toBe(0);
  await expect(leaveInquiryBalancePairs(ctx,single,selected,'en')).rejects.toThrow('Employee is unavailable in the selected companies');
  await expect(leaveInquiryRecordsPage(ctx,single,selected)).rejects.toThrow('Employee is unavailable in the selected companies');
@@ -219,7 +219,7 @@ it('binds borrowed contexts to their original physical transaction and denies cr
   await leaveInquirySnapshot(ctx,[b.companyId],input,async(other,current)=>{
    await expect(leaveInquiryBalancePairsTx(other,ctx,scope,input,'en')).rejects.toThrow('Forbidden');
    await expect(leaveInquiryRecordsPageTx(other,ctx,scope,input)).rejects.toThrow('Forbidden');
-   expect((await leaveInquiryBalancePairsTx(other,ctx,current,input,'en')).total).toBe(1);
+   expect(await leaveInquiryBalancePairsTx(other,ctx,current,input,'en')).toHaveLength(1);
   });
   expect(await leaveInquiryBalancePairsTx(original,ctx,scope,input,'en')).toEqual(before);
  });

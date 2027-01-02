@@ -25,7 +25,7 @@ import { asc, eq, getTableColumns, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { withTenant, type SessionContext, type Tx } from '../db/client';
 import { uuidArrayParam } from '../db/sql-arrays';
-import { assignment, employment, employmentTypeEnum, entitlementEligibilityRule, leaveType, person } from '../db/schema';
+import { employment, employmentTypeEnum, entitlementEligibilityRule, leaveType, person } from '../db/schema';
 import { isAdmin } from '../lib/authz-model';
 import { isCalendarDate } from '../lib/calendar-date';
 import { serviceYearsAt } from '../lib/completed-years';
@@ -61,11 +61,15 @@ import { hasAnyEligibilityRestriction, isLeaveEligible, type LeaveEligibility, t
 import { bandFor, isWellFormedBands, type ServiceBand } from './leave-compute';
 import { ORG_ASSIGNMENT_CRITERIA } from './leave-org-criteria';
 import {
-  ORG_DATED_ASSIGNMENT_CRITERIA,
   ORG_EMPLOYMENT_COLUMN_CRITERIA,
   ORG_PERSON_CRITERIA,
+  PLACEMENT_COLUMNS,
+  carriedAs,
+  carriedPlacements,
   narrowedOrgCriteriaAxes,
   orgCriteriaPredicate,
+  ownRows,
+  readsPlacement,
   type OrgCriteria,
 } from './org-criteria';
 
@@ -209,16 +213,6 @@ export const isSelecting = (config: Pick<CoverageConfig, 'defaultLineageId'>, ru
 
 // ── Details a selection filters by that may be missing ───────────────────────────────────────────────────────────────
 
-/** Selection field → its column on `assignment`. */
-const PLACEMENT_COLUMNS: ReadonlyMap<string, SQL> = new Map<string, SQL>([
-  ['departmentIds', sql`${assignment.departmentId}`],
-  ['employmentTypes', sql`${assignment.employmentType}`],
-  ...ORG_DATED_ASSIGNMENT_CRITERIA.map((c): [string, SQL] => [c.key, sql`${assignment[c.column]}`]),
-]);
-
-/** A personal detail as `emp` carries it, beside the employment's own columns. */
-const carriedAs = (c: (typeof ORG_PERSON_CRITERIA)[number]) => sql.identifier(`coverage_${c.key}`);
-
 /** "This employee has no value for `field`", or null for a field nobody can be without (the company, a status worked out from
  *  dates, the hire date and what is counted from it). A placement field is missing when NO assignment in force has it, the same
  *  rows the predicate accepts a value from. */
@@ -228,36 +222,6 @@ function missingFieldSql(field: string): SQL | null {
   for (const c of ORG_ASSIGNMENT_CRITERIA) if (c.key === field) return sql`coalesce(${employment[c.key]}, '') = ''`;
   for (const c of ORG_PERSON_CRITERIA) if (c.key === field) return sql`coalesce(employment.${carriedAs(c)}, '') = ''`;
   return null;
-}
-
-// ── One employee's own rows, for predicates written over `assignment` and `person` ───────────────────────────────────────
-
-/** Does any of these selection fields need the employee's assignments? */
-export const readsPlacement = (fields: ReadonlySet<string>): boolean => [...PLACEMENT_COLUMNS.keys()].some((field) => fields.has(field));
-
-/** The assignments in force at any time from `from` to `to`, carried in `emp`; the predicate asks its own day again. */
-export const carriedPlacements = (from: string, to: string = from): SQL =>
-  sql`array(select ea from assignment ea where ea.employment_id = employment.id and ea.superseded_at is null
-        and ea.valid_from <= ${to}::date and (ea.valid_to is null or ea.valid_to >= ${from}::date)) as coverage_placements`;
-
-/** The personal details these fields read, carried in `emp` from `person ep`. */
-export const carriedPersonal = (fields: ReadonlySet<string>): SQL[] =>
-  ORG_PERSON_CRITERIA.filter((c) => fields.has(c.key)).map((c) => sql`ep.${sql.identifier(person[c.column].name)} as ${carriedAs(c)}`);
-
-/**
- * `with …` giving the names `assignment` and `person` to ONE employee's own few rows, carried in `emp as employment`: what a
- * predicate asks of them is then asked of nobody else's. `name`: `person` also has the name, for a search.
- */
-export function ownRows(fields: ReadonlySet<string>, options: { name?: boolean } = {}): SQL {
-  const personal = [
-    ...ORG_PERSON_CRITERIA.filter((c) => fields.has(c.key)).map((c) => sql`employment.${carriedAs(c)} as ${sql.identifier(person[c.column].name)}`),
-    ...(options.name ? [sql`employment.coverage_name as full_name`] : []),
-  ];
-  const own = [
-    ...(readsPlacement(fields) ? [sql`assignment as (select * from unnest(employment.coverage_placements))`] : []),
-    ...(personal.length ? [sql`person as (select employment.person_id as id, ${sql.join(personal, sql`, `)})`] : []),
-  ];
-  return own.length ? sql`with ${sql.join(own, sql`, `)} ` : sql``;
 }
 
 /** 7ee0135e: the Job Grade whose table an employee keeps until their leave benefit date, joined to `employment` as `kept_table`.

@@ -1,10 +1,10 @@
 /** 274894d1 — why a replacement public holiday was given, moved, taken back or left open, in the words of the screens. Browser-safe.
  *  The keys live in the `replacementHoliday` texts; every reason the planner or HR's own decision can store has one. */
 import {formatDmy} from './date-display';
-import type {SkippedReplacementDay} from './holiday-replacement';
+import {REPLACEMENT_BEFORE_START,type SkippedReplacementDay} from './holiday-replacement';
 
 export const REPLACEMENT_REASON_KEYS={
- public_holiday_on_rest:'reasonRest',policy_unconfirmed:'reasonPolicy',jurisdiction_unclear:'reasonJurisdiction',source_unconfirmed:'reasonSource',source_collision_unclear:'reasonCollision',
+ public_holiday_on_rest:'reasonRest',[REPLACEMENT_BEFORE_START]:'reasonPolicy',jurisdiction_unclear:'reasonJurisdiction',source_unconfirmed:'reasonSource',source_collision_unclear:'reasonCollision',
  company_coverage_unknown:'reasonCoverage',assignment_missing:'reasonCoverage',assignment_ambiguous:'reasonCoverage',employment_unavailable:'reasonCoverage',assignment_company_changed:'reasonCompany',
  employment_company_changed:'reasonCompany',historical_schedule_policy_unknown:'reasonHistoricalSchedule',outside_tenure:'reasonTenure',unknown_schedule:'reasonSchedule',unknown_weekly_rest:'reasonSchedule',
  search_exhausted:'reasonExhausted',payroll_protected:'reasonPayroll',recorded_attendance:'reasonAttendance',source_no_longer_applicable:'reasonSourceChanged',source_date_changed:'reasonSourceDate',

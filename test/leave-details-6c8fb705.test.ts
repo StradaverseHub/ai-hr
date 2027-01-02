@@ -1,7 +1,8 @@
 /**
  * 6c8fb705 — Mine > Leave Details on a real database, through the page's own loader and the page itself.
  *
- *  1. THE FIGURES ARE HR'S for the same person and date, and the Excel file's.
+ *  1. THE FIGURES ARE HR'S for the same person and date, and the Excel file's. Only Taken also has the leave of earlier leave years, which the
+ *     sum in View Details names; HR's counts the leave year shown.
  *  2. THE SUM in View Details ends on the row's Available, with every part named, whatever happened to the leave.
  *  3. REPLACEMENT LEAVE: each credit once, a request waiting for approval never, and the summary equals the balance.
  *  4. LEAVE BOOKED LATER is named, not deducted, and moves to Taken when its date comes.
@@ -153,7 +154,9 @@ describe('1 · the figures', () => {
       const screen = await open(w.nurul, { asOf });
       expect(screen.rows.map((r) => r.leaveTypeId), 'the same rows in the same order as the file').toEqual(file.rows.map((r) => r.leaveTypeId));
       for (const r of screen.rows) for (const figure of LEAVE_DETAILS_FIGURES) {
-        const theirs = hr.get(r.leaveTypeId)![figure];
+        // The 4 days of Annual Leave taken the year before.
+        const earlier = figure === 'taken' && r.leaveTypeId === w.AL && asOf >= `${Y}-01-01` ? 4 : 0;
+        const inHrsRow = hr.get(r.leaveTypeId)![figure], theirs = earlier ? inHrsRow! + earlier : inHrsRow;
         expect(file.rows.find((f) => f.leaveTypeId === r.leaveTypeId)![figure], `${asOf} ${r.code} ${figure}: the file`).toBe(theirs);
         if (r.leaveTypeId === w.ML && r[figure] === null) expect([0, 3, -3, null], `${asOf} ${figure}: only a per-event zero, or what a pending application does to it`).toContain(theirs);
         else expect(r[figure], `${asOf} ${r.code} ${figure}`).toBe(theirs);

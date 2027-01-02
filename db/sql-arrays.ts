@@ -19,6 +19,13 @@ export function uuidArrayParam(ids: readonly string[]): SQL<string[]> {
   return sql<string[]>`${'{' + ids.join(',') + '}'}::uuid[]`;
 }
 
+/** `column = any($1::uuid[])` for a column that the table's own row policy already limits to a list of ids, as `leave_ledger` does with the
+ *  employments this login may read. An index on the column answers the policy's list; a second list makes it try every pair of the two
+ *  (10,000 by 10,000), so a long one is a hash join beside the policy's. For a few ids the pairs are fewer than everybody else's rows. */
+export function amongMany(column: SQL | { getSQL(): SQL }, ids: readonly string[]): SQL {
+  return ids.length <= 100 ? anyUuid(column, ids) : sql`${column} in (select unnest(${uuidArrayParam(ids)}))`;
+}
+
 /** `column = any($1::uuid[])`. An empty list matches nothing, exactly like `inArray(column, [])`. */
 export function anyUuid(column: SQL | SQL.Aliased | { getSQL(): SQL } | unknown, ids: readonly string[]): SQL {
   return sql`${column} = any(${uuidArrayParam(ids)})`;

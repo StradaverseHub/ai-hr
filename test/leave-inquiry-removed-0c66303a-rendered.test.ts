@@ -114,10 +114,13 @@ it('HR finds every part of Employee Leave Inquiry in its new place', async ({ si
     return page;
   };
   const settle = async (page: Page) => { await page.waitForLoadState('networkidle'); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(600); };
+  /** A press before React holds the button is lost, and a slow page can be quiet before it does. */
+  const hydrated = (at: Locator) => expect.poll(() => at.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactFiber'))), { timeout: 60_000 }).toBe(true);
   const open = async (page: Page, address: string, ready: string) => {
     expect((await preview!.goto(page, address, { waitUntil: 'domcontentloaded' }))?.status(), address).toBe(200);
     await page.getByTestId(ready).first().waitFor();
     await settle(page);
+    await hydrated(page.getByTestId(ready).first());
     expect(await page.locator('body').innerText()).not.toMatch(/MISSING_MESSAGE|INVALID_MESSAGE|Application error/);
   };
   const shot = (page: Page, name: string) => page.screenshot({ path: join(evidence, `0c66303a-${name}.png`), animations: 'disabled' });
@@ -140,7 +143,9 @@ it('HR finds every part of Employee Leave Inquiry in its new place', async ({ si
       await shot(page, `management-${width}-${locale}-nobody`);
       // Choosing somebody: on a wide screen the list is beside the page, and nothing of the title moves in any frame.
       await watchPlaces(page, 'main [data-page-header] h1, main [data-testid="leave-balances-export"]');
-      await page.locator('main button', { hasText: 'Nurul Aina' }).first().click();
+      const nurul = page.locator('main button', { hasText: 'Nurul Aina' }).first();
+      await hydrated(nurul);
+      await nurul.click();
       await page.getByTestId('leave-management-header').waitFor();
       await settle(page);
       const held = moved(await placesSeen(page));

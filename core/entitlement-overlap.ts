@@ -53,14 +53,10 @@ import {
   type SelectionOp,
 } from './employee-selection';
 import {
-  carriedPersonal,
-  carriedPlacements,
   coverageCtes,
   isSelecting,
   keptGradeJoin,
   overlappingTables,
-  ownRows,
-  readsPlacement,
   selectedByGrade,
   type CoverageConfig,
 } from './entitlement-coverage';
@@ -74,7 +70,15 @@ import {
   type LeaveTypeSelections,
 } from './entitlement-selection-check';
 import { lockLeaveDependencyConfigurationWaitTx } from './leave-dependency-lock';
-import { narrowedOrgCriteriaAxes, orgCriteriaPredicate, type OrgCriteria } from './org-criteria';
+import {
+  carriedPersonal,
+  carriedPlacements,
+  narrowedOrgCriteriaAxes,
+  orgCriteriaPredicate,
+  ownRows,
+  readsPlacement,
+  type OrgCriteria,
+} from './org-criteria';
 
 /**
  * A move that was refused, with nothing written.

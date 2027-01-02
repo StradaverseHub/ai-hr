@@ -48,7 +48,8 @@ const derivation = {
 const breakdown = {
   leaveTypeId: AL, leaveType: 'Fictional Annual', asOf: '2026-06-15', cycleStart: '2026-01-01', eligibleDays: 18,
   entitlement: { annualEntitlementDays: 18, prorated: false, eligibleCalendarDays: null, daysInLeaveYear: null, unroundedEntitlementDays: 18, displayEntitlementDays: 18, roundingApplied: false },
-  carriedForward: 4, carryForwardRemaining: 1, carryForwardExpiryDate: '2026-03-31', broughtForward: 3, configAdjustmentItems: [], derivation,
+  currentYearEntitlement: 7.5, carriedForward: 3, carryForwardRemaining: 1, carryForwardExpiryDate: '2026-03-31', broughtForward: 4, forfeited: 3, forfeitedThisCycle: 3,
+  configAdjustmentItems: [], derivation,
 };
 const row = (over: Partial<LeaveEntitlementOverviewRow> = {}): LeaveEntitlementOverviewRow => ({
   leaveTypeId: AL, leaveType: 'Fictional Annual', code: 'FAL', entitlementYear: '2026', cycleStart: '2026-01-01', cycleEnd: '2026-12-31',
@@ -119,7 +120,10 @@ describe('e69ea031 Leave Entitlement Details', () => {
 
   it('lists each movement\'s records: brought forward, forfeits by kind, adjustments with who and when, taken and pending', async () => {
     await show();
-    expect(['ytdEntitled', 'broughtForward', 'forfeitedBf', 'adjustment', 'taken', 'pending'].map(figure)).toEqual(['7.50', '3.00', '3.00', '2.50', '2.00', '1.00']);
+    expect(['ytdEntitled', 'broughtForward', 'forfeitedBf', 'adjustment', 'taken', 'pending'].map(figure)).toEqual(['7.50', '4.00', '3.00', '2.50', '2.00', '1.00']);
+    // 4 days were left, of which the limit let 3 through: the day over it is among the expired ones, so the line starts with all 4.
+    expect(screen.getByTestId('leave-details-movement-broughtForward').textContent).toContain('Balance from the leave year before');
+    expect(screen.getByTestId('leave-details-bf').textContent).toContain('Within the limit3.00');
     expect(screen.getByTestId('leave-details-bf').textContent).toContain('Carried from the leave year ending 2025-12-31');
     expect(screen.getByTestId('leave-details-bf').textContent).toContain('2026-03-31');
     const forfeits = within(screen.getByTestId('leave-details-forfeits')).getAllByRole('row').slice(1).map((r) => r.textContent);
@@ -171,7 +175,7 @@ describe('e69ea031 Leave Entitlement Details', () => {
   });
 
   it('says so when a list is empty', async () => {
-    const empty = { ...breakdown, carriedForward: 0, broughtForward: 0,
+    const empty = { ...breakdown, carriedForward: 0, broughtForward: 0, forfeited: 0, forfeitedThisCycle: 0,
       derivation: { ...derivation, earned: { ...derivation.earned, credits: [] }, adjustments: { manual: [], system: [] }, pending: [], forfeited: [] } };
     await show(open(row({ breakdown: empty as never }), records({ adjustments: [], applications: [] })));
     expect(screen.getByTestId('leave-details-no-credits').textContent).toBe('No entitlement credits in this leave year');
@@ -185,7 +189,7 @@ describe('e69ea031 Leave Entitlement Details', () => {
 
   it('keeps every figure when the records read failed, and offers Retry where records are missing', async () => {
     await show(open(row(), null));
-    expect(['broughtForward', 'taken'].map(figure)).toEqual(['3.00', '2.00']);
+    expect(['broughtForward', 'taken'].map(figure)).toEqual(['4.00', '2.00']);
     const errors = screen.getAllByTestId('leave-details-records-error');
     expect(errors.length).toBeGreaterThanOrEqual(2);
     for (const e of errors) expect(within(e).getByRole('link', { name: 'Retry' }).getAttribute('href')).toBe(RETRY);
@@ -197,6 +201,38 @@ describe('e69ea031 Leave Entitlement Details', () => {
     expect(screen.getByTestId('leave-details-borrower-taken').textContent).toBe("These days are counted in Fictional Medical Pool's balance.");
     expect(screen.queryByTestId('leave-details-taken')).toBeNull();
     expect(document.querySelector('[data-field="available"] dd')!.textContent).toBe('Uses Fictional Medical Pool balance · -0.25');
+    // Brought forward, expired and adjustment are the pool's, as on the overview: nothing of them stands here, nor the days another type took.
+    expect(['broughtForward', 'forfeitedBf', 'adjustment'].map(figure)).toEqual(['—', '—', '—']);
+    expect(['leave-details-bf', 'leave-details-forfeits', 'leave-details-adjustments'].map((id) => screen.queryByTestId(id))).toEqual([null, null, null]);
+  });
+
+  it('gives whatever keeps two figures of the screen from adding up a line of its own, and none when there is nothing to say', async () => {
+    const extra = ['rounding', 'share', 'noLongerShared', 'withoutBalance', 'pendingShare'];
+    await show();
+    expect(extra.map((key) => screen.queryByTestId(`leave-details-movement-${key}`))).toEqual([null, null, null, null, null]);
+    expect(screen.queryByTestId('leave-details-forfeit-counted')).toBeNull();
+    cleanup();
+    const contributions = [{ leaveTypeId: ML, leaveType: 'Fictional Medical', code: 'FML', share: 1.5, pendingShare: 0.5 }];
+    const use = { withoutBalance: [{ filedTypeId: ML, balanceTypeId: null, on: '2026-04-02', days: 1 }, { filedTypeId: AL, balanceTypeId: null, on: '2026-03-10', days: 0.5 }],
+      noLongerShared: [{ leaveTypeId: REQ, leaveType: 'Fictional Former', days: 2 }] };
+    await show(open(row({
+      ytdEntitled: 8, taken: 2.5, share: 1.5, pendingShare: 0.5, leaveYearUse: use, breakdown: { ...breakdown, forfeited: 4 } as never,
+      sharedBalance: { sourceLeaveTypeId: AL, sourceLeaveTypeName: 'Fictional Annual', contributingLeaveTypes: ['Fictional Annual', 'Fictional Medical'], contributions },
+      hrExplanation: { sharedBalance: null, entitlementFromPool: null, leaveYearUse: { withoutBalance: 1.5, noLongerShared: 2 } },
+    })));
+    expect(extra.map((key) => screen.getByTestId(`leave-details-movement-${key}`).firstElementChild!.textContent)).toEqual([
+      '−minus Rounding0.50', '−minus Used by other leave types sharing this balance1.50', '−minus Used by leave types that no longer share this balance2.00',
+      '+plus Taken without using this balance1.50', '−minus Pending in other leave types0.50',
+    ]);
+    const lines = (id: string) => [...screen.getByTestId(id).querySelectorAll('tbody tr')].map((r) => r.textContent);
+    expect(lines('leave-details-shared-use')).toEqual(['Fictional Medical1.50']);
+    expect(lines('leave-details-no-longer-shared')).toEqual(['Fictional Former2.00']);
+    expect(lines('leave-details-without-balance')).toEqual(['2026-03-100.50', '2026-04-021.00']);
+    expect(lines('leave-details-pending-shared')).toEqual(['Fictional Medical0.50']);
+    // Under Leave Taken only the days of this leave type itself; the pool's 2 days that were deducted are in the list above them.
+    expect(lines('leave-details-taken-without-balance')).toEqual(['2026-03-100.50']);
+    expect(screen.getByTestId('leave-details-movement-rounding').textContent).toContain('The balance counts the exact 7.50.');
+    expect(screen.getByTestId('leave-details-forfeit-counted').textContent).toBe('Another 1.00 are over the limit or expired, and still count in the balance.');
   });
 
   it('highlights the open row, and switching leave type hides the previous details but not the overview', async () => {

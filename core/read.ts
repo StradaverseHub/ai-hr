@@ -157,7 +157,7 @@ import {
   explainEntitlementEligibilitiesTx,
   explainEntitlementEligibility,
 } from './entitlement-template';
-import type { OwnLeaveInputs } from './own-leave-inputs';
+import type { ManyOwnLeaveInputs, OwnLeaveInputs } from './own-leave-inputs';
 import { stagedHomeReads } from './calendar-window-inputs';
 // r303 (31492f74) — the per-line working HR's Leave Summary sentences are rendered from. Type only: the
 // renderer is a pure client-safe module and this read builds its input from the locals behind each figure.
@@ -234,7 +234,7 @@ import {
 } from '../db/schema';
 import { payrollHistoryEffectiveBatch } from '../db/schema';
 import { ALL_ROW_CEILING, cappedTotal, keysetReadLimit, keysetSlice, listCountCap, type KeysetPageQuery, type KeysetRead } from '../lib/pagination';
-import { anyUuid, uuidArrayParam } from '../db/sql-arrays';
+import { amongMany, anyUuid, uuidArrayParam } from '../db/sql-arrays';
 import { daysEnteredByHr } from '../db/toil-accrual-sql';
 import { employmentSearchNarrowingTx } from './employment-search';
 import { daysInMonth } from './payroll';
@@ -3229,7 +3229,7 @@ function leaveRequestSortKey(sort: string | undefined) {
  *  listLeaveRequestsPageTx (the chosen column in the chosen direction, then newest application first, then id),
  *  continuing after (or, backwards, before) an anchor request read under the viewer's own row security, with a
  *  total that is exact below the count cap and "cap+" above it (`exactCount` lifts the cap). An invisible or
- *  removed anchor serves the first page. Exports and the mobile history keep listLeaveRequestsPageTx. */
+ *  removed anchor serves the first page. The mobile history keeps listLeaveRequestsPageTx. */
 export async function listLeaveRequestsKeysetPageTx(
   tx: Tx, ctx: SessionContext, p: Omit<LeaveRequestPageOptions, 'limit' | 'offset' | 'before'>,
   q: Pick<KeysetPageQuery, 'limit' | 'after' | 'before' | 'last' | 'exactCount' | 'size'>,
@@ -4392,43 +4392,46 @@ async function earnedRecalcDaysBy(tx: Tx, employmentIds: string[], asOf?: string
   return out;
 }
 
-/** HR inquiry row membership only. Bounded employment chunks; figures remain owned by leaveBalances.
- * Matches its includeHidden/includeArchived/includeIneligible HR contract, including zero eligible rows.
+/** One line of HR's file of leave balances: an employee and a leave type. */
+export type InquiryMembershipLine = { employmentId: string; leaveTypeId: string; code: string; leaveType: string };
+/** Which employees have a line for which leave type in HR's file of leave balances; the figures remain owned by leaveBalances.
+ * Matches its includeHidden/includeArchived/includeIneligible HR contract, including zero eligible rows. The number of statements does not grow
+ * with the employees (0c66303a). `leaveTypeIds`: these leave types alone. `keep` is the file's own question about a line; `found` hears how many
+ * it kept so far, first of the leave types that apply to the employees and only then of their history, so a file that is too long is
+ * refused before any history is read.
  */
 export function leaveBalanceInquiryMembership(ctx: SessionContext, employmentIds: string[], asOf: string, locale: string) {
   return withTenant(ctx, tx => leaveBalanceInquiryMembershipTx(tx, ctx, employmentIds, asOf, locale));
 }
-export async function leaveBalanceInquiryMembershipTx(tx: Tx, ctx: SessionContext, employmentIds: string[], asOf: string, locale: string) {
-  if (employmentIds.length > 100) throw new Error('Inquiry membership chunk exceeds 100 employments');
-    if (!employmentIds.length) return [];
-    return leaveBalanceInquiryMembershipRowsTx(tx,ctx,employmentIds,asOf,locale,leaveInquiryMembershipTypesTx(tx));
-}
-function leaveInquiryMembershipTypesTx(tx:Tx){
- return tx.select({ id: leaveType.id, name: leaveType.name, code: leaveType.code, i18n: leaveType.i18n, eligibility: leaveType.eligibility, followReplacementCredit: leaveType.followReplacementCredit, archivedAt: leaveType.archivedAt }).from(leaveType);
-}
-/** The catalogue is private to this physical transaction/read invocation. It is
- * neither caller-provided eligibility nor a cross-request authorization cache. */
-export async function createLeaveInquiryMembershipReaderTx(ctx:SessionContext,tx:Tx,asOf:string,locale:string){
- ctx=structuredClone(ctx);await assertReadCompositionPrincipalTx(tx,ctx);
- const types=await leaveInquiryMembershipTypesTx(tx);
- return (employmentIds:readonly string[])=>{
-  const ids=employmentIds.slice();
-  if(ids.length>100)throw new Error('Inquiry membership chunk exceeds 100 employments');
-  return ids.length?leaveBalanceInquiryMembershipRowsTx(tx,ctx,ids,asOf,locale,types):Promise.resolve([]);
- };
-}
-async function leaveBalanceInquiryMembershipRowsTx(tx:Tx,ctx:SessionContext,employmentIds:string[],asOf:string,locale:string,
- typeRead:ReturnType<typeof leaveInquiryMembershipTypesTx>|Awaited<ReturnType<typeof leaveInquiryMembershipTypesTx>>){
-    const [types, profiles, ledger, pending] = await Promise.all([
-      typeRead,
-      tx.select({ employmentId: employment.id, gender: person.gender, marital: person.maritalStatus, hiredOn: employment.hiredOn, orgDivision: employment.orgDivision, orgBranch: employment.orgBranch, orgRegion: employment.orgRegion, orgLine: employment.orgLine, orgSection: employment.orgSection, orgTeam: employment.orgTeam, orgBase: employment.orgBase, employmentCategory: employment.employmentCategory }).from(employment).innerJoin(person, eq(person.id, employment.personId)).where(inArray(employment.id, employmentIds)),
-      tx.selectDistinct({ employmentId: leaveLedger.employmentId, leaveTypeId: leaveLedger.leaveTypeId }).from(leaveLedger).where(and(inArray(leaveLedger.employmentId, employmentIds), lte(leaveLedger.effectiveOn, asOf))),
-      tx.selectDistinct({ employmentId: leaveRequest.employmentId, leaveTypeId: leaveRequest.leaveTypeId }).from(leaveRequest).where(and(inArray(leaveRequest.employmentId, employmentIds), eq(leaveRequest.status, 'pending'), lte(leaveRequest.startDate, asOf))),
-    ]);
-    const historical = new Set([...ledger, ...pending].map(r => `${r.employmentId}|${r.leaveTypeId}`));
-    // b3a88b4c — a following Replacement Leave type is a line for whoever its audience names, as in leaveBalances (today).
-    const audience = await replacementLeaveAudienceForTypesTx(tx, ctx, types.filter(type => type.archivedAt == null), employmentIds, todayInKualaLumpur());
-    return profiles.flatMap(emp => types.filter(lt => historical.has(`${emp.employmentId}|${lt.id}`) || (lt.archivedAt == null && maySeeLeaveType(audience, lt, emp.employmentId, () => isProfileEligible(lt.eligibility as LeaveEligibility | null, emp, 'exclude')))).map(lt => ({ employmentId: emp.employmentId, leaveTypeId: lt.id, code: lt.code ?? '', leaveType: pickName(lt.name, lt.i18n, locale) })));
+export async function leaveBalanceInquiryMembershipTx(tx: Tx, ctx: SessionContext, employmentIds: readonly string[], asOf: string, locale: string,
+  file: { leaveTypeIds?: readonly string[]; keep?: (line: InquiryMembershipLine) => boolean; found?: (lines: number) => void } = {}): Promise<InquiryMembershipLine[]> {
+  const lines: InquiryMembershipLine[] = [];
+  if (!employmentIds.length) return lines;
+  const types = (await tx.select({ id: leaveType.id, name: leaveType.name, code: leaveType.code, i18n: leaveType.i18n, eligibility: leaveType.eligibility, followReplacementCredit: leaveType.followReplacementCredit, archivedAt: leaveType.archivedAt }).from(leaveType))
+    .filter((lt) => !file.leaveTypeIds?.length || file.leaveTypeIds.includes(lt.id));
+  if (!types.length) return lines;
+  const profiles = await tx.select({ employmentId: employment.id, gender: person.gender, marital: person.maritalStatus, hiredOn: employment.hiredOn, orgDivision: employment.orgDivision, orgBranch: employment.orgBranch, orgRegion: employment.orgRegion, orgLine: employment.orgLine, orgSection: employment.orgSection, orgTeam: employment.orgTeam, orgBase: employment.orgBase, employmentCategory: employment.employmentCategory }).from(employment).innerJoin(person, eq(person.id, employment.personId)).where(anyUuid(employment.id, employmentIds));
+  const inUse = types.filter((type) => type.archivedAt == null);
+  // b3a88b4c — a following Replacement Leave type is a line for whoever its audience names, as in leaveBalances (today).
+  const audience = await replacementLeaveAudienceForTypesTx(tx, ctx, inUse, employmentIds, todayInKualaLumpur());
+  const listed = new Set<string>();
+  const add = (employmentId: string, lt: (typeof types)[number]) => {
+    listed.add(`${employmentId}|${lt.id}`);
+    const line = { employmentId, leaveTypeId: lt.id, code: lt.code ?? '', leaveType: pickName(lt.name, lt.i18n, locale) };
+    if (file.keep && !file.keep(line)) return;
+    lines.push(line);
+    file.found?.(lines.length);
+  };
+  for (const emp of profiles) for (const lt of inUse) {
+    if (maySeeLeaveType(audience, lt, emp.employmentId, () => isProfileEligible(lt.eligibility as LeaveEligibility | null, emp, 'exclude'))) add(emp.employmentId, lt);
+  }
+  const typeIds = types.map((type) => type.id), typeById = new Map(types.map((type) => [type.id, type])), people = new Set(profiles.map((emp) => emp.employmentId));
+  const held = await tx.selectDistinct({ employmentId: leaveLedger.employmentId, leaveTypeId: leaveLedger.leaveTypeId }).from(leaveLedger).where(and(amongMany(leaveLedger.employmentId, employmentIds), anyUuid(leaveLedger.leaveTypeId, typeIds), lte(leaveLedger.effectiveOn, asOf)));
+  const waiting = await tx.selectDistinct({ employmentId: leaveRequest.employmentId, leaveTypeId: leaveRequest.leaveTypeId }).from(leaveRequest).where(and(anyUuid(leaveRequest.employmentId, employmentIds), anyUuid(leaveRequest.leaveTypeId, typeIds), eq(leaveRequest.status, 'pending'), lte(leaveRequest.startDate, asOf)));
+  for (const { employmentId, leaveTypeId } of [...held, ...waiting]) {
+    if (people.has(employmentId) && !listed.has(`${employmentId}|${leaveTypeId}`)) add(employmentId, typeById.get(leaveTypeId)!);
+  }
+  return lines;
 }
 
 /**
@@ -6509,6 +6512,37 @@ export async function leaveEntitlementBreakdownsTx(
     }
     return breakdowns;
   }
+}
+
+/**
+ * 0c66303a — THE BALANCES AND THE BREAKDOWNS OF MANY EMPLOYEES AS AT ONE DAY, for the file of leave balances. `inputs` holds their leave rows, read
+ * together (readManyOwnLeaveInputsTx, core/own-leave-inputs.ts). What is given for one employee is `leaveBalancesTx` and
+ * `leaveEntitlementBreakdownTx` over that employee's own rows, so no figure is worked out a second way and none of it sends a statement.
+ * Read here once for all of them: the entitlement resolver, whose every answer is per (employment, leave type), and who may see a leave type
+ * that follows Replacement Credit.
+ */
+export async function leaveBalancesOfManyTx(
+  tx: Tx,
+  ctx: SessionContext,
+  employmentIds: readonly string[],
+  locale: string,
+  opts: Omit<LeaveBalanceReadOptions, 'asOf' | 'replacementAudience'>,
+  inputs: ManyOwnLeaveInputs,
+) {
+  const asOf = inputs.through;
+  const templates = await buildTemplateEntitlementResolver(tx, { employmentIds: [...employmentIds], leaveTypeIds: inputs.catalogue.types.map((type) => type.id), asOf }, inputs.catalogue);
+  const replacementAudience = sharedReplacementLeaveAudience(employmentIds);
+  let types: Map<string, BreakdownTypeRow> | undefined;
+  return async (employmentId: string) => {
+    const own = inputs.of(employmentId);
+    types ??= new Map(own.typeRows<BreakdownTypeRow>(breakdownTypeColumns()).map((type) => [type.id, type]));
+    const [emp] = own.employmentRows<BreakdownEmploymentRow>(breakdownEmploymentColumns());
+    return {
+      balances: await leaveBalancesTx(tx, ctx, employmentId, locale, { ...opts, asOf, replacementAudience }, own),
+      // The reasons why no table applies are a screen's: a file has no place for them.
+      breakdown: (leaveTypeId: string) => leaveEntitlementBreakdownTx(tx, ctx, employmentId, leaveTypeId, asOf, locale, {}, { type: types!.get(leaveTypeId), emp, templates, own, reasonsLater: true }),
+    };
+  };
 }
 
 // RL Control Engine (0113): the active-vs-expired replacement-leave split, sourced from the toil_accrual

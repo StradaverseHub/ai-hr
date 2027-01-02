@@ -17,18 +17,16 @@ import { inArray, isNull, and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '../db/client';
 import { entitlementEligibilityRule, entitlementTemplate, leaveType } from '../db/schema';
 import { leaveTypeHasNoBalance } from '../lib/leave-entitlement-type';
+import { eligibilityRuleColumns, eligibilityRuleOf, keptGradeJoin, selectedByGrade } from './entitlement-coverage';
+import { heldByRule } from './entitlement-rule-people';
 import {
   carriedPersonal,
   carriedPlacements,
-  eligibilityRuleColumns,
-  eligibilityRuleOf,
-  keptGradeJoin,
+  narrowedOrgCriteriaAxes,
+  orgCriteriaPredicate,
   ownRows,
   readsPlacement,
-  selectedByGrade,
-} from './entitlement-coverage';
-import { heldByRule } from './entitlement-rule-people';
-import { narrowedOrgCriteriaAxes, orgCriteriaPredicate } from './org-criteria';
+} from './org-criteria';
 
 export type InEntitlementTables = {
   /** Everybody in a table of one of the leave types on one of the days, in the order of their ids. */

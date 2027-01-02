@@ -1,6 +1,6 @@
 /** 274894d1 — what a roster change does to replacement public holidays: the shape the server answers with and the screens show.
  * Browser-safe. The service is core/roster-replacement-holidays.ts. */
-import type {SkippedReplacementDay} from './holiday-replacement';
+import {REPLACEMENT_BEFORE_START,type SkippedReplacementDay} from './holiday-replacement';
 
 /** assign: a public holiday gets its replacement public holiday; move: it gets another day; takeBack: it has none any more;
  *  review: nothing is assigned, or the day stays, and HR (or a rule) decides. */
@@ -40,7 +40,5 @@ export function replacementListHref(p:{code?:string|null;year?:string}={}){
  const query=new URLSearchParams({...(p.code?{q:p.code}:{}),...(p.year?{year:p.year}:{})}).toString();
  return REPLACEMENT_LIST_PATH+(query?`?${query}`:'');
 }
-/** The public holiday is before the date public holidays move from: it stays where it is, and nobody has to decide anything. */
-export const REPLACEMENT_BEFORE_START='policy_unconfirmed';
 /** Reasons that wait for no decision of HR: the public holiday is before the start, or its date is not confirmed yet. */
 export const REPLACEMENT_WAITING_REASONS:readonly string[]=[REPLACEMENT_BEFORE_START,'source_unconfirmed'];

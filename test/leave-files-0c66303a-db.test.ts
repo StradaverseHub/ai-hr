@@ -199,6 +199,16 @@ describe('the file of leave records', () => {
     expect((await ask(newRecords, 'statuses=all')).headers.get('content-disposition')).toBe(`attachment; filename="leave-records-all-statuses-${day}.csv"`);
   });
 
+  it('at its former address still is of one employee, of several statuses at once, and in the order that was chosen', async () => {
+    const [ben] = await owner.client<{ id: string }[]>`select employment_id as id from leave_request where id = ${ERRAND}::uuid`;
+    for (const [query, rows] of [
+      [`emp=${ben!.id}`, ['errand', 'refused']], ['status=rejected&status=cancelled', ['givenBack', 'refused']],
+      ['sort=start&dir=asc', ['trip', 'urgent', 'fever', 'refused', 'errand', 'givenBack', 'moving']],
+      // The applications of one employee stand together, the latest first.
+      ['sort=name&dir=asc', ['fever', 'trip', 'urgent', 'givenBack', 'moving', 'errand', 'refused']],
+    ] as const) expect((await file(oldRecords, query)).rows, query).toEqual(rowsOf(rows));
+  });
+
   it('holds what the filters of the page hold, as the page itself asks for it, and not only the page that is open', async () => {
     // The address of the second page of a list, with a panel open: the file is the whole list.
     const query = parseApplicationStatusQuery({ status: 'approved', from: '2026-12-01', size: '50', page: '2', after: ERRAND, request: URGENT });
@@ -401,9 +411,12 @@ describe('a file of more than 10,000 requests', () => {
       expect([res.status, await res.text()]).toEqual([400, 'Export exceeds 10,000 rows. Narrow the filters and try again.']);
     }
     await owner.client`delete from leave_request where id in (select id from leave_request where reason='Fictional' limit 1)`;
+    const files = [];
     for (const [get, query] of [[newRecords, 'statuses=all'], [oldRecords, '']] as const) {
       const { rows } = await file(get, query);
       expect([rows.length, rows.slice(0, 7)]).toEqual([10_000, rowsOf(['errand', 'moving', 'fever', 'urgent', 'givenBack', 'refused', 'trip'])]);
+      files.push(rows);
     }
+    expect(files[1], 'row by row, also where one step of 2,000 rows ends and the next begins').toEqual(files[0]);
   }, 120_000);
 });

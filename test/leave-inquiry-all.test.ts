@@ -7,10 +7,10 @@ import { hireEmployee } from '../core/org';
 import { setLeaveTypeRules, updateLeaveType } from '../core/admin';
 import { decideLeave, openLeaveYear, requestLeave } from '../core/leave';
 import { todayInKualaLumpur } from '../lib/hr-date';
-import { leaveInquiryContext, leaveInquiryBalancePairs, leaveInquiryRecordsPage, collectInquiryExport } from '../core/leave-inquiry';
+import { leaveInquiryContext, leaveInquiryBalancePairs, leaveInquiryRecordsKeysetPageTx, leaveInquiryRecordsPage, leaveInquirySnapshotForContext, collectInquiryExport } from '../core/leave-inquiry';
 import { leaveBalances, leaveBalancesTx, leaveEntitlementBreakdown, leaveEntitlementBreakdownTx } from '../core/read';
 import { withTenant } from '../db/client';
-import { inquiryBalancePage } from '../app/leave/balance-rows/inquiry-data';
+import { inquiryBalanceFile } from '../app/leave/balance-rows/inquiry-data';
 import { employeeBalanceRows } from '../app/leave/balance-rows/rows';
 import { parseInquiryQuery, inquiryDate } from '../lib/leave-inquiry-query';
 import { adminCtx, migrateTestDb, resetDb, seedBase, seedEntitlement, closeAll, owner, type Base } from './harness';
@@ -57,30 +57,30 @@ describe('23e87eef: authorized All/single inquiry', () => {
     const scope = await leaveInquiryContext(mixed, [b.companyId, company2], q()); expect(scope.companyIds).toEqual([b.companyId]);
     await expect(leaveInquiryContext(mixed, [b.companyId, company2], q({ emp: other }))).rejects.toThrow();
     const deptQuery = q({ department: b.deptA, type: b.annualLeaveTypeId });
-    expect((await leaveInquiryBalancePairs(mixed, scope, deptQuery, 'en')).total).toBe(1);
+    expect(await leaveInquiryBalancePairs(mixed, scope, deptQuery, 'en')).toHaveLength(1);
   });
   it('empty scope returns no rows; immutable authorized snapshot ignores caller mutations', async () => {
-    const scope = await leaveInquiryContext(ctx, [], q()); expect((await leaveInquiryBalancePairs(ctx, scope, q(), 'en')).total).toBe(0);
+    const scope = await leaveInquiryContext(ctx, [], q()); expect(await leaveInquiryBalancePairs(ctx, scope, q(), 'en')).toEqual([]);
     expect((await leaveInquiryRecordsPage(ctx, scope, q({}, 'records'))).total).toBe(0);
     const safe = await leaveInquiryContext(ctx, [b.companyId], q({}, 'records')); safe.companyIds.push(company2);
     expect((await leaveInquiryRecordsPage(ctx, safe, q({}, 'records'))).rows.every(r => r.employmentId !== other)).toBe(true);
   });
-  it('counts >100 employments in bounded chunks and pages duplicate names without missing or duplicate pairs', async () => {
+  it('lists >100 employments, duplicate names among them, without missing or duplicate pairs', async () => {
     const query = q({ type: b.annualLeaveTypeId }); const scope = await leaveInquiryContext(ctx, [b.companyId], query);
-    const first = await leaveInquiryBalancePairs(ctx, scope, query, 'en'); expect(first.rows).toHaveLength(50); expect(first.total).toBe(104);
-    const all = await collectInquiryExport(window => leaveInquiryBalancePairs(ctx, scope, query, 'en', window)); expect(all).toHaveLength(104);
+    const all = await leaveInquiryBalancePairs(ctx, scope, query, 'en'); expect(all).toHaveLength(104);
     expect(new Set(all.map(r => `${r.employee.employmentId}|${r.leaveTypeId}`)).size).toBe(104); expect(all.some(r => r.employee.employmentId === empty)).toBe(false);
-    const second = await leaveInquiryBalancePairs(ctx, scope, query, 'en', { limit: 50, offset: 50 }); expect(second.rows).toEqual(all.slice(50, 100));
-    const named = q({ sort: 'name', dir: 'desc', type: b.annualLeaveTypeId }); expect((await leaveInquiryBalancePairs(ctx, scope, named, 'en')).rows).toEqual((await leaveInquiryBalancePairs(ctx, scope, named, 'en')).rows);
+    expect(await leaveInquiryBalancePairs(ctx, scope, query, 'en')).toEqual(all);
+    const named = q({ sort: 'name', dir: 'desc', type: b.annualLeaveTypeId }); expect(await leaveInquiryBalancePairs(ctx, scope, named, 'en')).toEqual(await leaveInquiryBalancePairs(ctx, scope, named, 'en'));
   });
   it('hydrates selected pairs with the SAME canonical pool, pending and dated figures as individual/My Leave', async () => {
     const query = q({ emp: mine, type: poolType }); const scope = await leaveInquiryContext(ctx, [b.companyId], query);
-    const page = await inquiryBalancePage(ctx, scope, query, 'en'); expect(page.rows).toHaveLength(1);
+    const file = await inquiryBalanceFile(ctx, scope, query, 'en'); expect(file).toHaveLength(1);
     const individual = (await employeeBalanceRows(ctx, mine, query.asOf, 'en')).find(r => r.leaveTypeId === poolType)!;
-    const { employee, ...row } = page.rows[0]; expect(employee.employmentId).toBe(mine); expect(row).toEqual(individual); expect(row.available).toBe(9);
+    // The file holds every figure of the screen's row, and not the working behind it.
+    const { employee, ...row } = file[0]; expect(employee.employmentId).toBe(mine); expect(row).toEqual({ ...individual, breakdown: null }); expect(row.available).toBe(9);
     const own = await employeeBalanceRows(ctx, mine, query.asOf, 'en', {}, { audience: 'self' });
     expect(own.find(r => r.leaveTypeId === b.annualLeaveTypeId)?.available).toBe(9);
-    const none = q({ emp: empty }); expect((await inquiryBalancePage(ctx, await leaveInquiryContext(ctx, [b.companyId], none), none, 'en')).rows).toEqual([]);
+    const none = q({ emp: empty }); expect(await inquiryBalanceFile(ctx, await leaveInquiryContext(ctx, [b.companyId], none), none, 'en')).toEqual([]);
   });
   it('All, single and My Leave retain real carry alongside approved and pending half-days', async () => {
     // A separate tenant keeps the existing pagination fixture unchanged. Every credit/debit below
@@ -114,26 +114,30 @@ describe('23e87eef: authorized All/single inquiry', () => {
     expect(pending.days).toBe(0.5);
 
     const allQuery = parseInquiryQuery({ asOf, type: base.annualLeaveTypeId }, 'balances');
-    const all = await inquiryBalancePage(admin, await leaveInquiryContext(admin, [base.companyId], allQuery), allQuery, 'en');
-    expect(all.total).toBe(1); expect(all.rows).toHaveLength(1);
-    const { employee, ...row } = all.rows[0]; expect(employee.employmentId).toBe(subject.employmentId);
+    const all = await inquiryBalanceFile(admin, await leaveInquiryContext(admin, [base.companyId], allQuery), allQuery, 'en');
+    expect(all).toHaveLength(1);
+    const { employee, ...row } = all[0]; expect(employee.employmentId).toBe(subject.employmentId);
     const singleQuery = parseInquiryQuery({ asOf, emp: subject.employmentId, type: base.annualLeaveTypeId }, 'balances');
-    const single = await inquiryBalancePage(admin, await leaveInquiryContext(admin, [base.companyId], singleQuery), singleQuery, 'en');
-    expect(single.rows).toEqual(all.rows);
-    const individual = (await employeeBalanceRows(admin, subject.employmentId, asOf, 'en')).find(r => r.leaveTypeId === base.annualLeaveTypeId);
+    const single = await inquiryBalanceFile(admin, await leaveInquiryContext(admin, [base.companyId], singleQuery), singleQuery, 'en');
+    expect(single).toEqual(all);
+    const individual = (await employeeBalanceRows(admin, subject.employmentId, asOf, 'en')).find(r => r.leaveTypeId === base.annualLeaveTypeId)!;
     const myLeave = (await employeeBalanceRows(admin, subject.employmentId, asOf, 'en', {}, { audience: 'self' })).find(r => r.leaveTypeId === base.annualLeaveTypeId);
-    expect(row).toEqual(individual); expect(row).toEqual(myLeave);
+    expect(row).toEqual({ ...individual, breakdown: null });
+    // HR's row also says what joins its Leave Taken and the days deducted: here every day taken used this balance.
+    const { leaveYearUse, everTaken, hrExplanation: { leaveYearUse: explained, ...hrExplanation }, ...sameForBoth } = individual;
+    expect([leaveYearUse, everTaken, explained]).toEqual([{ withoutBalance: [], noLongerShared: [] }, true, { withoutBalance: 0, noLongerShared: 0 }]);
+    expect({ ...sameForBoth, hrExplanation }).toEqual(myLeave);
     // Literal business expectations distinguish carry from this year's grant, and gross balance
     // from the half-day reservation. Comparing two readers alone would not establish these figures.
     expect(row).toMatchObject({ broughtForward: 12, ytdEntitled: 12, taken: 0.5, pending: 0.5, forfeitedBf: 0, balance: 23.5, available: 23 });
-    expect(row.breakdown).toMatchObject({ carriedForward: 12, currentYearEntitlement: 12, takenThisCycle: 0.5, pendingApproval: 0.5, balance: 23.5, totalAvailable: 23 });
-    expect(row.breakdown?.transactions.some(transaction => transaction.sourceRequestId === approved.leaveRequestId && transaction.days === -0.5)).toBe(true);
-    expect(row.breakdown?.transactions.some(transaction => transaction.sourceRequestId === pending.leaveRequestId)).toBe(false);
+    expect(individual.breakdown).toMatchObject({ carriedForward: 12, currentYearEntitlement: 12, takenThisCycle: 0.5, pendingApproval: 0.5, balance: 23.5, totalAvailable: 23 });
+    expect(individual.breakdown?.transactions.some(transaction => transaction.sourceRequestId === approved.leaveRequestId && transaction.days === -0.5)).toBe(true);
+    expect(individual.breakdown?.transactions.some(transaction => transaction.sourceRequestId === pending.leaveRequestId)).toBe(false);
   });
   it('record count/page/export share scope, KL applied-day versus leave overlap and stable ties', async () => {
     const query = q({ from: '2026-10-15', to: '2026-10-15', dateMode: 'applied' }, 'records'); const scope = await leaveInquiryContext(ctx, [b.companyId], query);
     const page = await leaveInquiryRecordsPage(ctx, scope, query); expect(page.rows).toHaveLength(50); expect(page.total).toBe(103);
-    const all = await collectInquiryExport(window => leaveInquiryRecordsPage(ctx, scope, query, window)); expect(all).toHaveLength(103); expect(new Set(all.map(r => r.id)).size).toBe(103); expect(all.slice(0, 50)).toEqual(page.rows);
+    const all = await leaveInquirySnapshotForContext(ctx, scope, query, (tx, current) => collectInquiryExport(step => leaveInquiryRecordsKeysetPageTx(tx, ctx, current, query, step))); expect(all).toHaveLength(103); expect(new Set(all.map(r => r.id)).size).toBe(103); expect(all.slice(0, 50)).toEqual(page.rows);
     expect(all.every(r => r.company === 'Acme Sdn Bhd')).toBe(true);
     expect((await leaveInquiryRecordsPage(ctx, scope, q({ status: 'cancelled' }, 'records'))).total).toBe(51);
     const singleQuery = q({ emp: mine }, 'records');
@@ -144,8 +148,17 @@ describe('23e87eef: authorized All/single inquiry', () => {
     const both = await leaveInquiryContext(ctx, [b.companyId, company2], q({}, 'records')); expect((await leaveInquiryRecordsPage(ctx, both, q({}, 'records'))).total).toBe(105);
   });
   it('refuses oversized and changing exports instead of producing a partial file', async () => {
-    await expect(collectInquiryExport(async () => ({ rows: [], total: 10_001 }))).rejects.toThrow('Export exceeds');
-    await expect(collectInquiryExport(async w => ({ rows: [w.offset], total: w.offset ? 2 : 3 }))).rejects.toThrow('Results changed');
+    const step = (ids: string[], count: number, over = {}) => ({ rows: ids.map(id => ({ id })), total: { count, capped: false }, hasNext: false, anchorFound: true, ...over });
+    await expect(collectInquiryExport(async () => step([], 10_001))).rejects.toThrow('Export exceeds');
+    // A step too few, a row too many, a step without rows, and a last row that is gone.
+    await expect(collectInquiryExport(async () => step(['a'], 3))).rejects.toThrow('Results changed');
+    await expect(collectInquiryExport(async () => step(['a', 'b'], 1))).rejects.toThrow('Results changed');
+    await expect(collectInquiryExport(async () => step([], 3, { hasNext: true }))).rejects.toThrow('Results changed');
+    await expect(collectInquiryExport(async ({ after }) => step(['a'], 2, after ? { anchorFound: false } : { hasNext: true }))).rejects.toThrow('Results changed');
+    // Each step asks for what comes after the last row it has, and only the first counts everything.
+    const asked: unknown[] = [];
+    expect(await collectInquiryExport(async ({ after, exactCount }) => { asked.push([after, exactCount]); return after ? step(['c'], 1) : step(['a', 'b'], 3, { hasNext: true }); })).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    expect(asked).toEqual([[undefined, true], ['b', false]]);
   });
   it('explicit Tx seams equal standalone canonical defaults and dated reads', async () => {
     const opts = { includeHidden: true, includeArchived: true, includeIneligible: true, asOf: '2026-10-15' };

@@ -181,7 +181,7 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
     // asking for the per-line working HR's Explain panel prints (`derivation: true`). Still ONE read.
     // Inquiry exports pass an explicit snapshot tx; both branches retain the same options/owners.
     expect(rowsHelper).toContain('leaveBalances(ctx, employmentId, locale, balanceOptions)');
-    expect(rowsHelper).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, opts.inputs)');
+    expect(rowsHelper).toContain('leaveBalancesTx(opts.tx, ctx, employmentId, locale, balanceOptions, inputs)');
     expect(rowsHelper).toContain('leaveEntitlementBreakdown(ctx, employmentId, id, asOf, locale, { derivation: true })');
     expect(rowsHelper).toContain('leaveEntitlementBreakdownTx(opts.tx, ctx, employmentId, id, asOf, locale, { derivation: true })');
     expect(rowsHelper).toContain('deriveBalanceRow(');
@@ -202,7 +202,7 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
   it('the Explain panel is fed from the breakdown the ROW already loaded — never a second read', () => {
     // ONE breakdown call in the whole row builder, and it is the one `deriveBalanceRow` is handed.
     expect((rowsHelper.match(/leaveEntitlementBreakdown\(/g) ?? []).length, 'exactly one breakdown read').toBe(1);
-    expect(rowsHelper).toContain('const bd = byType.get(balanceStoryTypeId(b)) ?? null;');
+    expect(rowsHelper).toContain('.map((b) => balanceRowOf(b, byType.get(balanceStoryTypeId(b)) ?? null, taken))');
     expect(rowsHelper).toContain('const row = deriveBalanceRow({ ...b, essView: {} }, bd);');
     // …and the row CARRIES that same object on to the panel, rather than the screen resolving its own.
     expect(rowsHelper).toContain('breakdown: bd,');
@@ -255,7 +255,7 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
     // pool's own row are indistinguishable from inside the panel — and without it the panel printed the pool's
     // Entitlement one click from a grid row reading 0.00. Both halves are read off `row`/`fromPool` here, which
     // is what this case exists to protect.
-    expect(rowsHelper).toContain('hrExplanation: { sharedBalance: row.sharedBalance, entitlementFromPool: fromPool },');
+    expect(rowsHelper).toMatch(/hrExplanation: \{\s+sharedBalance: row\.sharedBalance, entitlementFromPool: fromPool,/);
     expect(rowsHelper, 'and that fact is decided by the ONE shared predicate, not re-derived').toContain(
       'const fromPool = borrower ? (row.sharedBalance?.sourceLeaveTypeName ?? null) : null;',
     );
@@ -270,9 +270,10 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
   it('re-runs BOTH reads when the as-at date changes (nothing is cached against another date)', () => {
     // The date HR asks for is in the file of balances (Export Balances); the screen shows a leave year at its own date.
     expect(read('app/admin/leave-config/leave-management/export-balances.tsx')).toContain('asOf');
-    expect(balancesFile).toContain('inquiryBalancePage(session, inquiry, query, locale, window, tx)');
+    expect(balancesFile).toContain('inquiryBalanceFile(session, inquiry, query, locale, tx)');
     expect(overviewData).toContain('employeeBalanceRows(ctx, employmentId, asOf, locale, {}, { tx,');
-    expect(read('app/leave/balance-rows/inquiry-data.ts')).toContain('employeeBalanceRows(hydrationContext, employmentId, query.asOf, locale');
+    expect(read('app/leave/balance-rows/inquiry-data.ts')).toContain('employeeBalanceRowsOfManyTx(tx, hydrationContext, typesOf, query.asOf, locale)');
+    expect(rowsHelper).toContain('leaveTypeIds: [...new Set([...typesOf.values()].flat())], asOf });');
     // 3ddae357 — the title of this case was true of the BREAKDOWN and false of the balances, which is how
     // the defect passed review for four releases. The claim is only worth making if both reads take the
     // date, so the second half is pinned here too. Point-in-time behaviour itself is proven against real
@@ -299,9 +300,8 @@ describe('20c699f8: the balances HR reads, on Leave Management since 0c66303a', 
 
 describe('953be4b0: the leave records HR reads, on Application History since 0c66303a', () => {
   it('reads the canonical transaction projection within the authorized All/single scope and leave-type filter', () => {
-    // The file at its former address keeps leaveInquiryRecordsPageTx (pinned in test/leave-inquiry-employee-search.test.ts).
-    // ADR 0181 Phase 4: the keyset page is read under the same verified context and principal; Leave Management › Leave History
-    // and the assistant's leave tool use it.
+    // ADR 0181 Phase 4: the keyset page is read under the same verified context and principal; Leave Management › Leave History, the
+    // assistant's leave tool and the file at its former address (test/leave-inquiry-employee-search.test.ts) use it.
     expect(read('core/leave-management.ts') + read('packs/leave/tools.ts')).toContain('leaveInquiryRecordsKeysetPageTx(');
     {
       const owner = read('core/leave-inquiry.ts');

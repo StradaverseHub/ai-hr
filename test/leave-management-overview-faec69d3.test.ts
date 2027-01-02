@@ -1,7 +1,7 @@
 /** Board faec69d3 — Leave Management › Leave Entitlement Overview, against the database.
  *
  *  - Same employee and date: every figure is Employee Balances' figure for that type (its own screen reader,
- *    `inquiryBalancePage`), and the ledger-derived ones equal the values worked out by hand from the fixture.
+ *    `inquiryBalanceFile`), and the ledger-derived ones equal the values worked out by hand from the fixture.
  *  - Which types get a row: eligible types (including one hidden from self-service and one archived with days);
  *    a type the employee is not eligible for gets no row, and is counted for the notice only when it holds days.
  *  - The year: current year as of today; a past year as at its year end, and an anniversary type at the end of its
@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as schema from '../db/schema';
 import { hireEmployee } from '../core/org';
 import { leaveInquirySnapshot } from '../core/leave-inquiry';
-import { inquiryBalancePage } from '../app/leave/balance-rows/inquiry-data';
+import { inquiryBalanceFile } from '../app/leave/balance-rows/inquiry-data';
 import { leaveEntitlementOverviewTx, type LeaveEntitlementOverview } from '../app/admin/leave-config/leave-management/overview-data';
 import { parseInquiryQuery, InquiryQueryError } from '../lib/leave-inquiry-query';
 import { adminCtx, closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
@@ -100,10 +100,10 @@ describe('faec69d3 Leave Entitlement Overview', () => {
     // Employee Balances' own screen reader, same employee and date: identical figures, column by column.
     const q = parseInquiryQuery({ emp, asOf: TODAY, type: [annual, anniversary, hidden, archived] }, 'balances');
     const ctx = adminCtx(b);
-    const screen = await leaveInquirySnapshot(ctx, [b.companyId], q, (tx, scope) => inquiryBalancePage(ctx, scope, q, 'en', q.pq, tx));
-    expect(screen.rows).toHaveLength(4);
+    const screen = await leaveInquirySnapshot(ctx, [b.companyId], q, (tx, scope) => inquiryBalanceFile(ctx, scope, q, 'en', tx));
+    expect(screen).toHaveLength(4);
     const cols = ['fullEntitlement', 'ytdEntitled', 'broughtForward', 'forfeitedBf', 'adjustment', 'taken', 'pending', 'available', 'overutilized', 'balance', 'share', 'cycleStart', 'cycleEnd'] as const;
-    for (const r of screen.rows) {
+    for (const r of screen) {
       const mine = rows.get(r.leaveTypeId)!;
       for (const c of cols) expect(mine[c], `${r.leaveType} ${c}`).toEqual(r[c]);
     }

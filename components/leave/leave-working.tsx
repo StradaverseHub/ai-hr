@@ -185,6 +185,7 @@ export function useLeaveWorking({ data, summary, asOf, applyEssConfig = false, e
         available: summary.available,
         sharedBalance: hrExplanation.sharedBalance,
         entitlementFromPool: pooledFrom,
+        leaveYearUse: hrExplanation.leaveYearUse,
       })
     : null;
   // Typed step arguments → display strings. Day figures go through the ONE shared formatter (4a1abc4a).

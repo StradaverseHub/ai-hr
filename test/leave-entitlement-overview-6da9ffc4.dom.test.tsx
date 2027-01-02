@@ -54,6 +54,15 @@ describe('6da9ffc4 why a figure reads zero', () => {
     expect(zeroBalanceReason(row({ available: 0, taken: null }))).toBeNull();
   });
 
+  it('counts the leave of this leave year for it, also of the leave types sharing the balance, and more leave before it than there was', () => {
+    const nothingThisYear = { available: 0, taken: 0, share: 0, everTaken: true };
+    expect(zeroBalanceReason(row({ ...nothingThisYear, breakdown: { broughtForward: 0 } }))).toBeNull();
+    expect(zeroBalanceReason(row({ ...nothingThisYear, share: 2 }))).toEqual({ kind: 'fully_used', tone: 'muted' });
+    expect(zeroBalanceReason(row({ ...nothingThisYear, breakdown: { broughtForward: -14 } }))).toEqual({ kind: 'fully_used', tone: 'muted' });
+    // Below 0 without any leave: HR took the days back.
+    expect(zeroBalanceReason(row({ ...nothingThisYear, everTaken: false, breakdown: { broughtForward: -14 } }))).toBeNull();
+  });
+
   it('gives a generated row with a balance no label, and a row with no breakdown none either', () => {
     expect(zeroBalanceReason(row())).toBeNull();
     expect(zeroBalanceReason(row({ entitlementStatus: 'not_configured', available: 0, taken: 0 }))).toBeNull();
@@ -110,7 +119,7 @@ describe('6da9ffc4 Transaction History', () => {
   const REQ2 = 'fedcba98-7654-4321-8fed-cba987654321';
   const bd: HistoryBreakdown = {
     cycleStart: '2026-01-01',
-    carriedForward: 4,
+    broughtForward: 4,
     derivation: {
       entitlement: { tableName: 'T', via: 'sole_table', schemeName: null, winReason: null, hiredOn: '2020-01-01', serviceYears: 6, band: null, days: 18 },
       earned: { method: 'earned_monthly', leaveYear: 'calendar', leaveYearOverride: null, cycleEnd: '2026-12-31', rounding: 'none', joinYear: null,
@@ -174,7 +183,7 @@ describe('6da9ffc4 Transaction History', () => {
     const h = entitlementTransactionHistory(bd, records, { borrower: false });
     const credits = bd.derivation!.earned.credits.reduce((n, c) => n + c.days, 0);
     expect(historyTotal(h, ['credit'])).toBe(credits);
-    expect(historyTotal(h, ['carry_forward'])).toBe(bd.carriedForward);
+    expect(historyTotal(h, ['carry_forward'])).toBe(bd.broughtForward);
     expect(historyTotal(h, ['forfeit'])).toBe(-3);
     expect(historyTotal(h, ['adjustment', 'system_adjustment'])).toBe(1.25);
     expect(historyTotal(h, ['taken', 'other_deduction'])).toBe(-3.5);
@@ -197,8 +206,13 @@ describe('6da9ffc4 Transaction History', () => {
     expect(entitlementTransactionHistory(bd, { ...records, applicationsMore: true }, { borrower: false }).more).toBe(true);
   });
 
+  it('starts a year with the days taken too many the year before, and says nothing when it starts with none', () => {
+    const at = (broughtForward: number) => entitlementTransactionHistory({ ...bd, broughtForward }, null, { borrower: false }).entries.filter((e) => e.kind === 'carry_forward').map((e) => e.days);
+    expect([at(-1.5), at(0)]).toEqual([[-1.5], []]);
+  });
+
   it('lists nothing for a year with no records', () => {
-    const empty = entitlementTransactionHistory({ cycleStart: '2026-01-01', carriedForward: 0, derivation: null }, { adjustments: [], adjustmentsMore: false, applications: [], applicationsMore: false }, { borrower: false });
+    const empty = entitlementTransactionHistory({ cycleStart: '2026-01-01', broughtForward: 0, derivation: null }, { adjustments: [], adjustmentsMore: false, applications: [], applicationsMore: false }, { borrower: false });
     expect(empty.entries).toEqual([]);
   });
 });
