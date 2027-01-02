@@ -123,9 +123,9 @@ type PanelApi = {
   afterSave: (told: (saved: TabSaved) => void) => () => void;
 };
 
-/** 45febbb2 — a Save that went through: the kinds of card it sent, what it did to a table's employees, and whether HR asked for it on
- *  the way to somewhere else, which then follows by itself. */
-export type TabSaved = { kinds: readonly LeaveTypeTabCard['kind'][]; selection: SavedTableEmployees | null; leaving: boolean };
+/** 45febbb2 — a Save that went through: when the server had written it, what it did to a table's employees, and whether HR asked for it
+ *  on the way to somewhere else, which then follows by itself. */
+export type TabSaved = { at: number; selection: SavedTableEmployees | null; leaving: boolean };
 
 /** A problem of the whole Save, in the server's words or ours. */
 type GeneralProblem = { message: string; code?: string };
@@ -550,8 +550,8 @@ export function TabSavePanel({
         drawnOfCard(leaveTypeCardFields(card.kind, (name) => card.entries.find(([posted]) => posted === name)?.[1], card.drawn), drawn))) as LeaveTypeDrawn | undefined;
       entries.forEach(([, card], i) => card.saved(sent[i]!.entries));
       setPhase('saved');
-      latest.current.onSaved(values ? { values, at: at ?? Date.now() } : null, leaving);
-      const saved: TabSaved = { kinds: sent.map((card) => card.kind), selection: result.selection ?? null, leaving };
+      const saved: TabSaved = { at: at ?? Date.now(), selection: result.selection ?? null, leaving };
+      latest.current.onSaved(values ? { values, at: saved.at } : null, leaving);
       for (const told of savedTold.current) told(saved);
       return true;
     }
@@ -711,13 +711,14 @@ export function useSaveFirst(): () => boolean {
 }
 
 /**
- * 45febbb2 — whether the step around this is drawn from before a Save of this page that changed `setting`. Something that starts only
- * now would show the older value, so it waits for the page after the Save.
+ * 45febbb2 — whether the step around this is drawn from before a Save of this page that changed `setting`, or something it has no such
+ * text for (`savedAt`: when that Save was written). Something that starts only now would show the older value, so it waits for the page
+ * after the Save.
  */
-export function useDrawnBeforeSave(setting: string): boolean {
+export function useDrawnBeforeSave(setting: string, savedAt: number | null): boolean {
   const panel = useContext(PanelContext);
   const draw = useContext(StepDrawContext);
-  return panel !== null && draw !== null && panel.baseOf(draw)[setting] !== draw.drawn[setting];
+  return panel !== null && draw !== null && ((savedAt !== null && draw.at <= savedAt) || panel.baseOf(draw)[setting] !== draw.drawn[setting]);
 }
 
 /** 45febbb2 — hears of every Save that went through. */

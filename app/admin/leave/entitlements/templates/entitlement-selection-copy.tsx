@@ -2,8 +2,8 @@
 
 /**
  * 4a310717 — "COPY FROM ANOTHER TABLE", so the same group is not picked twice. The list is read when HR opens it, and never
- * before: every table with a selection, of every leave type, and never the name of an employee. Choosing one fills the panel;
- * nothing is stored until Save Selection.
+ * before: every table with a selection, of every leave type, and never the name of an employee. Choosing one fills the
+ * choice on screen; nothing is stored until Save.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';

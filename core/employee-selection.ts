@@ -44,6 +44,8 @@ export type SelectionOp =
   | { kind: 'addFiltered' | 'removeFiltered'; filter: SelectionFilter }
   /** 4a310717: the employees another entitlement table names. Only an owner that asks for it (`cleanSelectionOps`) reads it. */
   | { kind: 'addFromTable'; templateLineageId: string }
+  /** 45febbb2: without the employees HR took out of this entitlement table's group, but for `except`. For an owner that has such a thing. */
+  | { kind: 'removeTakenOut'; except: string[] }
   | { kind: 'clear' };
 
 /** `everyone` (4a310717): filters that narrow nothing are a choice only when somebody ticked "All active employees". */
@@ -141,6 +143,9 @@ export function cleanSelectionOps(raw: unknown, options: { fromTables?: boolean 
           return { kind: 'addFromTable', templateLineageId: o.templateLineageId.toLowerCase() };
         }
         throw new EmployeeSelectionError('invalid', 'That change to the selection is not recognised.');
+      case 'removeTakenOut':
+        if (options.fromTables) return { kind: 'removeTakenOut', except: cleanIds(o.except) };
+        throw new EmployeeSelectionError('invalid', 'That change to the selection is not recognised.');
       default:
         throw new EmployeeSelectionError('invalid', 'That change to the selection is not recognised.');
     }
@@ -172,13 +177,13 @@ export function selectionFilterCondition(filter: SelectionFilter, asOf: string):
  *
  * `takenElsewhere` (4a310717): employees "tick all matching" passes over, because another entitlement table has them. Only that
  * op does: an employee ticked one by one, or saved earlier, stays ticked and is reported as being in two tables. `membersOf`:
- * who another table names, for `addFromTable`.
+ * who another table names, for `addFromTable`. `takenOut` (45febbb2): who HR took out of the group, for `removeTakenOut`.
  */
 export function selectionTickedCondition(
   saved: SQL,
   ops: readonly SelectionOp[],
   asOf: string,
-  options: { takenElsewhere?: SQL; membersOf?: (templateLineageId: string) => SQL } = {},
+  options: { takenElsewhere?: SQL; membersOf?: (templateLineageId: string) => SQL; takenOut?: SQL } = {},
 ): SQL {
   let expr: SQL = saved;
   for (const op of ops) {
@@ -188,6 +193,11 @@ export function selectionTickedCondition(
     }
     if (op.kind === 'addFromTable') {
       if (options.membersOf) expr = sql`((${expr}) or ${options.membersOf(op.templateLineageId)})`;
+      continue;
+    }
+    if (op.kind === 'removeTakenOut') {
+      const back = op.except.length ? sql`employment.id = any(${uuidArrayParam(op.except)})` : sql`false`;
+      if (options.takenOut) expr = sql`((${expr}) and (${back} or not ${options.takenOut}))`;
       continue;
     }
     const hit =

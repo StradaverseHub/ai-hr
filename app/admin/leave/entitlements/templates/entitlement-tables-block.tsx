@@ -1317,6 +1317,7 @@ export async function EntitlementTablesBlock({
             lineageId: x.lineageId,
             name: x.name,
             validFrom: x.validFrom,
+            isDefault: x.lineageId === scopedType.defaultEntitlementTemplateLineageId,
             bands: toEditable(x.serviceBands),
             carry: x.carry ?? scopedType.seedCarry,
             selection: kept

@@ -19,14 +19,20 @@
  *
  * OPENING asks HR to save first while another change of the leave type is not saved (D5): the two would be saved together, and HR
  * would not see the other one from here.
+ *
+ * ITS EMPLOYEES ARE A SECOND CARD OF THAT SAVE, sent only when HR changed who is chosen. Before a change that moves somebody, the Save
+ * asks, and what changes for each table stands in the place of the form (./drawer-view.tsx) until HR goes on or back.
  */
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { updateEntitlementTemplateAction } from '@/app/admin/leave/entitlements/templates/actions';
 import type { CreatedTable } from '@/app/admin/leave/entitlements/templates/create-actions';
-import { EntitlementTableSelection } from '@/app/admin/leave/entitlements/templates/entitlement-selection-panel';
+import { SelectionConfirm } from '@/app/admin/leave/entitlements/templates/entitlement-selection-confirm';
+import { ChosenInWords, SelectionChoice, SelectionPreview } from '@/app/admin/leave/entitlements/templates/entitlement-selection-section';
+import { useEmployeeSelection } from '@/app/admin/leave/entitlements/templates/entitlement-selection-state';
 import type { LeaveTypeOwnTierRules, TableCarry } from '@/app/admin/leave/entitlements/templates/entitlement-tier-display';
+import type { SavedTableEmployees } from '@/app/admin/actions';
 import { selectionBtn, selectionPrimaryBtn, type SelectionFilterField } from '@/components/employee-selection-drawer';
 import { OPEN_TABLE, useAskBeforeGoingTo } from '@/components/leave-type-unsaved';
 import { EntitlementBandsEditor, EntitlementRangeCarry, EntitlementRangeDays, EntitlementRangeMaximum, type EditableBand } from '@/components/leave/entitlement-bands-editor';
@@ -36,13 +42,16 @@ import { inputCls } from '@/components/ui';
 import { Drawer } from '@/components/ui/drawer';
 import { SameSpace } from '@/components/ui/same-space';
 import { redrawPageKeepingFrame } from '@/lib/action-navigation';
+import { formatDmy } from '@/lib/date-display';
 import { tableField } from '@/lib/leave-type-card-fields';
 import { EDIT_TABLE_PARAM, NEW_TABLE, NEW_TABLE_PARAM, openTableOf } from '@/lib/leave-configuration-tabs';
 import { cn } from '@/lib/utils';
-import { HoldWhileUnsaved, LEAVE_STEP_ATTR, TabCardForm, useAfterSave, useDrawnBeforeSave, useOneSave, useSaveFirst } from '../types/tab-save';
+import type { EntitlementSelectionCheck } from '@/packs/leave/service';
+import { HoldWhileUnsaved, LEAVE_STEP_ATTR, TabCardForm, useAfterSave, useDrawnBeforeSave, useOneSave, useSaveFirst, type TabCardAnswer } from '../types/tab-save';
 import { addressWith } from './coverage-address';
 import { CreateTable, TableCreated, type NewTableReach } from './create-table';
 import { DrawerSection } from './drawer-section';
+import { DrawerView, useDrawerView } from './drawer-view';
 import { OPENS_TABLE_ATTR } from './open-table';
 import { useTablesSearchParams, writeTablesAddress } from './tables-address';
 
@@ -52,6 +61,8 @@ export type DrawerTable = {
   name: string;
   /** The open version's first day. */
   validFrom: string;
+  /** Everybody without another table receives it. */
+  isDefault: boolean;
   bands: EditableBand[];
   carry: TableCarry;
   /** Who it selects: the oldest of its open selections, which a save keeps, and how many there are. Null: nobody is chosen yet. */
@@ -94,6 +105,11 @@ export function TableDrawer({ tables, create, ...props }: TableDrawerProps) {
   /** What it holds, also while it slides out. Another `times` starts it anew. */
   const [drawer, setDrawer] = useState({ open: false, holds: '', times: 0 });
   const [created, setCreated] = useState<CreatedTable | null>(null);
+  /** What the last Save did to a table's employees, said until a table is opened again. */
+  const [saved, setSaved] = useState<(SavedTableEmployees & { name: string }) | null>(null);
+  /** When it was written: the page drawn before it still has the employees from before. */
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const counted = useRef(0);
   const found = tables.find((x) => x.lineageId === drawer.holds);
   /** The table being edited. Somebody else may have stopped it since: what HR typed stays, and the Save says so. */
   const [table, setTable] = useState(found);
@@ -114,6 +130,7 @@ export function TableDrawer({ tables, create, ...props }: TableDrawerProps) {
     }
     opener.current = document.activeElement === document.body ? null : document.activeElement;
     setCreated(null);
+    setSaved(null);
     setDrawer(({ times }) => ({ open: true, holds: wanted, times: times + 1 }));
   }, [drawer.open, wanted, saveFirst]);
 
@@ -122,7 +139,12 @@ export function TableDrawer({ tables, create, ...props }: TableDrawerProps) {
   const close = useCallback(() => {
     askFirst(addressWith(new URLSearchParams(window.location.search), CLOSED), shut);
   }, [askFirst, shut]);
-  useAfterSave(({ leaving }) => {
+  useAfterSave(({ leaving, selection, at }) => {
+    if (selection) {
+      // A group on the default table is not counted by the save: what the figures said before it.
+      setSaved({ ...selection, employees: selection.employees ?? counted.current, name: table?.name ?? '' });
+      setSavedAt(at);
+    }
     // Asked for in the question before closing: that goes on by itself.
     if (isOpen.current && !leaving) shut();
   });
@@ -144,8 +166,9 @@ export function TableDrawer({ tables, create, ...props }: TableDrawerProps) {
   return (
     <IsOpen.Provider value={drawer.open}>
       {created ? <TableCreated ref={message} table={created} /> : null}
+      {saved ? <EmployeesSaved saved={{ ...saved, name: tables.find((x) => x.lineageId === saved.lineageId)?.name ?? saved.name }} /> : null}
       {drawer.holds === '' ? null : drawer.holds !== NEW_TABLE ? (
-        table ? <EditTable key={drawer.times} {...props} {...door} table={table} /> : null
+        table ? <EditTable key={drawer.times} {...props} {...door} table={table} savedAt={savedAt} counted={counted} /> : null
       ) : create ? (
         <CreateTable
           key={drawer.times}
@@ -163,15 +186,32 @@ export function TableDrawer({ tables, create, ...props }: TableDrawerProps) {
   );
 }
 
-function EditTable({ table, open, onClose, onCloseAutoFocus, ...props }: Omit<TableDrawerProps, 'tables' | 'create' | 'listed'> & DrawerDoor & { table: DrawerTable }) {
+/** Above the list, once the drawer has closed: how many employees the table has now. */
+function EmployeesSaved({ saved: { name, employees, startsOn } }: { saved: SavedTableEmployees & { name: string } }) {
+  const t = useTranslations('admin.entitlementSelection.panel.saved');
+  const count = employees ?? 0;
+  return (
+    <div role="status" className="rounded-lg border border-emerald-500/30 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 [overflow-wrap:anywhere] dark:bg-emerald-500/10 dark:text-emerald-300" data-testid="entitlement-selection-saved">
+      <p className="font-semibold">{startsOn ? t('later', { date: formatDmy(startsOn), count, table: name }) : t('now', { count, table: name })}</p>
+      <p>{t('balances')}</p>
+    </div>
+  );
+}
+
+/** What the Save asks before employees move, and HR's answer. */
+type Question = { check: EntitlementSelectionCheck; words: ReactNode; seeLosing: () => void };
+type Asked = Question & { answer: (goOn: boolean) => void; /** HR went on, and it is being saved. */ going: boolean };
+
+type EditProps = Omit<TableDrawerProps, 'tables' | 'create'> & DrawerDoor & { table: DrawerTable; savedAt: number | null; counted: { current: number } };
+
+function EditTable({ table, savedAt, open, onClose, onCloseAutoFocus, ...props }: EditProps) {
   const t = useTranslations('admin.entitlementTemplates');
-  const tLeave = useTranslations('admin.leave');
-  const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
+  const tPanel = useTranslations('admin.entitlementSelection.panel');
   const tCommon = useTranslations('common');
   const save = useOneSave('tables');
   const saving = save?.saving ?? false;
   // The fields start once, from a drawing that has everything this page has saved.
-  const older = useDrawnBeforeSave(tableField(table.lineageId));
+  const older = useDrawnBeforeSave(tableField(table.lineageId), savedAt);
   const [ready, setReady] = useState(!older);
   if (!ready && !older) setReady(true);
 
@@ -192,15 +232,63 @@ function EditTable({ table, open, onClose, onCloseAutoFocus, ...props }: Omit<Ta
     return () => clearTimeout(timer);
   }, [saving]);
 
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const { box, leaveForm } = useDrawerView(asked ? 'confirm' : null, saveButton);
+  const confirm = useCallback(
+    (question: Question) =>
+      new Promise<boolean>((answer) => {
+        leaveForm();
+        setAsked({ ...question, answer, going: false });
+      }),
+    [leaveForm],
+  );
+  // The Save waits for an answer. A question that is gone, by Back or with its drawer, has one: only the first answer counts.
+  useEffect(() => {
+    if (asked) return () => asked.answer(false);
+  }, [asked]);
+  const goOn = () => {
+    if (!asked || asked.going) return;
+    asked.answer(true);
+    setAsked({ ...asked, going: true });
+  };
+  const goBack = () => setAsked(null);
+  const failed = save?.failed ?? false;
+  if (asked && (asked.going ? failed : !open)) setAsked(null);
+  // The reason a Save was refused stands under the choice, which can be far down.
+  useEffect(() => {
+    if (failed) box.current?.querySelector('[data-tab-card="selection"] > [role="alert"]')?.scrollIntoView?.({ block: 'center' });
+  }, [failed, box]);
+
   return (
     <Drawer
       open={open}
-      onOpenChange={(next) => (next || saving ? undefined : onClose())}
+      onOpenChange={(next) => {
+        if (next || saving || asked?.going) return;
+        goBack();
+        onClose();
+      }}
       onCloseAutoFocus={onCloseAutoFocus}
-      title={`${t('editTemplateTitle')}: ${table.name}`}
-      description={props.leaveType.name}
+      onEscapeKeyDown={(event) => {
+        if (!asked) return;
+        // One step back, and not out of the drawer.
+        event.preventDefault();
+        if (!asked.going) goBack();
+      }}
+      title={asked ? tPanel('confirm.title', { table: table.name }) : `${t('editTemplateTitle')}: ${table.name}`}
+      description={asked ? asked.words : props.leaveType.name}
       className="lg:w-[56rem]"
-      footer={
+      footer={asked ? (
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={cn(selectionBtn, 'pointer-coarse:min-h-11')} onClick={goBack} disabled={asked.going} data-testid="entitlement-drawer-back">
+            {tPanel('confirm.back')}
+          </button>
+          {/* A double click on Save must not answer the question it opened. */}
+          <button type="button" className={cn(selectionPrimaryBtn, 'pointer-coarse:min-h-11')} onClick={(e) => (e.detail > 1 ? undefined : goOn())} disabled={asked.going} aria-busy={asked.going} data-testid="entitlement-selection-confirm">
+            <SaveWords saving={asked.going} />
+          </button>
+        </div>
+      ) : (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between" data-testid="entitlement-drawer-footer">
           <div aria-live="polite" className="flex h-10 min-w-0 overflow-y-auto text-sm leading-5 [overflow-wrap:anywhere] sm:flex-1" data-testid="entitlement-drawer-says">
             <p className="my-auto text-destructive">{save?.refusal}</p>
@@ -209,35 +297,59 @@ function EditTable({ table, open, onClose, onCloseAutoFocus, ...props }: Omit<Ta
             <button type="button" className={cn(selectionBtn, 'pointer-coarse:min-h-11')} onClick={onClose} disabled={saving} data-testid="entitlement-drawer-cancel">
               {t('cancel')}
             </button>
-            <button type="button" className={cn(selectionPrimaryBtn, 'pointer-coarse:min-h-11')} onClick={save?.save} disabled={!save?.changed || saving} aria-busy={saving} data-testid="entitlement-drawer-save">
-              <SameSpace
-                center
-                show={saving ? 'saving' : 'save'}
-                options={[
-                  { key: 'save', text: tLeave('save') },
-                  { key: 'saving', text: tBar('saving') },
-                ]}
-              />
+            <button ref={saveButton} type="button" className={cn(selectionPrimaryBtn, 'pointer-coarse:min-h-11')} onClick={save?.save} disabled={!save?.changed || saving} aria-busy={saving} data-testid="entitlement-drawer-save">
+              <SaveWords saving={saving} />
             </button>
           </div>
         </div>
-      }
+      )}
     >
-      <div {...{ [LEAVE_STEP_ATTR]: 'tables' }} inert={saving || undefined} className="space-y-4" data-testid="entitlement-table-drawer">
+      <div ref={box} {...{ [LEAVE_STEP_ATTR]: 'tables' }} inert={saving || undefined} data-testid="entitlement-table-drawer">
         {ready ? (
-          <HoldWhileUnsaved name={OPEN_TABLE} settings={[tableField(table.lineageId)]}>
-            <TableSettings {...props} table={table} />
-            <EmployeesOfTable {...props} table={table} />
-          </HoldWhileUnsaved>
+          // Out of sight behind the question, and still there: it is what the Save sends.
+          <div className={asked ? 'hidden' : 'space-y-4'}>
+            <HoldWhileUnsaved name={OPEN_TABLE} settings={[tableField(table.lineageId)]}>
+              <TableSettings {...props} table={table} />
+              <EmployeesOfTable key={JSON.stringify([table.lineageId, table.selection])} {...props} table={table} confirm={confirm} />
+            </HoldWhileUnsaved>
+          </div>
         ) : (
           <p role="status" className="route-loading text-sm text-muted-foreground">{tCommon('loading')}</p>
         )}
+        {asked ? (
+          <DrawerView>
+            <SelectionConfirm
+              check={asked.check}
+              tableLineageId={table.lineageId}
+              saving={asked.going}
+              onSeeLosing={() => {
+                goBack();
+                asked.seeLosing();
+              }}
+            />
+          </DrawerView>
+        ) : null}
       </div>
     </Drawer>
   );
 }
 
-type PartProps = Omit<TableDrawerProps, 'tables' | 'create' | 'listed'> & { table: DrawerTable };
+function SaveWords({ saving }: { saving: boolean }) {
+  const tLeave = useTranslations('admin.leave');
+  const tBar = useTranslations('admin.leaveConfigTypes.saveBar');
+  return (
+    <SameSpace
+      center
+      show={saving ? 'saving' : 'save'}
+      options={[
+        { key: 'save', text: tLeave('save') },
+        { key: 'saving', text: tBar('saving') },
+      ]}
+    />
+  );
+}
+
+type PartProps = Omit<TableDrawerProps, 'tables' | 'create'> & { table: DrawerTable };
 
 /** Everything a table says, as one card of the leave type's Save: it posts what its own save posts (templates/table-form.ts). */
 function TableSettings({ table, leaveType, today, maxTiers, ownTierRules, carryFromYear }: PartProps) {
@@ -297,21 +409,65 @@ function TableSettings({ table, leaveType, today, maxTiers, ownTierRules, carryF
   );
 }
 
-function EmployeesOfTable({ table, leaveType, filterFields, limitFields }: PartProps) {
-  const tCreate = useTranslations('admin.entitlementSelection.create');
+/**
+ * Who the table is for, as a card of its own in the same Save: a change of its days alone never waits for the employees' figures, and
+ * never writes them. The choice is posted as one text (lib/entitlement-employee-choice.ts), so what HR undid is no change. The day it
+ * counts from is not the settings' Effective Date (D5), and the section says so.
+ */
+function EmployeesOfTable({ table, listed, today, filterFields, limitFields, confirm, counted }: PartProps & { confirm: (question: Question) => Promise<boolean>; counted: { current: number } }) {
+  const t = useTranslations('admin.entitlementSelection');
+  const isOpen = useContext(IsOpen);
+  const formId = useId();
+  const selection = useEmployeeSelection({ table, saved: table.selection, filterFields, on: isOpen });
+  const now = useRef(selection);
+  useEffect(() => {
+    now.current = selection;
+  });
+  const ask = async (): Promise<TabCardAnswer> => {
+    const { problem, check } = await selection.settled();
+    if (problem !== null || !check) return { problem: problem ?? t('panel.draft.off.failed') };
+    counted.current = check.chosen;
+    const moves = check.withoutTable.joining + check.withoutTable.leaving > 0 || check.tables.some((x) => x.joining + x.leaving > 0);
+    if (!moves) return null;
+    return { confirm: () => confirm({ check, words: <ChosenInWords selection={now.current} limitFields={limitFields} />, seeLosing: () => now.current.see('losing') }) };
+  };
+  // A table that has not started has its employees from its first day.
+  const starts = listed.reduce((first, x) => (x.lineageId === table.lineageId && x.validFrom < first ? x.validFrom : first), table.validFrom);
+  const from = selection.check?.startsLater ? selection.check.asOf : starts > today ? starts : null;
   return (
-    <DrawerSection id="entitlement-form-employees" title={tCreate('employees')} testId="entitlement-form-employees">
-      <EntitlementTableSelection
-        key={table.lineageId}
-        templateLineageId={table.lineageId}
-        tableName={table.name}
-        leaveTypeName={leaveType.name}
-        mode={table.selection?.mode ?? null}
-        criteria={table.selection?.criteria ?? null}
-        filterFields={filterFields}
-        limitFields={limitFields}
-        legacyRuleCount={table.selection?.rules ?? 0}
-      />
+    <DrawerSection id="entitlement-form-employees" title={t('create.employees')} testId="entitlement-form-employees">
+      <TabCardForm
+        id={formId}
+        kind="selection"
+        follows={['basis']}
+        ask={ask}
+        outOfUse={!isOpen}
+        onRefused={(code) => {
+          selection.readAgain();
+          if (code === 'overlap') selection.see('inOther');
+        }}
+        className="space-y-2 rounded-lg"
+        data-testid="entitlement-selection-form"
+      >
+        <input type="hidden" name="lineageId" value={table.lineageId} />
+        <input type="hidden" name="selection" value={selection.text} />
+        <input type="hidden" name="basis" value={selection.check?.basis ?? ''} />
+        <SelectionChoice
+          selection={selection}
+          limitFields={limitFields}
+          legacyRules={table.selection?.rules}
+          countsFrom={from ? t('panel.countsFrom', { date: formatDmy(from) }) : t('panel.countsToday')}
+        />
+        {/* 1472380d — nothing works balances out on the day a table or a move for a later day starts. Saving the employees as they are
+            does, and a card without a change is not sent: this tick is the change. */}
+        {table.selection ? (
+          <label className="flex items-start gap-2 text-xs leading-4 text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:items-center">
+            <input type="checkbox" name="balancesAgain" />
+            {t('panel.balancesAgain')}
+          </label>
+        ) : null}
+      </TabCardForm>
+      <SelectionPreview selection={selection} formId={formId} />
     </DrawerSection>
   );
 }

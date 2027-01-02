@@ -8,7 +8,7 @@
  * stands with the tables and looks once they are here, and again when a link on this page names another part. A change of
  * filter, page or employee leaves the name out of the address (./coverage-address.ts), so it never scrolls.
  *
- * The form (`#new-entitlement-table`) and a selection panel (`#select-<table>`) are brought into view by their own code.
+ * The links that open a table's drawer (`#new-entitlement-table`, `#select-<table>`) are ./open-table-from-hash.tsx.
  */
 import { useEffect } from 'react';
 import { EMPLOYEE_COVERAGE_ID } from '@/lib/leave-configuration-tabs';

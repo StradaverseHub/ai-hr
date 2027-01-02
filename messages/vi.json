@@ -17651,8 +17651,6 @@
       }
     },
     "entitlementSelection": {
-      "selectButton": "Chọn nhân viên đủ điều kiện",
-      "viewListButton": "Xem danh sách",
       "panelTitle": "Chọn nhân viên đủ điều kiện: {table}",
       "modeCriteria": "Tất cả những người khớp với các bộ lọc này",
       "modeCriteriaHint": "Người vào làm sau và khớp điều kiện sẽ được tự động đưa vào.",
@@ -17683,7 +17681,6 @@
       "cancel": "Hủy",
       "saveSelection": "Lưu lựa chọn",
       "saving": "Đang lưu…",
-      "viewListTitle": "Nhân viên trong {table}",
       "viewListEmpty": "Hôm nay không có nhân viên nào trong bảng này.",
       "cardsTitle": "Bảng định mức phép",
       "cardsIntro": "Mỗi bảng có nhân viên riêng. Một nhân viên chỉ có thể thuộc một bảng của loại nghỉ phép này.",
@@ -17713,7 +17710,7 @@
       "colDepartment": "Phòng ban",
       "colJobGrade": "Bậc công việc",
       "colEmploymentType": "Loại hình việc làm",
-      "errorStale": "Các bảng định mức của {leaveType} đã bị thay đổi khi bảng chọn này đang mở. Các con số ở trên đã được cập nhật. Hãy kiểm tra rồi lưu.",
+      "errorStale": "Các bảng định mức của {leaveType} đã bị thay đổi khi bạn đang chọn. Các con số ở đây đã được cập nhật. Hãy kiểm tra rồi lưu.",
       "errorOverlapOne": "{count, number} nhân viên đã ở trong {table}: {names}. Hãy đưa họ ra khỏi một trong hai bảng rồi lưu.",
       "errorOverlapMany": "{count, number} nhân viên đã ở trong các bảng khác: {names}. Hãy đưa họ ra khỏi một trong các bảng rồi lưu.",
       "errorOverlapMore": "{names} và {count, number} người khác",
@@ -17722,11 +17719,10 @@
       "errorNoMatch": "Chưa lưu gì, vì không ai khớp với nhóm này.",
       "errorNobodyTicked": "Chưa lưu gì. Hãy đánh dấu ít nhất một nhân viên, hoặc chọn Theo nhóm.",
       "errorCompanyNeeded": "Chưa lưu gì. Hãy chọn [[legalEntity.one]] trước. Bạn chỉ có thể chọn nhân viên ở các [[legalEntity.otherLower]] bạn quản lý.",
-      "errorTooManyChanges": "Chưa lưu gì, vì có quá nhiều thay đổi riêng lẻ. Các dấu của bạn vẫn còn ở đây. Hãy dùng Đánh dấu tất cả người khớp cho một phần, hoặc chọn Theo nhóm.",
+      "errorTooManyChanges": "Chưa lưu gì, vì có quá nhiều thay đổi riêng lẻ. Các dấu của bạn vẫn còn ở đây. Hãy dùng Chọn tất cả cho một phần, hoặc chọn Theo nhóm.",
       "errorTooManyTakenOut": "Mỗi lần chỉ có thể đưa tối đa {max, number} nhân viên ra khỏi một nhóm. Hãy chọn Theo tên và bỏ dấu của họ ở đó.",
       "errorDefaultKeepsAll": "Không thể đưa ai ra khỏi bảng mặc định, vì mọi người không có bảng khác đều nhận bảng này.",
       "panel": {
-        "title": "Chọn nhân viên đủ điều kiện: {table}",
         "how": "Bạn muốn chọn như thế nào?",
         "byGroup": "Theo nhóm",
         "byGroupHint": "Tất cả những người khớp với các bộ lọc. Nhân viên mới khớp sẽ được thêm tự động.",
@@ -17734,7 +17730,7 @@
         "byNameHint": "Chỉ những nhân viên bạn đánh dấu. Nhân viên mới không được thêm cho đến khi bạn đánh dấu họ.",
         "copy": "Sao chép từ bảng khác",
         "copySearch": "Tìm bảng",
-        "copyHint": "Sao chép lựa chọn vào đây. Chưa có gì được lưu cho đến khi bạn lưu.",
+        "copyHint": "Sao chép lựa chọn vào bảng này. Chưa có gì được lưu cho đến khi bạn lưu.",
         "copyRow": "{leaveType}: {table}",
         "copyByName": "Theo tên, {count} nhân viên",
         "copyNone": "Chưa có bảng nào khác đã chọn nhân viên.",
@@ -17753,6 +17749,7 @@
         },
         "joinersAdded": "Nhân viên mới khớp sẽ được thêm tự động.",
         "joinersNotAdded": "Nhân viên mới không được thêm cho đến khi bạn đánh dấu họ.",
+        "deselected": "Hiện chưa chọn ai. Nhân viên mới không được tự động thêm. Chọn Theo nhóm để lấy lại nhóm.",
         "noLongerInUse": "{count} mục không còn dùng",
         "otherCompanies": "các [[legalEntity.otherLower]] khác",
         "alsoLimited": "Cũng bị giới hạn bởi",
@@ -17784,12 +17781,9 @@
         "open": "Mở",
         "later": "<b>{table}</b> bắt đầu ngày {date}. {count, plural, =0 {Không ai được chọn ở đây sẽ nằm trong cả hai bảng.} other {Khi đó # nhân viên sẽ nằm trong hai bảng. Hãy thay đổi một bảng trước ngày đó.}}",
         "readFailed": "Không đọc được các con số. Lựa chọn của bạn vẫn được giữ.",
-        "saveFailed": "Không nhận được kết quả lưu. Hãy kiểm tra các con số, rồi lưu lại nếu cần.",
         "refused": {
           "notYet": "Chưa lưu được.",
-          "notSaved": "Không lưu.",
-          "stillChosen": "{count, number} nhân viên của bạn vẫn được chọn ở đây.",
-          "again": "Hãy nhấn Lưu lựa chọn lần nữa sau khoảng một phút."
+          "notSaved": "Không lưu."
         },
         "saved": {
           "now": "Đã lưu. {count, number} nhân viên ở trong {table}.",
@@ -17800,18 +17794,10 @@
         "colToday": "Bảng hôm nay",
         "colOn": "Bảng ngày {date}",
         "colAfter": "Sau khi lưu",
-        "tickAll": "Đánh dấu tất cả người khớp",
-        "untickAll": "Bỏ dấu tất cả người khớp",
         "greyNote": "Nhân viên ở bảng khác được hiển thị màu xám và không thể đánh dấu. Hãy đưa họ ra khỏi bảng đó trước.",
         "off": {
           "checking": "Đang kiểm tra…",
-          "failed": "Chưa thể lưu: không đọc được các con số.",
-          "company": "Chưa thể lưu: hãy chọn [[legalEntity.one]] trước. Bạn chỉ có thể chọn nhân viên ở các [[legalEntity.otherLower]] bạn quản lý.",
-          "scope": "Chưa thể lưu: bảng này có nhân viên ở các [[legalEntity.otherLower]] bạn không quản lý.",
-          "nothing": "Chưa thể lưu: hãy chọn một bộ lọc, hoặc đánh dấu Tất cả nhân viên đang làm việc.",
-          "nobody": "Chưa thể lưu: không ai khớp với nhóm này.",
-          "noName": "Chưa thể lưu: chưa đánh dấu nhân viên nào.",
-          "twoTables": "Chưa thể lưu: {count} nhân viên sẽ nằm trong hai bảng."
+          "twoTables": "Chưa lưu: {count, number} nhân viên sẽ nằm trong hai bảng. Hãy đưa họ ra khỏi một trong các bảng, rồi lưu."
         },
         "confirm": {
           "title": "Lưu lựa chọn này cho {table}?",
@@ -17831,8 +17817,6 @@
           "starts": "Bắt đầu {date}. Số dư phép được tính lại sau khi lưu.",
           "back": "Quay lại lựa chọn"
         },
-        "discard": "Đóng mà không lưu? Các thay đổi của bạn với lựa chọn này sẽ mất.",
-        "stopped": "Bảng này đã ngừng, nên không thể thay đổi nhân viên của bảng nữa.",
         "takenOut": "Đã đưa ra",
         "copyExcept": "Nhân viên do HR đưa ra khỏi bảng đó không bị loại trừ trong bản sao.",
         "except": "Trừ {count, number} nhân viên do HR đưa ra.",
@@ -17846,7 +17830,6 @@
         "keepOutName": "Giữ {name} ở ngoài bảng này",
         "outFrom": "Ở ngoài từ {date}.",
         "draft": {
-          "use": "Dùng lựa chọn này",
           "conflict": "Trước khi tạo bảng, bạn sẽ chọn bảng mà họ theo.",
           "note": "Cũng có thể chọn nhân viên ở bảng khác. Trước khi tạo bảng này, bạn sẽ chọn bảng mà họ theo.",
           "off": {
@@ -17857,7 +17840,17 @@
             "nobody": "Không ai khớp với nhóm này.",
             "noName": "Chưa đánh dấu nhân viên nào."
           }
-        }
+        },
+        "selected": "Đã chọn <b>{count, number}</b> nhân viên",
+        "selectAll": "Chọn tất cả ({count, number})",
+        "deselectAll": "Bỏ chọn tất cả ({count, number})",
+        "preview": "Xem trước nhân viên",
+        "closePreview": "Đóng bản xem trước",
+        "countsToday": "Thay đổi nhân viên có hiệu lực từ hôm nay, kể cả khi các cài đặt ở trên bắt đầu muộn hơn.",
+        "countsFrom": "Bảng này bắt đầu vào {date}. Thay đổi nhân viên có hiệu lực từ ngày đó.",
+        "balancesAgain": "Tính lại số dư nghỉ phép, kể cả khi không có thay đổi",
+        "willLose": "Sau khi lưu, <b>{count, number} nhân viên</b> sẽ không có bảng định mức phép.",
+        "groupNote": "Bỏ dấu một nhân viên để đưa họ ra khỏi bảng này. Họ ở ngoài bảng cho đến khi bạn đánh dấu lại."
       },
       "overlap": {
         "mark": "Bảng trùng nhau: {count, number} nhân viên",
@@ -17907,14 +17900,14 @@
           "from": "Đã đưa ra khỏi: {tables}.",
           "balances": "Số dư nghỉ phép đang được tính lại. Bạn có thể rời khỏi trang này.",
           "notStarted": "Việc chuyển đã được lưu, nhưng việc tính lại số dư nghỉ phép chưa bắt đầu. Lần tính lại tiếp theo của loại phép này sẽ bao gồm các nhân viên này.",
-          "startAgain": "Để bắt đầu ngay, hãy mở “{open}” của {table} rồi nhấn “{save}”."
+          "startAgain": "Để bắt đầu ngay, hãy sửa {table}, đánh dấu “{again}” trong phần {section} rồi nhấn “{save}”."
         },
         "notByItself": "Số ngày đã cấp cho năm đó không tự thay đổi vào ngày này.",
-        "bringUpToDate": "Để cập nhật số dư của họ, hãy mở “{open}” của {table} vào ngày đó hoặc sau đó rồi nhấn “{save}”.",
-        "errorStale": "Các bảng định mức của {leaveType} đã bị thay đổi khi bảng này đang mở. Danh sách hiện cho thấy tình trạng mới nhất. Hãy kiểm tra rồi thử lại.",
+        "bringUpToDate": "Để cập nhật số dư của họ, hãy sửa {table} vào ngày đó hoặc sau đó, đánh dấu “{again}” trong phần {section} rồi nhấn “{save}”.",
+        "errorStale": "Các bảng định mức của {leaveType} đã bị thay đổi khi danh sách này đang mở. Danh sách hiện cho thấy tình trạng mới nhất. Hãy kiểm tra rồi thử lại.",
         "draft": {
           "intro": "{count, number} nhân viên thuộc cả bảng mới và một bảng khác.",
-          "full": "Không thể giữ thêm lựa chọn. Hãy nhấn “Chọn lại” trên trang, rồi xử lý phần trùng với ít bước hơn.",
+          "full": "Không thể giữ thêm lựa chọn. Hãy quay lại, nhấn “Chọn lại”, rồi xử lý phần trùng với ít bước hơn.",
           "emptied": "Sẽ không còn ai trong {tables}. Hãy để lại ít nhất một nhân viên trong bảng."
         }
       },
@@ -17922,7 +17915,6 @@
         "title": "Tạo bảng định mức",
         "chooseType": "Tiếp tục",
         "newTable": "Bảng mới",
-        "discard": "Bỏ bảng mới này? Những gì bạn đã nhập sẽ mất.",
         "basic": "Thông tin cơ bản",
         "name": "Tên bảng",
         "from": "Ngày hiệu lực",
@@ -17940,21 +17932,13 @@
           "gap": "Để lại khoảng trống sau bậc trên. Hãy nhập {years}.",
           "lastNotOpen": "Hãy để trống, hoặc thêm bậc tiếp theo."
         },
-        "employees": "Điều kiện của nhân viên",
-        "nobodyChosen": "Chưa chọn nhân viên nào.",
+        "employees": "Lựa chọn nhân viên",
         "reach": {
           "default": "Khi bạn chưa chọn nhân viên, không ai thuộc bảng này. Mọi người vẫn ở {table}.",
           "ends": "Loại phép này có một bảng áp dụng cho mọi người. Bảng thứ hai chấm dứt điều đó: hãy chọn nhân viên cho bảng này, và một bảng mặc định cho những người còn lại.",
           "none": "Khi bạn chưa chọn nhân viên, không ai nhận bảng này. Hãy chọn nhân viên, hoặc đặt nó làm bảng mặc định."
         },
-        "joinersAdded": "Nhân viên mới khớp sẽ được thêm tự động.",
-        "joinersNotAdded": "Nhân viên mới không được thêm cho đến khi bạn đánh dấu họ.",
-        "matching": "Nhân viên khớp",
-        "alsoIn": "Cũng thuộc {table}",
-        "alsoInOthers": "{count, plural, =0 {Cũng thuộc bảng khác} other {Cũng thuộc # bảng khác}}",
-        "only": "Chỉ thuộc bảng này",
-        "overlap": "<b>{count, number} nhân viên bị trùng.</b> Hãy chọn bảng mà họ theo trước khi tạo bảng này.",
-        "overlapChanged": "<b>{count, number} nhân viên bị trùng.</b> Nhân viên hoặc ngày đã thay đổi, nên hãy chọn lại bảng mà họ theo.",
+        "overlapChanged": "Nhân viên hoặc ngày đã thay đổi, nên hãy chọn lại bảng mà họ theo.",
         "resolve": "Xem và xử lý",
         "chooseAgain": "Chọn lại",
         "settledHere": "{count, number} nhân viên theo bảng này.",
@@ -18000,12 +17984,12 @@
           "balances": "Số dư nghỉ phép được tính lại sau khi tạo bảng."
         },
         "refused": {
-          "stale": "Chưa tạo gì. Các bảng định mức hoặc nhân viên của chúng đã thay đổi trong lúc đó. Trang hiện hiển thị trạng thái mới nhất. Hãy kiểm tra rồi tạo bảng lại.",
+          "stale": "Chưa tạo gì. Các bảng định mức hoặc nhân viên của chúng đã thay đổi trong lúc đó. Bạn đang xem trạng thái mới nhất. Hãy kiểm tra rồi tạo bảng lại.",
           "unsettled": "Chưa tạo gì. Một số nhân viên cũng thuộc {tables}. Hãy chọn bảng mà họ theo.",
           "unknown": "Không nhận được phản hồi, nên không biết bảng đã được tạo hay chưa. Hãy xem danh sách bảng trước khi thử lại.",
           "busy": "Chưa tạo.",
           "again": "Những gì bạn đã nhập vẫn được giữ. Hãy thử lại sau khoảng một phút.",
-          "carryChanged": "Chưa tạo gì. Cài đặt chuyển tiếp của loại nghỉ phép này đã thay đổi trong lúc đó. Trang hiện hiển thị cài đặt mới nhất. Hãy kiểm tra rồi tạo bảng lại."
+          "carryChanged": "Chưa tạo gì. Cài đặt chuyển tiếp của loại nghỉ phép này đã thay đổi trong lúc đó. Bạn đang xem cài đặt mới nhất. Hãy kiểm tra rồi tạo bảng lại."
         },
         "done": {
           "now": "Đã tạo {table} với {count, number} nhân viên.",

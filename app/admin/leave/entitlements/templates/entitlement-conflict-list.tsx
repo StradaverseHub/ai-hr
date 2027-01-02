@@ -2,9 +2,9 @@
 
 /**
  * 16282297 — THE EMPLOYEES INSIDE MORE THAN ONE TABLE OF A LEAVE TYPE, by name, ID and table, each table with an
- * "Edit selection" link that opens that table's selection panel (`#select-<lineage>`, which
- * `EntitlementTableSelection` listens for). Reusable: the Entitlement tab above its cards, the selection panel after
- * a refused save, and the set-up flow's Review step (phase B). It only displays what the server decided
+ * "Edit selection" link that opens that table's drawer at its employees (`#select-<lineage>`,
+ * entitlement-tables/open-table-from-hash.tsx). Reusable: the Entitlement tab above its cards and the set-up flow's
+ * Review step (phase B). It only displays what the server decided
  * (`checkEntitlementTableOverlap`); nothing here moves anybody between tables.
  */
 import { useTranslations } from 'next-intl';

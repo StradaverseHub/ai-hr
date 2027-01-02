@@ -6,7 +6,7 @@
  * packs/leave/service (core/entitlement-overlap.ts). Measured on the 5,000 employment scale fixture
  * (test/entitlement-overlap-read-budget-1472380d.test.ts, registered in test/read-cost-ratchets/read-budget-registry.json).
  *
- * The panel saves without a navigation, as Save Selection does: it answers with a value and the island redraws the page keeping its
+ * The panel saves without a navigation: it answers with a value and the island redraws the page keeping its
  * frame (`redrawPageKeepingFrame`), so nothing here revalidates a path.
  */
 import { requireAdmin } from '@/lib/authz';
@@ -46,7 +46,7 @@ export async function searchEntitlementOverlapAction(input: {
 
 /** What Follow This Table did. `startsOn`: the day it takes effect, when that is after today. `recalculating`: the leave type's
  *  balances are being worked out again; false when that could not be started; null for a later day, when it is not started.
- *  `balancesTable`: the table whose Save Selection starts it (`OverlapMove`). */
+ *  `balancesTable`: the table that starts it, when its employees are saved as they are (`OverlapMove`). */
 export type FollowedTable = { table: string; employees: number; from: string[]; startsOn: string | null; recalculating: boolean | null; balancesTable: string | null };
 
 /** Follow This Table: the ticked employees stay in the table HR chose and leave the others. All of it, or nothing. */

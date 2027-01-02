@@ -279,10 +279,15 @@ export function tableMembersCondition(templateLineageId: string, asOf: string): 
          where sx.rule_id = sm.rule_id and sx.employment_id = sm.employment_id and sx.valid_from <= ${asOf}::date))`;
 }
 
+/** The employees HR took out of a table's open selection(s) by `asOf` (45febbb2). */
+const tableTakenOutCondition = (templateLineageId: string, asOf: string): SQL => sql`exists (
+    select 1 from entitlement_eligibility_exclusion sx join entitlement_eligibility_rule sr on sr.id = sx.rule_id
+     where sr.template_lineage_id = ${templateLineageId}::uuid and sr.valid_to is null and sx.employment_id = employment.id and sx.valid_from <= ${asOf}::date)`;
+
 /** Ticked, after the panel's pending changes. `takenElsewhere`: what "tick all matching" passes over. */
 export function selectedCondition(templateLineageId: string, ops: readonly SelectionOp[], asOf: string, takenElsewhere?: SQL): SQL {
   const membersOf = (lineageId: string) => tableMembersCondition(lineageId, asOf);
-  return selectionTickedCondition(membersOf(templateLineageId), ops, asOf, { takenElsewhere, membersOf });
+  return selectionTickedCondition(membersOf(templateLineageId), ops, asOf, { takenElsewhere, membersOf, takenOut: tableTakenOutCondition(templateLineageId, asOf) });
 }
 
 /** One of these tables names an employee outside the companies this administrator may view. */

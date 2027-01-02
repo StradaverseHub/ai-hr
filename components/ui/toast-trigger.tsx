@@ -68,7 +68,7 @@ export function ToastFromQuery() {
     next.delete('toastLink');
     next.delete('toastLinkLabel');
     const qs = next.toString();
-    // 4a310717: `#select-<table>` opens that table's selection panel once its page is there, which may be after this.
+    // 4a310717: `#select-<table>` opens that table's drawer at its employees once its page is there, which may be after this.
     const hash = legacyScheduleDestinationHash(pathname, window.location.hash) || (window.location.hash.startsWith('#select-') ? window.location.hash : '');
     router.replace(`${pathname}${qs ? `?${qs}` : ''}${hash}`, { scroll: false });
   }, [params, pathname, router, showFeedback]);

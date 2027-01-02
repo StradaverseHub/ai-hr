@@ -17651,8 +17651,6 @@
       }
     },
     "entitlementSelection": {
-      "selectButton": "选择符合资格的员工",
-      "viewListButton": "查看名单",
       "panelTitle": "选择符合资格的员工：{table}",
       "modeCriteria": "所有符合这些筛选条件的人",
       "modeCriteriaHint": "之后入职且符合条件的人员会自动加入。",
@@ -17683,7 +17681,6 @@
       "cancel": "取消",
       "saveSelection": "保存选择",
       "saving": "保存中…",
-      "viewListTitle": "{table} 中的员工",
       "viewListEmpty": "今天此表中没有员工。",
       "cardsTitle": "额度表",
       "cardsIntro": "每个表都有自己的员工。一名员工在此假期类型中只能属于一个表。",
@@ -17713,7 +17710,7 @@
       "colDepartment": "部门",
       "colJobGrade": "职级",
       "colEmploymentType": "雇佣类型",
-      "errorStale": "此面板打开期间，{leaveType}的额度表已被更改。上方的数字现已更新。请核对后再保存。",
+      "errorStale": "在您选择期间，{leaveType}的额度表已被更改。此处的数字现已更新。请核对后再保存。",
       "errorOverlapOne": "{count, number} 名员工已在{table}中：{names}。请将他们从其中一个表中移出，然后保存。",
       "errorOverlapMany": "{count, number} 名员工已在其他表中：{names}。请将他们从其中一个表中移出，然后保存。",
       "errorOverlapMore": "{names} 及另外 {count, number} 人",
@@ -17722,11 +17719,10 @@
       "errorNoMatch": "未保存任何内容，因为没有人符合此群组。",
       "errorNobodyTicked": "未保存任何内容。请至少勾选一名员工，或选择“按群组”。",
       "errorCompanyNeeded": "未保存任何内容。请先选择[[legalEntity.one]]。您只能选择您管理的[[legalEntity.otherLower]]中的员工。",
-      "errorTooManyChanges": "未保存任何内容，因为单独的更改过多。您的勾选仍然保留。请对其中一部分使用“勾选所有符合者”，或选择“按群组”。",
+      "errorTooManyChanges": "未保存任何内容，因为单独的更改过多。您的勾选仍然保留。请对其中一部分使用“全选”，或选择“按群组”。",
       "errorTooManyTakenOut": "一次最多只能从一个群组中移出 {max, number} 名员工。请改为选择“按姓名”，并在那里取消勾选他们。",
       "errorDefaultKeepsAll": "不能从默认表中移出任何人，因为没有其他表的人都会使用它。",
       "panel": {
-        "title": "选择符合资格的员工：{table}",
         "how": "您想如何选择？",
         "byGroup": "按群组",
         "byGroupHint": "所有符合筛选条件的人。符合条件的新员工会自动加入。",
@@ -17734,7 +17730,7 @@
         "byNameHint": "仅限您勾选的员工。新员工在您勾选之前不会加入。",
         "copy": "从其他表复制",
         "copySearch": "搜索表",
-        "copyHint": "将选择复制到此面板。在您保存之前不会存储任何内容。",
+        "copyHint": "将选择复制到此表。在您保存之前不会存储任何内容。",
         "copyRow": "{leaveType}：{table}",
         "copyByName": "按姓名，{count} 名员工",
         "copyNone": "还没有其他表选择了员工。",
@@ -17753,6 +17749,7 @@
         },
         "joinersAdded": "符合条件的新员工会自动加入。",
         "joinersNotAdded": "新员工在您勾选之前不会加入。",
+        "deselected": "目前没有选择任何人。新员工不会自动加入。选择“按群组”可恢复该群组。",
         "noLongerInUse": "{count} 个已不再使用",
         "otherCompanies": "其他[[legalEntity.otherLower]]",
         "alsoLimited": "另有限制",
@@ -17784,12 +17781,9 @@
         "open": "打开",
         "later": "<b>{table}</b>于 {date} 开始。{count, plural, =0 {此处选择的人不会同时在两个表中。} other {届时将有 # 名员工在两个表中，请在该日之前更改其中一个表。}}",
         "readFailed": "无法读取数字。您的选择已保留。",
-        "saveFailed": "未收到保存的结果。请核对数字，必要时再次保存。",
         "refused": {
           "notYet": "尚未保存。",
-          "notSaved": "未保存。",
-          "stillChosen": "您选择的 {count, number} 名员工仍保留在此。",
-          "again": "请在约一分钟后再次按“保存选择”。"
+          "notSaved": "未保存。"
         },
         "saved": {
           "now": "已保存。{table}中有 {count, number} 名员工。",
@@ -17800,18 +17794,10 @@
         "colToday": "今天的表",
         "colOn": "{date} 的表",
         "colAfter": "保存后",
-        "tickAll": "勾选所有符合者",
-        "untickAll": "取消勾选所有符合者",
         "greyNote": "在其他表中的员工以灰色显示，不能勾选。请先将他们从该表中移出。",
         "off": {
           "checking": "正在核对…",
-          "failed": "无法保存：读取数字失败。",
-          "company": "无法保存：请先选择[[legalEntity.one]]。您只能选择您管理的[[legalEntity.otherLower]]中的员工。",
-          "scope": "无法保存：此表包含您不管理的[[legalEntity.otherLower]]中的员工。",
-          "nothing": "无法保存：请选择筛选条件，或勾选“所有在职员工”。",
-          "nobody": "无法保存：没有人符合此群组。",
-          "noName": "无法保存：没有勾选员工。",
-          "twoTables": "无法保存：{count} 名员工将在两个表中。"
+          "twoTables": "未保存：{count, number} 名员工将在两个表中。请将他们移出其中一个表，然后保存。"
         },
         "confirm": {
           "title": "保存{table}的此选择？",
@@ -17831,8 +17817,6 @@
           "starts": "自 {date} 起生效。保存后将重新计算假期余额。",
           "back": "返回选择"
         },
-        "discard": "不保存就关闭？您对此选择的更改将丢失。",
-        "stopped": "此表已停用，不能再更改其员工。",
         "takenOut": "已移出",
         "copyExcept": "HR 从该表移出的员工，在复制后不会被排除。",
         "except": "HR 移出的 {count, number} 名员工除外。",
@@ -17846,7 +17830,6 @@
         "keepOutName": "保持 {name} 不在此表中",
         "outFrom": "自 {date} 起移出。",
         "draft": {
-          "use": "使用此选择",
           "conflict": "创建额度表之前，您将选择他们采用哪个表。",
           "note": "其他表中的员工也可以选择。创建此表之前，您将选择他们采用哪个表。",
           "off": {
@@ -17857,7 +17840,17 @@
             "nobody": "没有人符合此群组。",
             "noName": "没有勾选任何员工。"
           }
-        }
+        },
+        "selected": "已选择 <b>{count, number}</b> 名员工",
+        "selectAll": "全选（{count, number}）",
+        "deselectAll": "取消全选（{count, number}）",
+        "preview": "预览员工",
+        "closePreview": "关闭预览",
+        "countsToday": "员工的更改从今天起生效，即使上方的设置较晚才开始。",
+        "countsFrom": "此表于 {date} 开始。员工的更改从该日起生效。",
+        "balancesAgain": "重新计算假期余额，即使没有更改",
+        "willLose": "保存后，<b>{count, number} 名员工</b>将没有额度表。",
+        "groupNote": "取消勾选某位员工即可将其移出此表。在您重新勾选之前，该员工不会再加入。"
       },
       "overlap": {
         "mark": "额度表重叠：{count, number} 名员工",
@@ -17907,14 +17900,14 @@
           "from": "已移出：{tables}。",
           "balances": "正在重新计算假期余额。您可以离开此页面。",
           "notStarted": "移动已保存，但假期余额的重新计算没有开始。该假期类型下一次重新计算时会包括这些员工。",
-          "startAgain": "要立即开始，请打开{table}的“{open}”，然后按“{save}”。"
+          "startAgain": "要立即开始，请编辑{table}，在{section}下勾选“{again}”，然后按“{save}”。"
         },
         "notByItself": "当年已给予的天数不会在那一天自动更改。",
-        "bringUpToDate": "要更新他们的余额，请在当天或之后打开{table}的“{open}”，然后按“{save}”。",
-        "errorStale": "此面板打开期间，{leaveType}的额度表已被更改。列表现已显示最新状态。请核对后再试。",
+        "bringUpToDate": "要更新他们的余额，请在当天或之后编辑{table}，在{section}下勾选“{again}”，然后按“{save}”。",
+        "errorStale": "此列表打开期间，{leaveType}的额度表已被更改。列表现已显示最新状态。请核对后再试。",
         "draft": {
           "intro": "{count, number} 名员工同时属于新表和另一个表。",
-          "full": "无法再保留更多选择。请在页面上按“重新选择”，然后以较少的步骤处理重叠。",
+          "full": "无法再保留更多选择。请返回，按“重新选择”，然后以较少的步骤处理重叠。",
           "emptied": "{tables}中将没有任何员工。请至少保留一名员工。"
         }
       },
@@ -17922,7 +17915,6 @@
         "title": "创建额度表",
         "chooseType": "继续",
         "newTable": "新表",
-        "discard": "放弃此新表？您输入的内容将丢失。",
         "basic": "基本信息",
         "name": "表名称",
         "from": "生效日期",
@@ -17940,21 +17932,13 @@
           "gap": "与上一层级之间有空缺。请输入 {years}。",
           "lastNotOpen": "请留空，或新增下一个层级。"
         },
-        "employees": "员工资格",
-        "nobodyChosen": "尚未选择员工。",
+        "employees": "员工选择",
         "reach": {
           "default": "在你选择员工之前，没有人在此表中。所有人仍在 {table} 中。",
           "ends": "此休假类型只有一张表，适用于所有人。有了第二张表就不再如此：请为此表选择员工，并为其他人选择默认表。",
           "none": "在你选择员工之前，没有人获得此表。请选择员工，或把它设为默认表。"
         },
-        "joinersAdded": "符合条件的新员工会自动加入。",
-        "joinersNotAdded": "新员工在您勾选之前不会加入。",
-        "matching": "符合的员工",
-        "alsoIn": "也在{table}中",
-        "alsoInOthers": "{count, plural, =0 {也在其他表中} other {也在其他 # 个表中}}",
-        "only": "仅在此表中",
-        "overlap": "<b>{count, number} 名员工重叠。</b>创建此表之前，请选择他们采用哪个表。",
-        "overlapChanged": "<b>{count, number} 名员工重叠。</b>员工或日期已更改，请重新选择他们采用哪个表。",
+        "overlapChanged": "员工或日期已更改，请重新选择他们采用哪个表。",
         "resolve": "查看并处理",
         "chooseAgain": "重新选择",
         "settledHere": "{count, number} 名员工采用此表。",
@@ -18000,12 +17984,12 @@
           "balances": "创建额度表后将重新计算假期余额。"
         },
         "refused": {
-          "stale": "没有创建任何内容。额度表或其中的员工在此期间已更改。页面现已显示最新状态。请核对后再次创建。",
+          "stale": "没有创建任何内容。额度表或其中的员工在此期间已更改。您现在看到的是最新状态。请核对后再次创建。",
           "unsettled": "没有创建任何内容。部分员工也在{tables}中。请选择他们采用哪个表。",
           "unknown": "未收到答复，因此无法确定额度表是否已创建。请先查看额度表列表，再重试。",
           "busy": "尚未创建。",
           "again": "您输入的内容已保留。请在约一分钟后重试。",
-          "carryChanged": "没有创建任何内容。此休假类型的结转设置在此期间已更改。页面现已显示最新设置。请核对后再次创建。"
+          "carryChanged": "没有创建任何内容。此休假类型的结转设置在此期间已更改。您现在看到的是最新设置。请核对后再次创建。"
         },
         "done": {
           "now": "{table}已创建，包含 {count, number} 名员工。",

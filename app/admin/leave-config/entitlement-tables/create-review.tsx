@@ -1,23 +1,23 @@
 'use client';
 
 /**
- * 1472380d: THE LAST STEP BEFORE AN ENTITLEMENT TABLE IS CREATED (./create-table.tsx). It shows once, in one place, everything the
+ * 1472380d: THE LAST STEP BEFORE AN ENTITLEMENT TABLE IS CREATED, in the same drawer (./create-table.tsx). It shows once, in one place, everything the
  * creation will write: the table with its tiers, who is in it, who follows which table and what the other tables lose, its Carry
  * Forward and Maximum Balance, and what HR has to know before the first day. This is the only confirmation of the whole page: the
  * overlap panel asks no second one.
  *
  * The figures are the server's answer to the draft (`NewTableCheck`), and Create is off until they are the figures of the draft on
- * screen. A refusal is said here, with the same button to try again, or on the page when its figures are out of date.
+ * screen. A refusal is said here, with the same button to try again, or beside the form when its figures are out of date.
  *
- * IT HOLDS STILL: the one line that changes while the panel is open is in the footer and has its height from the start; what waits
+ * IT HOLDS STILL: the one line that changes while the review is open is in the drawer's foot and has its height from the start; what waits
  * for the figures keeps its room.
  */
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useFormatter, useTranslations } from 'next-intl';
 import { serviceDurationMessage } from '@/app/admin/leave/entitlements/templates/entitlement-tier-display';
 import { selectionBtn, selectionPrimaryBtn } from '@/components/employee-selection-drawer';
 import { toStoredBands, type EditableBand } from '@/components/leave/entitlement-bands-editor';
-import { Drawer } from '@/components/ui/drawer';
 import { SameSpace } from '@/components/ui/same-space';
 import { formatDmy } from '@/lib/date-display';
 import { NEW_TABLE_ID, type NewTableCheck } from '@/lib/entitlement-table-draft';
@@ -27,7 +27,6 @@ const bold = (chunks: ReactNode) => <b className="font-semibold">{chunks}</b>;
 
 export type CreateReviewProps = {
   name: string;
-  leaveTypeName: string;
   validFrom: string;
   tiers: readonly EditableBand[];
   /** Who is chosen, in words; null when HR chose nobody. */
@@ -47,12 +46,14 @@ export type CreateReviewProps = {
   reach: string | null;
   refusal: { busy: boolean; text: string } | null;
   creating: boolean;
+  /** The drawer's foot, for the message and the two buttons. */
+  foot: HTMLElement | null;
   onRetry: () => void;
   onBack: () => void;
   onCreate: () => void;
 };
 
-export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees, carry, check, follow, current, readError, off, reach, refusal, creating, onRetry, onBack, onCreate }: CreateReviewProps) {
+export function CreateReview({ name, validFrom, tiers, employees, carry, check, follow, current, readError, off, reach, refusal, creating, foot, onRetry, onBack, onCreate }: CreateReviewProps) {
   const t = useTranslations('admin.entitlementSelection.create');
   const tOverlap = useTranslations('admin.entitlementSelection.overlap');
   const tPanel = useTranslations('admin.entitlementSelection');
@@ -67,13 +68,8 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
     ...(has('maxBalanceDays') ? [{ key: 'maxBalanceDays', heading: tTable('bandMaxBalance') }] : []),
   ];
   return (
-    <Drawer
-      open
-      onOpenChange={(open) => (open || creating ? null : onBack())}
-      title={t('review.title')}
-      description={leaveTypeName}
-      className="lg:w-[44rem]"
-      footer={
+    <>
+      {foot ? createPortal(
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div
             aria-live="polite"
@@ -94,11 +90,11 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
             )}
           </div>
           <div className="flex shrink-0 justify-end gap-2">
-            <button type="button" className={selectionBtn} onClick={onBack} disabled={creating} data-testid="entitlement-create-back">
+            <button type="button" className={cn(selectionBtn, 'pointer-coarse:min-h-11')} onClick={onBack} disabled={creating} data-testid="entitlement-create-back">
               {tOverlap('confirm.back')}
             </button>
             {/* A double click on Review and Create must not answer the review it opened. */}
-            <button type="button" className={selectionPrimaryBtn} onClick={(e) => (e.detail > 1 ? undefined : onCreate())} disabled={!current || off !== null || creating} data-testid="entitlement-create-confirm">
+            <button type="button" className={cn(selectionPrimaryBtn, 'pointer-coarse:min-h-11')} onClick={(e) => (e.detail > 1 ? undefined : onCreate())} disabled={!current || off !== null || creating} data-testid="entitlement-create-confirm">
               <SameSpace
                 center
                 show={creating ? 'creating' : 'create'}
@@ -109,9 +105,9 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
               />
             </button>
           </div>
-        </div>
-      }
-    >
+        </div>,
+        foot,
+      ) : null}
       <div className="space-y-5 text-sm [overflow-wrap:anywhere]" inert={creating} data-testid="entitlement-create-review-step">
         <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           <Fact label={t('name')}>{name}</Fact>
@@ -196,7 +192,7 @@ export function CreateReview({ name, leaveTypeName, validFrom, tiers, employees,
           {check?.startsLater ? `${t('review.later', { date: formatDmy(check.asOf) })}${chosen ? ` ${tOverlap('notByItself')}` : ''}` : check ? t('review.balances') : null}
         </p>
       </div>
-    </Drawer>
+    </>
   );
 }
 

@@ -1,16 +1,16 @@
 'use server';
 
 /**
- * 16282297 — the server actions of an entitlement table's selection: the Select Eligible Employees panel (search with the
- * check of what saving would do, the tables to copy from, Save Selection; 4a310717) and the table's View list.
+ * 16282297 — the server actions of an entitlement table's selection. Its drawer reads the employees with the check of what saving
+ * would do, and the tables to copy from (4a310717), and saves them in the leave type's one Save since 45febbb2
+ * (app/admin/actions.ts `saveLeaveTypeTabAction`). The save on its own and the list of a table's employees are kept here.
  *
  * Every one asks `requireAdmin()` — the leave configuration administrator, as every other entitlement table action —
  * and reaches the services through packs/leave/service. Each is measured with `observeStatements` on the 5,000
  * employment scale fixture (test/entitlement-selection-read-budget-16282297.test.ts, registered in
  * test/read-cost-ratchets/read-budget-registry.json).
  *
- * The panel saves without a navigation: Save Selection answers with a value and the island redraws the page keeping
- * its frame (`redrawPageKeepingFrame`), so nothing here revalidates a path.
+ * The save answers with a value, so nothing here revalidates a path.
  */
 import { requireAdmin } from '@/lib/authz';
 import { todayInKualaLumpur } from '@/lib/hr-date';
@@ -87,10 +87,11 @@ export async function listEntitlementSelectionSourcesAction(input: {
 export type SavedSelection = { memberCount: number | null; retiredRules: number; employees: number | null; startsOn: string | null; recalculating: boolean };
 
 /**
- * Save Selection. Refused, with nothing written, when the result would put an employee in two tables of the leave
+ * Saves one table's selection. Refused, with nothing written, when the result would put an employee in two tables of the leave
  * type (the conflicts come back for the panel to list), when nobody is chosen, or when the leave type's tables are no longer
  * the ones the panel showed (`basis`, from its last check; a call without one is refused the same way). `putBack`: the employees
- * HR took out of the group who come back into it (1472380d); `takeOut`: the ones it takes out now (45febbb2). After the commit, the leave type's balances are recalculated.
+ * HR took out of the group who come back into it (1472380d); `takeOut`: the ones it takes out now (45febbb2).
+ * After the commit, the leave type's balances are recalculated.
  */
 export async function saveEntitlementSelectionAction(input: {
   templateLineageId: string;

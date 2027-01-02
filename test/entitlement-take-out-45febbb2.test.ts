@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildTemplateEntitlementResolver, updateEntitlementTemplate } from '../core/entitlement-template';
 import { withTenant, type SessionContext } from '../db/client';
 import { createEntitlementTableWithSelection, saveEntitlementTableSelection, searchEntitlementSelection, type GroupChanges } from '../packs/leave/service';
+import { cleanSelectionOps, type SelectionOp } from '../core/employee-selection';
 import type { OrgCriteria } from '../core/org-criteria';
 import { closeAll, migrateTestDb, owner, resetDb, seedBase, type Base } from './harness';
 import { buildScaleFixture, type ScaleFixture } from './helpers/ai-centre-scale-fixture';
@@ -113,6 +114,20 @@ describe('45febbb2 A: an unticked employee stays out until HR ticks them again',
     expect(next.saved.validFrom).toBe(today);
     expect(await tablesOf(type, [first, second])).toEqual([null, null]);
     expect(next.check.takenOut).toEqual({ staying: 2, puttingBack: 0 });
+  }, 300_000);
+
+  it('the group turned into a list of names: whoever is out gets no tick with it', async () => {
+    const type = await leaveTypeWith(b, 'Group To Names Leave', [{ name: 'Clerks', rules: [{ name: 'Clerks', criteria: { gradeIds: [d.clerk] } }] }, { name: 'Other' }]);
+    const lineage = type.tables.Clerks;
+    const clerks = await ofGrade(d.clerk);
+    await save('group', lineage, group({ gradeIds: [d.clerk] }, { takeOut: [clerks[0], clerks[3]] }));
+    const ops: SelectionOp[] = [{ kind: 'addFiltered', filter: { criteria: { gradeIds: [d.clerk] } } }, { kind: 'removeTakenOut', except: [clerks[3]] }, { kind: 'remove', employmentIds: [clerks[1]] }];
+    const { check } = await read('group', lineage, { mode: 'named', ops });
+    expect(check).toMatchObject({ chosen: clerks.length - 2, joining: 1, leaving: { employees: 1 } });
+    const saved = await saveEntitlementTableSelection(ctxOf('group'), { templateLineageId: lineage, selection: { mode: 'named', ops }, basis: check!.basis, today });
+    expect(saved.memberCount).toBe(clerks.length - 2);
+    expect(await tablesOf(type, clerks.slice(0, 4)), 'the one HR ticked again is in').toEqual([null, null, 'Clerks', 'Clerks']);
+    expect(() => cleanSelectionOps([{ kind: 'removeTakenOut', except: [] }]), 'a selection inside one company has nothing of the kind').toThrow();
   }, 300_000);
 });
 

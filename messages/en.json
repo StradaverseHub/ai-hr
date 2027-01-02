@@ -17651,8 +17651,6 @@
       }
     },
     "entitlementSelection": {
-      "selectButton": "Select Eligible Employees",
-      "viewListButton": "View list",
       "panelTitle": "Select eligible employees: {table}",
       "modeCriteria": "Everyone matching these filters",
       "modeCriteriaHint": "People who join later and match are included automatically.",
@@ -17683,7 +17681,6 @@
       "cancel": "Cancel",
       "saveSelection": "Save Selection",
       "saving": "Saving…",
-      "viewListTitle": "Employees in {table}",
       "viewListEmpty": "No employees are in this table today.",
       "cardsTitle": "Entitlement tables",
       "cardsIntro": "Each table carries its own employees. An employee can be in only one table of this leave type.",
@@ -17713,7 +17710,7 @@
       "colDepartment": "Department",
       "colJobGrade": "Job Grade",
       "colEmploymentType": "Employment Type",
-      "errorStale": "The entitlement tables of {leaveType} were changed while this panel was open. The figures above are up to date again. Check them, then save.",
+      "errorStale": "The entitlement tables of {leaveType} were changed while you were choosing. The figures here are up to date again. Check them, then save.",
       "errorOverlapOne": "{count, plural, one {# employee is} other {# employees are}} already in {table}: {names}. Take them out of one of the two tables, then save.",
       "errorOverlapMany": "{count, plural, one {# employee is} other {# employees are}} already in other tables: {names}. Take them out of one of the tables, then save.",
       "errorOverlapMore": "{names} and {count, number} more",
@@ -17722,11 +17719,10 @@
       "errorNoMatch": "Nothing was saved, because nobody matches this group.",
       "errorNobodyTicked": "Nothing was saved. Tick at least one employee, or choose By group.",
       "errorCompanyNeeded": "Nothing was saved. Choose [[legalEntity.one]] first. You can only choose employees in the [[legalEntity.otherLower]] you manage.",
-      "errorTooManyChanges": "Nothing was saved, because there are too many separate changes. Your ticks are still here. Use Tick all matching for part of them, or choose By group.",
+      "errorTooManyChanges": "Nothing was saved, because there are too many separate changes. Your ticks are still here. Use Select All for part of them, or choose By group.",
       "errorTooManyTakenOut": "No more than {max, number} employees can be taken out of a group at once. Choose By name instead, and untick them there.",
       "errorDefaultKeepsAll": "Nobody can be taken out of the default table, because everyone without another table receives it.",
       "panel": {
-        "title": "Select Eligible Employees: {table}",
         "how": "How do you want to choose?",
         "byGroup": "By group",
         "byGroupHint": "Everyone who matches the filters. New joiners who match are added automatically.",
@@ -17734,7 +17730,7 @@
         "byNameHint": "Only the employees you tick. New joiners are not added until you tick them.",
         "copy": "Copy from another table",
         "copySearch": "Search tables",
-        "copyHint": "Copies the choice into this panel. Nothing is saved until you save.",
+        "copyHint": "Copies the choice into this table. Nothing is saved until you save.",
         "copyRow": "{leaveType}: {table}",
         "copyByName": "By name, {count, plural, one {# employee} other {# employees}}",
         "copyNone": "No other table has employees selected yet.",
@@ -17753,6 +17749,7 @@
         },
         "joinersAdded": "New joiners who match are added automatically.",
         "joinersNotAdded": "New joiners are not added until you tick them.",
+        "deselected": "Nobody is selected now. New employees are not added automatically. Choose By group to get the group back.",
         "noLongerInUse": "{count} no longer in use",
         "otherCompanies": "other [[legalEntity.otherLower]]",
         "alsoLimited": "Also limited by",
@@ -17784,12 +17781,9 @@
         "open": "Open",
         "later": "<b>{table}</b> starts on {date}. {count, plural, =0 {Nobody chosen here will be in both tables.} one {# employee would then be in two tables. Change one of them before that day.} other {# employees would then be in two tables. Change one of them before that day.}}",
         "readFailed": "The figures could not be read. Your choices are kept.",
-        "saveFailed": "The answer to the save did not arrive. Check the figures, then save again if needed.",
         "refused": {
           "notYet": "Not saved yet.",
-          "notSaved": "Not saved.",
-          "stillChosen": "Your {count, plural, one {# employee is} other {# employees are}} still chosen here.",
-          "again": "Press Save Selection again in about a minute."
+          "notSaved": "Not saved."
         },
         "saved": {
           "now": "Saved. {count, plural, one {# employee is} other {# employees are}} in {table}.",
@@ -17800,18 +17794,10 @@
         "colToday": "Table today",
         "colOn": "Table on {date}",
         "colAfter": "After saving",
-        "tickAll": "Tick all matching",
-        "untickAll": "Untick all matching",
         "greyNote": "Employees in another table are shown in grey and cannot be ticked. Take them out of that table first.",
         "off": {
           "checking": "Checking…",
-          "failed": "Save is off: the figures could not be read.",
-          "company": "Save is off: choose [[legalEntity.one]] first. You can only choose employees in the [[legalEntity.otherLower]] you manage.",
-          "scope": "Save is off: this table has employees in [[legalEntity.otherLower]] you do not manage.",
-          "nothing": "Save is off: choose a filter, or tick All active employees.",
-          "nobody": "Save is off: nobody matches this group.",
-          "noName": "Save is off: no employee is ticked.",
-          "twoTables": "Save is off: {count, plural, one {# employee} other {# employees}} would be in two tables."
+          "twoTables": "Not saved: {count, plural, one {# employee} other {# employees}} would be in two tables. Take them out of one of the tables, then save."
         },
         "confirm": {
           "title": "Save this selection for {table}?",
@@ -17831,8 +17817,6 @@
           "starts": "Starts {date}. Leave balances are worked out again after saving.",
           "back": "Back to the selection"
         },
-        "discard": "Close without saving? Your changes to this selection will be lost.",
-        "stopped": "This table is stopped, so its employees can no longer be changed.",
         "takenOut": "Taken out",
         "copyExcept": "Employees HR took out of it are not left out of the copy.",
         "except": "Except {count, plural, one {# employee} other {# employees}} taken out by HR.",
@@ -17846,7 +17830,6 @@
         "keepOutName": "Keep {name} out of this table",
         "outFrom": "Out from {date}.",
         "draft": {
-          "use": "Use This Selection",
           "conflict": "Before you create the table, you choose which one they follow.",
           "note": "Employees in another table can be chosen too. Before you create this one, you choose which table they follow.",
           "off": {
@@ -17857,7 +17840,17 @@
             "nobody": "Nobody matches this group.",
             "noName": "No employee is ticked."
           }
-        }
+        },
+        "selected": "<b>{count, number}</b> {count, plural, one {employee} other {employees}} selected",
+        "selectAll": "Select All ({count, number})",
+        "deselectAll": "Deselect All ({count, number})",
+        "preview": "Preview Employees",
+        "closePreview": "Close Preview",
+        "countsToday": "A change of employees counts from today, also when the settings above start later.",
+        "countsFrom": "This table starts on {date}. A change of employees counts from that day.",
+        "balancesAgain": "Work out leave balances again, also without a change",
+        "willLose": "<b>{count, plural, one {# employee} other {# employees}}</b> will have no entitlement table after saving.",
+        "groupNote": "Untick an employee to take them out of this table. They stay out until you tick them again."
       },
       "overlap": {
         "mark": "Overlapped Tables: {count, plural, one {# employee} other {# employees}}",
@@ -17907,14 +17900,14 @@
           "from": "Taken out of: {tables}.",
           "balances": "Leave balances are being recalculated. You can leave this page.",
           "notStarted": "The move is saved, but the recalculation of leave balances did not start. The next recalculation of this leave type includes these employees.",
-          "startAgain": "To start it now, open “{open}” of {table} and press “{save}”."
+          "startAgain": "To start it now, edit {table}, tick “{again}” under {section} and press “{save}”."
         },
         "notByItself": "Days already given for the year are not changed by themselves on that day.",
-        "bringUpToDate": "To bring their balances up to date, open “{open}” of {table} on or after that day and press “{save}”.",
-        "errorStale": "The {leaveType} entitlement tables changed while this panel was open. The list now shows the current state. Check it, then try again.",
+        "bringUpToDate": "To bring their balances up to date, edit {table} on or after that day, tick “{again}” under {section} and press “{save}”.",
+        "errorStale": "The {leaveType} entitlement tables changed while this list was open. The list now shows the current state. Check it, then try again.",
         "draft": {
           "intro": "{count, plural, one {# employee is} other {# employees are}} in the new table and in another one.",
-          "full": "No more choices can be kept. Press “Choose again” on the page, then settle the overlap in fewer steps.",
+          "full": "No more choices can be kept. Go back, press “Choose again”, then settle the overlap in fewer steps.",
           "emptied": "Nobody would be left in {tables}. Leave at least one employee in it."
         }
       },
@@ -17922,7 +17915,6 @@
         "title": "Create Entitlement Table",
         "chooseType": "Continue",
         "newTable": "New table",
-        "discard": "Discard this new table? What you entered will be lost.",
         "basic": "Basic Information",
         "name": "Table Name",
         "from": "Effective Date",
@@ -17940,21 +17932,13 @@
           "gap": "Leaves a gap after the tier above. Enter {years}.",
           "lastNotOpen": "Leave this empty, or add the next tier."
         },
-        "employees": "Employee Eligibility",
-        "nobodyChosen": "No employees are chosen yet.",
+        "employees": "Employee Selection",
         "reach": {
           "default": "Until you choose employees, nobody is in this table. Everyone stays in {table}.",
           "ends": "This leave type has one table, and it applies to everyone. A second table ends that: choose employees for this one, and a default table for the others.",
           "none": "Until you choose employees, nobody receives this table. Choose employees, or make it the default table."
         },
-        "joinersAdded": "New joiners who match are added automatically.",
-        "joinersNotAdded": "New joiners are not added until you tick them.",
-        "matching": "Employees matching",
-        "alsoIn": "Also in {table}",
-        "alsoInOthers": "{count, plural, =0 {Also in another table} one {Also in # other table} other {Also in # other tables}}",
-        "only": "Only in this table",
-        "overlap": "<b>{count, plural, one {# employee overlaps} other {# employees overlap}}.</b> Choose which table they follow before you create this one.",
-        "overlapChanged": "<b>{count, plural, one {# employee overlaps} other {# employees overlap}}.</b> The employees or the date changed, so choose again which table they follow.",
+        "overlapChanged": "The employees or the date changed, so choose again which table they follow.",
         "resolve": "View and resolve",
         "chooseAgain": "Choose again",
         "settledHere": "{count, plural, one {# employee follows} other {# employees follow}} this table.",
@@ -18000,12 +17984,12 @@
           "balances": "Leave balances are worked out again after the table is created."
         },
         "refused": {
-          "stale": "Nothing was created. The entitlement tables or their employees changed in the meantime. The page now shows the current state. Check it, then create the table again.",
+          "stale": "Nothing was created. The entitlement tables or their employees changed in the meantime. You now see the current state. Check it, then create the table again.",
           "unsettled": "Nothing was created. Some employees are in {tables} too. Choose which table they follow.",
           "unknown": "The answer did not arrive, so it is not known whether the table was created. Look at the list of tables before you try again.",
           "busy": "Not created yet.",
           "again": "What you entered is kept. Try again in about a minute.",
-          "carryChanged": "Nothing was created. The leave type's Carry Forward settings changed in the meantime. The page now shows the current ones. Check them, then create the table again."
+          "carryChanged": "Nothing was created. The leave type's Carry Forward settings changed in the meantime. You now see the current ones. Check them, then create the table again."
         },
         "done": {
           "now": "{table} is created with {count, plural, one {# employee} other {# employees}}.",

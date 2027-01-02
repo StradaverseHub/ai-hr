@@ -3,8 +3,7 @@
  *
  * Replaces the separate "Benefit schemes" list on the leave type's Entitlement tab (the list stays in source, gated
  * off by `showBenefitSchemes`, pinned by r270/r369 until a clean-up removes it). Each card shows the table's name, its tiers, "Eligible
- * employees: N", how they are chosen, and the two buttons that open the selection panel and the list
- * (`EntitlementTableSelection`). A table holding an employee another table also holds is marked red, and the list of
+ * employees: N", how they are chosen, and the link that opens the table's drawer at its employees (45febbb2). A table holding an employee another table also holds is marked red, and the list of
  * those employees sits above the cards with an "Edit selection" link per table.
  *
  * "USE FOR ANYONE NOT IN ANOTHER TABLE" is today's default table, now a choice on the card. All the cards sit inside
@@ -22,11 +21,12 @@ import type { CriteriaSection } from '@/core/org-criteria-form';
 import type { EntitlementTemplateRow } from '@/packs/leave/service';
 import { summariseOrgCriteria } from '@/lib/entitlement-criteria-summary';
 import { formatDays } from '@/lib/day-format';
+import type { SelectionFilterField } from '@/components/employee-selection-drawer';
 import { Card, SectionHeader } from '@/components/ui';
+import { entitlementSelectionHref } from '@/lib/leave-configuration-tabs';
 import { TabCardForm } from '@/app/admin/leave-config/types/tab-save';
 import { setLeaveTypeDefaultTemplateAction } from './actions';
 import type { EntitlementSelectionData } from './entitlement-tables-block';
-import { EntitlementTableSelection, type SelectionFilterField } from './entitlement-selection-panel';
 import { EntitlementConflictList } from './entitlement-conflict-list';
 import {
   maxBalanceBelowEntitlement,
@@ -93,8 +93,6 @@ export async function EntitlementTableCards({
 }) {
   const t = await getTranslations('admin.entitlementSelection');
   const tTier = await getTranslations('admin.entitlementTemplates');
-  const filterFields = selectionFilterFields(criteriaSections);
-  const limitFields = selectionLimitFields(criteriaSections);
   const conflictTables = new Set(selection.conflictTables);
   const conflicts = selection.conflicts.filter((c) => c.leaveTypeId === leaveTypeId);
   const conflictCount = selection.conflictCountByType[leaveTypeId] ?? 0;
@@ -201,15 +199,9 @@ export async function EntitlementTableCards({
                     {t('useForAnyoneElse')}
                   </label>
                   {isDefault ? <p className="text-xs text-muted-foreground">{t('defaultCardNote')}</p> : null}
-                  <EntitlementTableSelection
-                    templateLineageId={table.lineageId}
-                    tableName={table.name}
-                    mode={chosen?.mode ?? null}
-                    criteria={chosen ? (chosen.criteria as Record<string, unknown>) : null}
-                    filterFields={filterFields}
-                    limitFields={limitFields}
-                    legacyRuleCount={chosen?.ruleCount ?? 0}
-                  />
+                  <Link href={entitlementSelectionHref(leaveTypeId, table.lineageId)} className="text-sm underline">
+                    {t('editSelection', { table: table.name })}
+                  </Link>
                 </section>
               );
             })}

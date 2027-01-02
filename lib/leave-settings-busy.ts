@@ -1,5 +1,5 @@
 /**
- * 0daeb440 — what the leave settings are busy with, and the sentence that says so. Safe for the browser: the selection panel
+ * 0daeb440 — what the leave settings are busy with, and the sentence that says so. Safe for the browser: a table's drawer
  * words it beside HR's own choice, the server actions word it for a page's message (app/admin/leave-config/leave-busy-text.ts).
  *
  * The sentence has to be true. Figures are given only for the reader's own running work; whatever cannot be told is `other`.

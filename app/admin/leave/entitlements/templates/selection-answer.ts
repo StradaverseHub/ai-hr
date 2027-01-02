@@ -1,6 +1,6 @@
 /**
  * What the server actions of an entitlement table's employees answer when a save or a read is refused, in the page's language, and
- * the recalculation that follows a save. Shared by ./selection-actions.ts (the Select Eligible Employees panel),
+ * the recalculation that follows a save. Shared by ./selection-actions.ts (a table's drawer),
  * ./overlap-actions.ts (the Overlapped Tables panel, 1472380d) and ./create-actions.ts (a table created with its employees, the same
  * item). Server code only, and no action by itself.
  */

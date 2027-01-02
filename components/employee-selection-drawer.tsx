@@ -7,10 +7,11 @@
  * and save. The owners are app/admin/leave-config/leave-credit/rules/request-selection.tsx and, for its filters alone
  * (b0cdd1da), app/admin/attendance/settings/ot-claimable/template-form.tsx.
  *
- * 4a310717: an entitlement table has its own panel now (app/admin/leave/entitlements/templates/entitlement-selection-drawer.tsx),
- * because its choice is one of several that must not overlap: it shows what saving would do to every table. What this one draws
+ * 4a310717: an entitlement table has its own, in its drawer since 45febbb2
+ * (app/admin/leave/entitlements/templates/entitlement-selection-section.tsx), because its choice is one of several that must not overlap:
+ * it shows what saving would do to every table. What this one draws
  * for its two owners did not change (test/employee-selection-drawer-4a310717.dom.test.tsx). Both hold their pending changes with
- * lib/selection-ops.ts, and an entitlement table's "View list" is still the list drawer below.
+ * lib/selection-ops.ts.
  *
  * NEVER EVERY EMPLOYEE IN THE BROWSER. The panel holds the filters, the search and a list of pending CHANGES
  * (`SelectionOp`), never the selected set. Each page of rows, its ticks and the two counts come from the server
