@@ -1,11 +1,13 @@
 'use client';
-import {useEffect,useRef,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {cn} from '@/lib/utils';
 
 /** 274894d1 — a native modal <dialog>: the page behind it keeps its place, the browser holds the focus inside, and the focus goes back to
- *  what opened it. Escape asks the caller; nothing closes by itself. The focus starts on `data-first-focus`, or else on the first control. `children` are drawn by the caller only while it is open. */
+ *  what opened it. Escape asks the caller; nothing closes by itself: where the browser closes it all the same (Chrome, when Escape is pressed
+ *  again and again) and the caller keeps it open, it is shown again. The focus starts on `data-first-focus`, or else on the first control.
+ *  `children` are drawn by the caller only while it is open. */
 export function ModalDialog({open,opener,onCancel,labelledBy,className,children,...data}:{open:boolean;/** Where the focus goes back to. */opener:Element|null;onCancel:()=>void;labelledBy:string;className?:string;children:ReactNode}&{[key:`data-${string}`]:string|boolean|undefined}){
- const dialog=useRef<HTMLDialogElement>(null),back=useRef<Element|null>(null);
+ const dialog=useRef<HTMLDialogElement>(null),back=useRef<Element|null>(null),[shut,setShut]=useState(0);
  useEffect(()=>{
   const element=dialog.current;if(!element)return;
   if(open){
@@ -17,7 +19,7 @@ export function ModalDialog({open,opener,onCancel,labelledBy,className,children,
    const {activeElement}=document;
    if((!activeElement||activeElement===document.body||element.contains(activeElement))&&back.current instanceof HTMLElement)back.current.focus({preventScroll:true});
   }
- },[open,opener]);
- return <dialog ref={dialog} aria-labelledby={labelledBy} {...data} onCancel={event=>{event.preventDefault();onCancel();}} onClose={()=>{if(!dialog.current?.open)onCancel();}}
+ },[open,opener,shut]);
+ return <dialog ref={dialog} aria-labelledby={labelledBy} {...data} onCancel={event=>{event.preventDefault();onCancel();}} onClose={()=>{if(!dialog.current?.open){onCancel();setShut(was=>was+1);}}}
   className={cn('m-auto w-[calc(100vw-1.5rem)] overflow-hidden rounded-lg border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/40',className)}>{children}</dialog>;
 }

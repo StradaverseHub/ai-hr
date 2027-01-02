@@ -6694,7 +6694,14 @@
           "setting": "{count, plural, other {# nhân viên}} vẫn chưa đóng vì một thiết lập đã thay đổi, hoặc bảng lương đã được đóng trong lúc đó.",
           "allowances": "{count, plural, other {# khoản phụ cấp}} chưa được lưu vì còn ngày khác trong kỳ chưa đóng.",
           "failed": "Không thể lưu một số nhân viên do lỗi. Họ vẫn chưa đóng. Hãy kiểm tra lại, rồi đóng."
-        }
+        },
+        "discard": {
+          "title": "Bỏ các ghi chú của bạn?",
+          "body": "Chưa có gì được đóng. Nếu rời đi bây giờ, các ghi chú bạn đã viết sẽ bị mất.",
+          "keep": "Tiếp tục chỉnh sửa",
+          "leave": "Bỏ"
+        },
+        "already": "{count, plural, other {# nhân viên đã đóng trước đó.}}"
       },
       "item": {
         "overtimeRequest": "Yêu cầu tăng ca đang chờ",

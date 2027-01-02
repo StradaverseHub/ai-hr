@@ -6694,7 +6694,14 @@
           "setting": "{count, plural, other {# pekerja}} kekal terbuka, kerana tetapan berubah, atau penggajian ditutup dalam tempoh itu.",
           "allowances": "{count, plural, other {# elaun}} belum disimpan, kerana tarikh lain dalam tempohnya masih terbuka.",
           "failed": "Sesetengah pekerja tidak dapat disimpan kerana ralat. Mereka kekal terbuka. Semak semula, kemudian tutup mereka."
-        }
+        },
+        "discard": {
+          "title": "Buang catatan anda?",
+          "body": "Belum ada apa-apa yang ditutup. Jika anda keluar sekarang, catatan yang anda tulis akan hilang.",
+          "keep": "Teruskan mengedit",
+          "leave": "Buang"
+        },
+        "already": "{count, plural, other {# pekerja sudah ditutup.}}"
       },
       "item": {
         "overtimeRequest": "Permohonan kerja lebih masa menunggu",

@@ -54,7 +54,7 @@ export async function stillWritingTx(tx:Tx,writers:readonly string[]):Promise<bo
  return writers.some(writer=>now.has(writer));
 }
 
-export type StoredClose={closed:string[];days:number;allowances:number;
+export type StoredClose={closed:string[];/** How many of them had every date closed by somebody else since the check. */already:number;days:number;allowances:number;
  /** The employees for whom the check is no longer right: they stay open. */
  changed:(CloseChange&{employmentId:string})[];
  /** Allowance periods that could not be stored: another date of the period was unlocked, marked or closed since the check. */
@@ -75,12 +75,13 @@ export async function storeCloseTx(tx:Tx,ctx:SessionContext,p:Step&{companyIds:r
  const stored=new Set(periods.length?Array.from(await tx.execute<{k:string}>(sql`select employment_id::text||'|'||policy_id::text||'|'||period_from::text as k from attendance_close_allowance
   where tenant_id=${ctx.tenantId}::uuid and employment_id=any(${ids}) and period_from between ${from}::date and ${to}::date and withdrawn_at is null`),row=>row.k):[]);
 
- const nowOf=Map.groupBy(now,row=>row.employmentId),out:StoredClose={closed:[],days:0,allowances:0,changed:[],allowancesLeft:0},wanted:{employmentId:string;companyId:string;allowance:CheckedAllowance}[]=[];
+ const nowOf=Map.groupBy(now,row=>row.employmentId),out:StoredClose={closed:[],already:0,days:0,allowances:0,changed:[],allowancesLeft:0},wanted:{employmentId:string;companyId:string;allowance:CheckedAllowance}[]=[];
  for(const [employmentId,rows] of Map.groupBy(checked,row=>row.employmentId)){
   const {change,store,left}=compareWithCheck({checked:rows,now:nowOf.get(employmentId)??[],dayOf:date=>days.get(at(employmentId,date)),stored:allowance=>stored.has(`${employmentId}|${allowance.policyId}|${allowance.from}`)});
   if(change){out.changed.push({employmentId,...change});continue;}
   out.closed.push(employmentId);out.allowancesLeft+=left;wanted.push(...store.map(row=>({employmentId,...row})));
-  out.days+=rows.reduce((sum,row)=>sum+row.days.filter(day=>days.get(at(employmentId,day.date))?.state==='held').length,0);
+  const dates=rows.flatMap(row=>row.days.map(day=>day.date)),held=dates.filter(date=>days.get(at(employmentId,date))?.state==='held').length;
+  out.days+=held;if(dates.length&&!held)out.already++;
  }
  if(out.changed.length)await releaseClosingTx(tx,ctx,{jobId:p.jobId,employmentIds:out.changed.map(row=>row.employmentId)});
  if(out.days){

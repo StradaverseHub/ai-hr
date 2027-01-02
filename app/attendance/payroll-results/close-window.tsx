@@ -39,7 +39,9 @@ const RUNNING_TRIES = 5, RUNNING_WAIT_MS = 2000;
 const clockKey = (employmentId: string, date: string) => `${employmentId}|${date}`;
 const missingDates = (items: readonly CloseOpenItem[]) => items.flatMap((item) => item.kind === 'missing_clock' ? [item] : []);
 
-export function CloseWindow({work, titleId, leave, changed}: {work: CloseWork; titleId: string; leave: () => void; /** Something was closed: the page shows it. */ changed: () => void}) {
+export function CloseWindow({work, titleId, leave, written, changed}: {
+  work: CloseWork; titleId: string; leave: () => void; /** Whether leaving now would lose a remark. */ written: (is: boolean) => void; /** Something was closed: the page shows it. */ changed: () => void;
+}) {
   const say = useTranslations('attendance.closing'), t = say as unknown as AttendancePaySay, tPay = useTranslations('attendance.payResults'), format = useFormatter();
   const start = 'start' in work ? work.start : null;
   const [checkId, setCheckId] = useState('check' in work ? work.check : null), [closeId, setCloseId] = useState('close' in work ? work.close : null);
@@ -78,6 +80,9 @@ export function CloseWindow({work, titleId, leave, changed}: {work: CloseWork; t
   const running = !!closeId && (!closeJob || bulkJobActive(closeJob.state)) && closing.lost !== 'gone', checked = !closeId && checkJob?.state === 'completed' ? checkJob.counters : null;
   const numbers = checked && {ready: checked.ready ?? 0, waiting: checked.waiting ?? 0, clock: checked.missingClock ?? 0, other: (checked.open ?? 0) - (checked.waiting ?? 0), closed: checked.closed ?? 0};
   const accepted = [...clocks].filter(([id, dates]) => dates.every((date) => remarks.get(clockKey(id, date))?.trim())), count = (numbers?.ready ?? 0) + accepted.length, stay = numbers ? numbers.waiting + numbers.other + numbers.clock - accepted.length : 0;
+
+  const losing = !closeId && [...remarks.values()].some((remark) => remark.trim());
+  useEffect(() => {written(losing); return () => written(false);}, [losing, written]);
 
   const ended = closeJob && !bulkJobActive(closeJob.state) ? closeJob.id : null, told = useRef<string | null>(null);
   useEffect(() => {if (ended && told.current !== ended) {told.current = ended; changed();}}, [ended, changed]);
@@ -201,6 +206,7 @@ function Ended({job, names, t}: {job: CloseJobReply['job']; names: ClosingReply[
   return (
     <div className="space-y-3 pb-3" data-close-ended="completed">
       <p role="status" className="font-medium">{t('window.done', {employees: result.employees, days: result.days})}</p>
+      {result.already > 0 && <p>{t('window.already', {count: result.already})}</p>}
       {result.open > 0 && <p>{t('window.left.open', {count: result.open})}</p>}
       {(['attendance', 'setting'] as const).map((why) => left[why].length > 0 && (
         <div key={why} data-close-left={why}>

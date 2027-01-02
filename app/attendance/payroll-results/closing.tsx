@@ -8,19 +8,25 @@
  * check every employee, company and date again.
  */
 import {useCallback, useId, useState, type ReactNode} from 'react';
+import {flushSync} from 'react-dom';
 import {useRouter, useSearchParams} from 'next/navigation';
 import {useFormatter, useTranslations} from 'next-intl';
 import {AttendanceUnlock} from '@/components/attendance-unlock';
+import {btnGhost} from '@/components/ui';
+import {Button} from '@/components/ui/button';
 import {ModalDialog} from '@/components/ui/modal-dialog';
+import {useUnsavedBackGuard, useUnsavedChangesGuard} from '@/components/ui/unsaved-changes';
 import {CLOSE_RANGE_MAX_DAYS} from '@/lib/attendance-close';
 import {redrawPageKeepingFrame} from '@/lib/action-navigation';
 import {formatDmy} from '@/lib/date-display';
 import {ClosingContext, NO_TICKS, type AttendanceClosingScope, type Ticks} from './close-ticks';
 import {CloseWindow, type CloseWork} from './close-window';
 
+/** The dates in the window open in another tab, so the window and its remarks stay. */
+const inAnotherTab = (link: HTMLAnchorElement) => link.target === '_blank';
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function AttendanceClosing({scope, children}: {scope: AttendanceClosingScope; children: ReactNode}) {
-  const t = useTranslations('attendance.closing'), format = useFormatter(), router = useRouter(), titleId = useId(), unlockId = useId();
+  const t = useTranslations('attendance.closing'), format = useFormatter(), router = useRouter(), titleId = useId(), unlockId = useId(), askId = useId();
   const listKey = JSON.stringify(scope.search), [picked, setPicked] = useState<{key: string; ticks: Ticks}>({key: listKey, ticks: NO_TICKS}), ticks = picked.key === listKey ? picked.ticks : NO_TICKS;
   const [work, setWork] = useState<CloseWork | null>(null), [unlocking, setUnlocking] = useState<readonly {id: string; name: string}[] | null>(null), [opener, setOpener] = useState<Element | null>(null), [version, setVersion] = useState(0);
   // The bell leads here with the check or the closing it tells about in the address: its window opens, also when this page was open already.
@@ -59,13 +65,28 @@ export function AttendanceClosing({scope, children}: {scope: AttendanceClosingSc
     url.searchParams.delete('check'); url.searchParams.delete('close');
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
   }, []);
+  // Remarks that are not sent yet are only in the window. Leaving it asks once, as the other windows here do; so do reloading and Back.
+  const [losing, setLosing] = useState(false), [asking, setAsking] = useState<Element | null>(null), question = `${t('window.discard.title')} ${t('window.discard.body')}`;
+  useUnsavedChangesGuard(losing, question, inAnotherTab); useUnsavedBackGuard(losing, question);
+  const askThenLeave = () => {if (losing) setAsking(document.activeElement ?? document.body); else leave();};
   const range = 'from' in period && 'to' in period ? {from: period.from, to: period.to} : null;
 
   return (
     <ClosingContext.Provider value={{scope, ticks, tick, clear, open, version}}>
       {children}
-      <ModalDialog open={!!work} opener={opener} onCancel={leave} labelledBy={titleId} className="max-w-2xl" data-close-attendance="">
-        {work && <CloseWindow key={work.key} work={work} titleId={titleId} leave={leave} changed={changed} />}
+      <ModalDialog open={!!work} opener={opener} onCancel={askThenLeave} labelledBy={titleId} className="max-w-2xl" data-close-attendance="">
+        {work && <CloseWindow key={work.key} work={work} titleId={titleId} leave={askThenLeave} written={setLosing} changed={changed} />}
+      </ModalDialog>
+      <ModalDialog open={!!asking} opener={asking} onCancel={() => setAsking(null)} labelledBy={askId} className="max-w-md" data-discard-remarks="">
+        {asking && <div className="space-y-2 p-5 text-sm">
+          <h2 id={askId} className="text-base font-semibold">{t('window.discard.title')}</h2>
+          <p>{t('window.discard.body')}</p>
+          {/* This question is gone before the window is, so that the focus goes back to the page. */}
+          <div className="flex flex-wrap justify-end gap-2 pt-3">
+            <button type="button" data-first-focus="" className={btnGhost} onClick={() => setAsking(null)}>{t('window.discard.keep')}</button>
+            <Button type="button" variant="destructive" onClick={() => {flushSync(() => setAsking(null)); leave();}}>{t('window.discard.leave')}</Button>
+          </div>
+        </div>}
       </ModalDialog>
       <ModalDialog open={!!unlocking} opener={opener} onCancel={() => setUnlocking(null)} labelledBy={unlockId} className="max-w-lg" data-unlock-attendance="">
         {unlocking && <div className="max-h-[92dvh] overflow-y-auto p-5">

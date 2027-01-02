@@ -87,7 +87,7 @@ const FOUND = { job: job({ counters: { employees: 44, days: 1320, ready: 41, mis
 const PEOPLE = { clock: [{ employmentId: 'e2', companyId: 'c1', name: 'Muhammad Hafizuddin bin Abdul Rahman Contoh', employeeCode: 'FIC-0002', openItems: [{ kind: 'missing_clock', date: '2026-05-07', side: 'out' }, { kind: 'missing_clock', date: '2026-05-08', side: 'in' }] }],
   waiting: [{ employmentId: 'e1', companyId: 'c1', name: 'Nurul Aina binti Contoh', employeeCode: 'FIC-0001', openItems: [{ kind: 'request_waiting', date: '2026-05-06', overtime: true }, { kind: 'offline_waiting', date: '2026-05-12' }, { kind: 'no_figure', date: '2026-05-13', reason: 'leaveUnknown' }] }] } as const;
 const done = { ...FOUND, behind: false, checkId: CHECK, names: [{ employmentId: 'e3', name: 'Letchumanan a/l Subramaniam Contoh', employeeCode: null }, { employmentId: 'e4', name: 'Siti Contoh', employeeCode: 'FIC-0004' }],
-  job: job({ id: CLOSE, result: { checkId: CHECK, employees: 40, days: 1200, allowances: 0, allowancesLeft: 2, open: 3, failed: 0, changed: [{ employmentId: 'e3', reason: 'attendance', dates: ['2026-05-04'] }, { employmentId: 'e4', reason: 'setting', dates: ['2026-05-04', '2026-05-05', '2026-05-06'] }] } }) };
+  job: job({ id: CLOSE, result: { checkId: CHECK, employees: 40, already: 1, days: 1200, allowances: 0, allowancesLeft: 2, open: 3, failed: 0, changed: [{ employmentId: 'e3', reason: 'attendance', dates: ['2026-05-04'] }, { employmentId: 'e4', reason: 'setting', dates: ['2026-05-04', '2026-05-05', '2026-05-06'] }] } }) };
 const HISTORY = [{ kind: 'closed', at: '2026-05-26T02:00:00Z', by: 'Fictional HR', revision: 1, missingClock: 'out', remark: 'The gate was open and the terminal was being repaired', changes: null }, { kind: 'unlocked', at: '2026-05-27T02:00:00Z', by: 'Fictional Admin', revision: 1, reason: 'Overtime was approved late' },
   { kind: 'leave_changed', at: '2026-05-27T03:00:00Z', by: 'Fictional HR', revision: 1, action: 'approval', leave: { name: 'Annual Leave', i18n: null }, replacedBy: null }, { kind: 'closed', at: '2026-05-28T02:00:00Z', by: 'Fictional HR', revision: 2, missingClock: null, remark: null, changes: [{ kind: 'overtime', from: '2.00', to: '3.00' }] }];
 /** `check` and `close`: the first answer; the following ones are the finished job, as soon as `finish` was called. */
@@ -214,6 +214,40 @@ describe('the list, the dates and the warning', () => {
     expect(closing.closeAttendanceAction).toHaveBeenLastCalledWith(expect.objectContaining({ checkId: CHECK, accept: [expect.objectContaining({ date: '2026-05-07' }), expect.objectContaining({ date: '2026-05-08' })] }));
     await until('ended');
     await looks();
+  }, 60_000);
+
+  it.each(WIDTHS)('%i pixels: Escape with a remark asks before it is lost, as often as it is pressed, and the focus comes back', async (width) => {
+    const question = () => document.querySelector<HTMLDialogElement>('dialog[data-discard-remarks]')!, field = () => closeWindow().querySelector<HTMLInputElement>('[data-close-person] input')!;
+    const escape = async () => { await userEvent.keyboard('{Escape}'); await drawnOnce(); };
+    for (const locale of ['en', 'ta'] as const) {
+      server();
+      await open(width, locale, ticked);
+      const button = document.querySelector('main button[aria-haspopup="dialog"]')!;
+      await press(button);
+      await until('checked');
+      await press(closeWindow().querySelector('[data-close-line="clock"] button')!);
+      await waitFor(() => expect(field()).not.toBeNull());
+      await act(async () => { field().focus(); fireEvent.change(field(), { target: { value: 'The gate was open' } }); });
+      for (let round = 0; round < 3; round++) {
+        await escape();
+        await waitFor(() => expect(question().open).toBe(true));
+        expect(question().contains(document.activeElement)).toBe(true);
+        expect(document.activeElement).toBe(question().querySelector('button'));
+        fits(question(), width);
+        await escape();
+        await waitFor(() => expect(question().open).toBe(false));
+        expect(view()).toBe('checked');
+        expect(field().value).toBe('The gate was open');
+        expect(closeWindow().contains(document.activeElement)).toBe(true);
+      }
+      await escape();
+      await waitFor(() => expect(question().open).toBe(true));
+      if (locale === 'en' && width !== 768) await picture('77cc26d7', `discard-remarks-${width}`, question());
+      await press(question().querySelectorAll('button')[1]!);
+      await waitFor(() => expect(document.querySelector('dialog[open]')).toBeNull());
+      expect(document.activeElement).toBe(button);
+      cleanup();
+    }
   }, 60_000);
 
   it.each(WIDTHS)('%i pixels: ticking employees and the window of Unlock Attendance move nothing behind them', async (width) => {

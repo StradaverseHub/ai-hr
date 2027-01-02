@@ -6694,7 +6694,14 @@
           "setting": "{count, plural, other {# 名员工}}保持未关闭，因为期间有设置变更，或薪资已关闭。",
           "allowances": "{count, plural, other {# 项津贴}}尚未保存，因为其期间内还有未关闭的日期。",
           "failed": "部分员工因错误未能保存，仍保持未关闭。请重新检查，然后关闭。"
-        }
+        },
+        "discard": {
+          "title": "放弃您的备注？",
+          "body": "目前尚未关闭任何考勤。如果现在离开，您填写的备注将会丢失。",
+          "keep": "继续编辑",
+          "leave": "放弃"
+        },
+        "already": "{count, plural, other {# 名员工已经关闭。}}"
       },
       "item": {
         "overtimeRequest": "加班申请等待处理",

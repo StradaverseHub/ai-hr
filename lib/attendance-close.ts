@@ -59,7 +59,7 @@ export type CloseChange={reason:CloseChangeReason;dates:string[]};
 /** What a close did. `open`: employees of the check who had something open. `changed`: employees for whom the check is no longer right, so they
  * stay open. `failed`: steps that could not be stored; their employees stay open too. `allowancesLeft`: allowance periods that could not be
  * stored with this close, because another date of the period is not closed, was marked, or was closed after the check. */
-export type CloseAttendanceResult={checkId:string;employees:number;days:number;allowances:number;allowancesLeft:number;open:number;changed:(CloseChange&{employmentId:string})[];failed:number};
+export type CloseAttendanceResult={checkId:string;employees:number;/** Employees whose every checked date somebody had closed by then, so that this close had nothing left to do. */already:number;days:number;allowances:number;allowancesLeft:number;open:number;changed:(CloseChange&{employmentId:string})[];failed:number};
 
 /** Allowances cover a period, so they are stored for the period and not for one of its dates. */
 export type ClosedLineCategory=Exclude<AttendancePayCategory,'allowance'>;

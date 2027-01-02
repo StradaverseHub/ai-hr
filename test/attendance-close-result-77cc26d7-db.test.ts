@@ -54,7 +54,7 @@ describe('77cc26d7 · a close stores the results as Attendance Payroll Results s
   expect(check.counters).toMatchObject({employees:1,days:31,ready:1,missingClock:0,open:0,closed:0});expect(check.rows).toMatchObject([{employmentId:id,companyId:f.b.companyId,group:'ready',days:31,allowances:0,openItems:[]}]);
   // A check stores no result and locks nothing.
   expect(await statesOf(f.b.tenantId)).toEqual({});
-  expect(await closeCheck(f.ctx,check.checkId)).toEqual({checkId:check.checkId,employees:1,days:31,allowances:0,allowancesLeft:0,open:0,changed:[],failed:0});
+  expect(await closeCheck(f.ctx,check.checkId)).toEqual({checkId:check.checkId,employees:1,already:0,days:31,allowances:0,allowancesLeft:0,open:0,changed:[],failed:0});
 
   const kept=await stored(id);
   expect(kept.map(day=>day.date)).toEqual(Array.from({length:31},(_,at)=>may(at+1)));expect(linesOf(kept)).toEqual(shown);

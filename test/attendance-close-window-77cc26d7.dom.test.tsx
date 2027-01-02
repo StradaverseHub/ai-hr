@@ -22,7 +22,7 @@ const job=(over:Partial<BulkJobProgress>={})=>({id:CHECK,kind:'attendance_close_
 const FOUND={employees:5,days:150,ready:2,missingClock:1,open:2,waiting:1,closed:0};
 const checked=(counters:Record<string,number>=FOUND)=>({job:job({counters}),range:RANGE,worker:'ready'});
 const closing=(over:Partial<BulkJobProgress>,more:Record<string,unknown>={})=>({job:job({id:CLOSE,kind:'attendance_close',state:'running',counters:{employees:3},...over}),range:RANGE,worker:'ready',behind:false,checkId:CHECK,names:[],...more});
-const NOTHING={checkId:CHECK,employees:3,days:90,allowances:0,allowancesLeft:0,open:0,changed:[],failed:0};
+const NOTHING={checkId:CHECK,employees:3,already:0,days:90,allowances:0,allowancesLeft:0,open:0,changed:[],failed:0};
 /** What the server answers, by the part of the address after the page; the last answer of a list stays. */
 let answers:Record<string,(unknown|number)[]>={},asked:string[]=[];
 const scope=(over:Partial<AttendanceClosingScope>={}):AttendanceClosingScope=>({search:{month:'2026-05'},total:{count:5,capped:false},period:RANGE,mayClose:true,mayUnlock:true,notIncluded:[],...over});
@@ -114,6 +114,20 @@ describe('77cc26d7 · who stays open, and the remarks',()=>{
   answers[`closes/${CLOSE}`]=[closing({})];await press('Close 3 employees');
   expect(actions.closeAttendanceAction).toHaveBeenCalledWith({checkId:CHECK,accept:[{employmentId:'e2',date:'2026-05-07',remark:'Fictional gate'},{employmentId:'e2',date:'2026-05-08',remark:'Fictional forgot'}],operationKey:expect.any(String)});
  });
+ it('leaving with a remark that is not sent yet asks once, and the focus is on staying; without one the window closes at once',async()=>{
+  const question=()=>document.querySelector<HTMLDialogElement>('dialog[data-discard-remarks]')!,escape=()=>act(async()=>{fireEvent(frame(),new Event('cancel',{cancelable:true}));}),write=(value:string)=>fireEvent.change(within(frame()).getByLabelText('Remark for Fictional Badrul, 07-May-2026'),{target:{value}});
+  const clocks={rows:[row('e2','Fictional Badrul',[{kind:'missing_clock',date:'2026-05-07',side:'out'}])],next:null},start=async()=>{answers[`checks/${CHECK}`]=[checked()];answers[`checks/${CHECK}?group=clock`]=[clocks];await open();await press('Show dates');};
+  await start();write('  ');await escape();expect(question().open).toBe(false);expect(view()).toBeNull();cleanup();
+  await start();write('Fictional gate');await escape();expect(question().open).toBe(true);expect(question()).toHaveTextContent('Discard your remarks?Nothing is closed yet. If you leave now, the remarks you wrote are lost.');expect(document.activeElement).toHaveTextContent('Keep editing');
+  await press('Keep editing',question());expect(question().open).toBe(false);expect(within(frame()).getByLabelText('Remark for Fictional Badrul, 07-May-2026')).toHaveValue('Fictional gate');
+  // Chrome closes a window on its own when Escape is pressed often enough: it is shown again, under the question.
+  frame().removeAttribute('open');await act(async()=>{fireEvent(frame(),new Event('close'));});expect(frame().open).toBe(true);expect(question().open).toBe(true);await press('Keep editing',question());
+  // Reloading the page, or closing it, asks as well.
+  const reload=()=>{const event=new Event('beforeunload',{cancelable:true});window.dispatchEvent(event);return event.defaultPrevented;};expect(reload()).toBe(true);
+  await press('Cancel');expect(question().open).toBe(true);await press('Discard',question());expect(question().open).toBe(false);expect(view()).toBeNull();expect(frame().open).toBe(false);expect(reload()).toBe(false);expect(actions.closeAttendanceAction).not.toHaveBeenCalled();cleanup();
+  // Once attendance is being closed the remarks are with the server, and leaving loses nothing.
+  await start();write('Fictional gate');answers[`closes/${CLOSE}`]=[closing({})];await press('Close 3 employees');expect(view()).toBe('closing');await escape();expect(question().open).toBe(false);expect(view()).toBeNull();
+ });
  it('the others are named with what they wait for, 50 at a time, and a list that did not come can be asked again',async()=>{
   answers[`checks/${CHECK}`]=[checked()];
   answers[`checks/${CHECK}?group=waiting`]=[500,{rows:[row('e3','Fictional Citra',[{kind:'request_waiting',date:'2026-05-06',overtime:true},{kind:'request_waiting',date:'2026-05-11',overtime:true},{kind:'offline_waiting',date:'2026-05-12'}])],next:{employmentId:'e3',companyId:'c1'}}];
@@ -130,12 +144,12 @@ describe('77cc26d7 · the closing',()=>{
  it('says how far it is, that the window can be left, and at the end what was done; the list is read again and the ticks are gone',async()=>{
   answers[`checks/${CHECK}`]=[checked()];
   answers[`closes/${CLOSE}`]=[closing({state:'queued'},{behind:true}),closing({phase:'marking'} as never),closing({phase:'waiting'} as never),closing({phase:'storing',counters:{employees:3,closed:1}} as never),
-   closing({state:'completed',result:{...NOTHING,employees:1,days:30,open:2,allowancesLeft:1,failed:1,changed:[{employmentId:'e1',reason:'attendance',dates:['2026-05-04']},{employmentId:'e3',reason:'setting',dates:['2026-05-05','2026-05-06']}]}},{names:[{employmentId:'e1',name:'Fictional Aina',employeeCode:'F-1'},{employmentId:'e3',name:'Fictional Citra',employeeCode:null}]})];
+   closing({state:'completed',result:{...NOTHING,employees:1,already:2,days:30,open:2,allowancesLeft:1,failed:1,changed:[{employmentId:'e1',reason:'attendance',dates:['2026-05-04']},{employmentId:'e3',reason:'setting',dates:['2026-05-05','2026-05-06']}]}},{names:[{employmentId:'e1',name:'Fictional Aina',employeeCode:'F-1'},{employmentId:'e3',name:'Fictional Citra',employeeCode:null}]})];
   render(page(scope()));fireEvent.click(screen.getByRole('checkbox',{name:'Choose Fictional Aina'}));fireEvent.click(screen.getByRole('button',{name:'Close Attendance'}));await settle();await press('Close 2 employees');
   expect(view()).toBe('closing');expect(said()).toBe('Attendance is already being closed by somebody else. This starts after it.');expect(text()).toContain('You can leave this window. You get a notification when it is finished.');
   await settle(2000);expect(said()).toBe('Locking the dates.');await settle(2000);expect(said()).toContain('After 15 minutes this stops by itself and the dates are open again.');await settle(2000);expect(said()).toBe('Storing the results: 1 of 3 employees.');expect(state.redrawn).toBe(0);
   await settle(2000);expect(view()).toBe('ended');expect(said()).toBe('1 employee closed, with 30 dates.');
-  expect(text()).toContain('2 employees stay open, because something has to be done first.');expect(frame().querySelector('[data-close-left="attendance"]')!.textContent).toBe('1 employee stays open, because the attendance changed after the check.Fictional Aina (F-1) 04-May-2026');
+  expect(text()).toContain('2 employees were closed already.');expect(text()).toContain('2 employees stay open, because something has to be done first.');expect(frame().querySelector('[data-close-left="attendance"]')!.textContent).toBe('1 employee stays open, because the attendance changed after the check.Fictional Aina (F-1) 04-May-2026');
   expect(frame().querySelector('[data-close-left="setting"]')!.textContent).toBe('1 employee stays open, because a setting changed, or payroll was closed in between.Fictional Citra 05-May-2026, 06-May-2026');
   expect(text()).toContain('1 allowance is not stored yet, because another date of its period is open.');expect(text()).toContain('Some employees could not be stored because of an error.');
   expect(state.redrawn).toBe(1);expect(document.querySelector('[data-version]')!.textContent).toBe('1');expect(document.querySelector('[data-close-ticks]')!.getAttribute('data-close-ticks')).toBe('0');expect(button('Check again')).not.toBeNull();
@@ -150,6 +164,10 @@ describe('77cc26d7 · the closing',()=>{
   await closeNow(closing({}),closing({cancelRequested:true}),closing({state:'cancelled',counters:{employees:3,closed:1}}));await press('Stop');expect(actions.stopAttendanceCloseAction).toHaveBeenCalledWith(CLOSE);await settle(2000);expect(said()).toBe('Stopping.');
   await settle(2000);expect(text()).toContain('Closing was stopped.');expect(text()).toContain('The 1 employee closed until then stays closed.');expect(button('Close the rest')).not.toBeNull();
   actions.closeAttendanceAction.mockResolvedValueOnce({ok:false,code:'check_expired',dates:[]});await press('Close the rest');expect(view()).toBe('refused');expect(text()).toContain('This check can no longer be used.');expect(button('Close the rest')).toBeNull();expect(button('Check again')).not.toBeNull();
+ });
+ it('opened from the bell after a stop, the remarks are not known any more, so none is sent with the rest',async()=>{
+  state.search=`close=${CLOSE}`;answers[`closes/${CLOSE}`]=[closing({state:'cancelled',counters:{employees:3,closed:1}})];render(page(scope()));await settle();
+  await press('Close the rest');expect(actions.closeAttendanceAction).toHaveBeenCalledWith({checkId:CHECK,accept:[],operationKey:expect.any(String)});
  });
  it('the address of the bell opens the window of that job, and leaving takes it out of the address',async()=>{
   window.history.replaceState(null,'',`/attendance/payroll-results?month=2026-05&close=${CLOSE}`);state.search=`month=2026-05&close=${CLOSE}`;answers[`closes/${CLOSE}`]=[closing({state:'completed',result:NOTHING})];

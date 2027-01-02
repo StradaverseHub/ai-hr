@@ -30,7 +30,7 @@ export type CloseCheckInput={companyIds:string[];employmentIds?:string[];from:st
 export type CloseInput={checkId:string;accept:AcceptedClock[]};
 /** Kept after the job: the kernel clears a finished job's input. */
 export type CloseCheckPlan={companyIds:string[];from:string;to:string};
-export type ClosePlan=CloseCheckPlan&{checkId:string;/** Employees of the check who have something open. */open:number;finished?:CloseAttendanceResult};
+export type ClosePlan=CloseCheckPlan&{checkId:string;/** Employees of the check who have something open. */open:number;/** Employees of the check whose dates are all closed by now. */already:number;finished?:CloseAttendanceResult};
 
 /** The employees of one step. The question of the check has 82 statements for any number of employees, so few employees make a step little
  * shorter and the whole work much longer: for 31 days it takes 0.46 s for 25 employees, 0.54 for 50, 0.73 for 100 and 1.09 for 200
@@ -97,17 +97,23 @@ export async function usableCloseCheckTx(tx:Tx,checkId:string):Promise<{plan:Clo
  if(check.state!=='completed'||!check.plan)throw new AttendanceCloseRefused('check_unfinished','The check has not finished. Wait for it, or check the attendance again.');
  return {plan:check.plan};
 }
-/** Who can be closed from a check: no open item, or only missing clockings that HR accepted, each with a remark. */
-export async function closableEmployeesTx(tx:Tx,ctx:SessionContext,checkId:string,accept:readonly AcceptedClock[]):Promise<{ready:string[];open:number}>{
- const rows=await tx.execute<{employmentId:string;items:CloseOpenItem[];pending:boolean}>(sql`select c.employment_id::text as "employmentId",c.open_items as items,
-   jsonb_array_length(c.allowances)>0 or exists(select 1 from jsonb_array_elements(c.days) d(v) where not exists(select 1 from attendance_close a where a.tenant_id=c.tenant_id and a.employment_id=c.employment_id and a.attendance_date=(d.v->>'date')::date and a.state='closed')) as pending
-  from attendance_close_check c where c.job_id=${checkId}::uuid and c.tenant_id=${ctx.tenantId}::uuid order by c.employment_id`);
- const accepted=acceptedClocks(accept),ready:string[]=[];let open=0;
+/** Who can be closed from a check: no open item, or only missing clockings that HR accepted, each with a remark. `already`: every date the
+ * check found open has been closed since, by somebody else or by a close of this check that was stopped. What the check found open does not
+ * matter for them any more. */
+export async function closableEmployeesTx(tx:Tx,ctx:SessionContext,checkId:string,accept:readonly AcceptedClock[]):Promise<{ready:string[];open:number;already:number}>{
+ const rows=await tx.execute<{employmentId:string;items:CloseOpenItem[];allowances:boolean;dates:number;closed:number}>(sql`select c.employment_id::text as "employmentId",c.open_items as items,jsonb_array_length(c.allowances)>0 as allowances,found.dates,found.closed
+  from attendance_close_check c cross join lateral (select count(*)::int as dates,count(a.attendance_date)::int as closed
+   from (select v->>'date' as day from jsonb_array_elements(c.days) v union select v->>'date' from jsonb_array_elements(c.open_items) v where v->>'kind'='closing_elsewhere') d
+   left join attendance_close a on a.tenant_id=c.tenant_id and a.employment_id=c.employment_id and a.attendance_date=d.day::date and a.state='closed') found where c.job_id=${checkId}::uuid and c.tenant_id=${ctx.tenantId}::uuid order by c.employment_id`);
+ const accepted=acceptedClocks(accept),ready:string[]=[];let open=0,already=0;
  for(const [employmentId,own] of Map.groupBy(rows,row=>row.employmentId)){
-  if(blockingItems(employmentId,own.flatMap(row=>row.items),accepted).length)open++;
-  else if(own.some(row=>row.pending))ready.push(employmentId);
+  const blocked=blockingItems(employmentId,own.flatMap(row=>row.items),accepted).length>0,done=own.some(row=>row.dates)&&own.every(row=>row.dates===row.closed);
+  // An allowance of theirs may still have to be stored, also when the dates are closed.
+  if(!blocked&&own.some(row=>row.allowances||row.dates>row.closed))ready.push(employmentId);
+  else if(done)already++;
+  else if(blocked)open++;
  }
- return {ready,open};
+ return {ready,open,already};
 }
 
 /** How long a close waits for other work that does not end, before it gives up. */
@@ -132,9 +138,9 @@ export const attendanceCloseJob=({waitSeconds}:{waitSeconds:number}):BulkJobHand
   try{return await withAttendanceTenant(ctx,async tx=>{
    await label(tx,ATTENDANCE_CLOSE_JOB,'prepare');
    const {plan}=await usableCloseCheckTx(tx,checkId);await assertMayCloseTx(tx,ctx,plan.companyIds);
-   const {ready,open}=await closableEmployeesTx(tx,ctx,checkId,accept);
+   const {ready,open,already}=await closableEmployeesTx(tx,ctx,checkId,accept);
    const steps:{kind:string;payload:CloseStep}[]=!ready.length?[]:[...batches(ready,MARK_EMPLOYEES).map(ids=>({kind:'mark',payload:{employmentIds:ids}})),{kind:'barrier',payload:{}},{kind:'wait',payload:{}},...batches(ready,STORE_EMPLOYEES).map(ids=>({kind:'store',payload:{employmentIds:ids}}))];
-   return {steps:steps.map((step,index)=>({...step,rowNum:index+1})),plan:{...plan,checkId,open} satisfies ClosePlan,counters:{employees:ready.length}};
+   return {steps:steps.map((step,index)=>({...step,rowNum:index+1})),plan:{...plan,checkId,open,already} satisfies ClosePlan,counters:{employees:ready.length}};
   });}catch(error){return refusedOf(error);}
  },
  async beginChunkTx(tx,ctx,job){
@@ -167,18 +173,17 @@ export const attendanceCloseJob=({waitSeconds}:{waitSeconds:number}):BulkJobHand
   return {result:stored,counters:{closed:stored.closed.length,days:stored.days,changed:stored.changed.length}};
  },
  async finalize(ctx,job,unit){
-  const {companyIds,from,to,checkId,open,finished}=planOf(job);
+  const {companyIds,from,to,checkId,open,already,finished}=planOf(job);
   if(finished)return {result:finished};
   const result=await withAttendanceTenant(ctx,async tx=>{
    await label(tx,ATTENDANCE_CLOSE_JOB,'finalize');await unit.fenceTx(tx);
    const steps=await tx.execute<{state:string;error:string|null;result:StoredClose|null}>(sql`select state,error,result from bulk_job_step where job_id=${job.id}::uuid and kind='store' order by seq`);
-   const stored=steps.flatMap(step=>step.state==='applied'&&step.result?[step.result]:[]),closed=stored.flatMap(step=>step.closed);
-   const result:CloseAttendanceResult={checkId,employees:closed.length,days:stored.reduce((sum,step)=>sum+step.days,0),allowances:stored.reduce((sum,step)=>sum+step.allowances,0),allowancesLeft:stored.reduce((sum,step)=>sum+step.allowancesLeft,0),
+   const stored=steps.flatMap(step=>step.state==='applied'&&step.result?[step.result]:[]),closed=stored.flatMap(step=>step.closed),before=stored.reduce((sum,step)=>sum+step.already,0);
+   const result:CloseAttendanceResult={checkId,employees:closed.length-before,already:already+before,days:stored.reduce((sum,step)=>sum+step.days,0),allowances:stored.reduce((sum,step)=>sum+step.allowances,0),allowancesLeft:stored.reduce((sum,step)=>sum+step.allowancesLeft,0),
     open,changed:stored.flatMap(step=>step.changed),failed:steps.filter(step=>step.state!=='applied').length};
-   if(closed.length){
+   if(result.employees||result.allowances)
     await appendEvent(tx,{tenantId:ctx.tenantId,aggregateType:'attendance-close',aggregateId:job.id,eventType:'attendance-close.closed',actor:actorOf(ctx),payload:{companyIds,from,to,employees:result.employees,days:result.days,allowances:result.allowances,open}});
-    await tx.execute(sql`delete from attendance_close_check where job_id=${checkId}::uuid and tenant_id=${ctx.tenantId}::uuid and employment_id=any(${uuidArrayParam(closed)})`);
-   }
+   if(closed.length)await tx.execute(sql`delete from attendance_close_check where job_id=${checkId}::uuid and tenant_id=${ctx.tenantId}::uuid and employment_id=any(${uuidArrayParam(closed)})`);
    await unit.set(tx,{planMerge:{finished:result}});
    return result;
   });

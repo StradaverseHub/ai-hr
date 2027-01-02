@@ -6694,7 +6694,14 @@
           "setting": "{count, plural, one {# employee stays open, because a setting changed, or payroll was closed in between.} other {# employees stay open, because a setting changed, or payroll was closed in between.}}",
           "allowances": "{count, plural, one {# allowance is not stored yet, because another date of its period is open.} other {# allowances are not stored yet, because another date of their period is open.}}",
           "failed": "Some employees could not be stored because of an error. They stay open. Check again, then close them."
-        }
+        },
+        "discard": {
+          "title": "Discard your remarks?",
+          "body": "Nothing is closed yet. If you leave now, the remarks you wrote are lost.",
+          "keep": "Keep editing",
+          "leave": "Discard"
+        },
+        "already": "{count, plural, one {# employee was closed already.} other {# employees were closed already.}}"
       },
       "item": {
         "overtimeRequest": "Overtime request waiting",

@@ -40,7 +40,7 @@ import {GET as readHistory} from '../app/attendance/payroll-results/history/rout
 import type {CloseHistoryEntry} from '../lib/attendance-close';
 import {closeBatch} from '../packs/payroll/service';
 import {closeAll,migrateTestDb,owner} from './harness';
-import {closeNow,jobToEnd,personWith,statesOf} from './helpers/attendance-close-fixture';
+import {closeNow,jobToEnd,personWith,statesOf,tickOnce} from './helpers/attendance-close-fixture';
 import {clocked,daysItem,deductionBase,group,may,minutesItem,present,processed,savedSetting,secondCompany,worker,type Deductions} from './helpers/attendance-deduction-fixture';
 import {resolveServerTree} from './helpers/server-tree';
 import {observeStatements} from './helpers/statement-observer';
@@ -50,13 +50,13 @@ const BUDGET:Record<string,{transactions:number;statements:number}>={
  'start a check':{transactions:5,statements:60},'start a check, one department':{transactions:6,statements:80},'close':{transactions:3,statements:40},'stop':{transactions:3,statements:40},'unlock':{transactions:3,statements:60},
  'progress of a check':{transactions:2,statements:30},'named employees':{transactions:2,statements:30},'progress of a closing':{transactions:2,statements:30},'history':{transactions:2,statements:30}};
 const MAY={from:may(1),to:may(31)},SEARCH={month:'2026-05'};
-let f:Deductions,second:{companyId:string;departmentId:string},hr:SessionContext,top:SessionContext;
+let f:Deductions,ruleId:string,second:{companyId:string;departmentId:string},hr:SessionContext,top:SessionContext;
 const id:Record<'aina'|'badrul'|'citra'|'devi',string>={} as never;
 
 const as=(ctx:SessionContext)=>{state.session=ctx;state.cookies={};};
 const draw=(node:ReactNode)=>renderToStaticMarkup(createElement(NextIntlClientProvider,{locale:'en',messages,timeZone:'Asia/Kuala_Lumpur'} as never,node));
 const list=async(search:Record<string,string>={})=>draw(await resolveServerTree(await ListPage({searchParams:Promise.resolve({...SEARCH,...search})})));
-type Reply={status:number;body:{job:{state:string;counters:Record<string,number>;result:unknown};range:{from:string;to:string}|null;rows?:{employmentId:string;openItems:unknown[]}[];next?:unknown;checkId?:string|null;names?:unknown[];entries?:CloseHistoryEntry[];error?:string}};
+type Reply={status:number;body:{job:{state:string;counters:Record<string,number>;result:unknown};range:{from:string;to:string}|null;rows?:{employmentId:string;openItems:unknown[]}[];next?:unknown;checkId?:string|null;names?:unknown[];behind?:boolean;entries?:CloseHistoryEntry[];error?:string}};
 const replied=async(response:Response):Promise<Reply>=>({status:response.status,body:await response.json()}) as Reply;
 const check=async(jobId:string,search:Record<string,string>={})=>replied(await readCheck(new Request(`http://x/attendance/payroll-results/checks/${jobId}?${new URLSearchParams(search)}`),{params:Promise.resolve({jobId})}));
 const closing=async(jobId:string)=>replied(await readClose(new Request(`http://x/attendance/payroll-results/closes/${jobId}`),{params:Promise.resolve({jobId})}));
@@ -65,6 +65,14 @@ const ask=(over:Partial<Parameters<typeof startAttendanceCheckAction>[0]>={})=>s
 const done=<T extends object>(answer:CloseAnswer<T>):T=>{if(!answer.ok)throw Error(`refused: ${answer.code} ${answer.error??''}`);return answer;};
 const unlock=(employmentIds:string[],over:Partial<Parameters<typeof unlockAttendanceAction>[0]>={})=>unlockAttendanceAction({employmentIds,...MAY,reason:'Fictional correction',...over});
 const refused=(code:string,dates:string[]=[])=>({ok:false,code,dates});
+/** Two employees of the first company: one with nothing open, and one who forgot to clock out on 7 May. */
+async function pair(name:string):Promise<[string,string]>{
+ const ids:string[]=[];
+ for(const forgot of [false,true]){const one=(await worker(f,{ruleId,name:`${name} ${forgot?'forgot':'ready'}`})).employmentId;if(forgot)await clocked(f,one,may(7),'09:00');await present(f,one,{except:forgot?[may(7)]:[]});ids.push(one);}
+ return [ids[0],ids[1]];
+}
+/** How many dates of one employee are in each state. */
+const stateOf=async(employmentId:string)=>Object.fromEntries((await owner.client<{state:string;n:number}[]>`select state,count(*)::int as n from attendance_close where employment_id=${employmentId}::uuid group by state`).map(row=>[row.state,row.n]));
 async function measured<T>(read:string,work:()=>Promise<T>):Promise<T>{
  const seen=await observeStatements(work);console.log('ATTENDANCE_CLOSE_BUDGET '+JSON.stringify({read,transactions:seen.transactions,statements:seen.statements.length}));
  expect(seen.transactions,read).toBeLessThanOrEqual(BUDGET[read].transactions);expect(seen.statements.length,read).toBeLessThanOrEqual(BUDGET[read].statements);return seen.result;
@@ -73,7 +81,7 @@ async function measured<T>(read:string,work:()=>Promise<T>):Promise<T>{
 /** Aina has nothing open. Badrul forgot to clock out on 7 May. Citra asked for overtime on 6 May. Devi works at the second company. */
 beforeAll(async()=>{
  await migrateTestDb();f=await deductionBase();second=await secondCompany(f);
- const ruleId=await group(f,'Fictional window');await savedSetting(f,{ruleId,from:may(1),minutes:await minutesItem(f),absent:await daysItem(f)});
+ ruleId=await group(f,'Fictional window');await savedSetting(f,{ruleId,from:may(1),minutes:await minutesItem(f),absent:await daysItem(f)});
  for(const key of ['aina','badrul','citra','devi'] as const){
   id[key]=(await worker(f,{ruleId,name:`Fictional ${key[0].toUpperCase()}${key.slice(1)}`,...(key==='devi'?second:{})})).employmentId;
   if(key==='aina')await clocked(f,id[key],may(4),'09:10','18:00');if(key==='badrul')await clocked(f,id[key],may(7),'09:00');await present(f,id[key],{except:key==='aina'?[may(4)]:key==='badrul'?[may(7)]:[]});
@@ -157,6 +165,32 @@ describe('77cc26d7 · Close Attendance as the browser calls it',()=>{
   // The employee page offers Unlock Attendance only where the reader may unlock.
   const page=async()=>draw(await resolveServerTree(await EmployeePage({params:Promise.resolve({employmentId:id.aina}),searchParams:Promise.resolve(SEARCH)})));
   expect(await page()).not.toContain('Unlock Attendance');as(top);expect(await page()).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>Unlock Attendance</);
+ },240_000);
+
+ it('the rest after a stop, from the bell: without the remark nobody with a missing clocking is closed, and who was closed until then is told apart',async()=>{
+  const [ready,forgot]=await pair('Fictional stopped');as(hr);const checkId=done(await ask({employmentIds:[ready,forgot]})).jobId;await jobToEnd(checkId);
+  const accept=[{employmentId:forgot,date:may(7),remark:'Fictional: the gate was open'}],first=done(await closeAttendanceAction({checkId,accept,operationKey:crypto.randomUUID()})).jobId;
+  for(let tick=0;tick<50&&!(await stateOf(forgot)).closing;tick++)await tickOnce();expect(await stateOf(forgot)).toEqual({closing:31});
+  expect(await stopAttendanceCloseAction(first)).toEqual({ok:true});expect(await jobToEnd(first)).toMatchObject({state:'cancelled'});expect(await stateOf(forgot)).toEqual({open:31});
+  // The window of the bell knows the check, and no remark.
+  const from=(await closing(first)).body.checkId!;expect(from).toBe(checkId);const rest=done(await closeAttendanceAction({checkId:from,accept:[],operationKey:crypto.randomUUID()})).jobId;
+  expect(await jobToEnd(rest)).toMatchObject({state:'completed',result:{employees:1,already:0,days:31,open:1,changed:[],failed:0}});expect([await stateOf(ready),await stateOf(forgot)]).toEqual([{closed:31},{open:31}]);
+  // With the remark the same person is closed: a new check, because the old one is used up for whoever it closed.
+  const again=done(await ask({employmentIds:[ready,forgot]})).jobId;await jobToEnd(again);expect((await check(again)).body.job.counters).toMatchObject({employees:2,closed:1,missingClock:1});
+  expect(await jobToEnd(done(await closeAttendanceAction({checkId:again,accept,operationKey:crypto.randomUUID()})).jobId)).toMatchObject({result:{employees:1,already:0,open:0}});expect(await stateOf(forgot)).toEqual({closed:31});
+ },240_000);
+
+ it('two HR administrators with some of the same employees: the second waits, and who the first closed is closed already, not an error',async()=>{
+  const [ready,forgot]=await pair('Fictional shared'),[own]=await pair('Fictional own'),other=await personWith(f,'hr_admin',[f.b.companyId]);
+  const checked=async(who:SessionContext,employmentIds:string[])=>{as(who);const {jobId}=done(await ask({employmentIds}));expect(await jobToEnd(jobId)).toMatchObject({state:'completed'});return jobId;};
+  const one=await checked(hr,[ready,forgot]),two=await checked(other,[ready,forgot,own]),close=async(who:SessionContext,checkId:string,accept:Parameters<typeof closeAttendanceAction>[0]['accept'])=>{as(who);return done(await closeAttendanceAction({checkId,accept,operationKey:crypto.randomUUID()})).jobId;};
+  const first=await close(hr,one,[{employmentId:forgot,date:may(7),remark:'Fictional: the gate was open'}]),second=await close(other,two,[]);
+  as(hr);expect((await closing(first)).body).toMatchObject({job:{state:'queued'},behind:false});as(other);expect((await closing(second)).body).toMatchObject({job:{state:'queued'},behind:true});
+  let waited=true;expect(await jobToEnd(first,async()=>{const [row]=await owner.client<{state:string}[]>`select state from bulk_job where id=${second}::uuid`,[mine]=await owner.client<{state:string}[]>`select state from bulk_job where id=${first}::uuid`;if(mine.state!=='completed'&&row.state!=='queued')waited=false;})).toMatchObject({state:'completed',result:{employees:2,already:0,days:62,open:0}});expect(waited).toBe(true);
+  // The second did not accept the missing clock-out. It does not matter any more: the first did, and that remark stands.
+  expect(await jobToEnd(second)).toMatchObject({state:'completed',codes:[],result:{employees:1,already:2,days:31,open:0,changed:[],failed:0}});
+  for(const employee of [ready,forgot,own])expect(await stateOf(employee)).toEqual({closed:31});
+  as(hr);expect((await history(forgot,may(7))).body.entries).toMatchObject([{kind:'closed',revision:1,missingClock:'out',remark:'Fictional: the gate was open'}]);
  },240_000);
 
  it('a closed payroll keeps the dates closed, and the answer names them',async()=>{
